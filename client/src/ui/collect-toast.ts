@@ -15,6 +15,27 @@ const CSS = `
 
 const ICON: Record<string, [string, string]> = { gem: ['#a774f0', '&#9670;'], crystal: ['#1fa4c9', '&#9650;'], star: ['#f6c445', '&#9733;'] };
 const SHOW_MS = 2600;
+/** The HUD the toast must never cover (T2704). */
+const HUD = '.mooblox-hud-book, .mooblox-hud-avatar, .mooblox-sound, .mooblox-hud-rewards, .mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count';
+/** Gap kept under a HUD box (px). */
+const GAP = 8;
+
+/** A screen box (px). */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** The toast's top, centred in a host `width` px wide: `top` unless a `hud` box is in its way, else just under the lowest one there. */
+export function toastTop(width: number, size: { w: number; h: number }, top: number, hud: readonly Box[]): number {
+  const left = (width - size.w) / 2;
+  const blocker = (y: number): Box | undefined => hud.find((r) => left < r.x + r.w && r.x < left + size.w && y < r.y + r.h + GAP && r.y - GAP < y + size.h);
+  let y = top;
+  for (let r = blocker(y); r; r = blocker(y)) y = r.y + r.h + GAP;
+  return y;
+}
 
 /** A short top-centre pill after a pick-up: "Gem found! 4 of 13 found". */
 export class CollectToast {
@@ -42,9 +63,24 @@ export class CollectToast {
     const span = document.createElement('span');
     span.textContent = count;
     this.element.append(icon, b, span);
+    this.place();
     this.element.classList.add('is-on');
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.element.classList.remove('is-on'), SHOW_MS);
+  }
+
+  /** Moves the toast under the shown HUD boxes in its way. */
+  private place(): void {
+    const el = this.element;
+    el.style.top = '';
+    const host = el.offsetParent ?? document.body;
+    const o = host.getBoundingClientRect();
+    const hud: Box[] = [];
+    for (const h of document.querySelectorAll(HUD)) {
+      const r = h.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) hud.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+    }
+    el.style.top = `${toastTop(o.width, { w: el.offsetWidth, h: el.offsetHeight }, el.offsetTop, hud)}px`;
   }
 
   dispose(): void {

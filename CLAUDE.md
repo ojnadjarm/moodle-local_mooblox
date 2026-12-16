@@ -774,3 +774,10 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `play.php` config and privacy. Keys at sea: B book, Y boatyard, M chart (sound mute key off), J logbook. Root class `mooblox-at-sea`
   moves the sea HUD below the course HUD. A course structure change reloads, resuming on the section's island (sessionStorage).
   Live e2e: `MOOBLOX_PASSWORD=… node tools/sea-live.mjs <dir> --live <url> --user agent-student [--rigs medium,low] [--dist d] [--quick]`.
+- T2697, 2026-12-16, version 2026121602 (0.3.1), Go there sails and one next step (notes `~/agent-work/research/2026-12-16/T2697/`).
+  `WorldView.travel` to another island: the kid hops in at the current port, the autopilot (`src/sea/voyage.ts`: `planVoyage` on
+  `seaRoute`, `steerVoyage`, time warp up to 2.5x so open water lasts ~10 s) sails, docks, goes ashore and `walkToPlot`s; E/tap
+  "Skip" lands by the activity at once (also while docking). `src/domain/next-step.ts` `nextStep(world, quests)` is the one source:
+  the Next mark (`src/sea/next-goal.ts` `markGoal`), the Guide and the HUD quest card (the next activity's `sec:<id>` quest, else
+  a quest tied to no island) all read it; `RewardsDeps.course` re-renders the card on world changes. Divergence test:
+  `test/domain/next-step.test.ts`; voyages: `test/sea/voyage.test.ts`. Live e2e: `node tools/sea-goto.mjs` (same flags as sea-live).

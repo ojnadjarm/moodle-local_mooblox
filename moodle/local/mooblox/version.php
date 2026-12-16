@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.0 (M8 sea course)';
-$plugin->version = 2026121601;
+$plugin->release = '0.3.1 (M8 sea: Go there sails)';
+$plugin->version = 2026121602;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

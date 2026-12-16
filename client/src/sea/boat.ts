@@ -1,0 +1,86 @@
+import { CanvasTexture, DoubleSide, Group, Mesh, NearestFilter, Object3D, SRGBColorSpace, type BufferAttribute, type Material } from 'three';
+import type { MaterialKit } from '../world/material-kit';
+import { WATER_Y } from '../world/dressing';
+import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
+import { BOAT, boatGeometry, flagGeometry, paintBoat } from './boat-model';
+import type { BoatState } from './boat-motion';
+
+/** Float line: how far the hull sits above the water plane. */
+const FLOAT = -0.12;
+
+/** The kid's boat in the scene: hull, sails and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
+export class Boat {
+  readonly group = new Group();
+  /** Where a sitting kid goes (stern bench), in the boat's frame. */
+  readonly seat = new Object3D();
+  private readonly hull: Mesh;
+  private readonly roles: Uint8Array;
+  private readonly flag: Mesh;
+  private readonly canvas = document.createElement('canvas');
+  private readonly texture: CanvasTexture;
+  private readonly rest: Float32Array;
+  private pitch = 0;
+  private roll = 0;
+
+  constructor(kit: MaterialKit, look: BoatLook) {
+    const { geometry, roles } = boatGeometry();
+    this.roles = roles;
+    this.hull = new Mesh(geometry, kit.plastic);
+    this.hull.castShadow = true;
+    this.canvas.width = FLAG_W;
+    this.canvas.height = FLAG_H;
+    this.texture = new CanvasTexture(this.canvas);
+    this.texture.magFilter = this.texture.minFilter = NearestFilter;
+    this.texture.generateMipmaps = false;
+    this.texture.colorSpace = SRGBColorSpace;
+    const cloth: Material = kit.textured(this.texture);
+    cloth.side = DoubleSide;
+    this.flag = new Mesh(flagGeometry(), cloth);
+    this.rest = (this.flag.geometry.getAttribute('position').array as Float32Array).slice();
+    this.seat.position.set(0, BOAT.bench, BOAT.benchZ);
+    this.group.add(this.hull, this.flag, this.seat);
+    this.setLook(look);
+  }
+
+  /** Repaints hull, sails, trim and the flag at once. */
+  setLook(look: BoatLook): void {
+    paintBoat(this.hull.geometry, this.roles, look);
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+    for (let i = 0; i < FLAG_W * FLAG_H; i++) {
+      ctx.fillStyle = `#${FLAG_COLOURS[look.flag[i]!]!.toString(16).padStart(6, '0')}`;
+      ctx.fillRect(i % FLAG_W, Math.floor(i / FLAG_W), 1, 1);
+    }
+    this.texture.needsUpdate = true;
+  }
+
+  /** Places the boat for state `s` at time `t`: swell bob, lean into the turn, bow up with speed and on a hop. */
+  update(s: BoatState, t: number, dt: number): void {
+    const k = 1 - Math.exp(-6 * dt);
+    this.roll += (-s.turn * 0.16 * Math.min(1, s.speed / 6) - this.roll) * k;
+    this.pitch += (-(s.speed / 15) * 0.06 - s.vy * 0.03 - this.pitch) * k;
+    const bob = Math.sin(t * 1.7) * 0.08 + Math.sin(t * 0.9 + 1) * 0.05;
+    this.group.position.set(s.x, WATER_Y + FLOAT + bob + s.hop, s.z);
+    this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
+    this.wave(t, s.speed);
+  }
+
+  /** Flag cloth: a travelling wave, stronger away from the pole and with speed. */
+  private wave(t: number, speed: number): void {
+    const pos = this.flag.geometry.getAttribute('position') as BufferAttribute;
+    const a = pos.array as Float32Array;
+    const amp = 0.06 + Math.min(1, speed / 12) * 0.1;
+    for (let i = 0; i < pos.count; i++) {
+      const along = BOAT.mastZ - 0.08 - this.rest[i * 3 + 2]!;
+      a[i * 3] = Math.sin(t * 9 - along * 6) * amp * along;
+    }
+    pos.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.hull.geometry.dispose();
+    this.flag.geometry.dispose();
+    this.texture.dispose();
+    (this.flag.material as Material).dispose();
+  }
+}

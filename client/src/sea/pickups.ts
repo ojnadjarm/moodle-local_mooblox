@@ -1,0 +1,131 @@
+import { WATER_Y } from '../world/dressing';
+import { collectibleGeometry } from '../world/collectible-models';
+import { seededRandom } from '../world/random';
+import { bottleGeometry, chestGeometry } from './creatures';
+import { Herd, type SeaContext, type SeaEnv, type SeaPayload, type SeaSystem } from './sea-life';
+
+/** A sailing lane between two docks and the section waiting at its far end. */
+export interface Lane {
+  readonly ax: number;
+  readonly az: number;
+  readonly bx: number;
+  readonly bz: number;
+  readonly sectionId: number;
+  /** The first open, unfinished activity of that section, if any (a chest's gem points at it). */
+  readonly cmid: number | null;
+}
+
+/** One floating find. */
+export interface Find {
+  readonly what: 'star' | 'chest' | 'bottle';
+  readonly x: number;
+  readonly z: number;
+  /** Height over the water: a raised star needs a hop. */
+  readonly y: number;
+  readonly payload: SeaPayload;
+  taken: boolean;
+}
+
+const REACH = 2.6;
+const HOP_REACH = 1.2;
+
+/** Seeded finds along each lane: arcs of stars (the middle one raised for a hop), a message bottle and a chest off the route. */
+export function layFinds(lanes: readonly Lane[], seed: number): Find[] {
+  const rand = seededRandom(seed);
+  const out: Find[] = [];
+  for (const l of lanes) {
+    const len = Math.hypot(l.bx - l.ax, l.bz - l.az);
+    const fx = (l.bx - l.ax) / len;
+    const fz = (l.bz - l.az) / len;
+    const at = (u: number, side: number) => ({ x: l.ax + fx * len * u - fz * side, z: l.az + fz * len * u + fx * side });
+    [0.22, 0.5, 0.78].forEach((u, k) => {
+      const side = (rand() - 0.5) * 24;
+      for (let i = 0; i < 5; i++) {
+        const p = at(u + (i - 2) * (3 / len), side + Math.sin((i / 4) * Math.PI) * 3);
+        out.push({ what: 'star', ...p, y: k === 1 ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
+      }
+    });
+    out.push({ what: 'bottle', ...at(0.38, (rand() - 0.5) * 10), y: 0, payload: { sectionId: l.sectionId }, taken: false });
+    out.push({ what: 'chest', ...at(0.64, (rand() < 0.5 ? -1 : 1) * (26 + rand() * 10)), y: 0, payload: { sectionId: l.sectionId, key: `gem:${l.sectionId}`, ...(l.cmid ? { cmid: l.cmid } : {}) }, taken: false });
+  }
+  return out;
+}
+
+/** Floating finds: sail through to take them (a hop for the raised stars); stars spin, bottles glint, chests bob. */
+export class Pickups implements SeaSystem {
+  readonly finds: Find[];
+  private readonly herds: Record<Find['what'], Herd>;
+  private glint = 0;
+
+  constructor(
+    private readonly env: SeaEnv,
+    lanes: readonly Lane[],
+    seed: number,
+  ) {
+    this.finds = layFinds(lanes, seed);
+    const count = (w: Find['what']) => this.finds.filter((f) => f.what === w).length;
+    this.herds = {
+      star: new Herd(collectibleGeometry('star'), env.kit.glow, count('star')),
+      chest: new Herd(chestGeometry(), env.kit.sceneryInstanced, count('chest')),
+      bottle: new Herd(bottleGeometry(), env.kit.sceneryInstanced, count('bottle')),
+    };
+    for (const h of Object.values(this.herds)) env.add(h.mesh);
+  }
+
+  /** The nearest find still floating within `r` m (the scout gull flies to it). */
+  nearest(x: number, z: number, r = 80): Find | null {
+    let best: Find | null = null;
+    let d = r;
+    for (const f of this.finds) {
+      if (f.taken || f.what === 'star') continue;
+      const e = Math.hypot(f.x - x, f.z - z);
+      if (e < d) {
+        d = e;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  update(ctx: SeaContext, dt: number): void {
+    const b = ctx.boat;
+    const t = ctx.time;
+    const used = { star: 0, chest: 0, bottle: 0 };
+    this.glint -= dt;
+    for (const f of this.finds) {
+      const h = this.herds[f.what];
+      const slot = used[f.what]++;
+      if (f.taken || !ctx.sees(f.x, f.z)) {
+        h.hide(slot);
+        continue;
+      }
+      const d = Math.hypot(f.x - b.x, f.z - b.z);
+      if (ctx.afloat && d < REACH && (f.y < 2 || b.hop > HOP_REACH)) {
+        f.taken = true;
+        h.hide(slot);
+        this.env.sparkle(f.x, WATER_Y + f.y + 0.6, f.z);
+        this.env.play(f.what === 'star' ? 'star' : f.what === 'chest' ? 'gem' : 'prompt');
+        this.env.events.emit({ kind: 'pickup', what: f.what, x: f.x, z: f.z, payload: f.payload });
+        continue;
+      }
+      const bob = Math.sin(t * 1.8 + f.x) * 0.12;
+      if (f.what === 'star') h.set(slot, f.x, WATER_Y + f.y + bob, f.z, t * 2 + f.z, 0, 0, 1.6);
+      else if (f.what === 'chest') h.set(slot, f.x, WATER_Y - 0.25 + bob, f.z, f.x, Math.sin(t + f.z) * 0.08, Math.sin(t * 1.3) * 0.06, 1.3);
+      else {
+        h.set(slot, f.x, WATER_Y - 0.06 + bob, f.z, t * 0.2 + f.x, 0, Math.sin(t * 2) * 0.2, 1.8);
+        if (this.glint <= 0 && d < 50) {
+          this.glint = 1.6;
+          this.env.sparkle(f.x, WATER_Y + 0.5, f.z);
+        }
+      }
+    }
+    for (const h of Object.values(this.herds)) h.commit();
+  }
+
+  dispose(): void {
+    for (const h of Object.values(this.herds)) {
+      h.dispose();
+      h.mesh.geometry.dispose();
+    }
+  }
+}

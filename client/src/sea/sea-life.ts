@@ -1,0 +1,139 @@
+import { InstancedMesh, Object3D, type BufferGeometry, type Camera, type Material } from 'three';
+import type { SfxId } from '../audio/sounds';
+import type { Section, WorldData } from '../domain/types';
+import type { QualityTier } from '../perf/quality';
+import type { MaterialKit } from '../world/material-kit';
+import type { BoatState } from './boat-motion';
+
+/** What a sea find means to the course: the activity, section or reward key it stands for. */
+export interface SeaPayload {
+  readonly cmid?: number;
+  readonly sectionId?: number;
+  readonly key?: string;
+}
+
+/** Everything that happens at sea, for the HUD, sounds, the journal and (later) the rewards gateway. */
+export type SeaEvent =
+  | { readonly kind: 'pickup'; readonly what: 'star' | 'chest' | 'bottle' | 'pearl'; readonly x: number; readonly z: number; readonly payload: SeaPayload }
+  | { readonly kind: 'spot'; readonly what: string; readonly x: number; readonly z: number }
+  | { readonly kind: 'catch'; readonly fish: string; readonly size: number }
+  | { readonly kind: 'arrive'; readonly island: number; readonly first: boolean }
+  | { readonly kind: 'light'; readonly island: number; readonly payload: SeaPayload }
+  | { readonly kind: 'toast'; readonly text: string };
+
+/** The sea's event bus: systems emit, the scene listens. */
+export class SeaEvents {
+  private readonly listeners = new Set<(e: SeaEvent) => void>();
+
+  on(listener: (e: SeaEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  emit(e: SeaEvent): void {
+    for (const l of this.listeners) l(e);
+  }
+}
+
+/** One island as the sea sees it: its circle, its section and how alive its waters are (0-4). */
+export interface SeaIsland {
+  readonly index: number;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly section: Section | null;
+  readonly bloom: number;
+  readonly awake: boolean;
+}
+
+/** Read-only view of the sea each frame. */
+export interface SeaContext {
+  readonly boat: Readonly<BoatState>;
+  readonly afloat: boolean;
+  readonly time: number;
+  readonly camera: Camera;
+  readonly world: WorldData;
+  readonly islands: readonly SeaIsland[];
+  /** Island holding the next step (the Guide's pick), or null when everything is done. */
+  readonly next: number | null;
+  /** True close to a dock: no new surprise starts (the hidden load has the stage). */
+  readonly quiet: boolean;
+  sees(x: number, z: number): boolean;
+}
+
+/** What a system gets at construction: materials, the scene, the tier, effects and the bus. */
+export interface SeaEnv {
+  readonly kit: MaterialKit;
+  readonly tier: QualityTier;
+  readonly events: SeaEvents;
+  add(o: Object3D): void;
+  splash(x: number, y: number, z: number, n: number, strength: number): void;
+  sparkle(x: number, y: number, z: number): void;
+  play(id: SfxId, at?: { readonly x: number; readonly z: number }): void;
+}
+
+/** A plug-in at sea: one creature, event or game. */
+export interface SeaSystem {
+  update(ctx: SeaContext, dt: number): void;
+  dispose(): void;
+}
+
+/** Per-tier count: low, medium, high, xhigh. */
+export type TierCount = readonly [number, number, number, number];
+
+export function tierCount(c: TierCount, tier: QualityTier): number {
+  return c[['low', 'medium', 'high', 'xhigh'].indexOf(tier)] ?? c[1];
+}
+
+/** A fixed pool of instances in one draw; unused slots are parked at scale 0. */
+export class Herd {
+  readonly mesh: InstancedMesh;
+  private readonly o = new Object3D();
+
+  constructor(geometry: BufferGeometry, material: Material, readonly size: number) {
+    this.mesh = new InstancedMesh(geometry, material, Math.max(1, size));
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    for (let i = 0; i < this.mesh.count; i++) this.hide(i);
+  }
+
+  set(i: number, x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx): void {
+    const o = this.o;
+    o.position.set(x, y, z);
+    o.rotation.set(pitch, yaw, roll, 'YXZ');
+    o.scale.set(sx, sy, sz);
+    o.updateMatrix();
+    this.mesh.setMatrixAt(i, o.matrix);
+  }
+
+  hide(i: number): void {
+    this.set(i, 0, -1000, 0, 0, 0, 0, 0);
+  }
+
+  commit(): void {
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.dispose();
+  }
+}
+
+/** A spot `ahead` m in front of the boat, `side` m to its right. */
+export function besideBoat(b: Readonly<BoatState>, ahead: number, side: number): { x: number; z: number } {
+  const s = Math.sin(b.yaw);
+  const c = Math.cos(b.yaw);
+  return { x: b.x + s * ahead - c * side, z: b.z + c * ahead + s * side };
+}
+
+/** Whether a point lies over open water: past every island rim by `margin`. */
+export function openWater(islands: readonly { x: number; z: number; radius: number }[], x: number, z: number, margin: number): boolean {
+  return islands.every((c) => Math.hypot(x - c.x, z - c.z) > c.radius + margin);
+}
+
+/** How alive an island's waters are: 0 (nothing done) to 4 (all done); a section with nothing tracked sits at 2. */
+export function bloomLevel(done: number, tracked: number): number {
+  if (tracked === 0) return 2;
+  return Math.round((4 * done) / tracked);
+}

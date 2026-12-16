@@ -1,0 +1,106 @@
+/** Flag pixels: 16 x 12, each a FLAG_COLOURS index. */
+export const FLAG_W = 16;
+export const FLAG_H = 12;
+
+/** The boatyard swatches (sRGB hex): the world palette's bright plastics plus the campus woods and creams. */
+export const HULLS = [0xe23d2b, 0x1e88e5, 0xf5cd30, 0x2fbf4a, 0x8e5ad8, 0xff7fb6, 0xff9a2e, 0xf8f8f8, 0x2b2f3a, 0xb97a4a] as const;
+export const SAILS = [0xfff8ee, 0xe23d2b, 0x1e88e5, 0xf5cd30, 0x5ed8d2, 0xff7fb6, 0x8e5ad8, 0x2fbf4a] as const;
+export const TRIMS = [0xf8f8f8, 0xf5cd30, 0xe23d2b, 0x1e88e5, 0x2b2f3a, 0x5ed8d2] as const;
+export const FLAG_COLOURS = [0xf8f8f8, 0x2b2f3a, 0xe23d2b, 0xff9a2e, 0xf5cd30, 0x2fbf4a, 0x1e88e5, 0x8e5ad8] as const;
+
+export type SailPattern = 'plain' | 'stripes' | 'half';
+
+export interface BoatLook {
+  readonly hull: number;
+  readonly sail: number;
+  readonly trim: number;
+  readonly pattern: SailPattern;
+  /** FLAG_W x FLAG_H colour indices, row by row from the top. */
+  readonly flag: Uint8Array;
+}
+
+const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half'];
+
+export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[0], pattern: 'stripes', flag: presetFlag('star') };
+
+/** A ready-made flag to start drawing from. */
+export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes' | 'blank'): Uint8Array {
+  const f = new Uint8Array(FLAG_W * FLAG_H);
+  const set = (x: number, y: number, c: number) => x >= 0 && y >= 0 && x < FLAG_W && y < FLAG_H && (f[y * FLAG_W + x] = c);
+  const fill = (c: number) => f.fill(c);
+  if (name === 'blank') return f;
+  if (name === 'stripes') {
+    for (let y = 0; y < FLAG_H; y++) for (let x = 0; x < FLAG_W; x++) set(x, y, Math.floor(y / 2) % 2 ? 0 : 2);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) set(x, y, 6);
+    return f;
+  }
+  if (name === 'wave') {
+    fill(0);
+    for (let x = 0; x < FLAG_W; x++) {
+      const y = 6 + Math.round(Math.sin(x * 0.8) * 1.5);
+      for (let k = y + 1; k < FLAG_H; k++) set(x, k, 6);
+    }
+    for (const [x, y] of [[11, 1], [12, 1], [10, 2], [11, 2], [12, 2], [13, 2], [11, 3], [12, 3]] as const) set(x, y, 3);
+    return f;
+  }
+  const art = {
+    star: ['0000000110000000', '0000001111000000', '0011111111111100', '0001111111111000', '0000111111110000', '0000111111110000', '0001111001111000', '0011100000011100'],
+    heart: ['0011100001110000', '0111110011111000', '1111111111111100', '1111111111111100', '0111111111111000', '0011111111110000', '0001111111100000', '0000111111000000', '0000011110000000', '0000001100000000'],
+    smile: ['0001111111111000', '0011111111111100', '0111001111001110', '0111001111001110', '0111111111111110', '0110111111110110', '0111011111101110', '0011100000011100', '0001111111111000'],
+  }[name];
+  const bg = name === 'star' ? 6 : name === 'heart' ? 0 : 3;
+  const ink = name === 'star' ? 4 : name === 'heart' ? 2 : 4;
+  fill(bg);
+  const top = Math.floor((FLAG_H - art.length) / 2);
+  art.forEach((row, y) => [...row].forEach((ch, x) => ch === '1' && set(x, top + y, name === 'smile' && (y === 2 || y === 3) && (x === 4 || x === 5 || x === 10 || x === 11) ? 1 : ink)));
+  if (name === 'smile') for (const [x, y] of [[4, 2], [5, 2], [4, 3], [5, 3], [10, 2], [11, 2], [10, 3], [11, 3], [3, 5], [12, 5], [4, 6], [11, 6], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7], [10, 7]] as const) set(x, top + y, 1);
+  return f;
+}
+
+/** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>`. */
+export function encodeBoat(b: BoatLook): string {
+  return `h${hex(b.hull)}.s${hex(b.sail)}.t${hex(b.trim)}.p${PATTERNS.indexOf(b.pattern)}.f${Array.from(b.flag, (c) => c.toString(8)).join('')}`;
+}
+
+/** Reads a stored boat; anything missing or off-palette falls back to the default part. */
+export function decodeBoat(text: string | null | undefined): BoatLook {
+  const parts = new Map((text ?? '').split('.').map((p) => [p[0], p.slice(1)] as const));
+  const colour = (key: string, list: readonly number[], fallback: number): number => {
+    const v = parseInt(parts.get(key) ?? '', 16);
+    return list.includes(v) ? v : fallback;
+  };
+  const pattern = PATTERNS[Number(parts.get('p'))] ?? DEFAULT_BOAT.pattern;
+  const raw = parts.get('f') ?? '';
+  const flag = raw.length === FLAG_W * FLAG_H && /^[0-7]+$/.test(raw) ? Uint8Array.from(raw, (c) => Number(c)) : DEFAULT_BOAT.flag.slice();
+  return {
+    hull: colour('h', HULLS, DEFAULT_BOAT.hull),
+    sail: colour('s', SAILS, DEFAULT_BOAT.sail),
+    trim: colour('t', TRIMS, DEFAULT_BOAT.trim),
+    pattern,
+    flag,
+  };
+}
+
+/** Flood fill from (x, y) with colour c (the drawer's bucket); returns the pixels changed. */
+export function floodFill(flag: Uint8Array, x: number, y: number, c: number): number {
+  const from = flag[y * FLAG_W + x];
+  if (from === undefined || from === c) return 0;
+  const stack = [y * FLAG_W + x];
+  let n = 0;
+  while (stack.length) {
+    const i = stack.pop()!;
+    if (flag[i] !== from) continue;
+    flag[i] = c;
+    n++;
+    const px = i % FLAG_W;
+    if (px > 0) stack.push(i - 1);
+    if (px < FLAG_W - 1) stack.push(i + 1);
+    if (i >= FLAG_W) stack.push(i - FLAG_W);
+    if (i < FLAG_W * (FLAG_H - 1)) stack.push(i + FLAG_W);
+  }
+  return n;
+}
+
+function hex(c: number): string {
+  return c.toString(16).padStart(6, '0');
+}

@@ -1,5 +1,4 @@
 import type { Circle } from '../world/layout';
-import { seededRandom } from '../world/random';
 import { routeAround } from './currents';
 import type { Pose } from './ports';
 
@@ -8,6 +7,12 @@ export interface ChartFrame {
   readonly k: number;
   px(x: number): number;
   py(z: number): number;
+}
+
+/** A point or direction on the canvas (px). */
+export interface Pt {
+  readonly x: number;
+  readonly y: number;
 }
 
 /** A label's box on the chart (px). */
@@ -38,6 +43,29 @@ export function chartFrame(islands: readonly Circle[], w: number, h: number, pad
   return { k, px: (x) => ox + x * k, py: (z) => oy + z * k };
 }
 
+/** The chart's plan on a w × h px canvas at `u` px per chart unit: paper margin, scale band, the sea, the title strip, the projection and every island as drawn. */
+export interface ChartLayout {
+  readonly m: number;
+  readonly band: number;
+  readonly sea: Box;
+  readonly titleY: number;
+  readonly titleH: number;
+  readonly frame: ChartFrame;
+  /** Islands as drawn: larger than life (at least 36 units across the radius) so a kid can read them. */
+  readonly discs: readonly { readonly x: number; readonly y: number; readonly r: number }[];
+}
+
+export function chartLayout(islands: readonly Circle[], w: number, h: number, u: number, titlePx: number): ChartLayout {
+  const m = 10 * u;
+  const band = 6 * u;
+  const sea = { x: m + band, y: m + band, w: w - 2 * (m + band), h: h - 2 * (m + band) };
+  const titleY = sea.y + 8 * u;
+  const titleH = titlePx * 1.9 * 1.22;
+  const frame = chartFrame(islands, w, h, { x: sea.x + 50 * u, top: titleY + titleH + 46 * u, bottom: m + band + 62 * u });
+  const discs = islands.map((c) => ({ x: frame.px(c.x), y: frame.py(c.z), r: Math.max(c.radius * frame.k, 36 * u) }));
+  return { m, band, sea, titleY, titleH, frame, discs };
+}
+
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const hitsCircle = (a: Box, c: { x: number; y: number; r: number }): boolean => {
   const nx = Math.max(a.x, Math.min(c.x, a.x + a.w));
@@ -47,11 +75,16 @@ const hitsCircle = (a: Box, c: { x: number; y: number; r: number }): boolean => 
 
 /**
  * Places each island's label (w × h px) beside its disc (x, y, r): below, above, right, left, then the diagonals, taking the
- * first spot inside `bounds` that clears every placed label and every disc; else the spot with the least overlap.
+ * first spot inside `bounds` that clears every placed label, every disc and every `obstacles` disc; else the least overlap.
  */
-export function placeLabels(items: readonly { x: number; y: number; r: number; w: number; h: number }[], bounds: Box, gap = 4): Box[] {
+export function placeLabels(
+  items: readonly { x: number; y: number; r: number; w: number; h: number }[],
+  bounds: Box,
+  gap = 4,
+  obstacles: readonly { x: number; y: number; r: number }[] = [],
+): Box[] {
   const placed: Box[] = [];
-  const discs = items.map((i) => ({ x: i.x, y: i.y, r: i.r }));
+  const discs = [...items.map((i) => ({ x: i.x, y: i.y, r: i.r })), ...obstacles];
   for (const it of items) {
     const g = it.r + gap;
     const spots: Box[] = [
@@ -80,18 +113,13 @@ export function placeLabels(items: readonly { x: number; y: number; r: number; w
   return placed;
 }
 
-function clampBox(b: Box, r: Box): Box {
-  return { ...b, x: Math.max(r.x, Math.min(r.x + r.w - b.w, b.x)), y: Math.max(r.y, Math.min(r.y + r.h - b.h, b.y)) };
+/** The first of `spots` (w × h boxes) that clears every disc and box, else null. */
+export function freeSpot(spots: readonly Box[], discs: readonly { x: number; y: number; r: number }[], boxes: readonly Box[]): Box | null {
+  return spots.find((b) => !boxes.some((p) => overlaps(p, b)) && !discs.some((d) => hitsCircle(b, d))) ?? null;
 }
 
-/** A low-poly island outline: `n` corners round the unit circle, each at 0.86-1.04 of the radius, seeded per island. */
-export function outline(seed: number, n = 11): { x: number; y: number }[] {
-  const rand = seededRandom(seed * 7919 + 17);
-  return Array.from({ length: n }, (_, i) => {
-    const a = ((i + (rand() - 0.5) * 0.5) / n) * Math.PI * 2;
-    const r = 0.86 + rand() * 0.18;
-    return { x: Math.cos(a) * r, y: Math.sin(a) * r };
-  });
+function clampBox(b: Box, r: Box): Box {
+  return { ...b, x: Math.max(r.x, Math.min(r.x + r.w - b.w, b.x)), y: Math.max(r.y, Math.min(r.y + r.h - b.h, b.y)) };
 }
 
 /** The way from `from` to a port: round the islands in the way (not the one it is leaving), in on the slip to the berth. */

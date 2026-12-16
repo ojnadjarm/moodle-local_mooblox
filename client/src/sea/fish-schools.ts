@@ -4,8 +4,8 @@ import { FISH, fishGeometry } from './creatures';
 import { besideBoat, Herd, openWater, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type TierCount } from './sea-life';
 
 /** Schools near the boat and fish per school, per tier. */
-const SCHOOLS: TierCount = [2, 3, 4, 5];
-const PER_SCHOOL: TierCount = [6, 8, 10, 12];
+const SCHOOLS: TierCount = [1, 2, 2, 3];
+const PER_SCHOOL: TierCount = [5, 6, 8, 9];
 /** A school farther than this from the boat swims off and comes back ahead. */
 const RECYCLE = 110;
 
@@ -66,12 +66,12 @@ export class FishSchools implements SeaSystem {
         const r = 1.6 + (k % 3) * 0.9;
         const x = s.x + Math.cos(a) * r;
         const z = s.z + Math.sin(a) * r;
-        const period = 4.5 + ((k * 7 + si * 3) % 5) * 0.6;
+        const period = 9 + ((k * 7 + si * 3) % 5) * 1.3;
         const phase = (t + k * 1.37 + si * 0.7) % period;
         const leap = phase < 0.9 ? Math.sin((phase / 0.9) * Math.PI) : 0;
         const y = WATER_Y - 0.28 + leap * 1.5;
         const pitch = phase < 0.9 ? -Math.cos((phase / 0.9) * Math.PI) * 0.9 : 0;
-        if (phase < 0.9 && phase + dt >= 0.9 && Math.hypot(x - b.x, z - b.z) < 45) this.env.splash(x, WATER_Y, z, 3, 0.2);
+        if (phase < 0.9 && phase + dt >= 0.9 && Math.hypot(x - b.x, z - b.z) < 30) this.env.splash(x, WATER_Y, z, 3, 0.2);
         const size = FISH[s.species]!.size;
         herd.set(slot, x, y, z, a + Math.PI, pitch, 0, size);
       }

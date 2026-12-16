@@ -1,8 +1,8 @@
 import { seededRandom } from '../world/random';
+import type { Pacer } from './pacer';
 import type { SeaContext, SeaSystem } from './sea-life';
 
-/** Seconds afloat, and the boat speed, before a surprise may start. */
-const AFTER = 6;
+/** Boat speed before a surprise may start. */
 const MOVING = 3;
 
 /** One sea event the director can run: it starts near the boat, plays out and says when it is over. */
@@ -28,8 +28,9 @@ export function pickSurprise(fit: readonly { readonly name: string; readonly wei
 }
 
 /**
- * The director: one surprise per crossing, out on open water and never in the quiet before a dock (the hidden load has the
- * stage). The first crossing of a visit opens with `first`; after that the pick is seeded by course, day and crossing.
+ * The director: at most one surprise per crossing, when the pacer gives the stage (open water, a gap since the last
+ * moment, never in the quiet near a port). The first crossing of a visit opens with `first`; after that the pick is
+ * seeded by course, day and crossing.
  */
 export class Surprises implements SeaSystem {
   private afloat = 0;
@@ -43,6 +44,7 @@ export class Surprises implements SeaSystem {
     private readonly list: readonly Surprise[],
     private readonly seed: number,
     private first: string | null,
+    private readonly pacer: Pacer,
   ) {}
 
   /** Runs `name` next, as soon as it fits (dev and probes). */
@@ -52,7 +54,10 @@ export class Surprises implements SeaSystem {
   }
 
   update(ctx: SeaContext, dt: number): void {
-    if (this.running && !this.running.update(ctx, dt)) this.running = null;
+    if (this.running && !this.running.update(ctx, dt)) {
+      this.pacer.end(this.running.name);
+      this.running = null;
+    }
     if (!ctx.afloat) {
       if (this.afloat > 0) this.crossing++;
       this.afloat = 0;
@@ -60,7 +65,7 @@ export class Surprises implements SeaSystem {
       return;
     }
     this.afloat += dt;
-    if (this.started || this.running || ctx.quiet || ctx.boat.speed < MOVING || (this.afloat < AFTER && !this.forced)) return;
+    if (this.started || this.running || ctx.boat.speed < MOVING || (!this.forced && !this.pacer.may(ctx.quiet))) return;
     const fit = this.list.filter((s) => s.canStart(ctx));
     const want = this.forced ?? this.first;
     const name = want && fit.some((s) => s.name === want) ? want : pickSurprise(fit, this.seed + this.crossing * 7919, this.last);
@@ -71,6 +76,7 @@ export class Surprises implements SeaSystem {
     this.started = true;
     this.last = s.name;
     this.running = s;
+    this.pacer.begin(s.name);
     s.start(ctx);
   }
 

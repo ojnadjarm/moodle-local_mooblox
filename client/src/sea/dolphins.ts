@@ -3,8 +3,9 @@ import { dolphinGeometry } from './creatures';
 import { besideBoat, Herd, openWater, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type TierCount } from './sea-life';
 
 const COUNT: TierCount = [1, 2, 3, 3];
-/** Boat speed (m/s) from which the dolphins come to play, and how long they stay once it drops. */
+/** Boat speed (m/s) from which the dolphins come to play, how long a visit lasts, and how long they stay once it drops. */
 const JOIN_SPEED = 6;
+const VISIT = 13;
 const LINGER = 4;
 /** Where each dolphin swims relative to the bow: metres ahead, metres to the side. */
 const SLOTS = [
@@ -13,12 +14,17 @@ const SLOTS = [
   { ahead: 6.5, side: -3.2 },
 ];
 
-/** Dolphins that race the boat on open water, leaping beside the bow; they arrive from behind and peel away when it slows. */
+/**
+ * Dolphins that race the boat on open water once a crossing, when the pacer gives them the stage: they arrive from behind,
+ * leap beside the bow for a while and peel away (sooner when the boat slows).
+ */
 export class Dolphins implements SeaSystem {
   private readonly herd: Herd;
   private readonly n: number;
   private readonly pos: { x: number; z: number; yaw: number; on: number }[] = [];
   private linger = 0;
+  private visit = 0;
+  private came = false;
   private greeted = false;
 
   constructor(private readonly env: SeaEnv) {
@@ -31,9 +37,20 @@ export class Dolphins implements SeaSystem {
   update(ctx: SeaContext, dt: number): void {
     const b = ctx.boat;
     const open = ctx.afloat && openWater(ctx.islands, b.x, b.z, 18);
-    this.linger = open && b.speed > JOIN_SPEED ? LINGER : Math.max(0, this.linger - dt);
+    if (!ctx.afloat) {
+      this.greeted = false;
+      this.came = false;
+    }
+    if (open && !this.came && b.speed > JOIN_SPEED && this.env.pacer.may(ctx.quiet)) {
+      this.came = true;
+      this.visit = VISIT;
+      this.env.pacer.begin('dolphins');
+    }
+    const was = this.visit > 0;
+    this.visit = Math.max(0, this.visit - dt);
+    if (was && this.visit === 0) this.env.pacer.end('dolphins');
+    this.linger = this.visit > 0 && open && b.speed > JOIN_SPEED ? LINGER : Math.max(0, this.linger - dt);
     const playing = this.linger > 0;
-    if (!ctx.afloat) this.greeted = false;
     for (let i = 0; i < this.n; i++) {
       const p = this.pos[i]!;
       const slot = SLOTS[i]!;

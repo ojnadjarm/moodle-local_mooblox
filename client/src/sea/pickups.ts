@@ -4,12 +4,9 @@ import { seededRandom } from '../world/random';
 import { bottleGeometry, chestGeometry } from './creatures';
 import { Herd, type SeaContext, type SeaEnv, type SeaPayload, type SeaSystem } from './sea-life';
 
-/** A sailing lane between two docks and the section waiting at its far end. */
+/** A sailing route between two port mouths (bent round the islands in the way) and the section waiting at its far end. */
 export interface Lane {
-  readonly ax: number;
-  readonly az: number;
-  readonly bx: number;
-  readonly bz: number;
+  readonly points: readonly { readonly x: number; readonly z: number }[];
   readonly sectionId: number;
   /** The first open, unfinished activity of that section, if any (a chest's gem points at it). */
   readonly cmid: number | null;
@@ -29,25 +26,60 @@ export interface Find {
 const REACH = 2.6;
 const HOP_REACH = 1.2;
 
-/** Seeded finds along each lane: arcs of stars (the middle one raised for a hop), a message bottle and a chest off the route. */
+/** Length of a lane's route (m). */
+export function laneLength(l: Lane): number {
+  let len = 0;
+  for (let i = 1; i < l.points.length; i++) len += Math.hypot(l.points[i]!.x - l.points[i - 1]!.x, l.points[i]!.z - l.points[i - 1]!.z);
+  return len;
+}
+
+/** The point a fraction `u` along a lane's route, `side` m to the right of it, and the route's heading there. */
+export function alongLane(l: Lane, u: number, side = 0): { x: number; z: number; yaw: number } {
+  let want = laneLength(l) * Math.max(0, Math.min(1, u));
+  for (let i = 1; i < l.points.length; i++) {
+    const a = l.points[i - 1]!;
+    const b = l.points[i]!;
+    const seg = Math.hypot(b.x - a.x, b.z - a.z);
+    if (want > seg && i < l.points.length - 1) {
+      want -= seg;
+      continue;
+    }
+    const fx = (b.x - a.x) / (seg || 1);
+    const fz = (b.z - a.z) / (seg || 1);
+    const t = Math.min(want, seg);
+    return { x: a.x + fx * t + fz * side, z: a.z + fz * t - fx * side, yaw: Math.atan2(fx, fz) };
+  }
+  const p = l.points[0]!;
+  return { x: p.x, z: p.z, yaw: 0 };
+}
+
+/** Most finds a lane carries: one star arc and one bottle or chest (FLAWS4 #4: sparse, each one a moment). */
+export const FINDS_PER_LANE = 6;
+
+/**
+ * Seeded finds along each lane, few and spaced: one arc of five stars past the middle (raised for a hop on every other
+ * lane), and one find further on: a gem chest off the route when the far section has an open step, else a bottle.
+ */
 export function layFinds(lanes: readonly Lane[], seed: number): Find[] {
   const rand = seededRandom(seed);
   const out: Find[] = [];
-  for (const l of lanes) {
-    const len = Math.hypot(l.bx - l.ax, l.bz - l.az);
-    const fx = (l.bx - l.ax) / len;
-    const fz = (l.bz - l.az) / len;
-    const at = (u: number, side: number) => ({ x: l.ax + fx * len * u - fz * side, z: l.az + fz * len * u + fx * side });
-    [0.22, 0.5, 0.78].forEach((u, k) => {
-      const side = (rand() - 0.5) * 24;
-      for (let i = 0; i < 5; i++) {
-        const p = at(u + (i - 2) * (3 / len), side + Math.sin((i / 4) * Math.PI) * 3);
-        out.push({ what: 'star', ...p, y: k === 1 ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
-      }
-    });
-    out.push({ what: 'bottle', ...at(0.38, (rand() - 0.5) * 10), y: 0, payload: { sectionId: l.sectionId }, taken: false });
-    out.push({ what: 'chest', ...at(0.64, (rand() < 0.5 ? -1 : 1) * (26 + rand() * 10)), y: 0, payload: { sectionId: l.sectionId, key: `gem:${l.sectionId}`, ...(l.cmid ? { cmid: l.cmid } : {}) }, taken: false });
-  }
+  lanes.forEach((l, k) => {
+    const len = laneLength(l);
+    const u = 0.42 + rand() * 0.12;
+    const side = (rand() - 0.5) * 16;
+    const raised = k % 2 === 1;
+    for (let i = 0; i < 5; i++) {
+      const p = alongLane(l, u + (i - 2) * (3.2 / len), side + Math.sin((i / 4) * Math.PI) * 3);
+      out.push({ what: 'star', x: p.x, z: p.z, y: raised ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
+    }
+    if (l.cmid) {
+      const p = alongLane(l, 0.72, (rand() < 0.5 ? -1 : 1) * (22 + rand() * 8));
+      out.push({ what: 'chest', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId, key: `gem:${l.sectionId}`, cmid: l.cmid }, taken: false });
+    } else {
+      const p = alongLane(l, 0.72, (rand() - 0.5) * 10);
+      out.push({ what: 'bottle', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId }, taken: false });
+    }
+  });
   return out;
 }
 

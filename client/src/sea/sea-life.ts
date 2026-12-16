@@ -4,6 +4,7 @@ import type { Section, WorldData } from '../domain/types';
 import type { QualityTier } from '../perf/quality';
 import type { MaterialKit } from '../world/material-kit';
 import type { BoatState } from './boat-motion';
+import type { Pacer } from './pacer';
 
 /** What a sea find means to the course: the activity, section or reward key it stands for. */
 export interface SeaPayload {
@@ -66,6 +67,8 @@ export interface SeaEnv {
   readonly kit: MaterialKit;
   readonly tier: QualityTier;
   readonly events: SeaEvents;
+  /** Spaces the sea's moments (dolphins, surprises): ask before starting one. */
+  readonly pacer: Pacer;
   add(o: Object3D): void;
   splash(x: number, y: number, z: number, n: number, strength: number): void;
   sparkle(x: number, y: number, z: number): void;

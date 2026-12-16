@@ -2,7 +2,7 @@ import { WATER_Y } from '../world/dressing';
 import { turtleGeometry } from './creatures';
 import { Herd, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type TierCount } from './sea-life';
 
-const COUNT: TierCount = [0, 3, 4, 6];
+const COUNT: TierCount = [0, 2, 3, 4];
 /** Turtles paddle a ring this far past the nearest island's rim (m), and show while the boat is within `NEAR` of that rim. */
 const RING = 9;
 const NEAR = 90;

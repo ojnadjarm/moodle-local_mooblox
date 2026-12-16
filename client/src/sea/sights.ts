@@ -4,7 +4,7 @@ import type { Circle } from '../world/layout';
 import type { ModelLibrary } from '../world/model-library';
 import { singleModel } from '../world/scenery';
 import { archParts, mergeParts, sandbarParts } from './creatures';
-import type { Lane } from './pickups';
+import { alongLane, type Lane } from './pickups';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 
 /** Things to spot between islands, in lane order. */
@@ -41,13 +41,9 @@ export class Sights implements SeaSystem {
     const parts: BufferGeometry[] = [];
     lanes.forEach((l, i) => {
       const kind = KINDS[i % KINDS.length]!;
-      const len = Math.hypot(l.bx - l.ax, l.bz - l.az);
-      const fx = (l.bx - l.ax) / len;
-      const fz = (l.bz - l.az) / len;
-      const side = (i % 2 ? 1 : -1) * OFF_LANE;
-      const x = l.ax + fx * len * 0.5 - fz * side;
-      const z = l.az + fz * len * 0.5 + fx * side;
-      const yaw = Math.atan2(fx, fz) + (kind.name === 'Rock Arch' ? 0 : i);
+      const mid = alongLane(l, 0.5, (i % 2 ? 1 : -1) * OFF_LANE);
+      const { x, z } = mid;
+      const yaw = mid.yaw + (kind.name === 'Rock Arch' ? 0 : i);
       this.list.push({ name: kind.name, x, z, yaw, seen: false });
       const c = Math.cos(yaw);
       const s = Math.sin(yaw);

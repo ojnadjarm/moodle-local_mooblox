@@ -3,7 +3,9 @@ import { BOAT } from './boat-model';
 import { gullBody, gullWing } from './creatures';
 import { besideBoat, Herd, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type TierCount } from './sea-life';
 
-const FLOCK: TierCount = [4, 6, 8, 10];
+const FLOCK: TierCount = [3, 4, 5, 6];
+/** One scout sortie: out to a find and back over this many seconds, once per find. */
+const SORTIE = 9;
 /** How far ahead of the boat the flock wheels on its way to the next step (m), and its height over the water. */
 const AHEAD = 45;
 const HEIGHT = 13;
@@ -32,6 +34,8 @@ export class Gulls implements SeaSystem {
   private readonly n: number;
   private readonly centre = { x: 0, z: 0, ready: false };
   private readonly scout = { x: 0, z: 0 };
+  private sortie: { find: { x: number; z: number }; t: number } | null = null;
+  private readonly scouted = new Set<{ x: number; z: number }>();
 
   constructor(
     env: SeaEnv,
@@ -55,7 +59,17 @@ export class Gulls implements SeaSystem {
       c.x += (target.x - c.x) * k;
       c.z += (target.z - c.z) * k;
     }
-    const find = this.lead(b.x, b.z);
+    const near = ctx.afloat ? this.lead(b.x, b.z) : null;
+    if (!this.sortie && near && !this.scouted.has(near)) {
+      this.scouted.add(near);
+      this.sortie = { find: near, t: 0 };
+    }
+    const sortie = this.sortie;
+    if (sortie) {
+      sortie.t += dt;
+      if (sortie.t > SORTIE) this.sortie = null;
+    }
+    const find = sortie?.find ?? null;
     for (let i = 0; i < this.n; i++) {
       if (!target && i < 2) {
         // Perched on the yard and the bow: nothing left to do here.
@@ -72,7 +86,7 @@ export class Gulls implements SeaSystem {
         // The scout: from the boat to the find and back, low over the water.
         // It turns back well ahead of the bow and high, never across the camera.
         const s = this.scout;
-        const phase = (t * 0.12) % 1;
+        const phase = sortie!.t / SORTIE;
         const u = phase < 0.5 ? phase * 2 : 2 - phase * 2;
         const from = besideBoat(b, SCOUT_AHEAD, 0);
         s.x = from.x + (find.x - from.x) * u;

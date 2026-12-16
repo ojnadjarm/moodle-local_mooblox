@@ -10,7 +10,9 @@ import { currentEdges, flowAt, FLOW, routeAround, type Current } from '../../src
 import { Fishing } from '../../src/sea/fishing';
 import { raceLead } from '../../src/sea/flying-fish';
 import { flockTarget } from '../../src/sea/gulls';
-import { docks, JETTY, mooring, SeaLayout } from '../../src/sea/sea-layout';
+import { SeaLayout } from '../../src/sea/sea-layout';
+import { harbours, seaRoute } from '../../src/sea/ports';
+import { Pacer, PACE } from '../../src/sea/pacer';
 import { bloomLevel } from '../../src/sea/sea-life';
 import { SeaSave } from '../../src/sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../../src/sea/sea-streamer';
@@ -22,34 +24,33 @@ const world = () => new FakeGateway(fixture).getWorld(30);
 const events = (): SailEvents => ({ hopped: false, landed: 0, bumped: false });
 
 describe('sea layout', () => {
-  it('pushes sections out to sea and docks both ends of every lane, facing each other', async () => {
+  it('pushes sections out to sea', async () => {
     const base = new IslandLayout(CAMPUS.size).layout(await world());
     const l = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(await world());
     const gap = (z: (typeof l.zones)[number]) => Math.hypot(z.x - z.anchor.x, z.z - z.anchor.z) - z.radius - z.anchor.radius;
     l.zones.forEach((z, i) => expect(gap(z)).toBeGreaterThan(gap(base.zones[i]!) + 200));
-    const d = docks(l);
-    expect(d).toHaveLength((l.zones.length + l.links.length) * 2);
-    const out = d.find((k) => k.island === 0)!;
-    const back = d.find((k) => k.island === out.to && k.to === 0)!;
-    expect(Math.abs(Math.abs(out.yaw - back.yaw) - Math.PI)).toBeLessThan(1e-6);
-    const m = mooring(out);
-    expect(Math.hypot(m.tipX - out.x, m.tipZ - out.z)).toBeLessThan(JETTY);
-    expect(Math.hypot(m.x - out.x, m.z - out.z)).toBeGreaterThan(JETTY);
   });
 
-  it('reaches every island by boat from home, plazas of a big course included', async () => {
+  it('sails from home to every port round the islands in the way, plazas of a big course included', async () => {
     const big = structuredClone(fixture);
     const extra = Array.from({ length: 14 }, (_, k) => ({ ...structuredClone(fixture.sections[1]!), id: 100 + k, name: `Extra ${k}`, modules: fixture.sections[1]!.modules.map((m) => ({ ...m, id: 1000 + k })) }));
     big.sections.push(...extra);
     const l = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(await new FakeGateway(big).getWorld(30));
     expect(l.hubs.length).toBeGreaterThan(1);
-    const reach = new Set([0]);
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const k of docks(l)) if (reach.has(k.island) && !reach.has(k.to)) grew = !!reach.add(k.to);
-    }
-    expect(reach.size).toBe(l.hubs.length + l.zones.length);
     const all = [...l.hubs, ...l.zones];
+    const ports = harbours(l);
+    for (const h of ports.slice(1)) {
+      const route = seaRoute(ports[0]!.mouth, h.mouth, all);
+      for (let k = 0; k + 1 < route.length; k++) {
+        const a = route[k]!;
+        const b = route[k + 1]!;
+        for (let t = 0; t <= 1; t += 0.05) {
+          const x = a.x + (b.x - a.x) * t;
+          const z = a.z + (b.z - a.z) * t;
+          expect(all.every((c) => Math.hypot(c.x - x, c.z - z) > c.radius)).toBe(true);
+        }
+      }
+    }
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(Math.hypot(all[i]!.x - all[j]!.x, all[i]!.z - all[j]!.z)).toBeGreaterThan(all[i]!.radius + all[j]!.radius + 20);
   });
 });
@@ -169,13 +170,17 @@ describe('surprises', () => {
     };
   };
   const sea = (afloat: boolean, quiet = false) => ({ afloat, quiet, boat: boatAt(0, 0, 0), islands: [], next: null }) as unknown as SeaContext;
+  const pacer = new Pacer(PACE.medium);
   const sailFor = (d: Surprises, s: number, ctx: SeaContext): void => {
-    for (let t = 0; t < s; t += 0.1) d.update({ ...ctx, boat: { ...ctx.boat, speed: 10 } }, 0.1);
+    for (let t = 0; t < s; t += 0.1) {
+      pacer.step(0.1, ctx.afloat ? 1 : 0, ctx.afloat);
+      d.update({ ...ctx, boat: { ...ctx.boat, speed: 10 } }, 0.1);
+    }
   };
 
-  it('opens with the whale, runs one per crossing, waits out the quiet before a dock and varies the next crossing', () => {
+  it('opens with the whale, runs one per crossing, waits out the quiet near a port and varies the next crossing', () => {
     const log: string[] = [];
-    const d = new Surprises(['Whale', 'Flying fish', 'Rain squall'].map((n) => stub(n, log)), 7, 'Whale');
+    const d = new Surprises(['Whale', 'Flying fish', 'Rain squall'].map((n) => stub(n, log)), 7, 'Whale', pacer);
     sailFor(d, 5, sea(true));
     expect(log).toEqual([]);
     sailFor(d, 30, sea(true, true));

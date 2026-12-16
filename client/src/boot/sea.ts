@@ -49,7 +49,7 @@ import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
 import { Boatyard } from '../sea/boatyard';
 import { chartPieces, treasureSpot, TreasureRings, type Treasure } from '../sea/chart';
-import { currentEdges, Currents, flowAt, type Current } from '../sea/currents';
+import { currentEdges, type Current } from '../sea/currents';
 import { Dolphins } from '../sea/dolphins';
 import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
@@ -386,7 +386,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     new Turtles(env),
     pickups,
     sights,
-    new Currents(env, currents),
     lighthouses,
     treasureRings,
     new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
@@ -470,7 +469,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   let glideT = 0;
   let port: Harbour = home;
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
-  const flow = { x: 0, z: 0 };
   const boatSolids: Circle[] = [
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
     ...ports.flatMap((h) => h.solids),
@@ -710,10 +708,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
         jump = raw.jump;
       } else if (raw && fishing.open && Math.hypot(raw.x, raw.z) > 0.6) fishing.close();
       if (mode === 'sail') {
-        flowAt(currents, state.x, state.z, flow);
         sail(state, wx, wz, boost, jump, dt, boatSolids, ev);
-        state.x += flow.x * dt;
-        state.z += flow.z * dt;
         if (ev.hopped) engine.play('jump');
         if (ev.landed > 2) {
           splashes.kick(state.x, WATER_Y, state.z, 10, Math.min(1, ev.landed / 8));
@@ -833,7 +828,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
           next,
           route: to && from ? chartRoute(from, to.mouth, to.berth, circles) : null,
           track,
-          currents: currents.map((c) => c.points),
+          currents: [],
           treasures: treasures.map((t) => ({ x: t.x, z: t.z, claimed: save.has('hauled', t.sectionId) })),
           sights: sights.list,
         },

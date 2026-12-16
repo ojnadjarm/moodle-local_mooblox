@@ -29,6 +29,41 @@ export function dockGlide(from: Pose, speed: number, h: Harbour): Glide {
   return timed(pts, (left) => (left < DOCK.slow ? DOCK.creep + (v0 - DOCK.creep) * (left / DOCK.slow) ** 1.5 : v0));
 }
 
+/** The slide from inside the harbour: creep speed (m/s), the least time, the lane half-width and the way round a finger. */
+const SLIDE = { speed: 3.2, min: 1.8, lane: PORT.finger - 1.2, outU: PORT.tip + 3, left: -5, right: 6 } as const;
+
+/** Docking from where the boat is: a glide in from off the mouth, the berth slide from inside the harbour. */
+export function dockRun(from: Pose, speed: number, h: Harbour): Glide {
+  return toPort(h, from.x, from.z).u >= PORT.tip + 1 ? dockGlide(from, speed, h) : berthSlide(from, h);
+}
+
+/**
+ * The berth slide (auto-align): from inside the harbour the boat slides to the berth, turning bow in on the way; beside a
+ * finger pier it first slips out past the tips and onto the slip axis. Creeps in, never fast.
+ */
+export function berthSlide(from: Pose, h: Harbour): Glide {
+  const inward = wrap(h.yaw + Math.PI);
+  const l = toPort(h, from.x, from.z);
+  const pts: Pose[] = [from];
+  if (Math.abs(l.v) > SLIDE.lane) {
+    const v = Math.max(SLIDE.left, Math.min(SLIDE.right, l.v));
+    const out = portPoint(h, SLIDE.outU, v);
+    pts.push(...line(from, out, h.yaw, 6).slice(1));
+    const axis = portPoint(h, SLIDE.outU, 0);
+    pts.push(...line(out, axis, v < 0 ? wrap(h.yaw + Math.PI / 2) : wrap(h.yaw - Math.PI / 2), 4).slice(1));
+  }
+  const last = pts[pts.length - 1]!;
+  const n = 12;
+  for (let i = 1; i <= n; i++) {
+    const u = ease(i / n);
+    // Bow swings in over the first two thirds of the slide.
+    const turn = Math.min(1, ease(Math.min(1, (i / n) * 1.5)));
+    pts.push({ x: last.x + (h.berth.x - last.x) * u, z: last.z + (h.berth.z - last.z) * u, yaw: wrap(last.yaw + wrap(inward - last.yaw) * turn) });
+  }
+  const g = timed(pts, (left) => Math.max(1.2, Math.min(SLIDE.speed, left)));
+  return g.duration >= SLIDE.min ? g : { poses: g.poses.map((p) => ({ ...p, t: (p.t * SLIDE.min) / Math.max(1e-6, g.duration) })), duration: SLIDE.min };
+}
+
 /** Casting off: astern out of the slip, a swing of the bow towards open water, then ahead past the mouth. */
 export function castOffGlide(h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);

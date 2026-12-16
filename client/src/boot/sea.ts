@@ -23,7 +23,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { designWorld, WATER_Y, type District } from '../world/dressing';
+import { designWorld, WATER_Y } from '../world/dressing';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
@@ -49,7 +49,7 @@ import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
 import { Boatyard } from '../sea/boatyard';
 import { chartPieces, treasureSpot, TreasureRings, type Treasure } from '../sea/chart';
-import { currentEdges, Currents, flowAt, type Current } from '../sea/currents';
+import { currentEdges, type Current } from '../sea/currents';
 import { Dolphins } from '../sea/dolphins';
 import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
@@ -60,10 +60,13 @@ import { SeaGarden } from '../sea/sea-garden';
 import { SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
-import { castOffGlide, dockGlide, glideAt, toPort, type Glide } from '../sea/harbour';
+import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
+import { BerthGuide } from '../sea/berth-guide';
+import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
+import { inAnyHarbour, seaDressing } from '../sea/sea-dressing';
 import { harbours, PORT, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { SeaMap } from '../sea/sea-map';
 import { JournalView } from '../sea/journal-view';
@@ -78,6 +81,7 @@ import { Whale } from '../sea/whale';
 import { FlyingFish } from '../sea/flying-fish';
 import { Squall } from '../sea/squall';
 import { Surprises } from '../sea/surprises';
+import { Weather } from '../sea/weather';
 
 /** What the sea needs from its host page. */
 export interface SeaDeps {
@@ -121,8 +125,12 @@ export interface SeaView {
   readonly treasures: readonly { x: number; z: number }[];
   /** Runs the named surprise as soon as it fits (dev and probes). */
   surprise(name: string): void;
+  /** Starts a weather feature off the bow now, or holds a sky tint ('tint-0'..'tint-2') (dev and shots). */
+  weather(kind: string): void;
 }
 
+/** localStorage key of the kid's weather choice (`lots` or `calm`). */
+const WEATHER_PREFERENCE = 'mooblox-sea-weather';
 /** Preference the boat look is stored in. */
 export const BOAT_PREFERENCE = 'local_mooblox_boat';
 const SAVE_DELAY_MS = 800;
@@ -130,10 +138,8 @@ const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
 const PROP_LOD = { low: { near: 20, far: 50 }, medium: { near: 30, far: 70 }, high: { near: 50, far: 140 }, xhigh: { near: 70, far: 200 } } as const;
 const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
-/** Sea islets the designer scatters this far past their island's rim are dropped (they would switch on with their island in view). */
-const ISLET_REACH = 12;
-/** Reach (m) to board from the landing stage, to be offered docking off a port's mouth, fishing, and the slowest docking speed. */
-const REACH = { step: 2.6, mouth: 24, dockSlow: 11, fish: 15, fishSlow: 2.2 } as const;
+/** Reach (m) to be offered fishing and the slowest boat it waits for (m/s); docking and boarding reach: `dock-reach.ts`. */
+const REACH = { fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
 const START_OUT = 11;
@@ -171,19 +177,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
   const designed = designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
   const arts = ports.map((h) => portArt(h, look.palette));
-  const inHarbour = (x: number, z: number): boolean =>
-    ports.some((h) => {
-      const l = toPort(h, x, z);
-      return l.u > 1.5 && l.u < PORT.mouth + 7 && Math.abs(l.v) < 13;
-    });
-  const districts: District[] = designed.districts.map((d, i) => {
-    const art = arts[i]!.district;
-    const c = circles[i]!;
-    const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + ISLET_REACH && !inHarbour(p.x, p.z));
-    return { ...d, placements: [...near, ...art.placements], terrain: [...d.terrain, ...art.terrain], glow: [...d.glow, ...art.glow] };
-  });
-  const life = [...designed.life.filter((l) => !inHarbour(l.x, l.z)), ...arts.flatMap((a) => a.life)];
-  const dressing = { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), sails: [] };
+  const dressing = seaDressing(designed, arts, circles, ports);
+  const districts = dressing.districts;
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
   const builds = districts.map((d) => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g)));
@@ -369,7 +364,25 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, storage(), deps.fresh);
-  const journal = new JournalView(root, logbook, (open) => mouse?.panel(open));
+  const store = storage();
+  const weather = new Weather(
+    env,
+    {
+      islands: circles,
+      ports: ports.map((h) => h.mouth),
+      target: () => (next !== null ? ports[next]!.mouth : null),
+      busy: () => pacer.running !== null,
+    },
+    store?.getItem(WEATHER_PREFERENCE) === 'calm' ? 'calm' : 'lots',
+    world.courseId,
+  );
+  const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), {
+    level: () => weather.level,
+    set: (l) => {
+      weather.level = l;
+      store?.setItem(WEATHER_PREFERENCE, l);
+    },
+  });
   const mark = new NextMark(root);
   const nextPlot = nextAct ? (layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === nextAct.id) ?? null) : null;
   const yard = new Boatyard(root, boatLook, (l) => {
@@ -388,6 +401,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const lighthouses = new Lighthouses(env, lights, (l) => l.sectionId !== null && save.has('lit', l.sectionId), lightReady);
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
+  const berthGuide = new BerthGuide(env);
   const harbourLife = new HarbourLife(env, ports, circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), (i) => landParts[i]!.visible);
   harbourLife.moor(home);
   const systems: SeaSystem[] = [
@@ -398,11 +412,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     new Turtles(env),
     pickups,
     sights,
-    new Currents(env, currents),
     lighthouses,
     treasureRings,
-    new SeaGarden(env, seaIslands, (x, z) => !inHarbour(x, z)),
+    new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
     harbourLife,
+    berthGuide,
+    weather,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
   const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0, spot: 0 };
@@ -482,7 +497,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   let glideT = 0;
   let port: Harbour = home;
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
-  const flow = { x: 0, z: 0 };
   const boatSolids: Circle[] = [
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
     ...ports.flatMap((h) => h.solids),
@@ -506,6 +520,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     crossing++;
     logbook.setSail(nameOf(port.island));
     glide = castOffGlide(port);
+    leaving = port;
+    docks.clear();
     glideT = 0;
     mode = 'cast';
     engine.play('prompt');
@@ -513,7 +529,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   };
   const dock = (h: Harbour): void => {
     port = h;
-    glide = dockGlide(state, state.speed, h);
+    glide = dockRun(state, state.speed, h);
     glideT = 0;
     mode = 'dock';
     fishing.close();
@@ -722,10 +738,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
         jump = raw.jump;
       } else if (raw && fishing.open && Math.hypot(raw.x, raw.z) > 0.6) fishing.close();
       if (mode === 'sail') {
-        flowAt(currents, state.x, state.z, flow);
         sail(state, wx, wz, boost, jump, dt, boatSolids, ev);
-        state.x += flow.x * dt;
-        state.z += flow.z * dt;
         if (ev.hopped) engine.play('jump');
         if (ev.landed > 2) {
           splashes.kick(state.x, WATER_Y, state.z, 10, Math.min(1, ev.landed / 8));
@@ -820,6 +833,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       }
     }
     offer(auto ? null : actionNow());
+    berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     pointNext(focus);
     if (afloat) trackPush(track, state.x, state.z);
     if (chart.open) {
@@ -845,7 +859,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
           next,
           route: to && from ? chartRoute(from, to.mouth, to.berth, circles) : null,
           track,
-          currents: currents.map((c) => c.points),
+          currents: [],
           treasures: treasures.map((t) => ({ x: t.x, z: t.z, claimed: save.has('hauled', t.sectionId) })),
           sights: sights.list,
         },
@@ -873,24 +887,35 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     }
     mark.update(heading, { bearing: Math.atan2(goal.x - focus.x, goal.z - focus.z), name: goal.name, metres }, tag);
   };
+  /** The port a dock and a boarding are on offer at (kept a little past the reach, so prompts never flicker). */
+  const docks = new Offer<Harbour>();
+  const boarding = new Offer<Harbour>();
+  let docking: Harbour | null = null;
+  let leaving: Harbour | null = null;
   /** What E does right now, if anything. */
   const actionNow = (): Action | null => {
     if (mode === 'walk') {
       const p = player.body.position;
-      const h = moored;
-      if (!h || Math.hypot(p.x - h.step.x, p.z - h.step.z) > REACH.step) return null;
+      const near = (h: Harbour): boolean => boardDistance(h, p.x, p.z) <= BOARD_REACH.near;
+      const h = moored ? boarding.pick([moored], near, (x) => boardDistance(x, p.x, p.z) <= BOARD_REACH.near + BOARD_REACH.keepM) : null;
+      if (!h) return null;
       const l = lights[h.island]!;
       if (lightReady(l)) return { prompt: promptFor('Light it'), name: `${nameOf(h.island)} is all done: light the lighthouse!`, run: () => lightUp(l) };
       const to = next !== null && next !== h.island ? `Set sail for ${nextName()}` : 'Set sail';
       return { prompt: promptFor('Set sail'), name: to, run: () => board(h) };
     }
+    docking = null;
     if (mode !== 'sail') return null;
-    if (Math.abs(state.speed) < REACH.dockSlow) {
-      for (const h of ports) {
-        if (Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) > REACH.mouth || toPort(h, state.x, state.z).u < PORT.tip + 1) continue;
-        return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
-      }
-    }
+    const slow = Math.abs(state.speed);
+    if (leaving && dockDistance(leaving, state.x, state.z) > DOCK_REACH.keepM) leaving = null;
+    docking = docks.pick(
+      ports,
+      // The port just left is offered again once out of its reach, or when the boat all but stops by it.
+      (h) => slow < DOCK_REACH.slow && (h !== leaving || slow < DOCK_REACH.stop) && dockDistance(h, state.x, state.z) <= 0,
+      (h) => slow < DOCK_REACH.slow + DOCK_REACH.keepSlow && dockDistance(h, state.x, state.z) <= DOCK_REACH.keepM,
+    );
+    const h = docking;
+    if (h) return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
     const t = treasureRings.here(ctx);
     if (t) return { prompt: promptFor('Haul'), name: 'Treasure below! Haul it up', run: () => treasureRings.haul(t) };
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };
@@ -947,6 +972,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     fish: () => fishing.start(),
     treasures,
     surprise: (name: string) => surprises.force(name),
+    weather: (kind: string) => weather.force(kind, ctx),
   };
 }
 

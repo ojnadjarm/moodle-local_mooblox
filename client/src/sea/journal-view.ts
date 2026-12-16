@@ -2,6 +2,7 @@ import { injectStyle, UI_FONT } from '../ui/style';
 import { FISH } from './creatures';
 import { STICKERS, type LogEntry, type Logbook, type Sticker } from './logbook';
 import { iconOf, iconSvg, SEA_ICONS, type Facet } from './sea-icons';
+import type { WeatherLevel } from './weather-plan';
 
 const CSS = `
 .mooblox-logbook { position: absolute; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94vw, 1040px);
@@ -47,6 +48,11 @@ const CSS = `
 .mooblox-logbook .close { position: absolute; right: -10px; top: -10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
   background: #b3261e; color: #fff; font: 900 18px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.25); z-index: 1; }
 .mooblox-logbook button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-logbook .foot { display: flex; justify-content: flex-end; margin: 10px 0 0; }
+.mooblox-logbook .weather { min-height: 40px; padding: 0 14px 0 8px; border-radius: 999px; border: 3px solid #f3e4c0; background: transparent;
+  color: #f3e4c0; font: 900 14px ${UI_FONT}; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.mooblox-logbook .weather svg { width: 24px; height: 24px; }
+.mooblox-logbook .weather[aria-pressed="true"] { background: #f3e4c0; color: #6b4424; }
 @media (max-width: 640px) {
   .mooblox-logbook { padding: 10px; }
   .mooblox-logbook .tabs { display: flex; padding-right: 40px; }
@@ -85,6 +91,7 @@ export class JournalView {
     host: HTMLElement,
     private readonly log: Logbook,
     private readonly onOpen: (open: boolean) => void = () => undefined,
+    weather?: { readonly level: () => WeatherLevel; readonly set: (level: WeatherLevel) => void },
   ) {
     injectStyle('mooblox-logbook-style', CSS);
     this.element = document.createElement('div');
@@ -124,6 +131,28 @@ export class JournalView {
       this.toggle(false);
     });
     this.element.append(close, tabs, spread);
+    if (weather) {
+      // The weather is only for the views: kids who find it busy pick Calm (rarer, plainer skies).
+      const foot = document.createElement('div');
+      foot.className = 'foot';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'weather';
+      const paint = (): void => {
+        const lots = weather.level() === 'lots';
+        b.setAttribute('aria-pressed', String(lots));
+        b.innerHTML = `${iconSvg('rainbow')}Weather: ${lots ? 'Lots' : 'Calm'}`;
+        b.title = lots ? 'Showers, fog banks and rainbows far out at sea. Tap for calmer skies.' : 'Calm skies. Tap for more weather far out at sea.';
+      };
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        weather.set(weather.level() === 'lots' ? 'calm' : 'lots');
+        paint();
+      });
+      paint();
+      foot.append(b);
+      this.element.append(foot);
+    }
     host.append(this.element);
     this.show(0);
   }

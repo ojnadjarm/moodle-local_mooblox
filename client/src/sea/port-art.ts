@@ -5,8 +5,10 @@ import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { breakwater, PORT, portPoint, type Harbour } from './ports';
 
-/** Arch over the quay's root: post spread, beam height, the name board's size and centre height. */
-export const ARCH = { half: 1.9, beam: 3.15, board: { w: 3.1, h: 0.66, y: 2.5 } } as const;
+/** Arch over the quay's root: post spread, beam height, the name board's size and centre height (its frame clears `HEADROOM`). */
+export const ARCH = { half: 1.9, beam: 5.0, board: { w: 3.1, h: 0.66, y: 4.35 } } as const;
+/** Least height (m) of anything overhead on a walk: the tallest avatar (head top 2.7, wizard hat 0.9) and a margin. */
+export const HEADROOM = 3.9;
 const IRON = 0x2f3440;
 const ROPE = 0xd9c38f;
 const LAMP_RED = 0xff5a4a;

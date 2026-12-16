@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.4 (M8 sea: the island tag clear of the HUD)';
-$plugin->version = 2026121605;
+$plugin->release = '0.3.5 (M8 sea: the class goal toast clear of the HUD)';
+$plugin->version = 2026121606;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

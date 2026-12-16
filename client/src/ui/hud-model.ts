@@ -1,4 +1,6 @@
-import type { Quest, Rewards } from '../domain/rewards';
+import { nextQuest, nextStep } from '../domain/next-step';
+import type { Rewards } from '../domain/rewards';
+import type { WorldData } from '../domain/types';
 
 /** HUD texts; `{level}`, `{xp}`, `{next}`, `{done}`, `{total}` and `{weeks}` are filled in. */
 export interface HudStrings {
@@ -37,38 +39,27 @@ export interface HudView {
   readonly weekCount: number;
 }
 
-/** The HUD view of `rewards`, or null when rewards are off or nothing can be earned (no HUD at all). */
-export function hudView(rewards: Rewards, weeks: number | null, s: HudStrings = DEFAULT_HUD_STRINGS): HudView | null {
+/** The HUD view of `rewards` (its quest: the next step in `world`), or null when rewards are off or nothing can be earned (no HUD at all). */
+export function hudView(rewards: Rewards, weeks: number | null, s: HudStrings = DEFAULT_HUD_STRINGS, world: WorldData | null = null): HudView | null {
   if (!rewards.enabled || (rewards.quests.length === 0 && rewards.xp === 0)) {
     return null;
   }
   const span = rewards.levelNext - rewards.levelStart;
   const fraction = span > 0 ? Math.min(1, Math.max(0, (rewards.xp - rewards.levelStart) / span)) : 1;
-  const quest = nextQuest(rewards.quests);
+  const quest = nextStep(world, rewards.quests).quest;
   return {
     level: rewards.level,
     levelLabel: fill(s.hud_level, { level: rewards.level }),
     fraction,
     xpLabel: fill(s.hud_xp, { xp: rewards.xp, next: rewards.levelNext }),
-    quest: quest ? quest.text : rewards.quests.length ? s.hud_alldone : '',
+    quest: quest ? quest.text : rewards.quests.length && rewards.quests.every((q) => q.complete) ? s.hud_alldone : '',
     progress: quest ? fill(s.hud_progress, { done: quest.done, total: quest.total }) : '',
     weeks: weeks && weeks > 0 ? (weeks === 1 && rewards.weeks.welcomeBack ? s.hud_welcome : fill(weeks === 1 ? s.hud_week : s.hud_weeks, { weeks })) : null,
     weekCount: weeks && weeks > 0 ? weeks : 0,
   };
 }
 
-/** The open quest closest to done (first in server order on a tie), null when all are done. */
-export function nextQuest(quests: readonly Quest[]): Quest | null {
-  let best: Quest | null = null;
-  for (const q of quests) {
-    if (!q.complete && (!best || share(q) > share(best))) {
-      best = q;
-    }
-  }
-  return best;
-}
-
-const share = (q: Quest): number => (q.total > 0 ? q.done / q.total : 0);
+export { nextQuest };
 
 /** Replaces `{name}` placeholders. */
 export function fill(text: string, values: Readonly<Record<string, string | number>>): string {

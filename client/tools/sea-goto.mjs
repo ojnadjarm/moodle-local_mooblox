@@ -1,0 +1,253 @@
+// Go there and the next step on a live course: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist <dir>]
+// Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
+// the Book's Go there to another island boards, sails and docks there, then walks to the activity; E skips a voyage;
+// during a trip the flag names the trip's island, after arrival and after Skip the next step again. Writes results.json.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { loadChromium } from './playwright.mjs';
+
+const out = process.argv[2];
+const flag = (name, fallback) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const live = flag('--live', '');
+const user = flag('--user', '');
+const password = flag('--password', process.env.MOOBLOX_PASSWORD ?? '');
+const course = flag('--course', '90');
+const dist = flag('--dist', '');
+const rigs = flag('--rigs', 'medium,low').split(',');
+if (!out || !live || !user) {
+  console.error('usage: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist dir]');
+  process.exit(2);
+}
+mkdirSync(out, { recursive: true });
+const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
+const TYPES = { '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.gz': 'application/gzip', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.webm': 'audio/webm', '.m4a': 'audio/mp4', '.wasm': 'application/wasm' };
+const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const results = {};
+const play = `${live}/local/mooblox/play.php?id=${course}`;
+const ready = (page) => page.waitForFunction(() => window.mooblox?.view && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 });
+const settle = (page, ms) => page.waitForTimeout(ms);
+
+/** In-page: the next step as the course says (first open, tracked, unfinished activity) and what the quest card and Next mark show. */
+function agreement() {
+  const m = window.mooblox;
+  const w = m.store.world;
+  const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+  const act = w.sections.flatMap((s) => s.activities).find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion)) ?? null;
+  const quest = document.querySelector('.mooblox-hud-quest span')?.textContent ?? '';
+  const pennant = document.querySelector('.mooblox-next .flag');
+  const mark = pennant && !pennant.hidden ? (pennant.querySelector('span')?.textContent ?? '') : '';
+  if (!act) return { ok: mark === '', act: null, quest, mark };
+  const sec = w.sections.find((s) => s.id === act.sectionId);
+  const ok = quest === `Finish ${sec.name}` && [`Boat to ${sec.name}`, sec.name, act.name].includes(mark);
+  return { ok, act: act.name, section: sec.name, quest, mark };
+}
+
+/** In-page: heap and the GPU estimate of sea-perf (geometry, textures, canvas, shadow map). */
+function memory() {
+  const v = window.mooblox;
+  const r = v.stage.renderer;
+  const geos = new Set();
+  const textures = new Set();
+  v.stage.scene.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    for (const m of [o.material].flat()) if (m?.map) textures.add(m.map);
+  });
+  let bytes = 0;
+  for (const g of geos) {
+    for (const a of Object.values(g.attributes)) bytes += a.array?.byteLength ?? a.count * a.itemSize * 4;
+    if (g.index) bytes += g.index.array.byteLength;
+  }
+  for (const t of textures) if (t.image?.width) bytes += t.image.width * t.image.height * 4 * 1.33;
+  const samples = r.getContext().getContextAttributes().antialias ? 4 : 1;
+  const shadow = v.stage.sun.castShadow ? v.stage.sun.shadow.mapSize.x : 0;
+  bytes += r.domElement.width * r.domElement.height * 8 * samples + shadow * shadow * 4;
+  return { heapMb: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), gpuMb: +(bytes / 1048576).toFixed(1) };
+}
+
+/** In-page: an open activity on an island other than the kid's and the next step's, preferring `prefer` (activity id). */
+function farActivity(prefer) {
+  const m = window.mooblox;
+  const zones = m.view.layout.zones;
+  const islandOf = (sectionId) => m.view.layout.hubs.length + zones.findIndex((z) => z.sectionId === sectionId);
+  const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+  const all = m.store.world.sections.filter((s) => s.available).flatMap((s) => s.activities);
+  const next = all.find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion));
+  const acts = all.filter((a) => a.available && islandOf(a.sectionId) >= m.view.layout.hubs.length && islandOf(a.sectionId) !== m.view.island && a.sectionId !== next?.sectionId);
+  const a = acts.find((x) => x.id === prefer) ?? acts[acts.length - 1];
+  const sec = a ? m.store.world.sections.find((s) => s.id === a.sectionId) : null;
+  return a ? { id: a.id, name: a.name, island: islandOf(a.sectionId), sectionId: a.sectionId, section: sec.name } : null;
+}
+
+/** In-page: the flag chip's place name ("Reading" of "Reading 290 m"), '' when hidden. */
+function flagName() {
+  const pennant = document.querySelector('.mooblox-next .flag');
+  return pennant && !pennant.hidden ? (pennant.querySelector('span')?.textContent ?? '') : '';
+}
+
+/** Opens the Book (B) and presses the activity's Go there; returns whether the button was there. */
+async function goThere(page, id) {
+  await page.keyboard.press('KeyB');
+  await settle(page, 900);
+  const clicked = await page.evaluate((cmid) => {
+    const tabs = [...document.querySelectorAll('.mooblox-book-tabs [role=tab], .mooblox-book-tabs button')];
+    const row = () => document.querySelector(`.mooblox-book-row[data-cmid="${cmid}"] .mooblox-book-go`);
+    if (!row()) tabs.find((t) => /activit|course|book/i.test(t.textContent))?.click();
+    const b = row();
+    b?.scrollIntoView();
+    return b ? b.textContent : null;
+  }, id);
+  if (!clicked) return false;
+  await page.click(`.mooblox-book-row[data-cmid="${id}"] .mooblox-book-go`);
+  return true;
+}
+
+async function rig(name) {
+  const checks = [];
+  const errors = [];
+  const check = (what, ok, detail = '') => {
+    checks.push({ what, ok: !!ok, detail });
+    console.log(`${name} ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` (${detail})` : ''}`);
+  };
+  const shot = (page, label) => page.screenshot({ path: join(out, `${name}-${label}.png`) });
+  const ctx = await browser.newContext({ ...RIGS[name], deviceScaleFactor: 1 });
+  if (dist) {
+    await ctx.route('**/local/mooblox/client/dist/**', (route) => {
+      const path = new URL(route.request().url()).pathname.split('/client/dist/')[1];
+      try {
+        route.fulfill({ body: readFileSync(join(dist, path)), contentType: TYPES[extname(path)] ?? 'application/octet-stream' });
+      } catch {
+        route.fulfill({ status: 404, body: '' });
+      }
+    });
+  }
+  const page = await ctx.newPage();
+  await page.goto(`${live}/login/index.php`);
+  await page.fill('#username', user);
+  await page.fill('#password', password);
+  await Promise.all([page.waitForNavigation(), page.click('#loginbtn')]);
+  // Errors count from the course page on (the login page's theme background is the site's, not Mooblox's).
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
+  const agree = async (label) => {
+    await page.waitForFunction(() => document.querySelector('.mooblox-hud-quest span')?.textContent, null, { timeout: 15000 }).catch(() => undefined);
+    await settle(page, 800);
+    const a = await page.evaluate(agreement);
+    check(`quest card and Next mark agree ${label}`, a.ok, `next "${a.act}" (${a.section}); card "${a.quest}", mark "${a.mark}"`);
+    return a;
+  };
+
+  // 1. At the start.
+  await page.goto(play);
+  await ready(page);
+  await settle(page, 4000);
+  const start = await agree('at start');
+  await shot(page, '1-start');
+
+  // 2. Go there (Book) to an activity on another island: board, sail, dock, walk up to it.
+  const far = await page.evaluate(farActivity, null);
+  const t0 = Date.now();
+  const pressed = far ? await goThere(page, far.id) : false;
+  await settle(page, 1500);
+  const leaving = await page.evaluate(() => ({ mode: window.mooblox.mode, island: window.mooblox.view.island }));
+  await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 15000 }).catch(() => undefined);
+  await settle(page, 2500);
+  const sailing = await page.evaluate(flagName);
+  check('the flag names the trip during the voyage', far && sailing === far.section, `sailing to ${far?.section}: flag "${sailing}"`);
+  await shot(page, '2-voyage');
+  await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far?.island, { timeout: 60000 }).catch(() => undefined);
+  const landedS = (Date.now() - t0) / 1000;
+  await page.waitForFunction((id) => window.mooblox.interaction.nearId === id, far?.id, { timeout: 45000 }).catch(() => undefined);
+  const there = await page.evaluate(() => ({ mode: window.mooblox.mode, island: window.mooblox.view.island, near: window.mooblox.interaction.nearId }));
+  const totalS = (Date.now() - t0) / 1000;
+  await settle(page, 4000);
+  await shot(page, '3-arrived');
+  check('Go there to another island sails there', pressed && leaving.mode !== 'walk' && there.island === far.island && there.near === far.id, `${far?.name} on island ${far?.island}: left as ${leaving.mode}, landed ${landedS.toFixed(1)} s, at the activity ${totalS.toFixed(1)} s`);
+  await agree('after the trip arrives');
+
+  // 2b. Go there again, to an island off the next step, and Skip it (E): the flag names the trip, then the next step.
+  const far2 = await page.evaluate(farActivity, null);
+  const pressed2 = far2 ? await goThere(page, far2.id) : false;
+  await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 15000 }).catch(() => undefined);
+  await settle(page, 1500);
+  const sailing2 = await page.evaluate(flagName);
+  check('the flag names the trip before a Skip', pressed2 && sailing2 === far2.section, `sailing to ${far2?.section}: flag "${sailing2}"`);
+  await shot(page, '3b-voyage');
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far2?.island, { timeout: 30000 }).catch(() => undefined);
+  await agree('after a Skip');
+  await shot(page, '3c-skipped');
+
+  // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.
+  const before = start.act;
+  const target = await page.evaluate(() => {
+    const m = window.mooblox;
+    const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+    const a = m.store.world.sections.flatMap((s) => s.activities).find((x) => x.available && x.completion.tracking !== 0 && !done(x.completion));
+    return a ? { id: a.id, name: a.name, manual: a.completion.tracking === 1 } : null;
+  });
+  if (target) {
+    await page.evaluate((id) => {
+      const m = window.mooblox;
+      m.view.travel?.(m.view.layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id));
+    }, target.id);
+    // Skips the voyage (E) when there is one: the kid lands by the activity.
+    await settle(page, 2500);
+    const afloat = await page.evaluate(() => window.mooblox.mode !== 'walk');
+    if (afloat) await page.keyboard.press('KeyE');
+    await page.waitForFunction((id) => window.mooblox.mode === 'walk' && window.mooblox.interaction.nearId === id, target.id, { timeout: 30000 }).catch(() => undefined);
+    const skipped = await page.evaluate((id) => window.mooblox.interaction.nearId === id, target.id);
+    if (afloat) check('E skips a voyage and lands by the activity', skipped);
+    await page.evaluate(() => void window.mooblox.interaction.openCurrent());
+    await settle(page, 5000);
+    // A book completes on its last chapter: page on inside the panel's frame.
+    for (let k = 0; k < 6; k++) {
+      const frame = page.frames().find((f) => f.url().includes('/mod/'));
+      const next = frame ? await frame.evaluate(() => {
+        const a = document.querySelector('a.booknext, a[title*="Next" i]');
+        a?.click();
+        return !!a;
+      }).catch(() => false) : false;
+      if (!next) break;
+      await settle(page, 2500);
+    }
+    if (target.manual) {
+      await page.evaluate(() => document.querySelector('.mooblox-done')?.click());
+      await settle(page, 2500);
+    }
+    await shot(page, '4-activity');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((n) => {
+      const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+      const a = window.mooblox.store.world.sections.flatMap((s) => s.activities).find((x) => x.available && x.completion.tracking !== 0 && !done(x.completion));
+      return (a?.name ?? null) !== n;
+    }, target.name, { timeout: 20000 }).catch(() => undefined);
+    await settle(page, 3000);
+    const after = await agree('after completing one activity');
+    check('completing it moves the next step on', after.act !== before, `"${before}" -> "${after.act}"`);
+    await shot(page, '5-completed');
+  }
+
+  // 4. After a reload.
+  await page.reload();
+  await ready(page);
+  await settle(page, 4000);
+  await agree('after a reload');
+  await shot(page, '6-reload');
+  results[name] = { memory: await page.evaluate(memory) };
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' / '));
+  results[name] = { ...results[name], checks, errors };
+  await ctx.close();
+}
+
+try {
+  for (const r of rigs) await rig(r);
+} finally {
+  await browser.close();
+  writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
+}
+const all = Object.values(results).flatMap((r) => r.checks ?? []);
+console.log(`${all.filter((c) => c.ok).length}/${all.length} checks`);
+process.exit(all.every((c) => c.ok) ? 0 : 1);

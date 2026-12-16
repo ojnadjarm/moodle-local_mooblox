@@ -1,4 +1,4 @@
-import { NO_LOOK, type Look } from '../domain/rewards';
+import { NO_LOOK, type Look, type Rewards } from '../domain/rewards';
 import type { MoodleGateway } from '../moodle/gateway';
 import type { Outfitter } from '../player/attachments';
 import { HatLibrary } from '../player/hats';
@@ -9,6 +9,7 @@ import { itemName } from '../rewards/item-names';
 import { levelUp } from '../rewards/level-up';
 import { badgesToCelebrate, celebratedKey, parseCelebrated } from '../rewards/new-badges';
 import { RewardsStore } from '../rewards/rewards-store';
+import type { CourseStore } from '../state/course-store';
 import type { AvatarPicker } from '../ui/avatar-picker';
 import { DEFAULT_HUD_STRINGS, hudView } from '../ui/hud-model';
 import { HudRewards } from '../ui/hud-rewards';
@@ -34,6 +35,8 @@ export interface RewardsDeps {
   /** The player's avatar factory; it dresses the player in the worn items. */
   readonly outfitter: Outfitter;
   readonly picker: AvatarPicker;
+  /** The course as last read: the HUD's quest is the next step in it, like the Next mark's and the Guide's. */
+  readonly course: CourseStore;
   /** Overrides the learning weeks shown by the leaf (dev page); null hides the leaf. */
   readonly weeks?: () => number | null;
 }
@@ -151,10 +154,14 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
       ),
     );
   };
-  store.subscribe((next, previous) => {
-    const shown = hudView(next, deps.weeks ? deps.weeks() : next.weeks.count || null, strings);
+  const showHud = (next: Rewards): void => {
+    const shown = hudView(next, deps.weeks ? deps.weeks() : next.weeks.count || null, strings, deps.course.world ?? view.world);
     if (shown && !hud) hud = new HudRewards(host);
     hud?.show(shown);
+  };
+  deps.course.subscribe(() => store.rewards && showHud(store.rewards));
+  store.subscribe((next, previous) => {
+    showHud(next);
     if (next.enabled && !dressing) dressing = dress(next.look).catch((e: unknown) => console.error('mooblox: loading the wardrobe failed', e));
     if (next.enabled && !collectibles) {
       collectibles = startCollectibles(view, deps.player, store, deps.gateway, deps.courseId, deps.strings);

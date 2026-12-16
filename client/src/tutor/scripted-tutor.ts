@@ -1,4 +1,5 @@
-import { CompletionTracking, isDone, type Activity } from '../domain/types';
+import { nextActivity as firstOpen } from '../domain/next-step';
+import type { Activity } from '../domain/types';
 import type { Tutor, TutorContext, TutorLine } from './tutor';
 
 /** The tutor's words; `{name}` and `{activity}` are filled in. */
@@ -33,14 +34,7 @@ export class ScriptedTutor implements Tutor {
 
 /** The first activity in course order that is open, tracked and not done. */
 export function nextActivity(ctx: TutorContext): Activity | null {
-  for (const s of ctx.world.sections) {
-    for (const a of s.activities) {
-      if (a.available && a.completion.tracking !== CompletionTracking.None && !isDone(a.completion)) {
-        return a;
-      }
-    }
-  }
-  return null;
+  return firstOpen(ctx.world);
 }
 
 function fill(template: string, values: Record<string, string>): string {

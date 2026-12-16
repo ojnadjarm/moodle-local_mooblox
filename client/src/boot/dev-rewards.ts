@@ -144,7 +144,7 @@ async function boot(): Promise<void> {
   const weeks = params.has('weeks') ? Number(params.get('weeks')) : null;
   // The page's badges count as celebrated (`?fresh`: a first visit); `?earn` hands out "Island champion" 2.5 s after the start.
   if (!params.has('fresh')) localStorage.setItem(celebratedKey(0, fixture.courseid), JSON.stringify(rewards.trophies.map((t) => t.badgeid)));
-  const rewardsUi = await startRewards(view, interaction, { gateway, courseId: fixture.courseid, userId: 0, strings: {}, assets: ASSETS, player, outfitter: dressed, picker, ...(weeks === null ? {} : { weeks: () => weeks }) });
+  const rewardsUi = await startRewards(view, interaction, { gateway, courseId: fixture.courseid, userId: 0, strings: {}, assets: ASSETS, player, outfitter: dressed, picker, course: store, ...(weeks === null ? {} : { weeks: () => weeks }) });
   const sound = params.has('earn')
     ? startSound(view, player, { assets: ASSETS, stored: '', gateway, strings: {}, store, rewards: rewardsUi.store, bubble: null, badges: rewardsUi.badges })
     : null;

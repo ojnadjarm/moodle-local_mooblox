@@ -158,10 +158,10 @@ describe('logbook (FLAWS4 #2)', () => {
       ['Arena', null],
     ]);
     expect(again.voyages[0]!.entries).toEqual([
-      { kind: 'spot', name: 'Dolphins', n: 2 },
+      { kind: 'spot', name: 'Dolphins', n: 1 },
       { kind: 'catch', name: 'Golden Guppy', n: 2, size: 0.7 },
     ]);
-    expect(again.seen('Dolphins')).toBe(2);
+    expect(again.seen('Dolphins')).toBe(1);
     expect(again.collected).toBe(3);
     expect(again.best).toEqual({ name: 'Golden Guppy', size: 0.7 });
     expect(STICKERS.length).toBeGreaterThanOrEqual(15);

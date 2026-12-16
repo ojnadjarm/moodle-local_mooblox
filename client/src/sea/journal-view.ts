@@ -188,7 +188,7 @@ export class JournalView {
       const lines = v.entries
         .map((e) => {
           const extra = e.kind === 'catch' && e.size ? ` <small>${Math.round(e.size * 100)} cm</small>` : '';
-          const times = e.n > 1 ? ` <small>×${e.n}</small>` : '';
+          const times = e.n > 1 && e.kind !== 'spot' ? ` <small>×${e.n}</small>` : '';
           const pic = e.kind === 'arrive' ? iconSvg('anchor') : e.kind === 'light' ? iconSvg('lighthouse') : e.kind === 'wake' ? iconSvg('island') : art(e.name);
           return `<span class="line">${pic}${VERB[e.kind]} ${esc(e.name)}${extra}${times}</span>`;
         })
@@ -208,7 +208,7 @@ export class JournalView {
         .map((s, i) => {
           const n = this.log.seen(s.name);
           if (!n) return `<div class="sticker unseen" title="Not found yet">${art(s.name, '#d8c39a')}<b>?</b></div>`;
-          return `<div class="sticker seen" style="--tilt:${((i * 37) % 7) - 3}deg">${art(s.name)}<b>${esc(s.name)}</b>${n > 1 ? `<span class="times">${n}</span>` : ''}</div>`;
+          return `<div class="sticker seen" style="--tilt:${((i * 37) % 7) - 3}deg">${art(s.name)}<b>${esc(s.name)}</b>${n > 1 && group !== 'Sea life' && group !== 'Sights' ? `<span class="times">${n}</span>` : ''}</div>`;
         })
         .join('');
       this.right.insertAdjacentHTML('beforeend', `<h3>${group}</h3><div class="stickers">${tiles}</div>`);

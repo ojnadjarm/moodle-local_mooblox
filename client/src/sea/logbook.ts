@@ -41,7 +41,7 @@ interface LogData {
 
 /**
  * The kid's logbook for one course, kept on this device: a voyage per trip with what was spotted, caught and found on the
- * way (a run of the same thing is one line with a count), how often each sticker was met, and the biggest catch.
+ * way (a sighting once per voyage, a run of catches or finds one line with a count), how often each sticker was met, and the biggest catch.
  */
 export class Logbook {
   private readonly data: LogData = { voyages: [], seen: {}, best: null };
@@ -105,13 +105,16 @@ export class Logbook {
       this.setSail('Home');
       v = this.data.voyages[this.data.voyages.length - 1]!;
     }
+    // A sighting is written once per voyage and counted once ever: the book collects, it does not tally.
+    if (kind === 'spot' && v.entries.some((e) => e.kind === 'spot' && e.name === name)) return false;
     const last = v.entries[v.entries.length - 1];
     if (last && last.kind === kind && last.name === name) {
       last.n++;
       if (size !== undefined) last.size = Math.max(last.size ?? 0, size);
     } else if (v.entries.length < KEEP.entries) v.entries.push(size === undefined ? { kind, name, n: 1 } : { kind, name, n: 1, size });
     const first = STICKERS.some((s) => s.name === name) && !this.data.seen[name];
-    if (kind !== 'arrive' && kind !== 'light' && kind !== 'wake') this.data.seen[name] = (this.data.seen[name] ?? 0) + 1;
+    if (kind === 'spot') this.data.seen[name] = Math.max(1, this.data.seen[name] ?? 0);
+    else if (kind !== 'arrive' && kind !== 'light' && kind !== 'wake') this.data.seen[name] = (this.data.seen[name] ?? 0) + 1;
     if (kind === 'catch' && size !== undefined && size > 0 && (!this.data.best || size > this.data.best.size)) this.data.best = { name, size };
     this.save();
     return first;

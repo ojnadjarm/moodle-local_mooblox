@@ -408,11 +408,20 @@ export class SeaMap {
       ctx.stroke();
     }
     if (next && s.route && s.route.length > 2) {
-      // The way ends at the drawn port's anchor badge, coming in along the slip (islands are drawn larger than life).
+      // Islands are drawn larger than life: the way leaves from the drawn boat (afloat) or the drawn port of the island the
+      // kid stands on, and ends at the next port's anchor badge, coming in along the slip.
+      const pts = s.route.slice(0, -2).map((p) => ({ x: f.px(p.x), y: f.py(p.z) }));
+      const from = this.shown.find((d) => Math.hypot(pts[0]!.x - d.isl.x, pts[0]!.y - d.isl.y) < d.isl.r * 1.1);
+      if (s.afloat) pts[0] = this.onWater(pts[0]!.x, pts[0]!.y);
+      else if (from) {
+        while (pts.length > 1 && Math.hypot(pts[0]!.x - from.isl.x, pts[0]!.y - from.isl.y) < from.isl.r * 1.1) pts.shift();
+        pts.unshift(from.port.badge);
+      }
       const b = next.port.badge;
       const end = next.port.badgeR + 1.5 * u;
       const way = (): void => {
-        line(s.route!.slice(0, -2));
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
         ctx.lineTo(b.x + next.out.x * (end + 16 * u), b.y + next.out.y * (end + 16 * u));
         ctx.lineTo(b.x + next.out.x * end, b.y + next.out.y * end);
       };

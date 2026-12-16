@@ -19,7 +19,7 @@ const BANDS = [0xff4b4b, 0xff9a3c, 0xffe14d, 0x5fd35f, 0x4ba3ff, 0xa774f0] as co
 const STARS = 2;
 
 /** A flat rainbow half-ring facing +z, its feet on y 0. */
-function rainbowGeometry(): BufferGeometry {
+export function rainbowGeometry(): BufferGeometry {
   const bands = BANDS.map((c, k) => {
     const g = new RingGeometry(BOW_R - (k + 1) * BAND, BOW_R - k * BAND, 32, 1, 0, Math.PI);
     const col = new Color(c);
@@ -31,7 +31,7 @@ function rainbowGeometry(): BufferGeometry {
 }
 
 /** A low-poly rain cloud about 14 m wide, pale on top and grey below (vertex colours, unlit like the sky's clouds). */
-function cloudGeometry(): BufferGeometry {
+export function cloudGeometry(): BufferGeometry {
   const puffs = [[0, 0, 0, 5], [4.2, -0.6, 1, 3.6], [-4.4, -0.4, -0.6, 3.8], [0.8, 1.6, -1.2, 3.4], [-1.6, -1, 2.6, 3]] as const;
   const g = mergeGeometries(puffs.map(([x, y, z, r]) => new IcosahedronGeometry(r, 1).scale(1, 0.62, 1).translate(x, y, z)))!;
   const pos = g.getAttribute('position');

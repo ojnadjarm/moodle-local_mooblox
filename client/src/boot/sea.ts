@@ -81,6 +81,7 @@ import { Whale } from '../sea/whale';
 import { FlyingFish } from '../sea/flying-fish';
 import { Squall } from '../sea/squall';
 import { Surprises } from '../sea/surprises';
+import { Weather } from '../sea/weather';
 
 /** What the sea needs from its host page. */
 export interface SeaDeps {
@@ -124,8 +125,12 @@ export interface SeaView {
   readonly treasures: readonly { x: number; z: number }[];
   /** Runs the named surprise as soon as it fits (dev and probes). */
   surprise(name: string): void;
+  /** Starts a weather feature off the bow now, or holds a sky tint ('tint-0'..'tint-2') (dev and shots). */
+  weather(kind: string): void;
 }
 
+/** localStorage key of the kid's weather choice (`lots` or `calm`). */
+const WEATHER_PREFERENCE = 'mooblox-sea-weather';
 /** Preference the boat look is stored in. */
 export const BOAT_PREFERENCE = 'local_mooblox_boat';
 const SAVE_DELAY_MS = 800;
@@ -359,7 +364,25 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   // Like the boatyard, the chart frees the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, storage(), deps.fresh);
-  const journal = new JournalView(root, logbook);
+  const store = storage();
+  const weather = new Weather(
+    env,
+    {
+      islands: circles,
+      ports: ports.map((h) => h.mouth),
+      target: () => (next !== null ? ports[next]!.mouth : null),
+      busy: () => pacer.running !== null,
+    },
+    store?.getItem(WEATHER_PREFERENCE) === 'calm' ? 'calm' : 'lots',
+    world.courseId,
+  );
+  const journal = new JournalView(root, logbook, {
+    level: () => weather.level,
+    set: (l) => {
+      weather.level = l;
+      store?.setItem(WEATHER_PREFERENCE, l);
+    },
+  });
   const mark = new NextMark(root);
   const nextPlot = nextAct ? (layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === nextAct.id) ?? null) : null;
   const yard = new Boatyard(root, boatLook, (l) => {
@@ -394,6 +417,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
     harbourLife,
     berthGuide,
+    weather,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
   const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0, spot: 0 };
@@ -948,6 +972,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     fish: () => fishing.start(),
     treasures,
     surprise: (name: string) => surprises.force(name),
+    weather: (kind: string) => weather.force(kind, ctx),
   };
 }
 

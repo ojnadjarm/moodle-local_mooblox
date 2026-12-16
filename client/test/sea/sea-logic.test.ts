@@ -270,6 +270,6 @@ describe('sea save', () => {
     expect(new SeaSave(31, store).data.awake).toEqual([]);
     expect(new SeaSave(30, store, true).has('awake', 5)).toBe(false);
     map.set('mooblox-sea-30', '{oops');
-    expect(new SeaSave(30, store).data).toEqual({ awake: [], lit: [], hauled: [] });
+    expect(new SeaSave(30, store).data).toEqual({ awake: [], lit: [], hauled: [], taken: [], counts: {} });
   });
 });

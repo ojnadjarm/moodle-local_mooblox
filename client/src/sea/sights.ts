@@ -26,6 +26,23 @@ export interface Sight {
   seen: boolean;
 }
 
+/** One sight per lane, off to alternating sides at its middle, and the hull's clearance circles round them. */
+export function placeSights(lanes: readonly Lane[]): { list: Sight[]; solids: Circle[] } {
+  const list: Sight[] = [];
+  const solids: Circle[] = [];
+  lanes.forEach((l, i) => {
+    const kind = KINDS[i % KINDS.length]!;
+    const mid = alongLane(l, 0.5, (i % 2 ? 1 : -1) * OFF_LANE);
+    const { x, z } = mid;
+    const yaw = mid.yaw + (kind.name === 'Rock Arch' ? 0 : i);
+    list.push({ name: kind.name, x, z, yaw, seen: false });
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    for (const p of kind.solid) solids.push({ x: x + p.x * c + p.z * s, z: z - p.x * s + p.z * c, radius: p.r });
+  });
+  return { list, solids };
+}
+
 /** Landmarks out at sea, one per lane off to the side: a palm sandbar with a crab, an old wreck, a rock arch to sail through. */
 export class Sights implements SeaSystem {
   readonly list: Sight[] = [];
@@ -39,18 +56,13 @@ export class Sights implements SeaSystem {
     models: ModelLibrary,
   ) {
     const parts: BufferGeometry[] = [];
-    lanes.forEach((l, i) => {
-      const kind = KINDS[i % KINDS.length]!;
-      const mid = alongLane(l, 0.5, (i % 2 ? 1 : -1) * OFF_LANE);
-      const { x, z } = mid;
-      const yaw = mid.yaw + (kind.name === 'Rock Arch' ? 0 : i);
-      this.list.push({ name: kind.name, x, z, yaw, seen: false });
-      const c = Math.cos(yaw);
-      const s = Math.sin(yaw);
-      for (const p of kind.solid) this.solids.push({ x: x + p.x * c + p.z * s, z: z - p.x * s + p.z * c, radius: p.r });
-      const local = kind.name === 'Palm Sandbar' ? sandbarParts() : kind.name === 'Rock Arch' ? archParts() : [wreck(models)];
+    const placed = placeSights(lanes);
+    this.list.push(...placed.list);
+    this.solids.push(...placed.solids);
+    for (const { name, x, z, yaw } of placed.list) {
+      const local = name === 'Palm Sandbar' ? sandbarParts() : name === 'Rock Arch' ? archParts() : [wreck(models)];
       for (const g of local) parts.push(g.rotateY(yaw).translate(x, WATER_Y, z));
-    });
+    }
     this.mesh = new Mesh(mergeParts(parts), env.kit.scenery);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;

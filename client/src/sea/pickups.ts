@@ -1,6 +1,8 @@
 import { WATER_Y } from '../world/dressing';
+import type { WorldLayout } from '../world/layout';
 import { collectibleGeometry } from '../world/collectible-models';
 import { seededRandom } from '../world/random';
+import { Sail } from './boat-motion';
 import { bottleGeometry, chestGeometry } from './creatures';
 import { Herd, type SeaContext, type SeaEnv, type SeaPayload, type SeaSystem } from './sea-life';
 
@@ -14,6 +16,8 @@ export interface Lane {
 
 /** One floating find. */
 export interface Find {
+  /** Lane index x FINDS_PER_LANE + place on the lane (what the sea memory keeps once taken). */
+  readonly id: number;
   readonly what: 'star' | 'chest' | 'bottle';
   readonly x: number;
   readonly z: number;
@@ -24,7 +28,18 @@ export interface Find {
 }
 
 const REACH = 2.6;
-const HOP_REACH = 1.2;
+/** A raised star counts from half the hop's peak (v²/2g): the boat's hop never reached the old fixed 1.2 m. */
+const HOP_REACH = (Sail.hop * Sail.hop) / (2 * Sail.gravity) / 2;
+
+/** Whether a boat at (x, z), `hop` m up, takes find `f`: near enough, and hopping for a raised star. */
+export function reaches(f: Pick<Find, 'x' | 'z' | 'y'>, b: { readonly x: number; readonly z: number; readonly hop: number }): boolean {
+  return Math.hypot(f.x - b.x, f.z - b.z) < REACH && (f.y < 2 || b.hop > HOP_REACH);
+}
+
+/** The island pairs the sea lanes join: each section island from its plaza's port, then plaza to plaza. */
+export function laneEnds(layout: Pick<WorldLayout, 'hubs' | 'zones' | 'links'>): [number, number][] {
+  return [...layout.zones.map((z, k): [number, number] => [Math.max(0, layout.hubs.indexOf(z.anchor)), layout.hubs.length + k]), ...layout.links.map((l): [number, number] => [l.from, l.to])];
+}
 
 /** Length of a lane's route (m). */
 export function laneLength(l: Lane): number {
@@ -64,20 +79,21 @@ export function layFinds(lanes: readonly Lane[], seed: number): Find[] {
   const rand = seededRandom(seed);
   const out: Find[] = [];
   lanes.forEach((l, k) => {
+    const id = (j: number): number => k * FINDS_PER_LANE + j;
     const len = laneLength(l);
     const u = 0.42 + rand() * 0.12;
     const side = (rand() - 0.5) * 16;
     const raised = k % 2 === 1;
     for (let i = 0; i < 5; i++) {
       const p = alongLane(l, u + (i - 2) * (3.2 / len), side + Math.sin((i / 4) * Math.PI) * 3);
-      out.push({ what: 'star', x: p.x, z: p.z, y: raised ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
+      out.push({ id: id(i), what: 'star', x: p.x, z: p.z, y: raised ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
     }
     if (l.cmid) {
       const p = alongLane(l, 0.72, (rand() < 0.5 ? -1 : 1) * (22 + rand() * 8));
-      out.push({ what: 'chest', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId, key: `gem:${l.sectionId}`, cmid: l.cmid }, taken: false });
+      out.push({ id: id(5), what: 'chest', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId, key: `gem:${l.sectionId}`, cmid: l.cmid }, taken: false });
     } else {
       const p = alongLane(l, 0.72, (rand() - 0.5) * 10);
-      out.push({ what: 'bottle', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId }, taken: false });
+      out.push({ id: id(5), what: 'bottle', x: p.x, z: p.z, y: 0, payload: { sectionId: l.sectionId }, taken: false });
     }
   });
   return out;
@@ -93,8 +109,10 @@ export class Pickups implements SeaSystem {
     private readonly env: SeaEnv,
     lanes: readonly Lane[],
     seed: number,
+    taken: (id: number) => boolean = () => false,
   ) {
     this.finds = layFinds(lanes, seed);
+    for (const f of this.finds) f.taken = taken(f.id);
     const count = (w: Find['what']) => this.finds.filter((f) => f.what === w).length;
     this.herds = {
       star: new Herd(collectibleGeometry('star'), env.kit.glow, count('star')),
@@ -132,12 +150,12 @@ export class Pickups implements SeaSystem {
         continue;
       }
       const d = Math.hypot(f.x - b.x, f.z - b.z);
-      if (ctx.afloat && d < REACH && (f.y < 2 || b.hop > HOP_REACH)) {
+      if (ctx.afloat && reaches(f, b)) {
         f.taken = true;
         h.hide(slot);
         this.env.sparkle(f.x, WATER_Y + f.y + 0.6, f.z);
         this.env.play(f.what === 'star' ? 'star' : f.what === 'chest' ? 'gem' : 'prompt');
-        this.env.events.emit({ kind: 'pickup', what: f.what, x: f.x, z: f.z, payload: f.payload });
+        this.env.events.emit({ kind: 'pickup', what: f.what, x: f.x, z: f.z, payload: f.payload, find: f.id });
         continue;
       }
       const bob = Math.sin(t * 1.8 + f.x) * 0.12;

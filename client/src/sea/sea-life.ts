@@ -15,7 +15,7 @@ export interface SeaPayload {
 
 /** Everything that happens at sea, for the HUD, sounds, the journal and (later) the rewards gateway. */
 export type SeaEvent =
-  | { readonly kind: 'pickup'; readonly what: 'star' | 'chest' | 'bottle' | 'pearl'; readonly x: number; readonly z: number; readonly payload: SeaPayload }
+  | { readonly kind: 'pickup'; readonly what: 'star' | 'chest' | 'bottle' | 'pearl'; readonly x: number; readonly z: number; readonly payload: SeaPayload; readonly find?: number }
   | { readonly kind: 'spot'; readonly what: string; readonly x: number; readonly z: number }
   | { readonly kind: 'catch'; readonly fish: string; readonly size: number }
   | { readonly kind: 'arrive'; readonly island: number; readonly first: boolean }

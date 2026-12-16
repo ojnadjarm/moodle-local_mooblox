@@ -62,7 +62,7 @@ import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
 import { Gulls } from '../sea/gulls';
 import { Lighthouses, type Light } from '../sea/lighthouses';
-import { Pickups, type Lane } from '../sea/pickups';
+import { laneEnds, Pickups, type Find, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
@@ -154,6 +154,8 @@ export interface SeaView {
   fish(): void;
   /** Where the chart's treasures lie (dev and probes). */
   readonly treasures: readonly { x: number; z: number }[];
+  /** The floating finds (stars, chests, bottles) and whether each is taken (probes). */
+  readonly finds: readonly Find[];
   /** Runs the named surprise as soon as it fits (dev and probes). */
   surprise(name: string): void;
   /** Starts a weather feature off the bow now, or holds a sky tint ('tint-0'..'tint-2') (dev and shots). */
@@ -334,7 +336,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const todo = sec?.activities.find((x) => x.available && x.completion.tracking !== CompletionTracking.None && !isDone(x.completion));
     return { points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles), sectionId: sec?.id ?? 0, cmid: todo?.id ?? null };
   };
-  const lanes: Lane[] = [...layout.zones.map((z, k) => laneTo(Math.max(0, layout.hubs.indexOf(z.anchor)), layout.hubs.length + k)), ...layout.links.map((l) => laneTo(l.from, l.to))];
+  const lanes: Lane[] = laneEnds(layout).map(([from, to]) => laneTo(from, to));
   const home = ports[0]!;
   const startPort = ports[Math.max(0, resumed)]!;
   const state = boatAt(startPort.berth.x, startPort.berth.z, startPort.berth.yaw);
@@ -430,7 +432,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     mouse?.panel(open);
   });
   let saving = 0;
-  const pickups = new Pickups(env, lanes, world.courseId);
+  const pickups = new Pickups(env, lanes, world.courseId, (id) => save.has('taken', id));
   const schools = new FishSchools(env);
   const sights = new Sights(env, lanes, models);
   const lighthouses = new Lighthouses(env, lights, (l) => l.sectionId !== null && save.has('lit', l.sectionId), lightReady);
@@ -457,17 +459,20 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     weather,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
-  const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0 };
+  // The HUD counts and the taken finds are kept in the sea memory: a reload shows the same catch.
+  const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0, ...save.data.counts };
   const bump = (id: keyof typeof counts): void => {
-    counts[id] = (counts[id] ?? 0) + 1;
+    counts[id] = save.count(id);
     hud.count(id as 'star', counts[id]!);
   };
+  for (const id of ['star', 'gem', 'chest', 'fish'] as const) hud.count(id, counts[id]!);
   const spotted = new Set<string>();
   // The spot counter is the logbook's: different things ever spotted.
   hud.count('spot', logbook.spotted);
   let crossing = 0;
   events.on((e) => {
     if (e.kind === 'pickup') {
+      if (e.find !== undefined) save.add('taken', e.find);
       if (e.what === 'star') bump('star');
       else if (e.what === 'chest' && e.payload.key?.startsWith('gem:')) {
         bump('gem');
@@ -1092,6 +1097,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     fish: () => fishing.start(),
     treasures,
+    finds: pickups.finds,
     surprise: (name: string) => surprises.force(name),
     weather: (kind: string) => weather.force(kind, ctx),
     phenomenon: (kind: PhenomenonKind) => phenomena.force(kind, ctx),

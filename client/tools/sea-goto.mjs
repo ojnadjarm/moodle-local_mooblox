@@ -1,7 +1,7 @@
 // Go there and the next step on a live course: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist <dir>]
 // Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
 // the Book's Go there to another island boards, sails and docks there, then walks to the activity; E skips a voyage;
-// during a trip the flag names the trip's island, after arrival and after Skip the next step again. Writes results.json.
+// during a trip the flag names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -87,6 +87,19 @@ function flagName() {
   return pennant && !pennant.hidden ? (pennant.querySelector('span')?.textContent ?? '') : '';
 }
 
+/** In-page: the island tag's rect against every HUD box it must not sit under; '' when clear or hidden. */
+function tagClash() {
+  const tag = document.querySelector('.mooblox-next-tag');
+  if (!tag || getComputedStyle(tag).opacity === '0') return '';
+  const t = tag.getBoundingClientRect();
+  const sel = '.mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-hud-rewards, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-sound';
+  for (const el of document.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width && !el.closest('[hidden]') && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.textContent} under ${el.className || el.textContent}`;
+  }
+  return '';
+}
+
 /** Opens the Book (B) and presses the activity's Go there; returns whether the button was there. */
 async function goThere(page, id) {
   await page.keyboard.press('KeyB');
@@ -157,6 +170,13 @@ async function rig(name) {
   const sailing = await page.evaluate(flagName);
   check('the flag names the trip during the voyage', far && sailing === far.section, `sailing to ${far?.section}: flag "${sailing}"`);
   await shot(page, '2-voyage');
+  const clashes = [];
+  for (let k = 0; k < 12; k++) {
+    const c = await page.evaluate(tagClash);
+    if (c) clashes.push(c);
+    await settle(page, 250);
+  }
+  check('the island tag clears the HUD while sailing', clashes.length === 0, clashes.slice(0, 2).join(' / '));
   await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far?.island, { timeout: 60000 }).catch(() => undefined);
   const landedS = (Date.now() - t0) / 1000;
   await page.waitForFunction((id) => window.mooblox.interaction.nearId === id, far?.id, { timeout: 45000 }).catch(() => undefined);

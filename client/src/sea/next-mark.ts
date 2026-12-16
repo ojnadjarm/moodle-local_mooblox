@@ -23,6 +23,8 @@ const CSS = `
   font: 900 15px ${UI_FONT}; color: #fff; text-shadow: 0 2px 3px rgba(0,30,60,.55); transition: opacity .3s; }
 .mooblox-next-tag span { padding: 2px 10px; border-radius: 999px; background: rgba(232, 102, 31, .88); border: 2px solid #fff; }
 .mooblox-next-tag i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: 2px; }
+.mooblox-next-tag.below { transform: translateX(-50%); flex-direction: column-reverse; }
+.mooblox-next-tag.below i { border-top: 0; border-bottom: 9px solid #fff; margin: 0 0 2px; }
 @media (max-width: 980px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(440px, calc(100% - 24px)); } }
 @media (max-width: 560px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 74px); width: calc(100% - 24px); } }
 .mooblox-at-sea .mooblox-next { top: calc(max(12px, env(safe-area-inset-top)) + 72px); width: min(440px, calc(100% - 760px)); }
@@ -34,6 +36,35 @@ const HALF = Math.PI / 2;
 /** Within this of dead ahead the pennant turns green (rad). */
 const AHEAD = 0.1;
 const POINTS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'] as const;
+/** The HUD boxes the island tag must never sit under (T2700). */
+const KEEP_OUT = '.mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-hud-rewards, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-sound';
+/** Gap kept from a HUD box, the extra clear room needed to go back above (no flicker on the swell), and how far the tag may hang below its island (px). */
+const TAG = { gap: 4, back: 12, drop: 140 } as const;
+
+/** A screen box (px). */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Where the island tag goes for an island at `at`: over it (its foot on the spot) when clear of every `keep` box, else hung
+ * below the lowest box in its way (`below`, its top at `y`); null when that is more than TAG.drop px under the island.
+ */
+export function placeTag(at: { x: number; y: number }, size: { w: number; h: number }, keep: readonly Box[], wasBelow: boolean): { x: number; y: number; below: boolean } | null {
+  const left = at.x - size.w / 2;
+  const blocker = (y: number, pad: number): Box | undefined =>
+    keep.find((r) => left < r.x + r.w + pad && r.x - pad < left + size.w && y < r.y + r.h + pad && r.y - pad < y + size.h);
+  if (!blocker(at.y - size.h, wasBelow ? TAG.back : 0)) return { x: at.x, y: at.y, below: false };
+  let y = at.y;
+  for (let r = blocker(y, TAG.gap); r; r = blocker(y, TAG.gap)) {
+    y = r.y + r.h + TAG.gap;
+    if (y - at.y > TAG.drop) return null;
+  }
+  return { x: at.x, y, below: true };
+}
 
 /**
  * Where a bearing `d` rad off the bow (positive = to the left, as seen from behind) sits on a ribbon `width` px wide showing
@@ -110,12 +141,25 @@ export class NextMark {
       const x = Math.max(fw / 2, Math.min(w - fw / 2, p.x));
       this.flag.style.left = `${x}px`;
     }
-    this.tagEl.style.opacity = tag ? '1' : '0';
-    if (tag) {
-      if (this.tagText.textContent !== tag.name) this.tagText.textContent = tag.name;
-      this.tagEl.style.left = `${tag.x}px`;
-      this.tagEl.style.top = `${tag.y}px`;
+    if (tag && this.tagText.textContent !== tag.name) this.tagText.textContent = tag.name;
+    const at = tag ? placeTag(tag, { w: this.tagEl.offsetWidth, h: this.tagEl.offsetHeight }, this.keepOut(), this.tagEl.classList.contains('below')) : null;
+    this.tagEl.style.opacity = at ? '1' : '0';
+    if (at) {
+      this.tagEl.classList.toggle('below', at.below);
+      this.tagEl.style.left = `${at.x}px`;
+      this.tagEl.style.top = `${at.y}px`;
     }
+  }
+
+  /** The shown HUD boxes, in the tag's coordinates. */
+  private keepOut(): Box[] {
+    const o = (this.tagEl.offsetParent ?? document.body).getBoundingClientRect();
+    const boxes: Box[] = [];
+    for (const el of document.querySelectorAll(KEEP_OUT)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) boxes.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+    }
+    return boxes;
   }
 
   private drawStrip(heading: number, cssW: number): void {

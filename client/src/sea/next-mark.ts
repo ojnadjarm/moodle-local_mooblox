@@ -2,7 +2,7 @@ import { injectStyle, UI_FONT } from '../ui/style';
 import { iconSvg } from './sea-icons';
 
 const CSS = `
-.mooblox-next { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(440px, 42vw);
+.mooblox-next { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(440px, calc(100% - 700px));
   z-index: 9; pointer-events: none; font: 800 14px ${UI_FONT}; color: #2b2f3a; }
 .mooblox-next .strip { position: relative; height: 34px; border-radius: 12px; border: 3px solid #fff; background: rgba(255, 250, 238, .94);
   box-shadow: 0 3px 10px rgba(0,40,80,.25); overflow: hidden; }
@@ -23,6 +23,7 @@ const CSS = `
   font: 900 15px ${UI_FONT}; color: #fff; text-shadow: 0 2px 3px rgba(0,30,60,.55); transition: opacity .3s; }
 .mooblox-next-tag span { padding: 2px 10px; border-radius: 999px; background: rgba(232, 102, 31, .88); border: 2px solid #fff; }
 .mooblox-next-tag i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: 2px; }
+@media (max-width: 980px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(440px, calc(100% - 24px)); } }
 @media (max-width: 560px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 74px); width: calc(100% - 24px); } }
 `;
 

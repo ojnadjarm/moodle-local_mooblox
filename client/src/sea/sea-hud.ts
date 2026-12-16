@@ -14,6 +14,7 @@ const CSS = `
 .mooblox-sea-hud .toast { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 86px); transform: translate(-50%, -8px); max-width: calc(100% - 24px); box-sizing: border-box; padding: 8px 18px;
   border-radius: 999px; border: 4px solid #fff; background: rgba(255,252,244,.97); box-shadow: 0 4px 14px rgba(0,40,80,.3); opacity: 0; transition: opacity .25s, transform .25s; text-align: center; }
 .mooblox-sea-hud .toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 980px) { .mooblox-sea-hud .toast { top: calc(max(10px, env(safe-area-inset-top)) + 132px); } }
 @media (max-width: 560px) {
   .mooblox-sea-hud .count { padding: 2px 7px 2px 3px; gap: 3px; font-size: 13px; }
   .mooblox-sea-hud .count i, .mooblox-sea-hud .count svg { width: 18px; height: 18px; }

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.5 (M8 sea: the class goal toast clear of the HUD)';
-$plugin->version = 2026121606;
+$plugin->release = '0.3.6 (M8 sea: the class goal toast wraps, never cut short)';
+$plugin->version = 2026121607;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

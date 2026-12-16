@@ -141,40 +141,37 @@ describe('logbook (FLAWS4 #2)', () => {
     return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
   };
 
-  it('keeps voyages with their lines, runs as counts, stickers and the biggest catch, across a reload', () => {
+  it('keeps each thing once, stickers and the biggest catch, across a reload', () => {
     const store = memory();
     const log = new Logbook(30, store);
-    log.setSail('Home');
     expect(log.note('spot', 'Dolphins')).toBe(true);
     expect(log.note('spot', 'Dolphins')).toBe(false);
     log.note('catch', 'Golden Guppy', 0.4);
     log.note('catch', 'Golden Guppy', 0.7);
     log.arrive('Arena');
-    log.setSail('Arena');
     log.note('find', 'Message in a bottle');
+    log.note('spot', 'Dolphins');
+    log.arrive('Arena');
     const again = new Logbook(30, store);
-    expect(again.voyages.map((v) => [v.from, v.to])).toEqual([
-      ['Home', 'Arena'],
-      ['Arena', null],
-    ]);
-    expect(again.voyages[0]!.entries).toEqual([
-      { kind: 'spot', name: 'Dolphins', n: 1 },
-      { kind: 'catch', name: 'Golden Guppy', n: 2, size: 0.7 },
+    expect(again.entries).toEqual([
+      { kind: 'spot', name: 'Dolphins' },
+      { kind: 'catch', name: 'Golden Guppy', size: 0.4 },
+      { kind: 'arrive', name: 'Arena' },
+      { kind: 'find', name: 'Message in a bottle' },
     ]);
     expect(again.seen('Dolphins')).toBe(1);
+    expect(again.spotted).toBe(1);
     expect(again.collected).toBe(3);
     expect(again.best).toEqual({ name: 'Golden Guppy', size: 0.7 });
     expect(STICKERS.length).toBeGreaterThanOrEqual(15);
-    expect(new Logbook(30, store, true).voyages).toHaveLength(0);
+    expect(new Logbook(30, store, true).entries).toHaveLength(0);
   });
 
-  it('keeps the last 20 voyages and survives junk in storage', () => {
+  it('survives junk in storage', () => {
     const store = memory();
-    const log = new Logbook(5, store);
-    for (let i = 0; i < 30; i++) log.setSail(`Port ${i}`);
-    expect(log.voyages).toHaveLength(20);
-    expect(log.voyages[0]!.from).toBe('Port 10');
     store.setItem('mooblox-sea-log-6', '{not json');
-    expect(new Logbook(6, store).voyages).toHaveLength(0);
+    expect(new Logbook(6, store).entries).toHaveLength(0);
+    store.setItem('mooblox-sea-log-7', JSON.stringify({ voyages: [null, { entries: [{ kind: 'boom', name: 'X' }, { kind: 'spot' }] }], entries: 'x' }));
+    expect(new Logbook(7, store).entries).toHaveLength(0);
   });
 });

@@ -1,20 +1,11 @@
 import { FISH } from './creatures';
 
-/** One line in a voyage: what happened and how many times in a row. */
+/** One line in the log: the first time a thing was met. */
 export interface LogEntry {
   readonly kind: 'spot' | 'catch' | 'find' | 'arrive' | 'light' | 'wake';
   readonly name: string;
-  n: number;
-  /** A catch's size in metres (the biggest of the run). */
-  size?: number;
-}
-
-/** One trip from a port: where from, where it ended (null while at sea) and what was logged on the way. */
-export interface Voyage {
-  readonly n: number;
-  readonly from: string;
-  to: string | null;
-  readonly entries: LogEntry[];
+  /** A first catch's size in metres. */
+  readonly size?: number;
 }
 
 /** A sticker in the collection: the things a kid can meet at sea, by their name in the game. */
@@ -30,21 +21,26 @@ export const STICKERS: readonly Sticker[] = [
   ...['Message in a bottle', 'Treasure chest', 'Gem'].map((name) => ({ name, group: 'Finds' as const })),
 ];
 
-/** Voyages kept, and lines per voyage. */
-const KEEP = { voyages: 20, entries: 24 } as const;
-
 interface LogData {
-  voyages: Voyage[];
+  entries: LogEntry[];
   seen: Record<string, number>;
   best: { name: string; size: number } | null;
 }
 
+const KINDS: readonly string[] = ['spot', 'catch', 'find', 'arrive', 'light', 'wake'] satisfies LogEntry['kind'][];
+
+/** A log saved before T2674: lines grouped per voyage, a run of the same thing one line with a count. */
+interface OldVoyage {
+  readonly to?: unknown;
+  readonly entries?: unknown;
+}
+
 /**
- * The kid's logbook for one course, kept on this device: a voyage per trip with what was spotted, caught and found on the
- * way (a sighting once per voyage, a run of catches or finds one line with a count), how often each sticker was met, and the biggest catch.
+ * The kid's logbook for one course, kept on this device: each thing met (spotted, caught, found, docked at, lit, woken) written
+ * once ever, the first time; how often each sticker was met, and the biggest catch.
  */
 export class Logbook {
-  private readonly data: LogData = { voyages: [], seen: {}, best: null };
+  private readonly data: LogData = { entries: [], seen: {}, best: null };
   private readonly key: string;
 
   constructor(
@@ -55,24 +51,35 @@ export class Logbook {
     this.key = `mooblox-sea-log-${courseId}`;
     if (fresh) return;
     try {
-      const raw = JSON.parse(store?.getItem(this.key) ?? '{}') as Partial<LogData>;
-      if (Array.isArray(raw.voyages)) this.data.voyages = raw.voyages.filter((v) => v && typeof v.from === 'string' && Array.isArray(v.entries)).slice(-KEEP.voyages);
+      const raw = JSON.parse(store?.getItem(this.key) ?? '{}') as Partial<LogData> & { voyages?: unknown };
+      const lines: unknown[] = Array.isArray(raw.entries) ? raw.entries : [];
+      if (Array.isArray(raw.voyages)) {
+        for (const v of raw.voyages as OldVoyage[]) {
+          if (Array.isArray(v?.entries)) lines.push(...(v.entries as unknown[]));
+          if (typeof v?.to === 'string') lines.push({ kind: 'arrive', name: v.to });
+        }
+      }
+      for (const e of lines as Partial<LogEntry>[]) {
+        if (e && KINDS.includes(e.kind as string) && typeof e.name === 'string') this.add(e.kind!, e.name, e.size);
+      }
       if (raw.seen && typeof raw.seen === 'object') this.data.seen = raw.seen;
+      for (const e of this.data.entries) if (e.kind === 'spot') this.data.seen[e.name] = 1;
       if (raw.best && typeof raw.best.size === 'number') this.data.best = raw.best;
     } catch {
       // Unreadable log: a new book.
     }
   }
 
-  get voyages(): readonly Voyage[] {
-    return this.data.voyages;
+  /** What was met, oldest first, each thing once. */
+  get entries(): readonly LogEntry[] {
+    return this.data.entries;
   }
 
   get best(): { readonly name: string; readonly size: number } | null {
     return this.data.best;
   }
 
-  /** How many times `name` was met. */
+  /** How many times `name` was met (a sight counts once). */
   seen(name: string): number {
     return this.data.seen[name] ?? 0;
   }
@@ -82,42 +89,30 @@ export class Logbook {
     return STICKERS.filter((s) => this.seen(s.name) > 0).length;
   }
 
-  /** Starts a voyage from the port of `from`. */
-  setSail(from: string): void {
-    const last = this.data.voyages[this.data.voyages.length - 1];
-    this.data.voyages.push({ n: (last?.n ?? 0) + 1, from, to: null, entries: [] });
-    if (this.data.voyages.length > KEEP.voyages) this.data.voyages.shift();
-    this.save();
+  /** Different things spotted. */
+  get spotted(): number {
+    return this.data.entries.filter((e) => e.kind === 'spot').length;
   }
 
-  /** Ends the voyage at sea in the port of `to`. */
+  /** Docks in the port of `to`. */
   arrive(to: string): void {
-    const v = this.data.voyages[this.data.voyages.length - 1];
-    if (!v || v.to !== null) return;
-    v.to = to;
-    this.save();
+    this.note('arrive', to);
   }
 
-  /** Logs a line on the current voyage (or ashore, the last one); true when it is a sticker met for the first time. */
+  /** Logs `name` if it was never met before; true when it is a sticker met for the first time. */
   note(kind: LogEntry['kind'], name: string, size?: number): boolean {
-    let v = this.data.voyages[this.data.voyages.length - 1];
-    if (!v) {
-      this.setSail('Home');
-      v = this.data.voyages[this.data.voyages.length - 1]!;
-    }
-    // A sighting is written once per voyage and counted once ever: the book collects, it does not tally.
-    if (kind === 'spot' && v.entries.some((e) => e.kind === 'spot' && e.name === name)) return false;
-    const last = v.entries[v.entries.length - 1];
-    if (last && last.kind === kind && last.name === name) {
-      last.n++;
-      if (size !== undefined) last.size = Math.max(last.size ?? 0, size);
-    } else if (v.entries.length < KEEP.entries) v.entries.push(size === undefined ? { kind, name, n: 1 } : { kind, name, n: 1, size });
+    this.add(kind, name, size);
     const first = STICKERS.some((s) => s.name === name) && !this.data.seen[name];
-    if (kind === 'spot') this.data.seen[name] = Math.max(1, this.data.seen[name] ?? 0);
+    if (kind === 'spot') this.data.seen[name] = 1;
     else if (kind !== 'arrive' && kind !== 'light' && kind !== 'wake') this.data.seen[name] = (this.data.seen[name] ?? 0) + 1;
     if (kind === 'catch' && size !== undefined && size > 0 && (!this.data.best || size > this.data.best.size)) this.data.best = { name, size };
     this.save();
     return first;
+  }
+
+  private add(kind: LogEntry['kind'], name: string, size?: number): void {
+    if (this.data.entries.some((e) => e.kind === kind && e.name === name)) return;
+    this.data.entries.push(typeof size === 'number' ? { kind, name, size } : { kind, name });
   }
 
   private save(): void {

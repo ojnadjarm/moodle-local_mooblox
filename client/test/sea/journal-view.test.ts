@@ -14,7 +14,7 @@ const fakeElement = (): Record<string, unknown> => ({
   insertAdjacentHTML: () => undefined,
 });
 
-const log = { voyages: [], best: null, collected: 0, seen: () => 0 } as unknown as Logbook;
+const log = { entries: [], best: null, collected: 0, seen: () => 0 } as unknown as Logbook;
 
 describe('logbook frees the cursor (T2667)', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -32,7 +32,7 @@ describe('logbook frees the cursor (T2667)', () => {
   });
 });
 
-describe('logbook writes each sighting once (T2673)', () => {
+describe('logbook writes each thing once ever (T2674)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const memory = (): Pick<Storage, 'getItem' | 'setItem'> => {
@@ -40,26 +40,8 @@ describe('logbook writes each sighting once (T2673)', () => {
     return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
   };
 
-  it('a second sighting on the voyage adds no line and no count', () => {
-    const book = new Logbook(41, memory());
-    book.setSail('Home');
-    expect(book.note('spot', 'Dolphins')).toBe(true);
-    book.note('catch', 'Golden Guppy', 0.3);
-    expect(book.note('spot', 'Dolphins')).toBe(false);
-    book.note('spot', 'Dolphins');
-    expect(book.voyages[0]!.entries.filter((e) => e.kind === 'spot')).toEqual([{ kind: 'spot', name: 'Dolphins', n: 1 }]);
-    expect(book.seen('Dolphins')).toBe(1);
-    book.setSail('Arena');
-    book.note('spot', 'Dolphins');
-    expect(book.voyages[1]!.entries).toEqual([{ kind: 'spot', name: 'Dolphins', n: 1 }]);
-    expect(book.seen('Dolphins')).toBe(1);
-    expect(book.collected).toBe(2);
-  });
-
-  it('an old save with counted sightings loads and shows no count', () => {
-    const store = memory();
-    store.setItem('mooblox-sea-log-42', JSON.stringify({ voyages: [{ n: 1, from: 'Home', to: null, entries: [{ kind: 'spot', name: 'Whale', n: 3 }] }], seen: { Whale: 3 }, best: null }));
-    const book = new Logbook(42, store);
+  /** The journal's HTML for `book`. */
+  const render = (book: Logbook): string => {
     const made: Record<string, unknown>[] = [];
     vi.stubGlobal('document', { getElementById: () => null, createElement: () => {
         const e = fakeElement();
@@ -68,8 +50,40 @@ describe('logbook writes each sighting once (T2673)', () => {
         return e;
       }, head: fakeElement() });
     new JournalView(fakeElement() as unknown as HTMLElement, book).toggle(true);
-    const html = made.map((e) => String(e.innerHTML ?? '')).join('');
-    expect(html).toContain('Spotted Whale');
+    return made.map((e) => String(e.innerHTML ?? '')).join('');
+  };
+  const times = (html: string, text: string): number => html.split(text).length - 1;
+
+  it('a sight met on two voyages and after a reload is one line, with no voyage grouping', () => {
+    const store = memory();
+    store.setItem('mooblox-sea-log-41', JSON.stringify({
+      voyages: [
+        { n: 1, from: 'Home', to: 'Arena', entries: [{ kind: 'spot', name: 'Dolphins', n: 1 }, { kind: 'catch', name: 'Golden Guppy', n: 2, size: 0.4 }] },
+        { n: 2, from: 'Arena', to: null, entries: [{ kind: 'spot', name: 'Dolphins', n: 1 }, { kind: 'spot', name: 'Whale', n: 1 }] },
+      ],
+      seen: { Dolphins: 1, Whale: 1, 'Golden Guppy': 2 },
+      best: { name: 'Golden Guppy', size: 0.4 },
+    }));
+    const book = new Logbook(41, store);
+    expect(book.note('spot', 'Dolphins')).toBe(false);
+    book.arrive('Home');
+    book.note('spot', 'Dolphins');
+    const again = new Logbook(41, store);
+    again.note('spot', 'Dolphins');
+    const html = render(new Logbook(41, store));
+    expect(times(html, 'Spotted Dolphins')).toBe(1);
+    expect(times(html, 'Spotted Whale')).toBe(1);
+    expect(times(html, 'Caught Golden Guppy')).toBe(1);
+    expect(html).not.toMatch(/voyage/i);
+    expect(html).not.toContain('×');
+  });
+
+  it('an old save with counted sightings loads as one line per thing, no count', () => {
+    const store = memory();
+    store.setItem('mooblox-sea-log-42', JSON.stringify({ voyages: [{ n: 1, from: 'Home', to: null, entries: [{ kind: 'spot', name: 'Whale', n: 3 }, { kind: 'spot', name: 'Whale', n: 2 }] }], seen: { Whale: 3 }, best: null }));
+    const book = new Logbook(42, store);
+    const html = render(book);
+    expect(times(html, 'Spotted Whale')).toBe(1);
     expect(html).not.toContain('×');
     expect(html).not.toContain('class="times"');
     expect(book.collected).toBe(1);

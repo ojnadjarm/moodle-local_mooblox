@@ -420,12 +420,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     weather,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
-  const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0, spot: 0 };
+  const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0 };
   const bump = (id: keyof typeof counts): void => {
     counts[id] = (counts[id] ?? 0) + 1;
     hud.count(id as 'star', counts[id]!);
   };
   const spotted = new Set<string>();
+  // The spot counter is the logbook's: different things ever spotted.
+  hud.count('spot', logbook.spotted);
   let crossing = 0;
   events.on((e) => {
     if (e.kind === 'pickup') {
@@ -444,8 +446,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     } else if (e.kind === 'spot') {
       if (spotted.has(`${crossing}:${e.what}`)) return;
       spotted.add(`${crossing}:${e.what}`);
-      bump('spot');
-      hud.toast(logbook.note('spot', e.what) ? `New sticker: ${e.what}!` : `You spotted: ${e.what}!`);
+      const first = logbook.note('spot', e.what);
+      hud.count('spot', logbook.spotted);
+      hud.toast(first ? `New sticker: ${e.what}!` : `You spotted: ${e.what}!`);
     } else if (e.kind === 'catch') {
       bump('fish');
       if (logbook.note('catch', e.fish, e.size)) hud.toast(`New sticker: ${e.fish}!`);
@@ -518,7 +521,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     moored = null;
     harbourLife.moor(null);
     crossing++;
-    logbook.setSail(nameOf(port.island));
     glide = castOffGlide(port);
     leaving = port;
     docks.clear();

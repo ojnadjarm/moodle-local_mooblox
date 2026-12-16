@@ -22,11 +22,6 @@ const CSS = `
 .mooblox-logbook h2 { margin: 0 0 2px; font: 900 22px ${UI_FONT}; color: #6b4424; display: flex; align-items: center; gap: 8px; }
 .mooblox-logbook h2 svg { width: 28px; height: 28px; }
 .mooblox-logbook .sub { margin: 0 0 12px; color: #8a6a4a; font-weight: 700; font-size: 14px; }
-.mooblox-logbook .voyage { margin: 0 0 14px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.65); border: 2px solid #ead7ad; }
-.mooblox-logbook .voyage header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 900; }
-.mooblox-logbook .voyage .no { background: #1e88e5; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 13px; }
-.mooblox-logbook .voyage .route { color: #3a2e22; }
-.mooblox-logbook .voyage .at-sea { color: #1e88e5; font-size: 13px; }
 .mooblox-logbook .lines { display: flex; flex-wrap: wrap; gap: 6px; }
 .mooblox-logbook .line { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 4px; border-radius: 999px; background: #fff;
   border: 2px solid #ead7ad; font-size: 14px; }
@@ -80,7 +75,7 @@ function art(name: string, ink?: string): string {
   return icon === 'fish' ? fishSvg(name, ink) : iconSvg(icon, ink);
 }
 
-/** The logbook as a book: the captain's log (voyages, newest first) beside the sticker book; one page with tabs when narrow. */
+/** The logbook as a book: the captain's log (each thing once, newest first) beside the sticker book; one page with tabs when narrow. */
 export class JournalView {
   readonly element: HTMLElement;
   private readonly left: HTMLElement;
@@ -180,24 +175,19 @@ export class JournalView {
   }
 
   private render(): void {
-    const voyages = [...this.log.voyages].reverse();
+    const entries = [...this.log.entries].reverse();
     const best = this.log.best;
-    this.left.innerHTML = `<h2>${iconSvg('anchor')}Captain's log</h2><p class="sub">${voyages.length ? `${voyages.length} ${voyages.length === 1 ? 'voyage' : 'voyages'}` : 'No voyages yet'}${best ? ` · Biggest catch: ${esc(best.name)}, ${Math.round(best.size * 100)} cm` : ''}</p>`;
-    if (!voyages.length) this.left.insertAdjacentHTML('beforeend', '<p class="empty">Your log is empty. Walk down to the harbour, set sail and write your first voyage!</p>');
-    for (const v of voyages) {
-      const lines = v.entries
+    this.left.innerHTML = `<h2>${iconSvg('anchor')}Captain's log</h2><p class="sub">Each new thing you meet, written once${best ? ` · Biggest catch: ${esc(best.name)}, ${Math.round(best.size * 100)} cm` : ''}</p>`;
+    if (!entries.length) this.left.insertAdjacentHTML('beforeend', '<p class="empty">Your log is empty. Walk down to the harbour, set sail and write your first line!</p>');
+    else {
+      const lines = entries
         .map((e) => {
           const extra = e.kind === 'catch' && e.size ? ` <small>${Math.round(e.size * 100)} cm</small>` : '';
-          const times = e.n > 1 && e.kind !== 'spot' ? ` <small>×${e.n}</small>` : '';
           const pic = e.kind === 'arrive' ? iconSvg('anchor') : e.kind === 'light' ? iconSvg('lighthouse') : e.kind === 'wake' ? iconSvg('island') : art(e.name);
-          return `<span class="line">${pic}${VERB[e.kind]} ${esc(e.name)}${extra}${times}</span>`;
+          return `<span class="line">${pic}${VERB[e.kind]} ${esc(e.name)}${extra}</span>`;
         })
         .join('');
-      const route = v.to ? `${esc(v.from)} → ${esc(v.to)}` : `${esc(v.from)} → `;
-      this.left.insertAdjacentHTML(
-        'beforeend',
-        `<article class="voyage"><header><span class="no">Voyage ${v.n}</span><span class="route">${route}</span>${v.to ? '' : '<span class="at-sea">at sea</span>'}</header><div class="lines">${lines || '<span class="empty">Calm water, nothing in sight.</span>'}</div></article>`,
-      );
+      this.left.insertAdjacentHTML('beforeend', `<div class="lines">${lines}</div>`);
     }
     const got = this.log.collected;
     this.right.innerHTML = `<h2>${iconSvg('star')}Sticker book</h2><p class="sub">${got} of ${STICKERS.length} collected</p><div class="bar"><span style="width:${(got / STICKERS.length) * 100}%"></span></div>`;

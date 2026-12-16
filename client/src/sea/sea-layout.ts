@@ -5,7 +5,7 @@ import type { LayoutPolicy, WorldLayout, Zone } from '../world/layout';
 export const CROSSING = 230;
 /**
  * The course as an archipelago on open sea: the plazas stay where `IslandLayout` puts them, every section island moves
- * `crossing` metres further out along its bearing from its plaza (plots with it). The bridge becomes a sea lane.
+ * `crossing` metres further out along its bearing from its plaza (plots with it): the boat is the only way across.
  */
 export class SeaLayout implements LayoutPolicy {
   constructor(

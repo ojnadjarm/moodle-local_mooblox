@@ -91,7 +91,7 @@ export interface SeaDeps {
   readonly savePreference: (name: string, value: string) => Promise<void>;
   /** Forget woken islands, lit lighthouses and treasures (dev). */
   readonly fresh?: boolean;
-  /** Start in the boat at the plaza's jetty, heading for island `to`; `autopilot` sails it there and goes ashore (measures, shots). */
+  /** Start in the boat off the home port, heading for island `to`; `autopilot` sails it there, docks and goes ashore (measures, shots). */
   readonly start?: { readonly to: number; readonly autopilot: boolean };
 }
 
@@ -146,7 +146,7 @@ const QUIET = 45;
 
 type Mode = 'walk' | 'board' | 'cast' | 'sail' | 'dock' | 'land';
 
-/** Builds the course as an archipelago on the Mooblox sea in `root`: walk to a jetty, sail, fish, find, wake islands. */
+/** Builds the course as an archipelago on the Mooblox sea in `root`: walk to the harbour, sail, dock, fish, find, wake islands. */
 export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaView> {
   Object.assign(root.style, { position: 'fixed', inset: '0', overflow: 'hidden', touchAction: 'none' });
   const world = deps.world;

@@ -16,7 +16,7 @@ export interface Light {
 const BEAM = { length: 60, turn: 0.9 } as const;
 
 /**
- * Lighthouses: one on a rock beside each island's jetty. Finish the island's section and light it at the jetty: the lamp turns
+ * Lighthouses: one on each port's breakwater head. Finish the island's section and light it from the landing stage: the lamp turns
  * on and two beams sweep, drawn without fog so they show from anywhere at sea (the course seen from the water).
  */
 export class Lighthouses implements SeaSystem {

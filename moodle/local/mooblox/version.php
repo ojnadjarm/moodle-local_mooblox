@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.2 (M8 sea: the flag follows the trip)';
-$plugin->version = 2026121603;
+$plugin->release = '0.3.3 (M8 sea: every star takeable, the catch kept)';
+$plugin->version = 2026121604;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

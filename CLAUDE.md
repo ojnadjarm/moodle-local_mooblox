@@ -735,3 +735,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   (`amd/src/boot.js`, built with `mgrunt` in the 5.2 tree), which adds the module script; the config is text in
   `<div id="mooblox-config" hidden>` (too big for js_call_amd args), so `main.ts` is unchanged. Favicon link from `templates/favicon.mustache`.
   Resubmission zip `~/drop/T1777/local_mooblox-2026111900.zip` (`git archive HEAD:moodle/local/mooblox --prefix=mooblox/`).
+- T2659, 2026-12-16, sea ports and HUD (branch `m7-ocean`, notes `~/agent-work/research/2026-12-16/T2659/`, page `~/drop/T2659/index.html`):
+  no bridges at sea: `designWorld(..., ports)` (opt-in `PortSite[]`) drops spans, plaza links and docks and keeps one plaza avenue
+  to its port; without it the dressing is byte-identical. `sea/ports.ts` (pure): one `Harbour` per island (zones face their plaza,
+  a plaza faces its first zone, turned until the approach is clear), port frame u out / v right, berth, step, mouth, light, hull
+  solids; `seaRoute` mouth to mouth. `sea/port-art.ts` builds the quay, stair, stage, finger piers, breakwater, name arch as a
+  District; `sea/harbour.ts` the dock and cast-off glides; `sea/harbour-life.ts` buoys, name boards, mooring ropes.
+  `sea/pacer.ts` spaces every sea moment (`PACE` per tier); `sea/chart-plan.ts` + `sea-map.ts` the chart (islands drawn larger
+  than life), `sea/logbook.ts` + `journal-view.ts` the logbook (localStorage `mooblox-sea-log-<course>`), `sea/next-mark.ts` the
+  Next mark, `sea/sea-icons.ts` the shared low-poly icons. Shots: `node tools/sea-shots.mjs <dir> [--only map] [--widths 400]`;
+  `tools/sea-perf.mjs` reports `built` (bridge parts 0, hub ports 1) beside memory.

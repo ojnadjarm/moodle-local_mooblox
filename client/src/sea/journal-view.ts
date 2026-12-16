@@ -84,6 +84,7 @@ export class JournalView {
   constructor(
     host: HTMLElement,
     private readonly log: Logbook,
+    private readonly onOpen: (open: boolean) => void = () => undefined,
   ) {
     injectStyle('mooblox-logbook-style', CSS);
     this.element = document.createElement('div');
@@ -131,9 +132,11 @@ export class JournalView {
     return !this.element.hidden;
   }
 
-  toggle(open = this.element.hidden): void {
+  toggle(open = !this.open): void {
     if (open) this.render();
+    if (open === this.open) return;
     this.element.hidden = !open;
+    this.onOpen(open);
   }
 
   /** Re-renders while open (a new line was logged). */

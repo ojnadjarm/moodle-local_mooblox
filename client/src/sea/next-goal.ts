@@ -9,7 +9,14 @@ export interface MarkGoal {
   readonly island: number;
 }
 
-/** What the Next mark sees: on foot or afloat, the island underfoot, the next step's island, plot and activity, the moored boat. */
+/** A Go there trip under way: its island, and the plot and activity it ends at. */
+export interface Trip {
+  readonly island: number;
+  readonly plot: Plot | null;
+  readonly activity: string | null;
+}
+
+/** What the Next mark sees: on foot or afloat, the island underfoot, the next step's island, plot and activity, the moored boat, a trip under way. */
 export interface MarkState {
   readonly walking: boolean;
   readonly current: number;
@@ -19,10 +26,12 @@ export interface MarkState {
   readonly moored: Harbour | null;
   readonly ports: readonly Harbour[];
   readonly name: (island: number) => string;
+  readonly trip?: Trip | null;
 }
 
-/** The activity itself once ashore on its island; on foot elsewhere the boat (to that island); afloat its port. */
-export function markGoal(s: MarkState): MarkGoal | null {
+/** The activity itself once ashore on its island; on foot elsewhere the boat (to that island); afloat its port. A trip stands in for the next step while it runs. */
+export function markGoal(state: MarkState): MarkGoal | null {
+  const s = state.trip ? { ...state, next: state.trip.island, plot: state.trip.plot, activity: state.trip.activity } : state;
   if (s.next === null) return null;
   const island = s.next;
   if (s.walking && s.current === island && s.plot && s.activity !== null) return { x: s.plot.x, z: s.plot.z, name: s.activity, island };

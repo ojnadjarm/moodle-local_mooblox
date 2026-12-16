@@ -781,3 +781,6 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   the Next mark (`src/sea/next-goal.ts` `markGoal`), the Guide and the HUD quest card (the next activity's `sec:<id>` quest, else
   a quest tied to no island) all read it; `RewardsDeps.course` re-renders the card on world changes. Divergence test:
   `test/domain/next-step.test.ts`; voyages: `test/sea/voyage.test.ts`. Live e2e: `node tools/sea-goto.mjs` (same flags as sea-live).
+- T2699, 2026-12-16, version 2026121603 (0.3.2), the flag follows a Go there trip: `MarkState.trip` (island, plot, activity) stands
+  in for the next step in `markGoal` while a voyage runs, so the compass chip and the sea tag name the trip's island; arrival, Skip or
+  any end of the voyage drops it back to `nextStep`. Test: `test/domain/next-step.test.ts` (T2699 case); live: `tools/sea-goto.mjs`.

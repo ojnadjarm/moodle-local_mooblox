@@ -1,6 +1,7 @@
 // Go there and the next step on a live course: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist <dir>]
 // Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
-// the Book's Go there to another island boards, sails and docks there, then walks to the activity; E skips a voyage. Writes results.json.
+// the Book's Go there to another island boards, sails and docks there, then walks to the activity; E skips a voyage;
+// during a trip the flag names the trip's island, after arrival and after Skip the next step again. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -66,14 +67,24 @@ function memory() {
   return { heapMb: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), gpuMb: +(bytes / 1048576).toFixed(1) };
 }
 
-/** In-page: an open activity on an island other than the kid's, preferring `prefer` (activity id). */
+/** In-page: an open activity on an island other than the kid's and the next step's, preferring `prefer` (activity id). */
 function farActivity(prefer) {
   const m = window.mooblox;
   const zones = m.view.layout.zones;
   const islandOf = (sectionId) => m.view.layout.hubs.length + zones.findIndex((z) => z.sectionId === sectionId);
-  const acts = m.store.world.sections.filter((s) => s.available).flatMap((s) => s.activities).filter((a) => a.available && islandOf(a.sectionId) >= m.view.layout.hubs.length && islandOf(a.sectionId) !== m.view.island);
+  const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+  const all = m.store.world.sections.filter((s) => s.available).flatMap((s) => s.activities);
+  const next = all.find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion));
+  const acts = all.filter((a) => a.available && islandOf(a.sectionId) >= m.view.layout.hubs.length && islandOf(a.sectionId) !== m.view.island && a.sectionId !== next?.sectionId);
   const a = acts.find((x) => x.id === prefer) ?? acts[acts.length - 1];
-  return a ? { id: a.id, name: a.name, island: islandOf(a.sectionId), sectionId: a.sectionId } : null;
+  const sec = a ? m.store.world.sections.find((s) => s.id === a.sectionId) : null;
+  return a ? { id: a.id, name: a.name, island: islandOf(a.sectionId), sectionId: a.sectionId, section: sec.name } : null;
+}
+
+/** In-page: the flag chip's place name ("Reading" of "Reading 290 m"), '' when hidden. */
+function flagName() {
+  const pennant = document.querySelector('.mooblox-next .flag');
+  return pennant && !pennant.hidden ? (pennant.querySelector('span')?.textContent ?? '') : '';
 }
 
 /** Opens the Book (B) and presses the activity's Go there; returns whether the button was there. */
@@ -143,6 +154,8 @@ async function rig(name) {
   const leaving = await page.evaluate(() => ({ mode: window.mooblox.mode, island: window.mooblox.view.island }));
   await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 15000 }).catch(() => undefined);
   await settle(page, 2500);
+  const sailing = await page.evaluate(flagName);
+  check('the flag names the trip during the voyage', far && sailing === far.section, `sailing to ${far?.section}: flag "${sailing}"`);
   await shot(page, '2-voyage');
   await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far?.island, { timeout: 60000 }).catch(() => undefined);
   const landedS = (Date.now() - t0) / 1000;
@@ -152,6 +165,20 @@ async function rig(name) {
   await settle(page, 4000);
   await shot(page, '3-arrived');
   check('Go there to another island sails there', pressed && leaving.mode !== 'walk' && there.island === far.island && there.near === far.id, `${far?.name} on island ${far?.island}: left as ${leaving.mode}, landed ${landedS.toFixed(1)} s, at the activity ${totalS.toFixed(1)} s`);
+  await agree('after the trip arrives');
+
+  // 2b. Go there again, to an island off the next step, and Skip it (E): the flag names the trip, then the next step.
+  const far2 = await page.evaluate(farActivity, null);
+  const pressed2 = far2 ? await goThere(page, far2.id) : false;
+  await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 15000 }).catch(() => undefined);
+  await settle(page, 1500);
+  const sailing2 = await page.evaluate(flagName);
+  check('the flag names the trip before a Skip', pressed2 && sailing2 === far2.section, `sailing to ${far2?.section}: flag "${sailing2}"`);
+  await shot(page, '3b-voyage');
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far2?.island, { timeout: 30000 }).catch(() => undefined);
+  await agree('after a Skip');
+  await shot(page, '3c-skipped');
 
   // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.
   const before = start.act;

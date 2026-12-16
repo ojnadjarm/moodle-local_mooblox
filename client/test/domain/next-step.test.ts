@@ -100,4 +100,24 @@ describe('the quest card and the Next mark', () => {
       expect(goal!.island, `run ${run}`).toBe(next);
     }
   });
+
+  it('point at a Go there trip while it runs, and back at the next step once it ends (T2699)', () => {
+    const rand = seeded(2699);
+    const plots = layout.zones.flatMap((z) => z.plots);
+    const names = new Map(base.sections.flatMap((s) => s.activities).map((a) => [a.id, a.name]));
+    for (let run = 0; run < 300; run++) {
+      const world = withDone(base, new Set(tracked.filter(() => rand() < run / 300).map((a) => a.id)));
+      const step = nextStep(world, rewardsOf(world).quests);
+      const next = step.activity ? islandOf(step.activity.sectionId) : null;
+      const plot = step.activity ? (plots.find((p) => p.activityId === step.activity!.id) ?? null) : null;
+      const to = plots[Math.floor(rand() * plots.length)]!;
+      const trip = { island: islandOf(to.sectionId), plot: to, activity: names.get(to.activityId) ?? null };
+      const current = Math.floor(rand() * circles.length);
+      const state = { walking: false, current, next, plot, activity: step.activity?.name ?? null, moored: null, ports, name: (i: number) => `Island ${i}` };
+      const during = markGoal({ ...state, trip });
+      expect(during, `run ${run}`).toEqual({ x: ports[trip.island]!.mouth.x, z: ports[trip.island]!.mouth.z, name: `Island ${trip.island}`, island: trip.island });
+      const after = markGoal({ ...state, trip: null });
+      expect(after?.island ?? null, `run ${run}`).toBe(next);
+    }
+  });
 });

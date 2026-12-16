@@ -967,13 +967,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const tagAt = new Vector3();
   const pointNext = (focus: { x: number; z: number }): void => {
     const heading = mode === 'walk' ? camera.yaw + Math.PI : state.yaw;
-    const goal = markGoal({ walking: mode === 'walk', current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf });
-    if (goal === null || next === null) return mark.update(heading, null, null);
+    const trip = voyage ? { island: voyage.to.island, plot: goPlot, activity: world.sections.flatMap((x) => x.activities).find((a) => a.id === goPlot?.activityId)?.name ?? null } : null;
+    const goal = markGoal({ walking: mode === 'walk', current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf, trip });
+    if (goal === null) return mark.update(heading, null, null);
     const metres = Math.hypot(goal.x - focus.x, goal.z - focus.z);
     let tag: { x: number; y: number; name: string } | null = null;
     if (mode !== 'walk' && metres > 60) {
-      tagAt.set(ports[next]!.light.x, 9, ports[next]!.light.z).project(stage.camera);
-      if (tagAt.z < 1 && Math.abs(tagAt.x) < 0.92 && Math.abs(tagAt.y) < 0.9) tag = { x: ((tagAt.x + 1) / 2) * root.clientWidth, y: ((1 - tagAt.y) / 2) * root.clientHeight, name: nextName() };
+      tagAt.set(ports[goal.island]!.light.x, 9, ports[goal.island]!.light.z).project(stage.camera);
+      if (tagAt.z < 1 && Math.abs(tagAt.x) < 0.92 && Math.abs(tagAt.y) < 0.9) tag = { x: ((tagAt.x + 1) / 2) * root.clientWidth, y: ((1 - tagAt.y) / 2) * root.clientHeight, name: nameOf(goal.island) };
     }
     mark.update(heading, { bearing: Math.atan2(goal.x - focus.x, goal.z - focus.z), name: goal.name, metres }, tag);
   };

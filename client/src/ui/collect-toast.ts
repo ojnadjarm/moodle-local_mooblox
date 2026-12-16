@@ -2,14 +2,14 @@ import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
 .mooblox-collect-toast { position: absolute; z-index: 12; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translate(-50%, -8px);
-  max-width: calc(100% - 24px); box-sizing: border-box; padding: 8px 18px 9px 10px; border-radius: 999px; border: 4px solid #fff;
+  width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 8px 18px 9px 10px; border-radius: 999px; border: 4px solid #fff;
   background: rgba(255, 252, 244, .96); color: #2b2f3a; font: 800 16px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3);
   display: flex; align-items: center; gap: 8px; white-space: nowrap; pointer-events: none; opacity: 0;
   transition: opacity .25s, transform .25s cubic-bezier(.2, .8, .2, 1); }
 .mooblox-collect-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .mooblox-collect-toast i { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; }
 .mooblox-collect-toast b { color: #6a3fb0; }
-.mooblox-collect-toast span { overflow: hidden; text-overflow: ellipsis; }
+.mooblox-collect-toast span { min-width: 0; white-space: normal; line-height: 1.2; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { .mooblox-collect-toast { transition: none; } }
 `;
 
@@ -61,8 +61,8 @@ export class CollectToast {
     const b = document.createElement('b');
     b.textContent = title;
     const span = document.createElement('span');
-    span.textContent = count;
-    this.element.append(icon, b, span);
+    span.append(b, ` ${count}`);
+    this.element.append(icon, span);
     this.place();
     this.element.classList.add('is-on');
     window.clearTimeout(this.timer);

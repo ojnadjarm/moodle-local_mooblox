@@ -1,5 +1,5 @@
 // Class goal toast vs the HUD on the dev rewards page (goal reached): node tools/toast-layout.mjs <outdir> [--widths 400,768,1366,1920,2560]
-// Writes toast-<w>.png and toast-layout.json; exit 1 when the toast covers a HUD control or never shows at any width (T2704).
+// Writes toast-<w>.png and toast-layout.json; exit 1 when the toast covers a HUD control (T2704), cuts its text short or wraps past 2 lines (T2705), or never shows at any width.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -25,17 +25,22 @@ try {
     const shown = await page.waitForSelector('.mooblox-collect-toast.is-on', { timeout: 20000 }).then(() => true, () => false);
     await page.waitForTimeout(400);
     const m = await page.evaluate((hud) => {
-      const t = document.querySelector('.mooblox-collect-toast.is-on').getBoundingClientRect();
+      const el = document.querySelector('.mooblox-collect-toast.is-on');
+      const t = el.getBoundingClientRect();
+      const cut = [el, ...el.querySelectorAll('*')].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.tagName);
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector('span'));
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size;
       const covers = [];
-      for (const el of document.querySelectorAll(hud)) {
-        const o = el.getBoundingClientRect();
-        if (o.width && Math.min(o.right, t.right) > Math.max(o.left, t.left) && Math.min(o.bottom, t.bottom) > Math.max(o.top, t.top)) covers.push(el.className);
+      for (const h of document.querySelectorAll(hud)) {
+        const o = h.getBoundingClientRect();
+        if (o.width && Math.min(o.right, t.right) > Math.max(o.left, t.left) && Math.min(o.bottom, t.bottom) > Math.max(o.top, t.top)) covers.push(h.className);
       }
-      return { toast: { x: t.left, y: t.top, w: t.width, h: t.height }, covers, scrollW: document.documentElement.scrollWidth };
+      return { toast: { x: t.left, y: t.top, w: t.width, h: t.height }, covers, cut, lines, scrollW: document.documentElement.scrollWidth };
     }, HUD);
     await page.screenshot({ path: join(out, `toast-${w}.png`) });
     rows.push({ width: w, shown, ...m });
-    console.log(`${w}: shown ${shown}, toast y ${Math.round(m.toast.y)} h ${Math.round(m.toast.h)}, covers [${m.covers}], scrollW ${m.scrollW}`);
+    console.log(`${w}: shown ${shown}, toast y ${Math.round(m.toast.y)} h ${Math.round(m.toast.h)}, covers [${m.covers}], cut [${m.cut}], lines ${m.lines}, scrollW ${m.scrollW}`);
     await page.close();
   }
 } finally {
@@ -43,4 +48,4 @@ try {
   await server.close();
 }
 writeFileSync(join(out, 'toast-layout.json'), JSON.stringify(rows, null, 1));
-process.exit(rows.some((r) => !r.shown || r.covers.length > 0) ? 1 : 0);
+process.exit(rows.some((r) => !r.shown || r.covers.length > 0 || r.cut.length > 0 || r.lines > 2) ? 1 : 0);

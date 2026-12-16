@@ -227,7 +227,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider);
   const coarse = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const touch = new TouchControls(stage.canvasHost, coarse || new URLSearchParams(location.search).has('touch'));
-  const input: InputSource = new CombinedInput([new KeyboardInput(), touch]);
+  // Paused while a full-screen editor is open, under the sail gate too.
+  const paused = new GatedInput(new CombinedInput([new KeyboardInput(), touch]));
+  const input: InputSource = paused;
   const gated = new GatedInput(input);
   const spawn = new Vector3(designed.start.x, 2, designed.start.z);
   sea.update(spawn.x, spawn.z, false);
@@ -235,8 +237,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   solids();
   const player = new Player(avatar, collider, spawn, gated, camera);
   player.teleport(designed.start.x, designed.start.z, designed.start.face);
+  let mouse: MouseLook | null = null;
   if (window.matchMedia('(any-pointer: fine)').matches) {
-    const mouse = new MouseLook(stage.renderer.domElement, camera);
+    mouse = new MouseLook(stage.renderer.domElement, camera);
     camera.mouseDrags = false;
     mouse.onChange((m) => (camera.manual = m === 'locked'));
   }
@@ -341,6 +344,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     boat.setLook(l);
     window.clearTimeout(saving);
     saving = window.setTimeout(() => void deps.savePreference(BOAT_PREFERENCE, encodeBoat(l)).catch(() => undefined), SAVE_DELAY_MS);
+  }, (open) => {
+    paused.frozen = open;
+    mouse?.panel(open);
   });
   let saving = 0;
   const pickups = new Pickups(env, lanes, world.courseId);
@@ -419,9 +425,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     }
     shownPrompt = next?.prompt ?? null;
   };
-  eKey().add({ distance: () => (action ? 0 : null), run: () => action?.run() });
+  eKey().add({ distance: () => (action && !yard.open ? 0 : null), run: () => action?.run() });
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.target instanceof HTMLInputElement) return;
+    if (yard.open) {
+      if (e.code === 'Escape' || e.code === 'KeyB') yard.toggle(false);
+      return;
+    }
     if (e.code === 'KeyM') chart.toggle();
     else if (e.code === 'KeyB') yard.toggle();
     else if (e.code === 'KeyJ') hud.toggleJournal();

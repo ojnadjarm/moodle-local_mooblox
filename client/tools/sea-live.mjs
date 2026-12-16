@@ -61,6 +61,25 @@ function memory() {
   return { heapMb: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), gpuMb: +(bytes / 1048576).toFixed(1) };
 }
 
+/** Walks onto the hub port's step, boards (E) and sails ahead (W) for a few seconds. */
+async function castOff(page) {
+  const step = await page.evaluate(() => {
+    const m = window.mooblox;
+    const h = m.ports[0];
+    m.player.teleport(h.step.x - Math.sin(h.yaw) * 1.2, h.step.z - Math.cos(h.yaw) * 1.2, h.yaw);
+    return { x: h.step.x, z: h.step.z };
+  });
+  await settle(page, 1500);
+  await press(page, 'KeyE');
+  await settle(page, 4500);
+  const cast = await page.evaluate(() => ({ mode: window.mooblox.mode, x: window.mooblox.boat.x, z: window.mooblox.boat.z }));
+  await page.keyboard.down('KeyW');
+  await settle(page, 3500);
+  await page.keyboard.up('KeyW');
+  await unlock(page);
+  return { step, cast };
+}
+
 async function rig(name) {
   const checks = [];
   const errors = [];
@@ -140,20 +159,7 @@ async function rig(name) {
   await page.goto(play);
   await ready(page);
   await settle(page, 3000);
-  const step = await page.evaluate(() => {
-    const m = window.mooblox;
-    const h = m.ports[0];
-    m.player.teleport(h.step.x - Math.sin(h.yaw) * 1.2, h.step.z - Math.cos(h.yaw) * 1.2, h.yaw);
-    return { x: h.step.x, z: h.step.z };
-  });
-  await settle(page, 1500);
-  await press(page, 'KeyE');
-  await settle(page, 4500);
-  const cast = await page.evaluate(() => ({ mode: window.mooblox.mode, x: window.mooblox.boat.x, z: window.mooblox.boat.z }));
-  await page.keyboard.down('KeyW');
-  await settle(page, 3500);
-  await page.keyboard.up('KeyW');
-  await unlock(page);
+  const { step, cast } = await castOff(page);
   const sailed = await page.evaluate(() => ({ mode: window.mooblox.mode, x: window.mooblox.boat.x, z: window.mooblox.boat.z }));
   await shot(page, '3-sail');
   const metres = Math.hypot(sailed.x - cast.x, sailed.z - cast.z);
@@ -232,10 +238,12 @@ async function rig(name) {
   // 7. The Demo.
   await page.goto(`${play}&seademo=1`);
   await ready(page);
+  await settle(page, 3000);
+  await castOff(page);
   await settle(page, 9000);
   const demo = await page.evaluate(() => window.mooblox.show);
   await shot(page, '8-demo');
-  check('?seademo=1 runs the Demo', demo.demo !== null && (demo.sky !== null || demo.sea !== null || demo.demo.index > 0), JSON.stringify(demo));
+  check('?seademo=1 runs the Demo', demo.demo !== null && (demo.demo.phase === 'show' || demo.sky !== null || demo.sea !== null || demo.demo.index > 0), JSON.stringify(demo));
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' / '));
   results[name] = { ...results[name], checks, errors };

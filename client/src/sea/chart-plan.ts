@@ -66,6 +66,25 @@ export function chartLayout(islands: readonly Circle[], w: number, h: number, u:
   return { m, band, sea, titleY, titleH, frame, discs };
 }
 
+/** Nudges marks apart so no two centres sit closer than `gap` px (later marks move away from earlier ones). */
+export function spread(points: readonly Pt[], gap: number): Pt[] {
+  const out: Pt[] = [];
+  for (const p of points) {
+    let { x, y } = p;
+    for (let round = 0; round < 4; round++)
+      for (const q of out) {
+        const d = Math.hypot(x - q.x, y - q.y);
+        if (d >= gap) continue;
+        const ux = d > 0.01 ? (x - q.x) / d : 1;
+        const uy = d > 0.01 ? (y - q.y) / d : 0;
+        x = q.x + ux * gap;
+        y = q.y + uy * gap;
+      }
+    out.push({ x, y });
+  }
+  return out;
+}
+
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const hitsCircle = (a: Box, c: { x: number; y: number; r: number }): boolean => {
   const nx = Math.max(a.x, Math.min(c.x, a.x + a.w));

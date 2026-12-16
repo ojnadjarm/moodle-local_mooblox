@@ -3,28 +3,24 @@ import { seededRandom } from '../world/random';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, portParts, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
 import { chartType, font, INK, islandLabel, roundRect, type ChartType } from './chart-ink';
-import { chartLayout, freeSpot, placeLabels, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
+import { chartLayout, freeSpot, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
 import { drawIcon } from './sea-icons';
 
 const CSS = `
 .mooblox-sea-map { position: absolute; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(94vw, max(1180px, 60vw)); height: min(calc(100% - 110px), max(860px, 76vh)); border-radius: 22px; border: 5px solid #fff;
-  background: ${INK.paper}; box-shadow: 0 14px 40px rgba(0,40,80,.42); overflow: hidden;
-  animation: mooblox-chart-open .32s cubic-bezier(.22,1.25,.4,1) both; }
+  background: ${INK.paper}; box-shadow: 0 14px 40px rgba(0,40,80,.42); overflow: hidden; }
 .mooblox-sea-map[hidden] { display: none; }
-.mooblox-sea-map.closing { animation: mooblox-chart-close .15s ease-in both; pointer-events: none; }
-.mooblox-sea-map canvas { width: 100%; height: 100%; display: block; animation: mooblox-chart-unroll .38s cubic-bezier(.3,.9,.3,1) both; }
+.mooblox-sea-map canvas { width: 100%; height: 100%; display: block; }
 .mooblox-sea-map button { position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
   background: #b3261e; color: #fff; font: 900 18px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .mooblox-sea-map button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
-@keyframes mooblox-chart-open { from { opacity: 0; transform: translate(-50%, -46%) scale(.9) rotate(-1.5deg); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@keyframes mooblox-chart-unroll { from { clip-path: inset(0 46% 0 46%); } to { clip-path: inset(0 0 0 0); } }
-@keyframes mooblox-chart-close { to { opacity: 0; transform: translate(-50%, -47%) scale(.94) rotate(1deg); } }
-@media (prefers-reduced-motion: reduce) { .mooblox-sea-map, .mooblox-sea-map.closing, .mooblox-sea-map canvas { animation: none; } }
 `;
 
-/** How long the chart takes to fold away (ms), as the CSS. */
-const CLOSE_MS = 150;
+/** The sheet pops in, the chart unrolls from the middle, and it folds away on close (ms). */
+const POP = { ms: 320, easing: 'cubic-bezier(.22,1.25,.4,1)', frames: [{ opacity: 0, transform: 'translate(-50%, -46%) scale(.9) rotate(-1.5deg)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }] };
+const UNROLL = { ms: 380, easing: 'cubic-bezier(.3,.9,.3,1)', frames: [{ clipPath: 'inset(0 46% 0 46%)' }, { clipPath: 'inset(0 0 0 0)' }] };
+const FOLD = { ms: 150, easing: 'ease-in', frames: [{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, -47%) scale(.94) rotate(1deg)' }] };
 
 /** One island on the chart, with its port and lighthouse. */
 export interface MapIsland {
@@ -81,6 +77,7 @@ export class SeaMap {
   private dpr = 1;
   private isOpen = false;
   private shut: ReturnType<typeof setTimeout> | undefined;
+  private fold: Animation | null = null;
 
   constructor(
     host: HTMLElement,
@@ -113,15 +110,16 @@ export class SeaMap {
     if (open === this.open) return;
     this.isOpen = open;
     clearTimeout(this.shut);
+    this.fold?.cancel();
+    this.element.style.pointerEvents = open ? '' : 'none';
     if (open) {
-      this.element.className = 'mooblox-sea-map';
       this.element.hidden = false;
+      motion(this.element, POP);
+      motion(this.canvas, UNROLL);
     } else {
-      this.element.className = 'mooblox-sea-map closing';
-      this.shut = setTimeout(() => {
-        this.element.hidden = true;
-        this.element.className = 'mooblox-sea-map';
-      }, CLOSE_MS);
+      this.fold = motion(this.element, FOLD);
+      if (this.fold) this.shut = setTimeout(() => (this.element.hidden = true), FOLD.ms);
+      else this.element.hidden = true;
     }
     this.onOpen(open);
   }
@@ -186,7 +184,7 @@ export class SeaMap {
         { x: d.port.badge.x, y: d.port.badge.y, r: d.port.badgeR + 2 * u },
         { x: d.port.light.x, y: d.port.light.y - d.port.size * 0.6, r: d.port.size * 0.9 },
       ]),
-      ...[...s.treasures, ...s.sights].map((p) => ({ ...this.onWater(f.px(p.x), f.py(p.z)), r: 12 * u })),
+      ...this.marks(s, f, u).map((p) => ({ ...p, r: 12 * u })),
     ];
     const below = title.box.y + title.box.h + 4 * u;
     const boxes = placeLabels(
@@ -433,17 +431,16 @@ export class SeaMap {
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     ctx.drawImage(this.ink, 0, 0);
-    for (const x of s.treasures) {
-      if (x.claimed) continue;
-      const p = this.onWater(f.px(x.x), f.py(x.z));
-      cross(ctx, p.x, p.y, 7 * u, u);
-    }
+    const marks = this.marks(s, f, u);
+    s.treasures.forEach((x, i) => {
+      if (!x.claimed) cross(ctx, marks[i]!.x, marks[i]!.y, 7 * u, u);
+    });
     const small = Math.max(11, 11 * this.type.unit) * this.dpr;
-    for (const v of s.sights) {
-      const { x, y } = this.onWater(f.px(v.x), f.py(v.z));
+    s.sights.forEach((v, i) => {
+      const { x, y } = marks[s.treasures.length + i]!;
       if (v.seen) seenSight(ctx, v.name === 'Palm Sandbar' ? 'sandbar' : v.name === 'Old Wreck' ? 'wreck' : 'arch', x, y, 11 * u, u);
       else unknownSight(ctx, x, y, 9 * u, u, small);
-    }
+    });
     const pulse = (t * 0.7) % 1;
     const bx = f.px(s.boat.x);
     const by = f.py(s.boat.z);
@@ -451,6 +448,14 @@ export class SeaMap {
       const b = this.onWater(bx, by);
       drawBoat(ctx, b.x, b.y, s.boat.yaw, hex(s.colours.hull), hex(s.colours.sail), u, pulse);
     } else drawPin(ctx, bx, by, u, pulse);
+  }
+
+  /** Treasures then sights as drawn: on their water and never on top of each other. */
+  private marks(s: MapState, f: ChartFrame, u: number): Pt[] {
+    return spread(
+      [...s.treasures, ...s.sights].map((p) => this.onWater(f.px(p.x), f.py(p.z))),
+      23 * u,
+    );
   }
 
   /** A mark at sea beside an island drawn larger than life stays on its water. */
@@ -468,3 +473,8 @@ export class SeaMap {
   }
 }
 
+/** Plays a keyframe set on `el`, unless the browser cannot or the player asked for less motion. */
+function motion(el: HTMLElement, m: { ms: number; easing: string; frames: Keyframe[] }): Animation | null {
+  if (typeof el.animate !== 'function' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return null;
+  return el.animate(m.frames, { duration: m.ms, easing: m.easing, fill: 'both' });
+}

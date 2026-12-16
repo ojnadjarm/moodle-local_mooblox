@@ -25,7 +25,7 @@ import { Palette, PurposeColor } from './palette';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
-import { bakedWaterGeometry, waterMaterial } from './water';
+import { bakedWaterGeometry, WATER_ORDER, waterMaterial } from './water';
 
 /** World units per stud on baseplate tops. */
 export const STUD = 0.5;
@@ -100,7 +100,7 @@ export class IslandBuilder {
       ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
       : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);
     water.receiveShadow = false;
-    water.renderOrder = 1;
+    water.renderOrder = WATER_ORDER;
     group.add(water);
     group.add(this.mesh('clouds', this.clouds, this.kit.plastic, false));
     return group;

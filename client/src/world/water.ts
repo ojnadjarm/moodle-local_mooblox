@@ -6,6 +6,8 @@ import type { Look } from './look';
 
 const MAX_ISLANDS = 48;
 const SHORE_PAD = 1.6;
+/** Draw order of the sea: after the boat and its hull cap (`Boat`), so the cap's depth keeps the water out of the hull. */
+export const WATER_ORDER = 1;
 /** Brightest a water pixel gets: under the high tier's bloom threshold (1.4, post.ts), so a glint never blooms into a cloud. */
 export const WATER_MAX = 1.3;
 

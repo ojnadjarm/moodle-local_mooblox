@@ -1,80 +1,215 @@
 import { injectStyle, UI_FONT } from '../ui/style';
-import { FLAG_COLOURS, FLAG_H, FLAG_W, floodFill, HULLS, presetFlag, SAILS, TRIMS, type BoatLook } from './boat-look';
+import { FLAG_COLOURS, FLAG_H, FLAG_W, HULLS, presetFlag, SAILS, TRIMS, type BoatLook } from './boat-look';
+import { FlagPreview } from './flag-preview';
+import { BoatHistory, fillAt, paintLine, STAMPS, stampAt, type FlagStamp } from './flag-tools';
 
 const CSS = `
-.mooblox-yard { position: absolute; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 64px; width: min(360px, calc(100% - 20px));
-  max-height: calc(100% - 140px); overflow: auto; box-sizing: border-box; padding: 12px 14px 14px; border-radius: 22px; border: 4px solid #fff;
-  background: rgba(255, 252, 244, .97); color: #2b2f3a; font: 700 14px ${UI_FONT}; box-shadow: 0 6px 22px rgba(0, 40, 80, .3); }
+.mooblox-yard { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: linear-gradient(#a9dcff, #e8f6ff 60%); color: #2b2f3a; font: 700 16px/1.3 ${UI_FONT}; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none; }
 .mooblox-yard[hidden] { display: none; }
-.mooblox-yard h2 { margin: 0 0 6px; font-size: 20px; font-weight: 900; display: flex; justify-content: space-between; align-items: center; }
-.mooblox-yard h3 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
-.mooblox-yard .row { display: flex; flex-wrap: wrap; gap: 6px; }
-.mooblox-yard button { font: inherit; cursor: pointer; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
-.mooblox-yard .sw { width: 30px; height: 30px; padding: 0; }
-.mooblox-yard .sw.on { outline: 3px solid #2b2f3a; outline-offset: 1px; }
-.mooblox-yard .tx { padding: 5px 10px; background: #e9f4ff; color: #1e3a5f; }
-.mooblox-yard .tx.on { background: #1e88e5; color: #fff; }
-.mooblox-yard .x { width: 34px; height: 34px; background: #ffe1dc; color: #b3261e; font-weight: 900; }
-.mooblox-yard canvas { width: 100%; aspect-ratio: ${FLAG_W} / ${FLAG_H}; image-rendering: pixelated; border-radius: 10px; border: 3px solid #2b2f3a; touch-action: none; cursor: crosshair; display: block; }
+.mooblox-yard * { box-sizing: border-box; }
+.mooblox-yard button { font: inherit; cursor: pointer; touch-action: manipulation; color: #2b2f3a; }
+.mooblox-yard button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-yard .bar { width: min(1500px, 100%); margin: 0 auto 10px; display: flex; align-items: center; gap: 8px; }
+.mooblox-yard h2 { flex: 1; min-width: 0; margin: 0; font: 900 clamp(20px, 2.4vw, 32px) ${UI_FONT}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mooblox-yard .pill { min-height: 48px; min-width: 48px; padding: 0 16px; border-radius: 999px; border: 0; background: #fff; font-weight: 800; font-size: 17px;
+  box-shadow: 0 3px 0 rgba(0, 40, 80, .18); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mooblox-yard .pill:disabled { opacity: .45; cursor: default; }
+.mooblox-yard .pill svg { width: 22px; height: 22px; flex: none; }
+.mooblox-yard .done { background: #2fbf4a; color: #fff; padding: 0 22px; }
+.mooblox-yard .body { width: min(1500px, 100%); margin: 0 auto; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 7fr) minmax(320px, 4fr); }
+.mooblox-yard .stage { min-height: 0; container-type: size; display: grid; place-items: center; border-radius: 24px;
+  background: radial-gradient(circle at 50% 50%, #fff 0, #d7efff 70%); }
+.mooblox-yard .flag { width: min(calc(100cqw - 24px), calc((100cqh - 24px) * ${FLAG_W / FLAG_H})); aspect-ratio: ${FLAG_W} / ${FLAG_H}; display: block;
+  border-radius: 12px; border: 4px solid #2b2f3a; box-shadow: 0 8px 0 rgba(0, 40, 80, .15); background: #fff; touch-action: none; cursor: crosshair; }
+.mooblox-yard .side { min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; background: #fff; border-radius: 24px; padding: 12px;
+  box-shadow: 0 10px 30px rgba(0, 30, 70, .18); }
+.mooblox-yard .preview { width: 100%; height: clamp(110px, 28vh, 340px); display: block; border-radius: 16px; }
+.mooblox-yard .tabs { display: flex; gap: 8px; }
+.mooblox-yard .tab { flex: 1 1 0; min-height: 52px; border-radius: 16px; border: 0; background: #eef4fb; font: 900 18px ${UI_FONT}; }
+.mooblox-yard .tab[aria-selected="true"] { background: #1e88e5; color: #fff; }
+.mooblox-yard .pane { overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 12px; align-content: start; touch-action: pan-y; }
+.mooblox-yard .pane[hidden] { display: none; }
+.mooblox-yard .label { font-size: 13px; color: #5b6475; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.mooblox-yard .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mooblox-yard .sw { width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #dde6f0; }
+.mooblox-yard .chip { min-height: 52px; min-width: 52px; padding: 0 14px; border-radius: 14px; border: 3px solid #dde6f0; background: #f7fafd; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mooblox-yard .chip svg { width: 24px; height: 24px; flex: none; }
+.mooblox-yard .chip canvas { width: 32px; height: 24px; image-rendering: pixelated; border-radius: 4px; }
+.mooblox-yard [aria-pressed="true"] { border-color: #1e88e5; box-shadow: 0 0 0 3px #1e88e5; }
+.mooblox-yard .sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #2b2f3a; }
+.mooblox-yard .inks { display: grid; grid-template-columns: repeat(8, minmax(0, 52px)); }
+.mooblox-yard .inks .sw { width: 100%; height: auto; aspect-ratio: 1; }
+.mooblox-yard .clear { color: #b3261e; background: #fff0ed; border-color: #ffd2cb; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .mooblox-yard .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .mooblox-yard .stage { container-type: inline-size; padding: 10px 0; }
+  .mooblox-yard .flag { width: min(calc(100cqw - 20px), 60vh); }
+  .mooblox-yard .side { grid-template-rows: auto auto minmax(0, 1fr); padding: 10px; }
+  .mooblox-yard .preview { height: 88px; }
+  .mooblox-yard .pill .word { display: none; }
+  .mooblox-yard .done .word { display: inline; }
+  .mooblox-yard .sw { width: 46px; height: 46px; }
+  .mooblox-yard .chip { min-height: 48px; min-width: 48px; padding: 0 10px; }
+}
+@media (max-width: 520px) { .mooblox-yard .inks { grid-template-columns: repeat(4, minmax(0, 56px)); } }
 `;
 
-type Tool = 'pen' | 'fill';
+const ICON = {
+  undo: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/>',
+  redo: '<path d="m15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10h3"/>',
+  pen: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',
+  fill: '<path d="M5 11 12 4l7 7-7 7zM19 15s2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4z"/>',
+  mirror: '<path d="M12 3v18M9 6 3 18h6zM15 6l6 12h-6z"/>',
+  clear: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+};
 
-/** The boatyard: hull, sail and trim colours, a sail pattern and a 16 x 12 pixel flag to draw; every change applies live. */
+const icon = (name: keyof typeof ICON): string =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+
+type Tool = 'pen' | 'fill' | FlagStamp;
+const STARTERS = ['star', 'heart', 'wave', 'smile', 'stripes'] as const;
+
+/** The boatyard: a full-screen flag drawer (pen, fill, stamps, mirror, starters, undo) and the boat's colours, with a live waving preview; every change applies live. */
 export class Boatyard {
   readonly element: HTMLElement;
   private look: BoatLook;
   private readonly flag: Uint8Array;
+  private readonly history: BoatHistory;
   private pen = 2;
   private tool: Tool = 'pen';
+  private mirror = false;
+  private hover: [number, number] | null = null;
   private readonly canvas: HTMLCanvasElement;
+  private readonly preview: FlagPreview;
   private readonly refreshers: (() => void)[] = [];
+  private readonly undoButton: HTMLButtonElement;
+  private readonly redoButton: HTMLButtonElement;
 
-  constructor(host: HTMLElement, look: BoatLook, private readonly onChange: (look: BoatLook) => void) {
+  constructor(
+    host: HTMLElement,
+    look: BoatLook,
+    private readonly onChange: (look: BoatLook) => void,
+    private readonly onOpen: (open: boolean) => void = () => undefined,
+  ) {
     injectStyle('mooblox-yard-style', CSS);
     this.look = look;
     this.flag = look.flag.slice();
+    this.history = new BoatHistory(look);
     const el = document.createElement('div');
     el.className = 'mooblox-yard';
     el.hidden = true;
     el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'Boatyard');
     this.element = el;
+
+    const bar = this.div('bar', el);
     const title = document.createElement('h2');
     title.textContent = 'Boatyard';
-    const close = this.button('x', '✕', () => this.toggle(false));
-    close.setAttribute('aria-label', 'Close');
-    title.append(close);
-    el.append(title);
-    this.swatches('Hull', HULLS, () => this.look.hull, (c) => this.set({ hull: c }));
-    this.swatches('Sail', SAILS, () => this.look.sail, (c) => this.set({ sail: c }));
-    this.swatches('Trim', TRIMS, () => this.look.trim, (c) => this.set({ trim: c }));
-    this.choices('Sail pattern', ['plain', 'stripes', 'half'] as const, () => this.look.pattern, (p) => this.set({ pattern: p }));
-    this.heading('Flag: draw it!');
+    this.undoButton = this.button('pill', `${icon('undo')}<span class="word">Undo</span>`, () => this.step(-1), 'Undo');
+    this.redoButton = this.button('pill', `${icon('redo')}<span class="word">Redo</span>`, () => this.step(1), 'Redo');
+    bar.append(title, this.undoButton, this.redoButton, this.button('pill done', '<span class="word">Done</span>', () => this.toggle(false), 'Done'));
+
+    const body = this.div('body', el);
+    const stage = this.div('stage', body);
     this.canvas = document.createElement('canvas');
-    this.canvas.width = FLAG_W;
-    this.canvas.height = FLAG_H;
-    el.append(this.canvas);
+    this.canvas.className = 'flag';
+    this.canvas.setAttribute('aria-label', 'Your flag: draw on it');
+    stage.append(this.canvas);
     this.drawing();
-    const ink = this.row();
+    new ResizeObserver(() => this.paint()).observe(this.canvas);
+
+    const side = this.div('side', body);
+    this.preview = new FlagPreview(look);
+    side.append(this.preview.canvas);
+    const tabs = this.div('tabs', side);
+    tabs.setAttribute('role', 'tablist');
+    const flagPane = this.div('pane', side);
+    const boatPane = this.div('pane', side);
+    boatPane.hidden = true;
+    for (const [label, pane] of [['Flag', flagPane], ['Boat', boatPane]] as const) {
+      const t = this.button('tab', label, () => {
+        flagPane.hidden = pane !== flagPane;
+        boatPane.hidden = pane !== boatPane;
+        this.refresh();
+      });
+      t.setAttribute('role', 'tab');
+      tabs.append(t);
+      this.refreshers.push(() => t.setAttribute('aria-selected', String(!pane.hidden)));
+    }
+
+    const inks = this.group(flagPane, 'Colour');
+    inks.classList.add('inks');
     FLAG_COLOURS.forEach((c, i) => {
       const b = this.button('sw', '', () => {
         this.pen = i;
         this.refresh();
-      });
+      }, `Colour ${i + 1}`);
       b.style.background = hex(c);
-      b.setAttribute('aria-label', `Colour ${i + 1}`);
-      ink.append(b);
-      this.refreshers.push(() => b.classList.toggle('on', this.pen === i));
+      inks.append(b);
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(this.pen === i)));
     });
-    this.choices('Tool', ['pen', 'fill'] as const, () => this.tool, (t) => (this.tool = t));
-    const presets = this.row();
-    for (const p of ['star', 'heart', 'wave', 'smile', 'stripes', 'blank'] as const) {
-      presets.append(this.button('tx', p === 'blank' ? 'clear' : p, () => {
-        this.flag.set(presetFlag(p));
-        this.set({});
-      }));
+    const tools = this.group(flagPane, 'Tool');
+    const tool = (t: Tool, html: string, label: string): void => {
+      const b = this.button('chip', html, () => {
+        this.tool = t;
+        this.refresh();
+      }, label);
+      tools.append(b);
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(this.tool === t)));
+    };
+    tool('pen', `${icon('pen')}Pen`, 'Pen');
+    tool('fill', `${icon('fill')}Fill`, 'Fill');
+    const mirror = this.button('chip', `${icon('mirror')}Mirror`, () => {
+      this.mirror = !this.mirror;
+      this.refresh();
+    }, 'Mirror');
+    tools.append(mirror);
+    this.refreshers.push(() => mirror.setAttribute('aria-pressed', String(this.mirror)));
+    const stamps = this.group(flagPane, 'Stamps');
+    for (const s of Object.keys(STAMPS) as FlagStamp[]) {
+      const b = this.button('chip', '', () => {
+        this.tool = s;
+        this.refresh();
+      }, `${s} stamp`);
+      const mini = stampIcon(s);
+      b.append(mini.canvas);
+      stamps.append(b);
+      this.refreshers.push(() => {
+        b.setAttribute('aria-pressed', String(this.tool === s));
+        mini.paint(FLAG_COLOURS[this.pen]!);
+      });
     }
+    const starters = this.group(flagPane, 'Start from');
+    for (const p of STARTERS) {
+      const b = this.button('chip', '', () => this.replace(presetFlag(p)), `${p} flag`);
+      b.append(thumb(presetFlag(p)));
+      starters.append(b);
+    }
+    starters.append(this.button('chip clear', `${icon('clear')}Clear`, () => this.replace(presetFlag('blank')), 'Clear'));
+
+    this.swatches(boatPane, 'Hull', HULLS, () => this.look.hull, (c) => this.keep({ hull: c }));
+    this.swatches(boatPane, 'Sail', SAILS, () => this.look.sail, (c) => this.keep({ sail: c }));
+    this.swatches(boatPane, 'Trim', TRIMS, () => this.look.trim, (c) => this.keep({ trim: c }));
+    const patterns = this.group(boatPane, 'Sail pattern');
+    for (const p of ['plain', 'stripes', 'half'] as const) {
+      const b = this.button('chip', p, () => this.keep({ pattern: p }));
+      patterns.append(b);
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(this.look.pattern === p)));
+    }
+
+    el.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.code === 'Escape' || e.code === 'KeyB') this.toggle(false);
+      else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') this.step(e.shiftKey ? 1 : -1);
+      else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') this.step(1);
+      else return;
+      e.preventDefault();
+    });
     host.append(el);
     this.paint();
     this.refresh();
@@ -84,71 +219,155 @@ export class Boatyard {
     return !this.element.hidden;
   }
 
-  toggle(open = this.element.hidden): void {
+  toggle(open = !this.open): void {
+    if (open === this.open) return;
     this.element.hidden = !open;
+    this.preview.run(open);
+    if (open) {
+      this.paint();
+      // Focus inside, so keys reach the editor and not the game.
+      this.canvas.focus({ preventScroll: true });
+    }
+    this.onOpen(open);
   }
 
+  /** Applies a change live without keeping an undo step (a stroke in progress). */
   private set(change: Partial<BoatLook>): void {
     this.look = { ...this.look, ...change, flag: this.flag.slice() };
+    this.preview.set(this.look);
     this.paint();
     this.refresh();
     this.onChange(this.look);
   }
 
-  private drawing(): void {
-    let down = false;
-    const at = (e: PointerEvent): [number, number] => {
-      const r = this.canvas.getBoundingClientRect();
-      return [Math.min(FLAG_W - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * FLAG_W))), Math.min(FLAG_H - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * FLAG_H)))];
-    };
-    const draw = (e: PointerEvent): void => {
-      const [x, y] = at(e);
-      if (this.tool === 'fill') floodFill(this.flag, x, y, this.pen);
-      else if (this.flag[y * FLAG_W + x] === this.pen) return;
-      else this.flag[y * FLAG_W + x] = this.pen;
-      this.set({});
-    };
-    this.canvas.addEventListener('pointerdown', (e) => {
-      down = true;
-      this.canvas.setPointerCapture(e.pointerId);
-      draw(e);
-      e.stopPropagation();
-    });
-    this.canvas.addEventListener('pointermove', (e) => down && this.tool === 'pen' && draw(e));
-    for (const type of ['pointerup', 'pointercancel'] as const) this.canvas.addEventListener(type, () => (down = false));
+  /** Applies a change and keeps it as one undo step. */
+  private keep(change: Partial<BoatLook> = {}): void {
+    this.set(change);
+    this.history.push(this.look);
+    this.refresh();
   }
 
+  private replace(flag: Uint8Array): void {
+    this.flag.set(flag);
+    this.keep();
+  }
+
+  private step(dir: -1 | 1): void {
+    const l = dir < 0 ? this.history.undo() : this.history.redo();
+    this.flag.set(l.flag);
+    this.set({ hull: l.hull, sail: l.sail, trim: l.trim, pattern: l.pattern });
+  }
+
+  private drawing(): void {
+    let last: [number, number] | null = null;
+    this.canvas.tabIndex = -1;
+    const at = (e: PointerEvent): [number, number] => {
+      const r = this.canvas.getBoundingClientRect();
+      const cell = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
+      return [cell((e.clientX - r.left) / r.width, FLAG_W), cell((e.clientY - r.top) / r.height, FLAG_H)];
+    };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.button > 0) return;
+      const [x, y] = at(e);
+      this.canvas.setPointerCapture(e.pointerId);
+      if (this.tool === 'pen') {
+        last = [x, y];
+        if (paintLine(this.flag, x, y, x, y, this.pen, this.mirror)) this.set({});
+        return;
+      }
+      const changed = this.tool === 'fill' ? fillAt(this.flag, x, y, this.pen, this.mirror) : stampAt(this.flag, this.tool, x, y, this.pen, this.mirror);
+      if (changed) this.keep();
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      const [x, y] = at(e);
+      if (last) {
+        if (paintLine(this.flag, last[0], last[1], x, y, this.pen, this.mirror)) this.set({});
+        last = [x, y];
+      } else if (e.pointerType === 'mouse' && (this.hover?.[0] !== x || this.hover?.[1] !== y)) {
+        this.hover = [x, y];
+        this.paint();
+      }
+    });
+    const end = (): void => {
+      if (last) this.keep();
+      last = null;
+    };
+    this.canvas.addEventListener('pointerup', end);
+    this.canvas.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('pointerleave', () => {
+      this.hover = null;
+      this.paint();
+    });
+  }
+
+  /** Draws the cells with a light grid at the canvas's own pixel size; the hovered cell is outlined. */
   private paint(): void {
-    const ctx = this.canvas.getContext('2d');
+    if (this.element.hidden) return;
+    const c = this.canvas;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(FLAG_W, Math.round(c.clientWidth * dpr));
+    const h = Math.max(FLAG_H, Math.round(c.clientHeight * dpr));
+    if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
+    const ctx = c.getContext('2d');
     if (!ctx) return;
+    const cw = w / FLAG_W;
+    const ch = h / FLAG_H;
     for (let i = 0; i < FLAG_W * FLAG_H; i++) {
       ctx.fillStyle = hex(FLAG_COLOURS[this.flag[i]!]!);
-      ctx.fillRect(i % FLAG_W, Math.floor(i / FLAG_W), 1, 1);
+      const x = i % FLAG_W;
+      const y = Math.floor(i / FLAG_W);
+      ctx.fillRect(Math.floor(x * cw), Math.floor(y * ch), Math.ceil(cw), Math.ceil(ch));
+    }
+    ctx.strokeStyle = 'rgba(43, 47, 58, .14)';
+    ctx.lineWidth = Math.max(1, dpr);
+    ctx.beginPath();
+    for (let x = 1; x < FLAG_W; x++) ctx.moveTo(Math.round(x * cw) + 0.5, 0), ctx.lineTo(Math.round(x * cw) + 0.5, h);
+    for (let y = 1; y < FLAG_H; y++) ctx.moveTo(0, Math.round(y * ch) + 0.5), ctx.lineTo(w, Math.round(y * ch) + 0.5);
+    ctx.stroke();
+    if (this.mirror) {
+      ctx.strokeStyle = 'rgba(30, 136, 229, .7)';
+      ctx.setLineDash([cw / 3, cw / 4]);
+      ctx.lineWidth = 2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0);
+      ctx.lineTo(w / 2, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (this.hover) {
+      ctx.strokeStyle = '#2b2f3a';
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeRect(this.hover[0] * cw + 1.5 * dpr, this.hover[1] * ch + 1.5 * dpr, cw - 3 * dpr, ch - 3 * dpr);
     }
   }
 
   private refresh(): void {
     for (const r of this.refreshers) r();
+    this.undoButton.disabled = !this.history.canUndo;
+    this.redoButton.disabled = !this.history.canRedo;
+    this.paint();
   }
 
-  private heading(text: string): void {
-    const h = document.createElement('h3');
-    h.textContent = text;
-    this.element.append(h);
+  private div(cls: string, parent: HTMLElement): HTMLElement {
+    const d = document.createElement('div');
+    d.className = cls;
+    parent.append(d);
+    return d;
   }
 
-  private row(): HTMLElement {
-    const r = document.createElement('div');
-    r.className = 'row';
-    this.element.append(r);
-    return r;
+  private group(pane: HTMLElement, label: string): HTMLElement {
+    const g = this.div('group', pane);
+    this.div('label', g).textContent = label;
+    return this.div('row', g);
   }
 
-  private button(cls: string, text: string, run: () => void): HTMLButtonElement {
+  private button(cls: string, html: string, run: () => void, label?: string): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = cls;
-    b.textContent = text;
+    b.innerHTML = html;
+    if (label) b.setAttribute('aria-label', label);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       run();
@@ -156,30 +375,45 @@ export class Boatyard {
     return b;
   }
 
-  private swatches(label: string, colours: readonly number[], current: () => number, pick: (c: number) => void): void {
-    this.heading(label);
-    const row = this.row();
+  private swatches(pane: HTMLElement, label: string, colours: readonly number[], current: () => number, pick: (c: number) => void): void {
+    const row = this.group(pane, label);
     for (const c of colours) {
-      const b = this.button('sw', '', () => pick(c));
+      const b = this.button('sw', '', () => pick(c), `${label} ${hex(c)}`);
       b.style.background = hex(c);
-      b.setAttribute('aria-label', `${label} ${hex(c)}`);
       row.append(b);
-      this.refreshers.push(() => b.classList.toggle('on', current() === c));
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(current() === c)));
     }
   }
+}
 
-  private choices<T extends string>(label: string, list: readonly T[], current: () => T, pick: (v: T) => void): void {
-    this.heading(label);
-    const row = this.row();
-    for (const v of list) {
-      const b = this.button('tx', v, () => {
-        pick(v);
-        this.refresh();
-      });
-      row.append(b);
-      this.refreshers.push(() => b.classList.toggle('on', current() === v));
-    }
+/** A starter flag as a tiny pixel canvas for its button. */
+function thumb(flag: Uint8Array): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = FLAG_W;
+  c.height = FLAG_H;
+  const ctx = c.getContext('2d')!;
+  for (let i = 0; i < FLAG_W * FLAG_H; i++) {
+    ctx.fillStyle = hex(FLAG_COLOURS[flag[i]!]!);
+    ctx.fillRect(i % FLAG_W, Math.floor(i / FLAG_W), 1, 1);
   }
+  return c;
+}
+
+/** A stamp's shape in the pen colour, for its button. */
+function stampIcon(name: FlagStamp): { canvas: HTMLCanvasElement; paint: (c: number) => void } {
+  const art = STAMPS[name];
+  const canvas = document.createElement('canvas');
+  canvas.width = art[0]!.length + 2;
+  canvas.height = art.length + 2;
+  canvas.style.width = `${canvas.width * 4}px`;
+  canvas.style.height = `${canvas.height * 4}px`;
+  const paint = (c: number): void => {
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = c === 0xf8f8f8 ? '#d5dbe3' : hex(c);
+    art.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && ctx.fillRect(x + 1, y + 1, 1, 1)));
+  };
+  return { canvas, paint };
 }
 
 function hex(c: number): string {

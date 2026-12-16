@@ -250,7 +250,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider);
   const coarse = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const touch = new TouchControls(stage.canvasHost, coarse || new URLSearchParams(location.search).has('touch'));
-  const input: InputSource = new CombinedInput([new KeyboardInput(), touch]);
+  // Paused while a full-screen editor is open, under the sail gate too.
+  const paused = new GatedInput(new CombinedInput([new KeyboardInput(), touch]));
+  const input: InputSource = paused;
   const gated = new GatedInput(input);
   // The kid starts out past the fountain on the way to the harbour (the camera behind clears the fountain wall).
   const hub0 = layout.hubs[0]!;
@@ -263,8 +265,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const player = new Player(avatar, collider, spawn, gated, camera);
   // The kid starts on the plaza facing the harbour: the avenue, the arch with the island's name and the sea beyond.
   player.teleport(startAt.x, startAt.z, out);
+  let mouse: MouseLook | null = null;
   if (window.matchMedia('(any-pointer: fine)').matches) {
-    const mouse = new MouseLook(stage.renderer.domElement, camera);
+    mouse = new MouseLook(stage.renderer.domElement, camera);
     camera.mouseDrags = false;
     mouse.onChange((m) => (camera.manual = m === 'locked'));
   }
@@ -373,6 +376,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     boat.setLook(l);
     window.clearTimeout(saving);
     saving = window.setTimeout(() => void deps.savePreference(BOAT_PREFERENCE, encodeBoat(l)).catch(() => undefined), SAVE_DELAY_MS);
+  }, (open) => {
+    paused.frozen = open;
+    mouse?.panel(open);
   });
   let saving = 0;
   const pickups = new Pickups(env, lanes, world.courseId);
@@ -454,9 +460,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     }
     shownPrompt = next?.prompt ?? null;
   };
-  eKey().add({ distance: () => (action ? 0 : null), run: () => action?.run() });
+  eKey().add({ distance: () => (action && !yard.open ? 0 : null), run: () => action?.run() });
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.target instanceof HTMLInputElement) return;
+    if (yard.open) {
+      if (e.code === 'Escape' || e.code === 'KeyB') yard.toggle(false);
+      return;
+    }
     if (e.code === 'KeyM') openMap();
     else if (e.code === 'KeyB') yard.toggle();
     else if (e.code === 'KeyJ') openJournal();

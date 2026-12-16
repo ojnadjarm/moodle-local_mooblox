@@ -338,12 +338,22 @@ export function modelIds(): string[] {
   ];
 }
 
+/** A port on island `island` (hubs, then zones) at its rim bearing `bearing` (rad, measured like `Zone.angle`). */
+export interface PortSite {
+  readonly island: number;
+  readonly bearing: number;
+}
+
+/** How far past the rim a port and its approach reach: islets, shore rocks and props keep off it. */
+export const PORT_REACH = 24;
+
 /**
  * Designs the cosy-campus dressing for any layout: districts sized by their island, everything kept off plots, paths and
- * bridges; `purposeOf` (activity id to Moodle purpose) picks each district's theme, else themes go in order.
+ * bridges; `purposeOf` (activity id to Moodle purpose) picks each district's theme, else themes go in order. With `ports`
+ * (the sea) no bridge is built: each island keeps clear of its one port, and a plaza's only avenue leads to it.
  */
-export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined): Dressing {
-  return new Designer(layout, seed, palette, purposeOf).build();
+export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined, ports?: readonly PortSite[]): Dressing {
+  return new Designer(layout, seed, palette, purposeOf, ports).build();
 }
 
 class Designer {
@@ -410,15 +420,27 @@ class Designer {
     seed: number,
     private readonly p: LookPalette,
     purposeOf?: (activityId: number) => string | undefined,
+    private readonly ports?: readonly PortSite[],
   ) {
     this.random = seededRandom(seed ^ 0x2545f491);
     this.wayRandom = seededRandom(seed ^ 0x5eed57a1);
     this.roomRandom = seededRandom(seed ^ 0x6a4d3e11);
     this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t) => DISTRICT_THEMES[t]);
-    for (const z of layout.zones) this.spans.push(span(z.anchor, z));
-    for (const l of layout.links) this.spans.push(span(layout.hubs[l.from]!, layout.hubs[l.to]!));
-    for (const z of layout.zones) this.walks.push(spoke(z.anchor, z));
-    for (const l of layout.links) this.walks.push(spoke(layout.hubs[l.from]!, layout.hubs[l.to]!), spoke(layout.hubs[l.to]!, layout.hubs[l.from]!));
+    if (ports) {
+      const all = [...layout.hubs, ...layout.zones];
+      for (const pt of ports) {
+        const c = all[pt.island]!;
+        const ux = Math.cos(pt.bearing);
+        const uz = Math.sin(pt.bearing);
+        this.spans.push({ ax: c.x + ux * c.radius, az: c.z + uz * c.radius, bx: c.x + ux * (c.radius + PORT_REACH), bz: c.z + uz * (c.radius + PORT_REACH) });
+        if (pt.island < layout.hubs.length) this.walks.push({ ax: c.x, az: c.z, bx: c.x + ux * c.radius, bz: c.z + uz * c.radius });
+      }
+    } else {
+      for (const z of layout.zones) this.spans.push(span(z.anchor, z));
+      for (const l of layout.links) this.spans.push(span(layout.hubs[l.from]!, layout.hubs[l.to]!));
+      for (const z of layout.zones) this.walks.push(spoke(z.anchor, z));
+      for (const l of layout.links) this.walks.push(spoke(layout.hubs[l.from]!, layout.hubs[l.to]!), spoke(layout.hubs[l.to]!, layout.hubs[l.from]!));
+    }
     this.circles = [...layout.hubs, ...layout.zones];
     for (const z of layout.zones) for (const p of z.plots) this.plotIndex.add(p.x, p.z, p.radius);
     for (const s of this.spans) this.landings.push(extend(s, 3));
@@ -445,7 +467,7 @@ class Designer {
       this.fillIsland(hub, i === 0 ? PLAZA + 0.8 : SMALL_PLAZA + 0.8, stops);
       this.shore(hub);
     });
-    for (const l of this.layout.links) {
+    for (const l of this.ports ? [] : this.layout.links) {
       this.district = districts[l.to]!;
       this.bridge(hubs[l.from]!, hubs[l.to]!);
     }
@@ -455,7 +477,7 @@ class Designer {
       this.theme = this.themes[i]!;
       this.paintPaths(z);
       this.islandCliff(z);
-      this.bridge(z.anchor, z);
+      if (!this.ports) this.bridge(z.anchor, z);
       this.zone(z, i);
       const sites = this.roomSites(z);
       for (let n = 0; n < Math.round(2 + (z.radius * z.radius) / HUB_AREA); n++) this.gardenRoom(n, sites);
@@ -1102,6 +1124,7 @@ class Designer {
   }
 
   private dock(c: Circle, big: boolean): void {
+    if (this.ports) return;
     for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {
       const a = (c === this.layout.hub ? widestGap(this.bearingsAt(0), 0) + Math.PI * 0.35 : (c as Zone).angle) + turn;
       const dx = Math.cos(a);
@@ -1432,8 +1455,9 @@ class Designer {
     this.occ.add(x, z, r);
   }
 
-  /** Bearings of every bridge on hub i: its zones' and its plaza links'. */
+  /** Bearings of every bridge on hub i: its zones' and its plaza links' (at sea: its port's). */
   private bearingsAt(i: number): number[] {
+    if (this.ports) return this.ports.filter((p) => p.island === i).map((p) => p.bearing);
     const hub = this.layout.hubs[i]!;
     const out = this.layout.zones.filter((z) => z.anchor === hub).map((z) => z.angle);
     for (const l of this.layout.links) {

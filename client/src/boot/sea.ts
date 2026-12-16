@@ -23,7 +23,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { designWorld, WATER_Y, type District } from '../world/dressing';
+import { designWorld, WATER_Y } from '../world/dressing';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
@@ -64,6 +64,7 @@ import { castOffGlide, dockGlide, glideAt, toPort, type Glide } from '../sea/har
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
+import { inAnyHarbour, seaDressing } from '../sea/sea-dressing';
 import { harbours, PORT, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { SeaMap } from '../sea/sea-map';
 import { JournalView } from '../sea/journal-view';
@@ -130,8 +131,6 @@ const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
 const PROP_LOD = { low: { near: 20, far: 50 }, medium: { near: 30, far: 70 }, high: { near: 50, far: 140 }, xhigh: { near: 70, far: 200 } } as const;
 const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
-/** Sea islets the designer scatters this far past their island's rim are dropped (they would switch on with their island in view). */
-const ISLET_REACH = 12;
 /** Reach (m) to board from the landing stage, to be offered docking off a port's mouth, fishing, and the slowest docking speed. */
 const REACH = { step: 2.6, mouth: 24, dockSlow: 11, fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
@@ -171,19 +170,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
   const designed = designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
   const arts = ports.map((h) => portArt(h, look.palette));
-  const inHarbour = (x: number, z: number): boolean =>
-    ports.some((h) => {
-      const l = toPort(h, x, z);
-      return l.u > 1.5 && l.u < PORT.mouth + 7 && Math.abs(l.v) < 13;
-    });
-  const districts: District[] = designed.districts.map((d, i) => {
-    const art = arts[i]!.district;
-    const c = circles[i]!;
-    const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + ISLET_REACH && !inHarbour(p.x, p.z));
-    return { ...d, placements: [...near, ...art.placements], terrain: [...d.terrain, ...art.terrain], glow: [...d.glow, ...art.glow] };
-  });
-  const life = [...designed.life.filter((l) => !inHarbour(l.x, l.z)), ...arts.flatMap((a) => a.life)];
-  const dressing = { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), sails: [] };
+  const dressing = seaDressing(designed, arts, circles, ports);
+  const districts = dressing.districts;
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
   const builds = districts.map((d) => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g)));
@@ -401,7 +389,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     new Currents(env, currents),
     lighthouses,
     treasureRings,
-    new SeaGarden(env, seaIslands, (x, z) => !inHarbour(x, z)),
+    new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
     harbourLife,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);

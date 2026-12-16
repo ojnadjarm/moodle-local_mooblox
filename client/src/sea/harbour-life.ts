@@ -8,6 +8,8 @@ import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
 /** Channel buoys stand this far out on the approach, this far either side of the slip axis. */
 const BUOY = { u: PORT.mouth + 5, v: 5.5 } as const;
+/** A buoy's float bottom rides this low: the float half under, the band and all above in the air. */
+export const BUOY_Y = WATER_Y - 0.2;
 /** Bow cleats in the boat's frame (x across, y up, z along the bow). */
 const CLEAT = { x: 0.42, y: 0.55, z: 2.2 } as const;
 const BOARD_PX = { w: 512, h: 112 } as const;
@@ -32,8 +34,8 @@ export class HarbourLife implements SeaSystem {
     textured: (t: CanvasTexture) => Material,
     private readonly shows: (island: number) => boolean,
   ) {
-    this.red = new Herd(mergeParts(canBuoy(0xe2473a)), env.kit.sceneryInstanced, ports.length);
-    this.green = new Herd(mergeParts(coneBuoy(0x2fae5a)), env.kit.sceneryInstanced, ports.length);
+    this.red = new Herd(mergeParts(buoyParts('red').map((b) => b.geometry)), env.kit.sceneryInstanced, ports.length);
+    this.green = new Herd(mergeParts(buoyParts('green').map((b) => b.geometry)), env.kit.sceneryInstanced, ports.length);
     env.add(this.red.mesh);
     env.add(this.green.mesh);
     for (const h of ports) {
@@ -77,7 +79,7 @@ export class HarbourLife implements SeaSystem {
         }
         const p = portPoint(h, BUOY.u, side * BUOY.v);
         const bob = Math.sin(t * 1.3 + i + side) * 0.1;
-        herd.set(i, p.x, WATER_Y - 0.25 + bob, p.z, h.yaw + t * 0.1, Math.sin(t * 1.1 + i) * 0.08, Math.cos(t * 0.9 + side) * 0.08);
+        herd.set(i, p.x, BUOY_Y + bob, p.z, h.yaw + t * 0.1, Math.sin(t * 1.1 + i) * 0.08, Math.cos(t * 0.9 + side) * 0.08);
       }
     });
     this.red.commit();
@@ -106,22 +108,18 @@ export class HarbourLife implements SeaSystem {
   }
 }
 
-/** A red can buoy: drum, white band, flat top with a lamp. */
-function canBuoy(colour: number): BufferGeometry[] {
+/** Channel buoy parts in their own frame (y 0 = float bottom): a wide float, a white band standing proud of it, the body, a
+ * pole with the topmark (red can, green cone) and a lamp. The band and pole keep it from reading as a tree or a rock. */
+export function buoyParts(kind: 'red' | 'green'): { geometry: BufferGeometry; role: 'float' | 'band' | 'body' | 'pole' | 'mark' }[] {
+  const colour = kind === 'red' ? 0xe2473a : 0x2fae5a;
+  const mark = kind === 'red' ? new CylinderGeometry(0.24, 0.24, 0.42, 8) : new ConeGeometry(0.3, 0.5, 8);
   return [
-    paintPlace(new CylinderGeometry(0.5, 0.62, 1.1, 8), colour, 0, 0.55, 0, 0),
-    paintPlace(new CylinderGeometry(0.52, 0.52, 0.18, 8), 0xfdfaf2, 0, 0.75, 0, 0),
-    paintPlace(new CylinderGeometry(0.36, 0.48, 0.5, 8), colour, 0, 1.35, 0, 0),
-    paintPlace(new CylinderGeometry(0.1, 0.1, 0.3, 6), 0x2f3440, 0, 1.75, 0, 0),
-  ];
-}
-
-/** A green cone buoy: drum, white band, cone top. */
-function coneBuoy(colour: number): BufferGeometry[] {
-  return [
-    paintPlace(new CylinderGeometry(0.5, 0.62, 1.1, 8), colour, 0, 0.55, 0, 0),
-    paintPlace(new CylinderGeometry(0.52, 0.52, 0.18, 8), 0xfdfaf2, 0, 0.75, 0, 0),
-    paintPlace(new ConeGeometry(0.5, 0.9, 8), colour, 0, 1.55, 0, 0),
+    { geometry: paintPlace(new CylinderGeometry(0.7, 0.8, 0.45, 10), colour, 0, 0.225, 0, 0), role: 'float' },
+    { geometry: paintPlace(new CylinderGeometry(0.76, 0.76, 0.16, 10), 0xfdfaf2, 0, 0.53, 0, 0), role: 'band' },
+    { geometry: paintPlace(new CylinderGeometry(0.38, 0.5, 0.8, 8), colour, 0, 1.01, 0, 0), role: 'body' },
+    { geometry: paintPlace(new CylinderGeometry(0.05, 0.05, 0.75, 5), 0x2f3440, 0, 1.78, 0, 0), role: 'pole' },
+    { geometry: paintPlace(mark, colour, 0, kind === 'red' ? 2.36 : 2.4, 0, 0), role: 'mark' },
+    { geometry: paintPlace(new CylinderGeometry(0.09, 0.09, 0.16, 6), 0xfff3b0, 0, 2.76, 0, 0), role: 'mark' },
   ];
 }
 

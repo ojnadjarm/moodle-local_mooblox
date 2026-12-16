@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Path, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Path, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintPlace } from '../world/dressing';
 import type { BoatLook } from './boat-look';
@@ -12,8 +12,8 @@ const DECK = 0xe0b07a;
 const ROPE = 0xf4e6cc;
 const INK = 0x2b2f3a;
 
-/** Heights (m) above the waterline: hull top, deck, the stern bench top and the masthead. */
-export const BOAT = { top: 0.5, deck: 0.18, bench: 0.6, benchZ: -1.25, mast: 4.6, mastZ: 0.55, length: 5.2 } as const;
+/** Heights (m) above the waterline: hull top, gunwale rim top, deck, the stern bench top and the masthead. */
+export const BOAT = { top: 0.5, rim: 0.59, deck: 0.18, bench: 0.6, benchZ: -1.25, mast: 4.6, mastZ: 0.55, length: 5.2 } as const;
 
 /** Hull outline seen from above (x across, z along; bow +z). */
 const OUTLINE: readonly [number, number][] = [
@@ -41,7 +41,7 @@ export function boatGeometry(): { geometry: BufferGeometry; roles: Uint8Array } 
   add(new ExtrudeGeometry(band, { depth: 0.13, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.16, 0), 0xffffff, Role.trim);
   const rim = new Shape(OUTLINE.map(([x, z]) => new Vector2(x * 1.04, -z * 1.02)));
   rim.holes.push(new Path(OUTLINE.map(([x, z]) => new Vector2(x * 0.84, -(z * 0.88 - 0.06)))));
-  add(new ExtrudeGeometry(rim, { depth: 0.09, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BOAT.top, 0), WOOD, Role.fixed);
+  add(new ExtrudeGeometry(rim, { depth: BOAT.rim - BOAT.top, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BOAT.top, 0), WOOD, Role.fixed);
   // Deck planks inside the shell.
   const deck = new ExtrudeGeometry(new Shape(OUTLINE.map(([x, z]) => new Vector2(x * 0.88, -(z * 0.91 - 0.05)))), { depth: 0.06, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BOAT.deck - 0.06, 0);
   add(deck, DECK, Role.fixed);
@@ -83,6 +83,11 @@ export function boatGeometry(): { geometry: BufferGeometry; roles: Uint8Array } 
   }
   for (const p of parts) p.g.dispose();
   return { geometry, roles };
+}
+
+/** The hull seen from above, flat at the rim's top: drawn depth-only so the sea never shows inside the hull. */
+export function hullCap(): BufferGeometry {
+  return new ShapeGeometry(new Shape(OUTLINE.map(([x, z]) => new Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, BOAT.rim, 0);
 }
 
 /** Recolours the boat's roles in place (one colour upload): hull, sail with its pattern, trim. */

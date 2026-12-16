@@ -1,12 +1,13 @@
-import { CanvasTexture, DoubleSide, Group, Mesh, NearestFilter, Object3D, SRGBColorSpace, type BufferAttribute, type Material } from 'three';
+import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, Object3D, SRGBColorSpace, type BufferAttribute, type Material } from 'three';
 import type { MaterialKit } from '../world/material-kit';
 import { WATER_Y } from '../world/dressing';
+import { WATER_ORDER } from '../world/water';
 import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
-import { BOAT, boatGeometry, flagGeometry, paintBoat } from './boat-model';
+import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat } from './boat-model';
 import type { BoatState } from './boat-motion';
 
 /** Float line: how far the hull sits above the water plane. */
-const FLOAT = -0.12;
+const FLOAT = -0.06;
 
 /** The kid's boat in the scene: hull, sails and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
 export class Boat {
@@ -14,6 +15,7 @@ export class Boat {
   /** Where a sitting kid goes (stern bench), in the boat's frame. */
   readonly seat = new Object3D();
   private readonly hull: Mesh;
+  private readonly cap: Mesh;
   private readonly roles: Uint8Array;
   private readonly flag: Mesh;
   private readonly canvas = document.createElement('canvas');
@@ -37,8 +39,11 @@ export class Boat {
     cloth.side = DoubleSide;
     this.flag = new Mesh(flagGeometry(), cloth);
     this.rest = (this.flag.geometry.getAttribute('position').array as Float32Array).slice();
+    // Depth only, after the boat and before the sea: whatever the swell, bob or heel, no water draws inside the hull.
+    this.cap = new Mesh(hullCap(), new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }));
+    this.cap.renderOrder = WATER_ORDER - 0.5;
     this.seat.position.set(0, BOAT.bench, BOAT.benchZ);
-    this.group.add(this.hull, this.flag, this.seat);
+    this.group.add(this.hull, this.flag, this.cap, this.seat);
     this.setLook(look);
   }
 
@@ -79,6 +84,8 @@ export class Boat {
 
   dispose(): void {
     this.hull.geometry.dispose();
+    this.cap.geometry.dispose();
+    (this.cap.material as Material).dispose();
     this.flag.geometry.dispose();
     this.texture.dispose();
     (this.flag.material as Material).dispose();

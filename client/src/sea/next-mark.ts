@@ -25,6 +25,8 @@ const CSS = `
 .mooblox-next-tag i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: 2px; }
 @media (max-width: 980px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(440px, calc(100% - 24px)); } }
 @media (max-width: 560px) { .mooblox-next { top: calc(max(10px, env(safe-area-inset-top)) + 74px); width: calc(100% - 24px); } }
+.mooblox-at-sea .mooblox-next { top: calc(max(12px, env(safe-area-inset-top)) + 72px); width: min(440px, calc(100% - 760px)); }
+@media (max-width: 980px) { .mooblox-at-sea .mooblox-next { top: calc(max(12px, env(safe-area-inset-top)) + 172px); width: calc(100% - 24px); } }
 `;
 
 /** Half the compass ribbon's span either side of the bow (rad). */

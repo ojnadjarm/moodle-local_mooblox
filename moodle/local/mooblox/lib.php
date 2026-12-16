@@ -64,5 +64,20 @@ function local_mooblox_user_preferences(): array {
             'default' => '',
             'permissioncallback' => [core_user::class, 'is_current_user'],
         ],
+        \local_mooblox\sea::BOAT => [
+            'type' => PARAM_RAW,
+            'cleancallback' => [\local_mooblox\sea::class, 'clean_boat'],
+            'null' => NULL_NOT_ALLOWED,
+            'default' => '',
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
+        '/^' . \local_mooblox\sea::PROGRESS . '\d+$/' => [
+            'isregex' => true,
+            'type' => PARAM_RAW,
+            'cleancallback' => [\local_mooblox\sea::class, 'clean_progress'],
+            'null' => NULL_NOT_ALLOWED,
+            'default' => '',
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
     ];
 }

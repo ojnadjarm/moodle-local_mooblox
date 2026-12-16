@@ -9,6 +9,10 @@ export interface PlayConfig {
   readonly avatar: string;
   /** The stored sound choice (`local_mooblox_sound`), '' when none. */
   readonly sound: string;
+  /** The stored boat and flag (`local_mooblox_boat`), '' when none. */
+  readonly boat: string;
+  /** The stored sea progress of this course (`local_mooblox_sea_<courseid>`, JSON), '' when none. */
+  readonly sea: string;
   readonly rev: number;
   /** `hub` on the hub page (index.php, where `courseid` is the course the kid came back from), else `play`. */
   readonly mode: 'play' | 'hub';
@@ -46,6 +50,8 @@ export function readConfig(json: string | null | undefined): PlayConfig {
     firstname: str(o, 'firstname'),
     avatar: str(o, 'avatar'),
     sound: o['sound'] === undefined ? '' : str(o, 'sound'),
+    boat: o['boat'] === undefined ? '' : str(o, 'boat'),
+    sea: o['sea'] === undefined ? '' : str(o, 'sea'),
     rev: int(o, 'rev'),
     mode: o['mode'] === 'hub' ? 'hub' : 'play',
     huburl: o['huburl'] === undefined ? '' : str(o, 'huburl'),

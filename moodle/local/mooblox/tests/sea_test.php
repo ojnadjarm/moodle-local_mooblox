@@ -1,0 +1,89 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the sea preferences: boat and per-course sea progress.
+ *
+ * @package    local_mooblox
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_mooblox;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * Tests for the sea preferences: boat and per-course sea progress.
+ *
+ * @package    local_mooblox
+ * @category   test
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(sea::class)]
+final class sea_test extends \advanced_testcase {
+    /** @var string A boat as the client encodes it. */
+    const BOAT = 'h1e88e5.sfff8ee.tf8f8f8.p1.f';
+
+    /**
+     * A valid boat is kept as is; a short flag or a foreign value becomes ''.
+     */
+    public function test_clean_boat(): void {
+        $boat = self::BOAT . str_repeat('07', 96);
+        $this->assertSame($boat, sea::clean_boat($boat));
+        $this->assertSame('', sea::clean_boat(self::BOAT . '0'));
+        $this->assertSame('', sea::clean_boat($boat . '<b>'));
+        $this->assertSame('', sea::clean_boat(['x']));
+    }
+
+    /**
+     * Progress keeps the memory and the logbook by key; lists, foreign keys, scalars and oversize values become ''.
+     */
+    public function test_clean_progress(): void {
+        $progress = ['mooblox-sea-90' => ['awake' => [12], 'lit' => [], 'hauled' => []],
+            'mooblox-sea-log-90' => ['entries' => [['kind' => 'arrive', 'name' => 'Río']], 'seen' => [], 'best' => null]];
+        $this->assertSame($progress, json_decode(sea::clean_progress(json_encode($progress)), true));
+        $this->assertSame('{}', sea::clean_progress('{}'));
+        $this->assertSame('', sea::clean_progress('[1]'));
+        $this->assertSame('', sea::clean_progress('{"other":[]}'));
+        $this->assertSame('', sea::clean_progress('{"mooblox-sea-90":3}'));
+        $this->assertSame('', sea::clean_progress('{'));
+        $this->assertSame('', sea::clean_progress(json_encode(['mooblox-sea-90' => [str_repeat('x', sea::PROGRESS_MAX)]])));
+    }
+
+    /**
+     * The client's save path (core_user_update_user_preferences) stores both for the current user, per course for the sea.
+     */
+    public function test_saved_through_the_preferences_service(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/user/externallib.php');
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $boat = self::BOAT . str_repeat('3', 192);
+        $progress = json_encode(['mooblox-sea-90' => ['awake' => [12], 'lit' => [], 'hauled' => []]]);
+        \core_user_external::update_user_preferences(0, null, [
+            ['type' => sea::BOAT, 'value' => $boat],
+            ['type' => sea::PROGRESS . '90', 'value' => $progress],
+            ['type' => sea::PROGRESS . '91', 'value' => '{"x":1}'],
+        ]);
+        $this->assertSame($boat, get_user_preferences(sea::BOAT));
+        $this->assertSame($progress, get_user_preferences(sea::PROGRESS . '90'));
+        $this->assertSame('', (string) get_user_preferences(sea::PROGRESS . '91'));
+        $this->assertSame([sea::PROGRESS . '90', sea::PROGRESS . '91'], array_values(sea::progress_names($user->id)));
+    }
+}

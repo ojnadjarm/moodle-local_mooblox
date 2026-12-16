@@ -1,10 +1,17 @@
-import { Box3, Fog, Group, Mesh, Vector3, type Object3D, type ShaderMaterial } from 'three';
+import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type ShaderMaterial } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { isJump } from '../audio/cues';
 import { Music } from '../audio/music';
 import { parseSound } from '../audio/settings';
 import { MUSIC, type SfxId } from '../audio/sounds';
 import { CompletionTracking, isDone, type Section, type WorldData } from '../domain/types';
+import { FrameGate } from '../perf/frame-gate';
+import { GuidedWalk } from '../player/guided-walk';
+import { AccessFence, closedSections } from '../world/access-fence';
+import { structureKey } from '../world/rebuild';
+import type { Plot } from '../world/layout';
+import { DEFAULT_LOOK_TIP_STRINGS } from '../ui/look-tip';
+import { STAND_OFF } from '../world/plot-route';
 import { FrameBudget } from '../perf/frame-budget';
 import { pixelRatio, QUALITY } from '../perf/quality';
 import { Outfitter } from '../player/attachments';
@@ -16,7 +23,7 @@ import { Dust } from '../player/dust';
 import { FollowCamera } from '../player/follow-camera';
 import { CombinedInput, GatedInput, KeyboardInput, type InputSource } from '../player/input';
 import { decodeLook } from '../player/look';
-import { MouseLook } from '../player/mouse-look';
+import type { MouseLook } from '../player/mouse-look';
 import { Player } from '../player/player';
 import { nextActivity } from '../tutor/scripted-tutor';
 import { eKey } from '../ui/e-key';
@@ -42,8 +49,8 @@ import { CanvasSignPainter } from '../world/props/sign-painter';
 import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANCE } from '../world/scenery';
 import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
-import type { WorldView } from './app';
-import { bootTier } from './app';
+import type { PlayerRig, WorldView } from './app';
+import { bootTier, startMouseLook } from './app';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -100,6 +107,27 @@ export interface SeaDeps {
   readonly fresh?: boolean;
   /** Start in the boat off the home port, heading for island `to`; `autopilot` sails it there, docks and goes ashore (measures, shots). */
   readonly start?: { readonly to: number; readonly autopilot: boolean };
+  /** Where the sea memory and the logbook live (the course's sea preference); localStorage when left out. */
+  readonly store?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** The page's sound engine (the course world's sound); the sea runs its own when left out (dev). */
+  readonly audio?: () => AudioEngine | null;
+  /** Lang strings (look tip). */
+  readonly strings?: Readonly<Record<string, string>>;
+  /** Start ashore on the island of this section, the boat moored there (a reload after the course changed). */
+  readonly resume?: number;
+  /** The course gained or lost sections or activities: the sea cannot relayout live; gets the section of the island the kid is on. */
+  readonly restructured?: (sectionId: number | null) => void;
+  /** Runs inside the course page beside its HUD (book, rewards, sound, avatar): the sea HUD moves out of their way. */
+  readonly course?: boolean;
+}
+
+/** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
+export interface SeaRig {
+  readonly view: WorldView;
+  readonly player: PlayerRig;
+  readonly sea: SeaView;
+  readonly avatars: AvatarKit;
+  readonly outfitter: Outfitter;
 }
 
 /** The running sea, exposed on `window.mooblox` for the headless checks. */
@@ -140,6 +168,8 @@ export interface SeaView {
 const WEATHER_PREFERENCE = 'mooblox-sea-weather';
 /** Preference the boat look is stored in. */
 export const BOAT_PREFERENCE = 'local_mooblox_boat';
+/** The boatyard's key (B is the course book). */
+const YARD_KEY = 'KeyY';
 const SAVE_DELAY_MS = 800;
 const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
@@ -160,9 +190,10 @@ const QUIET = 45;
 type Mode = 'walk' | 'board' | 'cast' | 'sail' | 'dock' | 'land';
 
 /** Builds the course as an archipelago on the Mooblox sea in `root`: walk to the harbour, sail, dock, fish, find, wake islands. */
-export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaView> {
+export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig> {
   Object.assign(root.style, { position: 'fixed', inset: '0', overflow: 'hidden', touchAction: 'none' });
-  const world = deps.world;
+  if (deps.course) root.classList.add('mooblox-at-sea');
+  let world = deps.world;
   const models = deps.models;
   const tier = bootTier();
   const settings = QUALITY[tier];
@@ -173,7 +204,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const stage = new Stage(root, kit, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post, ao: settings.ao }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
   const policy = SEA_POLICY[tier]!;
-  const save = new SeaSave(world.courseId, storage(), deps.fresh);
+  const progress = deps.store === undefined ? storage() : deps.store;
+  const save = new SeaSave(world.courseId, progress, deps.fresh);
 
   // Islands: the course world's own builders over the sea layout, no bridges (designWorld's port mode), one port each.
   const layout: WorldLayout = new SeaLayout(new IslandLayout(look.size)).layout(world);
@@ -247,46 +279,38 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
 
   // The kid: the course world's avatar, controls and camera.
   const avatars = await AvatarKit.load(deps.assets);
-  const avatar = await new Outfitter(avatars).create(decodeLook(deps.avatar, avatars.bodies.map((b) => b.id)));
+  const outfitter = new Outfitter(avatars);
+  const avatar = await outfitter.create(decodeLook(deps.avatar, avatars.bodies.map((b) => b.id)));
   stage.add(avatar.root);
   const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider);
   const coarse = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const touch = new TouchControls(stage.canvasHost, coarse || new URLSearchParams(location.search).has('touch'));
-  // Paused while a full-screen editor is open, under the sail gate too.
+  // Paused while a full-screen editor is open, under the sail gate too; the book's and the Guide's walks steer under the sail gate.
   const paused = new GatedInput(new CombinedInput([new KeyboardInput(), touch]));
   const input: InputSource = paused;
-  const gated = new GatedInput(input);
+  let at: { x: number; z: number } = { x: 0, z: 0 };
+  const guided = new GuidedWalk(input, () => at, camera);
+  const gated = new GatedInput(guided);
   // The kid starts out past the fountain on the way to the harbour (the camera behind clears the fountain wall).
   const hub0 = layout.hubs[0]!;
   const out = Math.atan2(ports[0]!.x - hub0.x, ports[0]!.z - hub0.z);
-  const startAt = { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
-  const spawn = new Vector3(startAt.x, 2, startAt.z);
+  const resumed = deps.resume === undefined ? -1 : circles.findIndex((_, i) => sectionOf(i)?.id === deps.resume);
+  const startAt = resumed > 0 ? { ...ports[resumed]!.step } : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
+  const startFace = resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : out;
+  const spawn = new Vector3(startAt.x, resumed > 0 ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
+  if (resumed > 0) sea.current = resumed;
   streamer.finishWanted(spawn.x, spawn.z);
   solids();
   const player = new Player(avatar, collider, spawn, gated, camera);
+  at = player.body.position;
   // The kid starts on the plaza facing the harbour: the avenue, the arch with the island's name and the sea beyond.
-  player.teleport(startAt.x, startAt.z, out);
+  player.teleport(startAt.x, startAt.z, startFace);
   let mouse: MouseLook | null = null;
-  if (window.matchMedia('(any-pointer: fine)').matches) {
-    mouse = new MouseLook(stage.renderer.domElement, camera);
-    camera.mouseDrags = false;
-    mouse.onChange((m) => (camera.manual = m === 'locked'));
-  }
 
-  // Sound: the world's mix, the lullaby, splashes, gulls and finds.
-  const sound = parseSound(deps.sound);
-  const mix = { on: sound.on, volume: sound.volume, video: false, panel: false, hidden: document.hidden };
-  const engine = new AudioEngine(deps.assets, audioFormat(document.createElement('audio')), mix);
-  const music = new Music(engine);
-  const unlock = (): void => {
-    if (!engine.unlock()) return;
-    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.removeEventListener(type, unlock, true);
-    music.setPaused(!engine.audible);
-    music.play(MUSIC.hub);
-  };
-  for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, unlock, true);
-  player.onFeet = (_x, _y, _z, n) => isJump(n) && engine.play('jump');
+  // Sound: the page's engine in the course world; on the dev page the world's mix, the lullaby, splashes, gulls and finds.
+  const own = deps.audio ? null : ownSound(deps, player);
+  const engine = { play: (id: SfxId): void => void (deps.audio ? deps.audio() : own)?.play(id), playAt: (id: SfxId, at: { x: number; y: number; z: number }, r: number): void => void (deps.audio ? deps.audio() : own)?.playAt(id, at, r) };
 
   // Effects shared by the systems.
   const splashes = new Dust(0xf4fbff, 1.4, 0.15);
@@ -312,12 +336,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   };
   const lanes: Lane[] = [...layout.zones.map((z, k) => laneTo(Math.max(0, layout.hubs.indexOf(z.anchor)), layout.hubs.length + k)), ...layout.links.map((l) => laneTo(l.from, l.to))];
   const home = ports[0]!;
-  const state = boatAt(home.berth.x, home.berth.z, home.berth.yaw);
-  let moored: Harbour | null = home;
+  const startPort = ports[Math.max(0, resumed)]!;
+  const state = boatAt(startPort.berth.x, startPort.berth.z, startPort.berth.yaw);
+  let moored: Harbour | null = startPort;
   const track: { x: number; z: number }[] = [];
 
   function sectionOf(i: number): Section | null {
-    if (i < layout.hubs.length) return i === 0 ? (world.sections.find((s) => s.number === 0) ?? null) : null;
+    if (i < layout.hubs.length) return i === 0 ? (world.sections.find((s) => s.number === 0 && !layout.zones.some((z) => z.sectionId === s.id)) ?? null) : null;
     return world.sections.find((s) => s.id === layout.zones[i - layout.hubs.length]!.sectionId) ?? null;
   }
   const nameOf = (i: number): string => (i === 0 ? 'Home' : (sectionOf(i)?.name ?? `Island ${i}`));
@@ -332,8 +357,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     return { index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: bloomLevel(done, t), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
   });
   const islandOfSection = (id: number): number => seaIslands.findIndex((s) => s.section?.id === id);
-  const nextAct = nextActivity({ world });
-  const next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
+  let nextAct = nextActivity({ world });
+  let next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
   const steps = [...world.sections].sort((a, b) => a.number - b.number).map((s) => ({ island: islandOfSection(s.id), finished: finished(s), open: s.available })).filter((s) => s.island >= 0);
   const currents: Current[] = currentEdges(steps).map(([from, to]) => ({ from, to, points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles) }));
   const lights: Light[] = circles.map((_, i) => ({ island: i, x: ports[i]!.light.x, z: ports[i]!.light.z, sectionId: sectionOf(i)?.id ?? null }));
@@ -365,12 +390,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   };
   const hud = new SeaHud(root, [
     { label: 'Map', key: 'M', run: () => openMap() },
-    { label: 'Boat', key: 'B', run: () => yard.toggle() },
+    { label: 'Boat', key: 'Y', run: () => yard.toggle() },
     { label: 'Logbook', key: 'J', run: () => openJournal() },
   ]);
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
-  const logbook = new Logbook(world.courseId, storage(), deps.fresh);
+  const logbook = new Logbook(world.courseId, progress, deps.fresh);
   const store = storage();
   // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
   const savedLevel = store?.getItem(WEATHER_PREFERENCE);
@@ -393,7 +418,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     },
   });
   const mark = new NextMark(root);
-  const nextPlot = nextAct ? (layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === nextAct.id) ?? null) : null;
+  const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
+  let nextPlot = plotOf(nextAct?.id);
   const yard = new Boatyard(root, boatLook, (l) => {
     boatLook = l;
     boat.setLook(l);
@@ -412,7 +438,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
   const harbourLife = new HarbourLife(env, ports, circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), (i) => landParts[i]!.visible);
-  harbourLife.moor(home);
+  harbourLife.moor(startPort);
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -469,7 +495,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   });
 
   // Prompts: one per action, the nearest on offer shows and E runs it.
-  type Action = { prompt: ActivityPrompt; name: string; run: () => void };
+  type Action = { prompt: ActivityPrompt; name: string; run: () => void; locked?: string };
   const prompts = new Map<string, ActivityPrompt>();
   const promptFor = (label: string): ActivityPrompt => {
     let p = prompts.get(label);
@@ -485,7 +511,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     action = next;
     if (shownPrompt && shownPrompt !== next?.prompt) shownPrompt.show(null);
     if (next && (shownPrompt !== next.prompt || next.prompt.element.dataset['name'] !== next.name)) {
-      next.prompt.show({ name: next.name, locked: null, openable: true });
+      next.prompt.show({ name: next.name, locked: next.locked ?? null, openable: next.locked === undefined });
       next.prompt.element.dataset['name'] = next.name;
     }
     shownPrompt = next?.prompt ?? null;
@@ -494,11 +520,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.target instanceof HTMLInputElement) return;
     if (yard.open) {
-      if (e.code === 'Escape' || e.code === 'KeyB') yard.toggle(false);
+      if (e.code === 'Escape' || e.code === YARD_KEY) yard.toggle(false);
       return;
     }
     if (e.code === 'KeyM') openMap();
-    else if (e.code === 'KeyB') yard.toggle();
+    else if (e.code === YARD_KEY) yard.toggle();
     else if (e.code === 'KeyJ') openJournal();
   });
 
@@ -509,7 +535,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   /** The scripted run on the water (casting off, docking) and its port. */
   let glide: Glide | null = null;
   let glideT = 0;
-  let port: Harbour = home;
+  let port: Harbour = startPort;
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
   const boatSolids: Circle[] = [
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
@@ -564,17 +590,26 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   // Afloat the camera aims above and behind the boat: further back and higher than on foot, so the sail and sea show.
   const eyeAt = new Vector3();
   const sailEye = (): Vector3 => eyeAt.set(state.x - Math.sin(state.yaw) * EYE_BACK, boat.group.position.y + EYE_UP, state.z - Math.cos(state.yaw) * EYE_BACK);
+  // Afloat the kid stays in the scene and takes the seat's world pose each frame (pets, pick-ups and sound read world positions).
+  let riding = false;
+  const seatTurn = new Quaternion();
+  const ride = (): void => {
+    const root = player.avatar.root;
+    root.quaternion.copy(boat.seat.getWorldQuaternion(seatTurn));
+    root.position.set(0, -SEAT, 0).applyQuaternion(seatTurn).add(seatWorld());
+  };
   const sit = (): void => {
+    riding = true;
     camera.behind = true;
-    boat.seat.add(avatar.root);
-    avatar.root.position.set(0, -SEAT, 0);
-    avatar.root.rotation.set(0, 0, 0);
-    avatar.root.scale.setScalar(1);
-    avatar.play('sit');
+    ride();
+    player.avatar.root.scale.setScalar(1);
+    player.avatar.play('sit');
   };
   const stand = (): void => {
+    riding = false;
     camera.behind = behind;
-    stage.add(avatar.root);
+    const r = player.avatar.root.rotation;
+    r.set(0, r.y, 0);
   };
   const wakeIsland = (i: number): void => {
     const s = seaIslands[i]!;
@@ -615,16 +650,28 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   window.addEventListener('resize', resize);
   resize();
 
-  // Island life (flags, ducks, kids, smoke) from the course world, through a view of the sea.
+  // The sea as the course world's view: activities, book, rewards, the Guide and sound wire onto it like onto the bridge world.
   const frameSteps = new Set<(dt: number) => void>();
-  const lifeView = {
-    world,
+  const gate = new FrameGate((dt) => frame(dt));
+  const fence = new AccessFence(layout);
+  fence.setClosed(closedSections(world));
+  const view = {
+    get world() {
+      return world;
+    },
     layout,
     stage,
+    gate,
+    islands: islandGroup,
+    props,
+    fence,
     kit,
-    dressing,
-    collider,
     quality: { tier },
+    dressing: { ...dressing, start: { x: startAt.x, z: startAt.z, face: startFace } },
+    collider,
+    streaming: streamer,
+    far: 'fog',
+    hallway,
     get island() {
       return sea.current;
     },
@@ -633,9 +680,40 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       frameSteps.add(f);
       return () => frameSteps.delete(f);
     },
+    // The sea is laid out once: a course that gains or loses sections or activities asks the page to start again.
     onRebuild: () => () => undefined,
-  };
-  await startLife(lifeView as unknown as WorldView, models, tier === 'low' ? null : (avatars as AvatarFactory));
+    stopOverview: () => undefined,
+    follow: () => undefined,
+    sparkle: (x: number, y: number, z: number) => {
+      sparkles.kick(x, y, z, 18, 1);
+      gate.invalidate();
+    },
+    apply: (w: WorldData) => {
+      const before = world;
+      world = w;
+      (ctx as { world: WorldData }).world = w;
+      fence.setClosed(closedSections(w));
+      if (structureKey(w) !== structureKey(before)) {
+        deps.restructured?.(sectionOf(mode === 'walk' ? sea.current : port.island)?.id ?? null);
+        return;
+      }
+      for (const p of props.update(w)) sparkles.kick(p.root.position.x, p.root.position.y + 1.2, p.root.position.z, 18, 1);
+      for (const s of seaIslands) {
+        const sec = sectionOf(s.index);
+        const done = sec?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
+        Object.assign(s, { section: sec, bloom: bloomLevel(done, tracked(sec)) });
+      }
+      nextAct = nextActivity({ world: w });
+      next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
+      nextPlot = plotOf(nextAct?.id);
+      (ctx as { next: number | null }).next = next;
+      gate.invalidate();
+    },
+    travel: (plot: Plot) => travel(plot),
+  } as unknown as WorldView;
+  mouse = startMouseLook(view, camera, { ...DEFAULT_LOOK_TIP_STRINGS, ...deps.strings });
+  const rig: PlayerRig = Object.assign(player, { guided, mouseLook: mouse, freeze: gated });
+  await startLife(view, models, tier === 'low' ? null : (avatars as AvatarFactory));
   function see(x: number, z: number): boolean {
     const r = haze.hidden + 2;
     return (x - haze.x) ** 2 + (z - haze.z) ** 2 < r * r;
@@ -652,13 +730,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     quiet: false,
     sees: see,
   };
-  let last = performance.now();
   let frames = 0;
   let first = true;
   const lod = PROP_LOD[tier];
-  const frame = (now: number): void => {
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-    last = now;
+  const frame = (dt: number): void => {
     budget.begin();
     ctx.time += dt;
     kit.time.value = ctx.time;
@@ -674,10 +749,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       tween += dt / HOP_S;
       const to = seatWorld();
       const u = Math.min(1, tween);
-      avatar.root.position.set(tweenFrom.x + (to.x - tweenFrom.x) * u, tweenFrom.y + (to.y - SEAT - tweenFrom.y) * u + Math.sin(u * Math.PI) * 1.2, tweenFrom.z + (to.z - tweenFrom.z) * u);
-      avatar.play('jump');
-      avatar.update(dt);
-      camera.follow(avatar.root.position, dt);
+      player.avatar.root.position.set(tweenFrom.x + (to.x - tweenFrom.x) * u, tweenFrom.y + (to.y - SEAT - tweenFrom.y) * u + Math.sin(u * Math.PI) * 1.2, tweenFrom.z + (to.z - tweenFrom.z) * u);
+      player.avatar.play('jump');
+      player.avatar.update(dt);
+      camera.follow(player.avatar.root.position, dt);
       if (u >= 1) {
         splashes.kick(state.x, WATER_Y, state.z, 6, 0.4);
         castOff();
@@ -707,17 +782,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       tween += dt / HOP_S;
       const from = seatWorld();
       const u = Math.min(1, tween);
-      if (avatar.root.parent !== stage.scene) stand();
+      if (riding) stand();
       const toY = PORT.stageY;
-      avatar.root.position.set(from.x + (port.step.x - from.x) * u, from.y - SEAT + (toY - from.y + SEAT) * u + Math.sin(u * Math.PI) * 1.2, from.z + (port.step.z - from.z) * u);
-      avatar.play('jump');
-      avatar.update(dt);
-      camera.follow(avatar.root.position, dt);
+      player.avatar.root.position.set(from.x + (port.step.x - from.x) * u, from.y - SEAT + (toY - from.y + SEAT) * u + Math.sin(u * Math.PI) * 1.2, from.z + (port.step.z - from.z) * u);
+      player.avatar.play('jump');
+      player.avatar.update(dt);
+      camera.follow(player.avatar.root.position, dt);
       if (u >= 1) {
         // A fall into the sea brings the kid back to this landing stage, not home.
         spawn.set(port.step.x, PORT.stageY + 0.3, port.step.z);
         player.teleport(port.step.x, port.step.z, wrap(port.yaw + Math.PI));
         sea.current = port.island;
+        guided.cancel();
         logbook.arrive(nameOf(port.island));
         mode = 'walk';
         gated.frozen = false;
@@ -765,8 +841,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       }
     }
     boat.update(state, ctx.time, dt, phenomena.swell);
+    if (riding) ride();
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
-      avatar.update(dt);
+      player.avatar.update(dt);
       camera.follow(sailEye(), dt, false, { x: Math.sin(state.yaw) * state.speed, z: Math.cos(state.yaw) * state.speed });
     }
     const focus = mode === 'walk' ? player.body.position : state;
@@ -883,7 +960,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     stage.render();
     budget.end();
     frames++;
-    requestAnimationFrame(frame);
   };
   /** The Next mark: afloat the next port; on foot the harbour, or the activity itself once on its island. */
   const tagAt = new Vector3();
@@ -928,17 +1004,49 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       (h) => slow < DOCK_REACH.slow + DOCK_REACH.keepSlow && dockDistance(h, state.x, state.z) <= DOCK_REACH.keepM,
     );
     const h = docking;
+    // A closed section's island keeps its port shut, like the course world's gate on its bridge.
+    const shut = h ? sectionOf(h.island) : null;
+    if (h && shut && !shut.available) return { prompt: promptFor('Dock'), name: nameOf(h.island), locked: shut.lock || shut.availableInfo, run: () => undefined };
     if (h) return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
     const t = treasureRings.here(ctx);
     if (t) return { prompt: promptFor('Haul'), name: 'Treasure below! Haul it up', run: () => treasureRings.haul(t) };
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };
     return null;
   };
-  requestAnimationFrame(frame);
+  /** Book and Guide: a plot on another island (or any plot while afloat) lands the kid there, the boat moored at its port. */
+  const travel = (plot: Plot): boolean | undefined => {
+    const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
+    if (island < layout.hubs.length) return false;
+    if (mode === 'walk' && island === sea.current) return undefined;
+    if (riding) stand();
+    glide = null;
+    mode = 'walk';
+    gated.frozen = false;
+    fishing.close();
+    guided.cancel();
+    const h = ports[island]!;
+    moored = h;
+    port = h;
+    harbourLife.moor(h);
+    Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
+    leaving = null;
+    docks.clear();
+    const x = plot.x + Math.sin(plot.facing) * STAND_OFF;
+    const z = plot.z + Math.cos(plot.facing) * STAND_OFF;
+    spawn.set(x, 2, z);
+    player.teleport(x, z, plot.facing + Math.PI);
+    sea.current = island;
+    streamer.finishWanted(x, z);
+    solids();
+    first = true;
+    wakeIsland(island);
+    return true;
+  };
+  gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
   hud.toast(deps.start ? `Off to ${nameOf(deps.start.to)}!` : 'Walk down to the harbour and press E to set sail!');
 
-  return {
+  const seaView: SeaView = {
     stage,
     hallway,
     islands: seaIslands,
@@ -991,6 +1099,24 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
     },
   };
+  return { view, player: rig, sea: seaView, avatars, outfitter };
+}
+
+/** The dev page's own sound: the world's mix and the lullaby, silent until the first gesture; jumps thump. */
+function ownSound(deps: SeaDeps, player: Player): AudioEngine {
+  const sound = parseSound(deps.sound);
+  const mix = { on: sound.on, volume: sound.volume, video: false, panel: false, hidden: document.hidden };
+  const engine = new AudioEngine(deps.assets, audioFormat(document.createElement('audio')), mix);
+  const music = new Music(engine);
+  const unlock = (): void => {
+    if (!engine.unlock()) return;
+    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.removeEventListener(type, unlock, true);
+    music.setPaused(!engine.audible);
+    music.play(MUSIC.hub);
+  };
+  for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, unlock, true);
+  player.onFeet = (_x, _y, _z, n) => isJump(n) && engine.play('jump');
+  return engine;
 }
 
 /** localStorage, or null where it is blocked. */

@@ -204,7 +204,7 @@ export class Boatyard {
 
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.code === 'Escape' || e.code === 'KeyB') this.toggle(false);
+      if (e.code === 'Escape' || (e.code === 'KeyY' && !e.ctrlKey && !e.metaKey)) this.toggle(false);
       else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') this.step(e.shiftKey ? 1 : -1);
       else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') this.step(1);
       else return;

@@ -1,0 +1,611 @@
+{
+ "courseid": 90,
+ "coursename": "E2E M1 Every module",
+ "firstname": "Mia",
+ "sections": [
+  {
+   "id": 419,
+   "number": 0,
+   "name": "General",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 913,
+     "modname": "label",
+     "name": "Hello label",
+     "url": "",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/label/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 0,
+     "state": 0,
+     "isautomatic": false,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 914,
+     "modname": "page",
+     "name": "Course guide",
+     "url": "https://moodle.example/mod/page/view.php?id=914",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/page/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": 420,
+   "number": 1,
+   "name": "Reading",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 915,
+     "modname": "book",
+     "name": "Rock book",
+     "url": "https://moodle.example/mod/book/view.php?id=915",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/book/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 916,
+     "modname": "page",
+     "name": "Rock page",
+     "url": "https://moodle.example/mod/page/view.php?id=916",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/page/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 917,
+     "modname": "resource",
+     "name": "Rock PDF",
+     "url": "https://moodle.example/mod/resource/view.php?id=917",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/core/1797448627/f/pdf?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "file",
+      "mimetype": "application/pdf",
+      "src": "https://moodle.example/pluginfile.php/1124/mod_resource/content/0/submission.pdf"
+     }
+    },
+    {
+     "id": 918,
+     "modname": "resource",
+     "name": "Rock video",
+     "url": "https://moodle.example/mod/resource/view.php?id=918",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/core/1797448627/f/video?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "file",
+      "mimetype": "video/mp4",
+      "src": "https://moodle.example/pluginfile.php/1125/mod_resource/content/0/moodle-logo.mp4"
+     }
+    },
+    {
+     "id": 919,
+     "modname": "url",
+     "name": "Rock YouTube",
+     "url": "https://moodle.example/mod/url/view.php?id=919",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/url/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "link",
+      "mimetype": "",
+      "src": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+     }
+    }
+   ]
+  },
+  {
+   "id": 421,
+   "number": 2,
+   "name": "Practice",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 922,
+     "modname": "quiz",
+     "name": "Rock quiz",
+     "url": "https://moodle.example/mod/quiz/view.php?id=922",
+     "purpose": "assessment",
+     "icon": "https://moodle.example/theme/image.php/boost/quiz/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 923,
+     "modname": "h5pactivity",
+     "name": "Rock H5P",
+     "url": "https://moodle.example/mod/h5pactivity/view.php?id=923",
+     "purpose": "interactivecontent",
+     "icon": "https://moodle.example/theme/image.php/boost/h5pactivity/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 924,
+     "modname": "lesson",
+     "name": "Rock lesson",
+     "url": "https://moodle.example/mod/lesson/view.php?id=924",
+     "purpose": "interactivecontent",
+     "icon": "https://moodle.example/theme/image.php/boost/lesson/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 925,
+     "modname": "scorm",
+     "name": "Rock SCORM",
+     "url": "https://moodle.example/mod/scorm/view.php?id=925",
+     "purpose": "interactivecontent",
+     "icon": "https://moodle.example/theme/image.php/boost/scorm/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": 422,
+   "number": 3,
+   "name": "Share",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 926,
+     "modname": "forum",
+     "name": "Rock forum",
+     "url": "https://moodle.example/mod/forum/view.php?id=926",
+     "purpose": "collaboration",
+     "icon": "https://moodle.example/theme/image.php/boost/forum/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 927,
+     "modname": "glossary",
+     "name": "Rock glossary",
+     "url": "https://moodle.example/mod/glossary/view.php?id=927",
+     "purpose": "collaboration",
+     "icon": "https://moodle.example/theme/image.php/boost/glossary/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 928,
+     "modname": "data",
+     "name": "Rock database",
+     "url": "https://moodle.example/mod/data/view.php?id=928",
+     "purpose": "collaboration",
+     "icon": "https://moodle.example/theme/image.php/boost/data/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 929,
+     "modname": "wiki",
+     "name": "Rock wiki",
+     "url": "https://moodle.example/mod/wiki/view.php?id=929",
+     "purpose": "collaboration",
+     "icon": "https://moodle.example/theme/image.php/boost/wiki/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 930,
+     "modname": "subsection",
+     "name": "Side quest",
+     "url": "",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/subsection/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 0,
+     "state": 0,
+     "isautomatic": false,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 931,
+     "modname": "page",
+     "name": "Side quest page",
+     "url": "https://moodle.example/mod/page/view.php?id=931",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/page/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": 423,
+   "number": 4,
+   "name": "Projects",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 932,
+     "modname": "assign",
+     "name": "Rock essay",
+     "url": "https://moodle.example/mod/assign/view.php?id=932",
+     "purpose": "assessment",
+     "icon": "https://moodle.example/theme/image.php/boost/assign/1797448627/monologo?filtericon=1",
+     "available": false,
+     "availableinfo": "Not available unless:\n<ul  id=\"availability-tree-6b22e62015329\"  data-region=\"availability-multiple\">\n        <li>\n            The activity <strong><a data-cm-name-for=\"915\" href=\"https://moodle.example/mod/book/view.php?id=915\">Rock book</a></strong> is marked complete\n        </li>\n        <li>\n            Any of:\n            <ul  data-region=\"availability-multiple\">\n                    <li>\n                        The activity <strong><a data-cm-name-for=\"922\" href=\"https://moodle.example/mod/quiz/view.php?id=922\">Rock quiz</a></strong> is marked complete\n                    </li>\n                    <li>\n                        The activity <strong><a data-cm-name-for=\"923\" href=\"https://moodle.example/mod/h5pactivity/view.php?id=923\">Rock H5P</a></strong> is marked complete\n                    </li>\n            </ul>\n        </li>\n</ul>",
+     "lock": "Not available unless:\n\n\t* The activity ROCK BOOK is marked complete\n\n\t* Any of:\n\n\t* The activity ROCK QUIZ is marked complete\n\t* The activity ROCK H5P is marked complete",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 933,
+     "modname": "workshop",
+     "name": "Rock workshop",
+     "url": "https://moodle.example/mod/workshop/view.php?id=933",
+     "purpose": "assessment",
+     "icon": "https://moodle.example/theme/image.php/boost/workshop/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 934,
+     "modname": "feedback",
+     "name": "Rock feedback",
+     "url": "https://moodle.example/mod/feedback/view.php?id=934",
+     "purpose": "communication",
+     "icon": "https://moodle.example/theme/image.php/boost/feedback/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 935,
+     "modname": "choice",
+     "name": "Rock choice",
+     "url": "https://moodle.example/mod/choice/view.php?id=935",
+     "purpose": "communication",
+     "icon": "https://moodle.example/theme/image.php/boost/choice/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": 424,
+   "number": 5,
+   "name": "Extras",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": [
+    {
+     "id": 936,
+     "modname": "lti",
+     "name": "Rock LTI tool",
+     "url": "https://moodle.example/mod/lti/view.php?id=936",
+     "purpose": "other",
+     "icon": "https://moodle.example/theme/image.php/boost/lti/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 937,
+     "modname": "bigbluebuttonbn",
+     "name": "Rock live class",
+     "url": "https://moodle.example/mod/bigbluebuttonbn/view.php?id=937",
+     "purpose": "communication",
+     "icon": "https://moodle.example/theme/image.php/boost/bigbluebuttonbn/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 1,
+     "state": 0,
+     "isautomatic": false,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 938,
+     "modname": "folder",
+     "name": "Rock folder",
+     "url": "https://moodle.example/mod/folder/view.php?id=938",
+     "purpose": "content",
+     "icon": "https://moodle.example/theme/image.php/boost/folder/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    },
+    {
+     "id": 939,
+     "modname": "imscp",
+     "name": "Rock package",
+     "url": "https://moodle.example/mod/imscp/view.php?id=939",
+     "purpose": "interactivecontent",
+     "icon": "https://moodle.example/theme/image.php/boost/imscp/1797448627/monologo?filtericon=1",
+     "available": true,
+     "availableinfo": "",
+     "lock": "",
+     "completion": 2,
+     "state": 0,
+     "isautomatic": true,
+     "done": false,
+     "dates": [],
+     "media": {
+      "type": "",
+      "mimetype": "",
+      "src": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": 425,
+   "number": 6,
+   "name": "Empty island",
+   "available": true,
+   "availableinfo": "",
+   "lock": "",
+   "modules": []
+  },
+  {
+   "id": 426,
+   "number": 7,
+   "name": "Red team only",
+   "available": false,
+   "availableinfo": "Not available unless: You belong to <strong>Red team</strong>",
+   "lock": "Not open for you yet",
+   "modules": []
+  }
+ ],
+ "nextchange": 0
+}

@@ -45,6 +45,8 @@ $config = [
     'firstname' => $USER->firstname,
     'avatar' => (string) get_user_preferences('local_mooblox_avatar', ''),
     'sound' => (string) get_user_preferences('local_mooblox_sound', ''),
+    'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
+    'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . $course->id, ''),
     'rev' => (int) $rev,
     'huburl' => (new moodle_url('/local/mooblox/index.php', ['from' => $course->id]))->out(false),
     'strings' => [

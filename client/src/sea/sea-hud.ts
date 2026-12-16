@@ -22,6 +22,14 @@ const CSS = `
   .mooblox-sea-hud .toast { top: calc(max(10px, env(safe-area-inset-top)) + 158px); }
 }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.mooblox-at-sea .mooblox-sea-hud .tools { right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 136px); }
+.mooblox-at-sea .mooblox-sea-hud .counts { left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 178px); }
+.mooblox-at-sea .mooblox-sea-hud .toast { top: calc(max(12px, env(safe-area-inset-top)) + 150px); }
+@media (max-width: 980px) {
+  .mooblox-at-sea .mooblox-sea-hud .tools, .mooblox-at-sea .mooblox-sea-hud .counts { top: calc(max(12px, env(safe-area-inset-top)) + 244px); }
+  .mooblox-at-sea .mooblox-sea-hud .counts { max-width: calc(100% - 270px); }
+  .mooblox-at-sea .mooblox-sea-hud .toast { top: calc(max(12px, env(safe-area-inset-top)) + 300px); }
+}
 `;
 
 const ICONS = { star: 'star', gem: 'gem', chest: 'chest', fish: 'fish', spot: 'dolphin' } as const satisfies Record<string, SeaIcon>;

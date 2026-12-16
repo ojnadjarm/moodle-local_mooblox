@@ -24,7 +24,7 @@ async function boot(): Promise<void> {
   await preloaded;
   const models = await ModelLibrary.load(assets, modelIds());
   const to = params.get('to');
-  const view = await startSea(root, {
+  const rig = await startSea(root, {
     world,
     models,
     assets,
@@ -35,7 +35,7 @@ async function boot(): Promise<void> {
     fresh: params.has('fresh'),
     ...(to !== null || params.has('autosail') ? { start: { to: Number(to ?? 2), autopilot: params.has('autosail') } } : {}),
   });
-  Object.assign(window, { mooblox: view });
+  Object.assign(window, { mooblox: rig.sea });
 }
 
 boot().catch((e: unknown) => console.error('mooblox: sea failed', e));

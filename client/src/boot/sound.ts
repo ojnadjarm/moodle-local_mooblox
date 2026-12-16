@@ -33,6 +33,8 @@ export interface SoundDeps {
   readonly goal?: () => ClassGoalRuntime | null;
   /** The "You earned <badge>!" moment: its fanfare plays as each card shows. */
   readonly badges?: BadgeMoment | null;
+  /** M mutes (off at sea, where M is the chart). */
+  readonly muteKey?: boolean;
 }
 
 /** The running sound, exposed on `window.mooblox.sound` for the headless checks. */
@@ -132,7 +134,7 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     saving = window.setTimeout(() => {
       deps.gateway.savePreference(SOUND_PREFERENCE, encodeSound(next)).catch((e: unknown) => console.warn('mooblox: saving the sound choice failed', e));
     }, SAVE_DELAY_MS);
-  });
+  }, deps.muteKey ?? true);
 
   const feet = player.onFeet;
   player.onFeet = (x, y, z, n, strength) => {

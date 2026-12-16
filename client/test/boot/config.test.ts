@@ -12,10 +12,11 @@ const valid = {
 
 describe('readConfig', () => {
   it('parses the play.php config and trims the wwwroot slash', () => {
-    expect(readConfig(JSON.stringify(valid))).toEqual({ ...valid, wwwroot: 'https://moodle.example', userid: 0, sound: '', mode: 'play', huburl: '', strings: {} });
+    expect(readConfig(JSON.stringify(valid))).toEqual({ ...valid, wwwroot: 'https://moodle.example', userid: 0, sound: '', boat: '', sea: '', mode: 'play', huburl: '', strings: {} });
     expect(readConfig(JSON.stringify({ ...valid, mode: 'hub', huburl: 'https://m/local/mooblox/index.php?from=2' }))).toMatchObject({ mode: 'hub', huburl: 'https://m/local/mooblox/index.php?from=2' });
     expect(readConfig(JSON.stringify({ ...valid, userid: 64 })).userid).toBe(64);
     expect(readConfig(JSON.stringify({ ...valid, sound: 'off40' })).sound).toBe('off40');
+    expect(readConfig(JSON.stringify({ ...valid, boat: 'h1e88e5', sea: '{}' }))).toMatchObject({ boat: 'h1e88e5', sea: '{}' });
     const strings = { guide: 'Guide' };
     expect(readConfig(JSON.stringify({ ...valid, strings })).strings).toEqual(strings);
   });

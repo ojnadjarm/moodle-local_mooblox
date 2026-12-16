@@ -764,3 +764,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   builders. Sky moods stand 0.25-0.6 of half the view off the bow (`placeFeature(..., half)`). `?seademo=1`: `sea/sea-demo.ts` plays
   every phenomenon and mood with a caption, N/Next skips, writes no logbook entry. `window.mooblox.phenomenon(kind)` forces one;
   `window.mooblox.show` reports what runs. Tests: `test/sea/phenomena.test.ts`, `sea-demo.test.ts`, `weather.test.ts`.
+- T2694, 2026-12-16, version 2026121601 (0.3.0), the sea is the course world (notes `~/agent-work/research/2026-12-16/T2694/`
+  ARCHITECTURE.md + REPORT.md, page `~/drop/T2694/index.html`). `play.php` boots `startSea`, which returns a `SeaRig` (`WorldView`
+  adapter + `PlayerRig` + sea handle) so activities, avatar picker, rewards, guide, sound, return portal and arrival wire on unchanged;
+  `startWorld`/`startPlayer`/`IslandStreamer`/spans/gates stay for the dev `index.html` (dead in play). Sea loop on `FrameGate`;
+  `WorldView.travel` (Go there: teleport ashore, boat re-moored); `WalkGrid` floods from `dressing.landings` (one per island).
+  Progress per user per course: `ProgressStore` (debounced, flush on pagehide) in preference `local_mooblox_sea_<courseid>`
+  (`classes/sea.php` cleans: JSON of `mooblox-sea(-log)-<id>` arrays, 64 KB) and the boat look in `local_mooblox_boat`; both in
+  `play.php` config and privacy. Keys at sea: B book, Y boatyard, M chart (sound mute key off), J logbook. Root class `mooblox-at-sea`
+  moves the sea HUD below the course HUD. A course structure change reloads, resuming on the section's island (sessionStorage).
+  Live e2e: `MOOBLOX_PASSWORD=… node tools/sea-live.mjs <dir> --live <url> --user agent-student [--rigs medium,low] [--dist d] [--quick]`.

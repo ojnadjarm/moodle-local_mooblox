@@ -104,6 +104,8 @@ export interface WorldView {
   sparkle(x: number, y: number, z: number): void;
   /** Island-change log: background build times, safety-net builds, how hazed each island was when it switched on. */
   readonly hallway: HallwayLog;
+  /** At sea: takes the player to a plot no walk reaches (another island, or afloat); undefined when a walk gets there. */
+  travel?(plot: Plot): boolean | undefined;
 }
 
 let pickedTier: QualityTier | null = null;
@@ -740,7 +742,7 @@ export async function startPlayer(
 }
 
 /** PC mouse-look with its corner tip, when the device has a mouse: the panels free the cursor while open. */
-function startMouseLook(view: WorldView, camera: FollowCamera, strings: LookTipStrings): MouseLook | null {
+export function startMouseLook(view: WorldView, camera: FollowCamera, strings: LookTipStrings): MouseLook | null {
   if (!window.matchMedia('(any-pointer: fine)').matches) return null;
   const look = new MouseLook(view.stage.renderer.domElement, camera);
   camera.mouseDrags = false;
@@ -875,6 +877,8 @@ export function walkToPlot(view: WorldView, player: PlayerRig, activityId: numbe
   if (!plot || !activity?.available || view.fence.isClosed(plot.sectionId)) {
     return false;
   }
+  const travelled = view.travel?.(plot);
+  if (travelled !== undefined) return travelled;
   if (walkGrid?.layout !== view.layout) walkGrid = { layout: view.layout, grid: new WalkGrid(view.layout, view.dressing) };
   const route = plotRoute(walkGrid.grid, player.body.position, plot);
   if (!route) return goToPlot(view, player, activityId);

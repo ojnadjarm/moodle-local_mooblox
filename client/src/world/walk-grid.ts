@@ -15,7 +15,10 @@ export class WalkGrid {
   private readonly minZ: number;
   private seen: Uint8Array | null = null;
 
-  constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start'>>, private readonly spawn = dressing.start ?? layout.spawn) {
+  private readonly landings: readonly { readonly x: number; readonly z: number }[];
+
+  constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings'>>, private readonly spawn = dressing.start ?? layout.spawn) {
+    this.landings = dressing.landings ?? [];
     const islands = [...layout.hubs, ...layout.zones];
     this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - 2;
     this.minZ = Math.min(...islands.map((c) => c.z - c.radius)) - 2;
@@ -51,7 +54,7 @@ export class WalkGrid {
     return { x: this.minX + (cell % this.w) * CELL, z: this.minZ + Math.floor(cell / this.w) * CELL };
   }
 
-  /** Whether the player can walk from the spawn to (x, z). */
+  /** Whether the player can walk from the spawn (or a landing) to (x, z). */
   reachable(x: number, z: number): boolean {
     const i = Math.round((x - this.minX) / CELL);
     const j = Math.round((z - this.minZ) / CELL);
@@ -59,17 +62,19 @@ export class WalkGrid {
     return this.reached()[j * this.w + i] === 1;
   }
 
-  /** Cells reached from the spawn by a 4-way flood fill (computed once). */
+  /** Cells reached from the spawn and the landings by a 4-way flood fill (computed once). */
   reached(): Uint8Array {
     if (this.seen) return this.seen;
     const { grid, w, h } = this;
     const seen = new Uint8Array(w * h);
-    const start = this.cell(this.spawn.x, this.spawn.z);
-    if (!grid[start]) return (this.seen = seen);
     const queue = new Int32Array(w * h);
     let [head, tail] = [0, 0];
-    queue[tail++] = start;
-    seen[start] = 1;
+    for (const p of [this.spawn, ...this.landings]) {
+      const start = this.cell(p.x, p.z);
+      if (start < 0 || start >= w * h || !grid[start] || seen[start]) continue;
+      queue[tail++] = start;
+      seen[start] = 1;
+    }
     while (head < tail) {
       const c = queue[head++]!;
       const x = c % w;

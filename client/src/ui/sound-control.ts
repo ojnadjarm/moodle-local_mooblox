@@ -44,6 +44,7 @@ export class SoundControl {
     private settings: SoundSettings,
     private readonly strings: SoundControlStrings,
     private readonly changed: (s: SoundSettings) => void,
+    muteKey = true,
   ) {
     injectStyle('mooblox-sound-style', CSS);
     this.element = document.createElement('div');
@@ -70,7 +71,7 @@ export class SoundControl {
       if (!this.pop.hidden && !this.element.contains(e.target as Node)) this.show(false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      if (muteKey && e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
         this.set({ ...this.settings, on: !this.settings.on });
       }
     });

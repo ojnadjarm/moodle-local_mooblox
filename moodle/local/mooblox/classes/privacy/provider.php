@@ -108,16 +108,22 @@ class provider implements
         $collection->add_user_preference(self::AVATAR, 'privacy:metadata:preference:avatar');
         $collection->add_user_preference(self::LOOK, 'privacy:metadata:preference:look');
         $collection->add_user_preference(self::SOUND, 'privacy:metadata:preference:sound');
+        $collection->add_user_preference(\local_mooblox\sea::BOAT, 'privacy:metadata:preference:boat');
+        $collection->add_user_preference(\local_mooblox\sea::PROGRESS, 'privacy:metadata:preference:sea');
         return $collection;
     }
 
     /**
-     * Exports the avatar, look and sound preferences of a user.
+     * Exports the avatar, look, sound, boat and sea progress preferences of a user.
      *
      * @param int $userid user id
      */
     public static function export_user_preferences(int $userid) {
-        foreach ([self::AVATAR => 'avatar', self::LOOK => 'look', self::SOUND => 'sound'] as $name => $key) {
+        $names = [self::AVATAR => 'avatar', self::LOOK => 'look', self::SOUND => 'sound', \local_mooblox\sea::BOAT => 'boat'];
+        foreach (\local_mooblox\sea::progress_names($userid) as $name) {
+            $names[$name] = 'sea';
+        }
+        foreach ($names as $name => $key) {
             $value = get_user_preferences($name, null, $userid);
             if ($value !== null) {
                 $description = get_string('privacy:metadata:preference:' . $key, 'local_mooblox');
@@ -280,7 +286,9 @@ class provider implements
         return $DB->record_exists(self::UNLOCK, ['userid' => $userid])
             || get_user_preferences(self::AVATAR, null, $userid) !== null
             || get_user_preferences(self::LOOK, null, $userid) !== null
-            || get_user_preferences(self::SOUND, null, $userid) !== null;
+            || get_user_preferences(self::SOUND, null, $userid) !== null
+            || get_user_preferences(\local_mooblox\sea::BOAT, null, $userid) !== null
+            || \local_mooblox\sea::progress_names($userid) !== [];
     }
 
     /**
@@ -294,5 +302,9 @@ class provider implements
         unset_user_preference(self::AVATAR, $userid);
         unset_user_preference(self::LOOK, $userid);
         unset_user_preference(self::SOUND, $userid);
+        unset_user_preference(\local_mooblox\sea::BOAT, $userid);
+        foreach (\local_mooblox\sea::progress_names($userid) as $name) {
+            unset_user_preference($name, $userid);
+        }
     }
 }

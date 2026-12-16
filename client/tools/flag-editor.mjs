@@ -85,10 +85,10 @@ try {
     'medium-1366',
     { viewport: { width: 1366, height: 768 } },
     async (page) => {
-      // A kid at the keyboard: clicked into the world (mouse-look on), then pressed B.
+      // A kid at the keyboard: clicked into the world (mouse-look on), then pressed Y.
       await page.mouse.click(683, 300);
       await page.waitForTimeout(300);
-      await page.keyboard.press('KeyB');
+      await page.keyboard.press('KeyY');
     },
     async (page, a, b) => {
       await page.mouse.move(a.x, a.y);

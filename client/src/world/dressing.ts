@@ -242,6 +242,8 @@ export interface Dressing {
   readonly monument: HallSite | null;
   /** Spot on the spawn hub for the return portal to the hub of worlds (arch front facing the plaza), or null. */
   readonly portal: HallSite | null;
+  /** At sea: one walkable point per island, by its port (islands without bridges are reached by boat). */
+  readonly landings?: readonly { readonly x: number; readonly z: number }[];
 }
 
 /** A round site and the yaw its open side faces (the hub centre). */

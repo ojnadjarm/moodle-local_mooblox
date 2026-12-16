@@ -1,87 +1,98 @@
 import { describe, expect, it } from 'vitest';
-import { Group, type Object3D } from 'three';
+import { Group, PerspectiveCamera, type Object3D } from 'three';
 import { seededRandom } from '../../src/world/random';
 import { SKY_UNIFORMS } from '../../src/world/sky';
 import { boatAt } from '../../src/sea/boat-motion';
 import { SeaEvents, type SeaContext, type SeaEnv } from '../../src/sea/sea-life';
 import { Pacer, PACE } from '../../src/sea/pacer';
 import { Weather } from '../../src/sea/weather';
-import { blocks, FEATURES, placeFeature, skyTint, WEATHER, WeatherPlan, type WeatherKind, type WeatherLevel } from '../../src/sea/weather-plan';
+import { islands, ports } from './sea-fixture';
+import { FEATURES, halfView, hides, placeFeature, skyTint, WEATHER, WeatherPlan, type WeatherKind, type WeatherLevel } from '../../src/sea/weather-plan';
 
-const islands = [
-  { x: 0, z: 0, radius: 22 },
-  { x: 160, z: 40, radius: 16 },
-  { x: -120, z: 150, radius: 16 },
-  { x: 60, z: -210, radius: 18 },
-];
-const ports = [{ x: 30, z: 10 }, { x: 140, z: 30 }, { x: -110, z: 125 }, { x: 55, z: -185 }];
 const KINDS = Object.keys(FEATURES) as WeatherKind[];
+/** Half the view on the two rigs: medium 1366x768 and low 400x800. */
+const VIEWS = [halfView(55, 1366 / 768), halfView(55, 400 / 800)];
 
-/** Runs a plan `minutes` afloat (60 fps steps), each feature its full time; the started kinds in order and their start times. */
+/** Sails a plan `minutes` at 10 m/s (60 fps), each mood its full time; the started kinds and the metres sailed at each start. */
 function sail(level: WeatherLevel, minutes: number, seed: number, busy = () => false): { kind: WeatherKind; at: number }[] {
   const plan = new WeatherPlan(seededRandom(seed), level);
   const out: { kind: WeatherKind; at: number }[] = [];
   const boat = { x: 20, z: 60, yaw: 0.4 };
   let left = 0;
+  let metres = 0;
   for (let t = 0; t < minutes * 60; t += 1 / 60) {
-    boat.x += Math.sin(t * 0.02) * 0.1;
-    boat.z += Math.cos(t * 0.02) * 0.1;
+    metres += 10 / 60;
     if (plan.running) {
       left -= 1 / 60;
       if (left <= 0) plan.end();
       continue;
     }
-    const s = plan.step(1 / 60, { afloat: true, busy: busy(), boat, target: ports[1]!, islands, ports });
+    const s = plan.step(1 / 60, { afloat: true, busy: busy(), moved: 10 / 60, boat, target: ports[1]!, islands, ports });
     if (s) {
-      out.push({ kind: s.kind, at: t });
+      out.push({ kind: s.kind, at: metres });
       left = s.seconds;
     }
   }
   return out;
 }
 
-describe('ambient weather (FLAWS4 #12)', () => {
-  it('places every feature off to the side of the way ahead, far off, clear of islands and ports', () => {
+describe('sky moods (FLAWS4 #12 reopened, T2683)', () => {
+  it('stands every mood in the camera view on both rigs, never dead ahead or in front of a near port, clear of islands and ports', () => {
     const rand = seededRandom(5);
     let placed = 0;
-    for (let k = 0; k < 400; k++) {
+    for (let k = 0; k < 600; k++) {
       const boat = { x: (rand() - 0.5) * 300, z: (rand() - 0.5) * 300, yaw: rand() * 6.28 };
       if (islands.some((c) => Math.hypot(boat.x - c.x, boat.z - c.z) < c.radius + 5)) continue;
       const target = ports[k % ports.length]!;
       const kind = KINDS[k % KINDS.length]!;
-      const s = placeFeature(kind, boat, target, islands, ports, rand);
+      const half = VIEWS[k % 2]!;
+      const s = placeFeature(kind, boat, target, islands, ports, rand, half);
       if (!s) continue;
       placed++;
       const f = FEATURES[kind];
       const d = Math.hypot(s.x - boat.x, s.z - boat.z);
       expect(d).toBeGreaterThanOrEqual(f.near);
-      expect(blocks(s, f.radius, boat, target)).toBe(false);
+      expect(d).toBeLessThanOrEqual(f.far);
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(s.x - boat.x, s.z - boat.z) - boat.yaw), Math.cos(Math.atan2(s.x - boat.x, s.z - boat.z) - boat.yaw)));
+      expect(off).toBeLessThan(half * 0.75);
+      expect(off).toBeGreaterThan(half * 0.25);
+      expect(hides(s, f.radius, boat, target)).toBe(false);
       for (const c of islands) expect(Math.hypot(s.x - c.x, s.z - c.z)).toBeGreaterThan(c.radius + f.radius);
       for (const p of ports) expect(Math.hypot(s.x - p.x, s.z - p.z)).toBeGreaterThan(f.radius + WEATHER.portGap - 1e-6);
     }
-    expect(placed).toBeGreaterThan(200);
+    expect(placed).toBeGreaterThan(300);
   });
 
-  it('is rare and one at a time: a quiet first stretch, gaps between, calm rarer and without the thunderhead', () => {
+  it('a near port is never hidden: anything in front of it on screen counts, anything past it does not', () => {
+    const boat = { x: 0, z: 0, yaw: 0 };
+    const port = { x: 0, z: 100 };
+    expect(hides({ x: 4, z: 60 }, 10, boat, port)).toBe(true);
+    expect(hides({ x: 4, z: 160 }, 10, boat, port)).toBe(false);
+    expect(hides({ x: 60, z: 60 }, 10, boat, port)).toBe(false);
+    expect(hides({ x: 4, z: 60 }, 10, boat, { x: 0, z: 400 })).toBe(false);
+  });
+
+  it('paced by metres sailed: a quiet first stretch, long gaps, never the same twice running; calm rarer and without the thunderhead', () => {
     for (const seed of [1, 2, 3]) {
       const lots = sail('lots', 30, seed);
       const calm = sail('calm', 30, seed);
-      expect(lots[0]!.at).toBeGreaterThanOrEqual(WEATHER.firstS - 0.02);
+      expect(lots[0]!.at).toBeGreaterThanOrEqual(WEATHER.skyFirstM - 0.2);
       for (let i = 1; i < lots.length; i++) {
-        expect(lots[i]!.at - lots[i - 1]!.at).toBeGreaterThanOrEqual(FEATURES[lots[i - 1]!.kind].seconds + WEATHER.gapS[0] - 0.1);
+        expect(lots[i]!.at - lots[i - 1]!.at).toBeGreaterThanOrEqual(FEATURES[lots[i - 1]!.kind].seconds * 10 + WEATHER.skyGapM[0] - 1);
         expect(lots[i]!.kind).not.toBe(lots[i - 1]!.kind);
       }
-      expect(lots.length).toBeLessThanOrEqual(20);
-      expect(lots.length).toBeGreaterThanOrEqual(8);
+      // 30 min at cruise is 18 km: one mood per 600-900 m.
+      expect(lots.length).toBeGreaterThanOrEqual(18);
+      expect(lots.length).toBeLessThanOrEqual(32);
       expect(calm.length).toBeLessThan(lots.length / 1.5);
       expect(calm.some((s) => s.kind === 'thunderhead')).toBe(false);
     }
   });
 
-  it('waits while another sea moment runs, and never starts ashore', () => {
+  it('waits while the sky is taken, and never starts ashore', () => {
     expect(sail('lots', 10, 4, () => true)).toEqual([]);
     const plan = new WeatherPlan(seededRandom(1));
-    for (let t = 0; t < 600; t++) expect(plan.step(1, { afloat: false, busy: false, boat: { x: 50, z: 50, yaw: 0 }, target: null, islands, ports })).toBeNull();
+    for (let t = 0; t < 600; t++) expect(plan.step(1, { afloat: false, busy: false, moved: 10, boat: { x: 50, z: 50, yaw: 0 }, target: null, islands, ports })).toBeNull();
   });
 
   it('tints the sky gently half the time on lots, never on calm', () => {
@@ -96,27 +107,41 @@ describe('ambient weather (FLAWS4 #12)', () => {
     expect(plain).toBeGreaterThanOrEqual(1080 / 2 - 2);
   });
 
-  it('only looks: no toast, no sound, the boat untouched, the sky restored on dispose', () => {
+  it('each mood spawns visible, despawns hidden, writes one sighting line and nothing else, never moves the boat, and restores the sky', () => {
     const events = new SeaEvents();
     const heard: string[] = [];
-    events.on((e) => heard.push(e.kind));
+    events.on((e) => heard.push(e.kind === 'spot' ? `spot ${e.what}` : e.kind));
     const scene = new Group();
     const env = { kit: {} as SeaEnv['kit'], tier: 'medium', events, pacer: new Pacer(PACE.medium), add: (o: Object3D) => scene.add(o), splash: () => heard.push('splash'), sparkle: () => heard.push('sparkle'), play: (id: string) => heard.push(`play ${id}`) } as SeaEnv;
     const before = JSON.stringify(SKY_UNIFORMS);
-    const w = new Weather(env, { islands, ports, target: () => ports[1]!, busy: () => false }, 'lots', 30);
+    const lights = { sun: { intensity: 2.8 }, hemi: { intensity: 1.45 } };
+    const w = new Weather(env, { islands, ports, target: () => ports[1]!, busy: () => false }, 'lots', 30, lights);
     const boat = boatAt(20, 60, 0.4);
     const frozen = JSON.stringify(boat);
-    const ctx = { boat, afloat: true, time: 0, quiet: false, next: 1 } as unknown as SeaContext & { time: number };
-    for (const kind of [...KINDS, 'tint-1']) {
+    const camera = new PerspectiveCamera(55, 400 / 800);
+    const ctx = { boat, afloat: true, time: 0, quiet: false, next: 1, camera } as unknown as SeaContext & { time: number };
+    for (const kind of KINDS) {
       w.force(kind, ctx);
-      for (let i = 0; i < 60 * 60; i++) {
+      expect(w.running).toBe(kind);
+      expect(scene.children.filter((c) => c.visible)).toHaveLength(1);
+      for (let i = 0; i < 60 * 60 && w.running; i++) {
         ctx.time += 1 / 60;
         w.update(ctx, 1 / 60);
       }
+      expect(w.running).toBeNull();
+      expect(scene.children.filter((c) => c.visible)).toHaveLength(0);
     }
-    expect(heard).toEqual([]);
+    w.force('tint-1', ctx);
+    for (let i = 0; i < 600; i++) w.update(ctx, 1 / 60);
+    expect(JSON.stringify(SKY_UNIFORMS)).not.toBe(before);
+    expect(heard).toEqual(KINDS.map((k) => `spot ${FEATURES[k].name}`));
     expect(JSON.stringify(boat)).toBe(frozen);
+    w.darken(1);
+    w.flash(1);
+    w.update(ctx, 1 / 60);
+    expect(lights.sun.intensity).not.toBe(2.8);
     w.dispose();
     expect(JSON.stringify(SKY_UNIFORMS)).toBe(before);
+    expect(lights).toEqual({ sun: { intensity: 2.8 }, hemi: { intensity: 1.45 } });
   });
 });

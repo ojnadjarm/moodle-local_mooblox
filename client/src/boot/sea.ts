@@ -82,6 +82,9 @@ import { FlyingFish } from '../sea/flying-fish';
 import { Squall } from '../sea/squall';
 import { Surprises } from '../sea/surprises';
 import { Weather } from '../sea/weather';
+import { Phenomena } from '../sea/phenomena';
+import { DEMO_FLAG, SeaDemo, type DemoPhase } from '../sea/sea-demo';
+import type { PhenomenonKind } from '../sea/weather-plan';
 
 /** What the sea needs from its host page. */
 export interface SeaDeps {
@@ -127,6 +130,10 @@ export interface SeaView {
   surprise(name: string): void;
   /** Starts a weather feature off the bow now, or holds a sky tint ('tint-0'..'tint-2') (dev and shots). */
   weather(kind: string): void;
+  /** Starts a sea phenomenon ahead of the bow now (dev and shots). */
+  phenomenon(kind: PhenomenonKind): boolean;
+  /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
+  readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
 }
 
 /** localStorage key of the kid's weather choice (`lots` or `calm`). */
@@ -365,17 +372,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, storage(), deps.fresh);
   const store = storage();
-  const weather = new Weather(
-    env,
-    {
-      islands: circles,
-      ports: ports.map((h) => h.mouth),
-      target: () => (next !== null ? ports[next]!.mouth : null),
-      busy: () => pacer.running !== null,
-    },
-    store?.getItem(WEATHER_PREFERENCE) === 'calm' ? 'calm' : 'lots',
-    world.courseId,
-  );
+  // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
+  const savedLevel = store?.getItem(WEATHER_PREFERENCE);
+  const calm = savedLevel ? savedLevel === 'calm' : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const weatherWorld = {
+    islands: circles,
+    ports: ports.map((h) => h.mouth),
+    target: () => (next !== null ? ports[next]!.mouth : null),
+    // The sky may change while a sea moment runs (the storm brings its own sky).
+    busy: () => false,
+  };
+  const weather = new Weather(env, weatherWorld, calm ? 'calm' : 'lots', world.courseId, { sun: stage.sun, hemi: stage.hemi });
+  const phenomena = new Phenomena(env, weather.plan, weatherWorld, weather, { boat: state, spin: (s) => boat.spin(s) }, water, { deep: look.water.deep, foam: look.water.foam, sun: look.sun.dir });
+  const demo = new URLSearchParams(location.search).get(DEMO_FLAG) === '1' ? new SeaDemo(root, phenomena, weather, pacer) : null;
   const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), {
     level: () => weather.level,
     set: (l) => {
@@ -417,6 +426,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
     harbourLife,
     berthGuide,
+    ...(demo ? [demo] : []),
+    phenomena,
     weather,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
@@ -753,7 +764,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
         }
       }
     }
-    boat.update(state, ctx.time, dt);
+    boat.update(state, ctx.time, dt, phenomena.swell);
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
       avatar.update(dt);
       camera.follow(sailEye(), dt, false, { x: Math.sin(state.yaw) * state.speed, z: Math.cos(state.yaw) * state.speed });
@@ -975,6 +986,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     treasures,
     surprise: (name: string) => surprises.force(name),
     weather: (kind: string) => weather.force(kind, ctx),
+    phenomenon: (kind: PhenomenonKind) => phenomena.force(kind, ctx),
+    get show() {
+      return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
+    },
   };
 }
 

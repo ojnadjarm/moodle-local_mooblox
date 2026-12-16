@@ -75,6 +75,7 @@ function crossing(ms) {
         gpuMb: +(gpu / 1048576).toFixed(1),
         hallway: v.hallway.summary(),
         pops: v.pops,
+        built: v.built,
         spotted: v.counts.spot,
         stars: v.counts.star,
       });

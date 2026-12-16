@@ -90,6 +90,7 @@ export class JournalView {
   constructor(
     host: HTMLElement,
     private readonly log: Logbook,
+    private readonly onOpen: (open: boolean) => void = () => undefined,
     weather?: { readonly level: () => WeatherLevel; readonly set: (level: WeatherLevel) => void },
   ) {
     injectStyle('mooblox-logbook-style', CSS);
@@ -160,9 +161,11 @@ export class JournalView {
     return !this.element.hidden;
   }
 
-  toggle(open = this.element.hidden): void {
+  toggle(open = !this.open): void {
+    if (open === this.open) return;
     if (open) this.render();
     this.element.hidden = !open;
+    this.onOpen(open);
   }
 
   /** Re-renders while open (a new line was logged). */

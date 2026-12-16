@@ -376,7 +376,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     store?.getItem(WEATHER_PREFERENCE) === 'calm' ? 'calm' : 'lots',
     world.courseId,
   );
-  const journal = new JournalView(root, logbook, {
+  const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), {
     level: () => weather.level,
     set: (l) => {
       weather.level = l;

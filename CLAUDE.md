@@ -755,3 +755,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `sea/weather.ts` (shower + rainbow, fog bank, thunderhead, rays, sky tints on `SKY_UNIFORMS`); logbook Weather: Lots/Calm in
   localStorage `mooblox-sea-weather`; `window.mooblox.weather(kind|'tint-N')` forces one. The logbook frees the cursor like the chart.
   Shots: `node tools/sea-look.mjs <dir> <steps.mjs> [--widths 1366,400]` (headless pointer lock stalls frames: steps stub it).
+- T2683, 2026-12-16, sea show: ocean phenomena, readable weather, the Demo (branch `m7-sea-show`, notes
+  `~/agent-work/research/2026-12-16/T2683/NOTES.md`, page `~/drop/T2683/index.html`). `sea/phenomena.ts` runs one phenomenon at a time
+  on the `WeatherPlan` sea lane (metres sailed, shuffle bag, shares the Pacer): big waves (`sea/swell.ts`: a CPU-lifted grid patch round
+  the boat with the sea's own shader, only raised water wins the depth test; `boat.update(..., surface)` rides it on the highest hull
+  point), `sea/storm-cell.ts` (deck, rain, bolts, darkens `SKY_UNIFORMS` through `Weather.darken/flash`), `sea/waterspout.ts` (one
+  harmless spin), `sea/geyser.ts` (bursts, a hop). `sea/weather-art.ts` holds the shared low-poly cloud, curtain, bolt and shaft
+  builders. Sky moods stand 0.25-0.6 of half the view off the bow (`placeFeature(..., half)`). `?seademo=1`: `sea/sea-demo.ts` plays
+  every phenomenon and mood with a caption, N/Next skips, writes no logbook entry. `window.mooblox.phenomenon(kind)` forces one;
+  `window.mooblox.show` reports what runs. Tests: `test/sea/phenomena.test.ts`, `sea-demo.test.ts`, `weather.test.ts`.

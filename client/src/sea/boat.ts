@@ -5,6 +5,7 @@ import { WATER_ORDER } from '../world/water';
 import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
 import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat } from './boat-model';
 import type { BoatState } from './boat-motion';
+import type { SeaSurface } from './swell';
 
 /** Float line: how far the hull sits above the water plane. */
 const FLOAT = -0.06;
@@ -23,6 +24,10 @@ export class Boat {
   private readonly rest: Float32Array;
   private pitch = 0;
   private roll = 0;
+  /** A harmless whirl (a waterspout): seconds left of a full turn of the boat alone; the heading and the camera stay put. */
+  private whirl = 0;
+  private whirlS = 1;
+  private readonly slope = { x: 0, z: 0 };
 
   constructor(kit: MaterialKit, look: BoatLook) {
     const { geometry, roles } = boatGeometry();
@@ -59,14 +64,38 @@ export class Boat {
     this.texture.needsUpdate = true;
   }
 
-  /** Places the boat for state `s` at time `t`: swell bob, lean into the turn, bow up with speed and on a hop. */
-  update(s: BoatState, t: number, dt: number): void {
+  /** Spins the boat once round over `seconds` (looks only: the heading, the controls and the camera are untouched). */
+  spin(seconds: number): void {
+    this.whirlS = seconds;
+    this.whirl = seconds;
+  }
+
+  /**
+   * Places the boat for state `s` at time `t`: bob, lean into the turn, bow up with speed and on a hop; on a swell `surface`
+   * it rides the crest's height and pitches and rolls with its slope.
+   */
+  update(s: BoatState, t: number, dt: number, surface?: SeaSurface): void {
     const k = 1 - Math.exp(-6 * dt);
-    this.roll += (-s.turn * 0.16 * Math.min(1, s.speed / 6) - this.roll) * k;
-    this.pitch += (-(s.speed / 15) * 0.06 - s.vy * 0.03 - this.pitch) * k;
+    let lift = 0;
+    let along = 0;
+    let across = 0;
+    if (surface) {
+      // On the highest of the hull's ends and sides, so no crest ever reaches over the gunwale (FLAWS4 #14).
+      const f = Math.sin(s.yaw);
+      const c = Math.cos(s.yaw);
+      lift = Math.max(surface.height(s.x, s.z), surface.height(s.x + f * 2.6, s.z + c * 2.6), surface.height(s.x - f * 2.3, s.z - c * 2.3), surface.height(s.x + c, s.z - f), surface.height(s.x - c, s.z + f));
+      surface.slope(s.x, s.z, this.slope);
+      along = this.slope.x * Math.sin(s.yaw) + this.slope.z * Math.cos(s.yaw);
+      across = this.slope.x * Math.cos(s.yaw) - this.slope.z * Math.sin(s.yaw);
+    }
+    this.roll += (-s.turn * 0.16 * Math.min(1, s.speed / 6) + Math.atan(across) - this.roll) * k;
+    this.pitch += (-(s.speed / 15) * 0.06 - s.vy * 0.03 - Math.atan(along) - this.pitch) * k;
     const bob = Math.sin(t * 1.7) * 0.08 + Math.sin(t * 0.9 + 1) * 0.05;
-    this.group.position.set(s.x, WATER_Y + FLOAT + bob + s.hop, s.z);
-    this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
+    this.whirl = Math.max(0, this.whirl - dt);
+    const u = 1 - this.whirl / this.whirlS;
+    const spin = this.whirl > 0 ? u * u * (3 - 2 * u) * Math.PI * 2 : 0;
+    this.group.position.set(s.x, WATER_Y + FLOAT + bob + lift + s.hop, s.z);
+    this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw + spin, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
     this.wave(t, s.speed);
   }
 

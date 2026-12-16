@@ -60,7 +60,9 @@ import { SeaGarden } from '../sea/sea-garden';
 import { SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
-import { castOffGlide, dockGlide, glideAt, toPort, type Glide } from '../sea/harbour';
+import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
+import { BerthGuide } from '../sea/berth-guide';
+import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
@@ -131,8 +133,8 @@ const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
 const PROP_LOD = { low: { near: 20, far: 50 }, medium: { near: 30, far: 70 }, high: { near: 50, far: 140 }, xhigh: { near: 70, far: 200 } } as const;
 const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
-/** Reach (m) to board from the landing stage, to be offered docking off a port's mouth, fishing, and the slowest docking speed. */
-const REACH = { step: 2.6, mouth: 24, dockSlow: 11, fish: 15, fishSlow: 2.2 } as const;
+/** Reach (m) to be offered fishing and the slowest boat it waits for (m/s); docking and boarding reach: `dock-reach.ts`. */
+const REACH = { fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
 const START_OUT = 11;
@@ -376,6 +378,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   const lighthouses = new Lighthouses(env, lights, (l) => l.sectionId !== null && save.has('lit', l.sectionId), lightReady);
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
+  const berthGuide = new BerthGuide(env);
   const harbourLife = new HarbourLife(env, ports, circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), (i) => landParts[i]!.visible);
   harbourLife.moor(home);
   const systems: SeaSystem[] = [
@@ -390,6 +393,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     treasureRings,
     new SeaGarden(env, seaIslands, (x, z) => !inAnyHarbour(ports, x, z)),
     harbourLife,
+    berthGuide,
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
   const counts: Record<string, number> = { star: 0, gem: 0, chest: 0, fish: 0, spot: 0 };
@@ -492,6 +496,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     crossing++;
     logbook.setSail(nameOf(port.island));
     glide = castOffGlide(port);
+    leaving = port;
+    docks.clear();
     glideT = 0;
     mode = 'cast';
     engine.play('prompt');
@@ -499,7 +505,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
   };
   const dock = (h: Harbour): void => {
     port = h;
-    glide = dockGlide(state, state.speed, h);
+    glide = dockRun(state, state.speed, h);
     glideT = 0;
     mode = 'dock';
     fishing.close();
@@ -803,6 +809,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
       }
     }
     offer(auto ? null : actionNow());
+    berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     pointNext(focus);
     if (afloat) trackPush(track, state.x, state.z);
     if (chart.open) {
@@ -856,24 +863,35 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     }
     mark.update(heading, { bearing: Math.atan2(goal.x - focus.x, goal.z - focus.z), name: goal.name, metres }, tag);
   };
+  /** The port a dock and a boarding are on offer at (kept a little past the reach, so prompts never flicker). */
+  const docks = new Offer<Harbour>();
+  const boarding = new Offer<Harbour>();
+  let docking: Harbour | null = null;
+  let leaving: Harbour | null = null;
   /** What E does right now, if anything. */
   const actionNow = (): Action | null => {
     if (mode === 'walk') {
       const p = player.body.position;
-      const h = moored;
-      if (!h || Math.hypot(p.x - h.step.x, p.z - h.step.z) > REACH.step) return null;
+      const near = (h: Harbour): boolean => boardDistance(h, p.x, p.z) <= BOARD_REACH.near;
+      const h = moored ? boarding.pick([moored], near, (x) => boardDistance(x, p.x, p.z) <= BOARD_REACH.near + BOARD_REACH.keepM) : null;
+      if (!h) return null;
       const l = lights[h.island]!;
       if (lightReady(l)) return { prompt: promptFor('Light it'), name: `${nameOf(h.island)} is all done: light the lighthouse!`, run: () => lightUp(l) };
       const to = next !== null && next !== h.island ? `Set sail for ${nextName()}` : 'Set sail';
       return { prompt: promptFor('Set sail'), name: to, run: () => board(h) };
     }
+    docking = null;
     if (mode !== 'sail') return null;
-    if (Math.abs(state.speed) < REACH.dockSlow) {
-      for (const h of ports) {
-        if (Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) > REACH.mouth || toPort(h, state.x, state.z).u < PORT.tip + 1) continue;
-        return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
-      }
-    }
+    const slow = Math.abs(state.speed);
+    if (leaving && dockDistance(leaving, state.x, state.z) > DOCK_REACH.keepM) leaving = null;
+    docking = docks.pick(
+      ports,
+      // The port just left is offered again once out of its reach, or when the boat all but stops by it.
+      (h) => slow < DOCK_REACH.slow && (h !== leaving || slow < DOCK_REACH.stop) && dockDistance(h, state.x, state.z) <= 0,
+      (h) => slow < DOCK_REACH.slow + DOCK_REACH.keepSlow && dockDistance(h, state.x, state.z) <= DOCK_REACH.keepM,
+    );
+    const h = docking;
+    if (h) return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
     const t = treasureRings.here(ctx);
     if (t) return { prompt: promptFor('Haul'), name: 'Treasure below! Haul it up', run: () => treasureRings.haul(t) };
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };

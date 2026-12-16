@@ -745,3 +745,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   than life), `sea/logbook.ts` + `journal-view.ts` the logbook (localStorage `mooblox-sea-log-<course>`), `sea/next-mark.ts` the
   Next mark, `sea/sea-icons.ts` the shared low-poly icons. Shots: `node tools/sea-shots.mjs <dir> [--only map] [--widths 400]`;
   `tools/sea-perf.mjs` reports `built` (bridge parts 0, hub ports 1) beside memory.
+- T2666, 2026-12-16, sea round 3, FLAWS4 #8-#12 (branch `m7-sea3`, notes `~/agent-work/research/2026-12-16/T2666/`, page `~/drop/T2666/index.html`):
+  `ARCH` board 4.35 m, beam 5 m; `HEADROOM` 3.9 (`test/sea/headroom.test.ts` scans every walk cell under port parts). The "trees in the
+  ocean" were the green buoys: `harbour-life.buoyParts` (float, white band, body, pole, topmark, lamp); `sea/sea-dressing.ts` holds the
+  district merge and `inAnyHarbour`; `test/sea/sea-placement.test.ts` builds the sea world like boot and fails on anything over water.
+  No current force (`currents.ts` keeps chart data only; `boat-calm.test.ts`). Dock: `sea/dock-reach.ts` (`DOCK_REACH`, `BOARD_REACH`,
+  `Offer` hysteresis), `harbour.dockRun` (glide from outside, `berthSlide` inside), `sea/berth-guide.ts` glow + chevrons; `dock.test.ts`.
+  Weather: `sea/weather-plan.ts` (pure: one feature at a time, off the way, never on the next port; `WEATHER` timings; `skyTint`) and
+  `sea/weather.ts` (shower + rainbow, fog bank, thunderhead, rays, sky tints on `SKY_UNIFORMS`); logbook Weather: Lots/Calm in
+  localStorage `mooblox-sea-weather`; `window.mooblox.weather(kind|'tint-N')` forces one. The logbook frees the cursor like the chart.
+  Shots: `node tools/sea-look.mjs <dir> <steps.mjs> [--widths 1366,400]` (headless pointer lock stalls frames: steps stub it).

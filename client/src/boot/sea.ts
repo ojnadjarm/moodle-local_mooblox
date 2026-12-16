@@ -366,7 +366,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaVie
     { label: 'Boat', key: 'B', run: () => yard.toggle() },
     { label: 'Logbook', key: 'J', run: () => openJournal() },
   ]);
-  const chart = new SeaMap(root);
+  // Like the boatyard, the chart frees the cursor while open.
+  const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, storage(), deps.fresh);
   const journal = new JournalView(root, logbook);
   const mark = new NextMark(root);

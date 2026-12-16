@@ -72,7 +72,10 @@ export class SeaMap {
     return { x, y, r, port: { x: x + Math.cos(b) * r, y: y + Math.sin(b) * r }, out: { x: Math.sin(isl.port.yaw), y: Math.cos(isl.port.yaw) }, right: { x: Math.cos(isl.port.yaw), y: -Math.sin(isl.port.yaw) } };
   }
 
-  constructor(host: HTMLElement) {
+  constructor(
+    host: HTMLElement,
+    private readonly onOpen: (open: boolean) => void = () => undefined,
+  ) {
     injectStyle('mooblox-sea-map-style', CSS);
     this.element = document.createElement('div');
     this.element.className = 'mooblox-sea-map';
@@ -95,8 +98,10 @@ export class SeaMap {
     return !this.element.hidden;
   }
 
-  toggle(open = this.element.hidden): void {
+  toggle(open = !this.open): void {
+    if (open === this.open) return;
     this.element.hidden = !open;
+    this.onOpen(open);
   }
 
   draw(s: MapState, t: number): void {

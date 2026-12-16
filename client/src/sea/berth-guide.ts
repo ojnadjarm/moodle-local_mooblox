@@ -5,9 +5,9 @@ import { PORT, portPoint, type Harbour } from './ports';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 
 /** The berth's outline (m: half beam, half length) and the chevrons' spots on the slip axis (u, out to in). */
-const BERTH = { half: 1.15, long: 2.7, bar: 0.16 } as const;
+const BERTH = { half: 1.2, long: 2.8, bar: 0.22 } as const;
 const CHEVRONS = [PORT.mouth - 1, PORT.tip + 2.5, PORT.tip - 1] as const;
-const GLOW = 0xfff1a8;
+const GLOW = 0xffe066;
 /** Fade in/out (per s) and the chevrons' pulse running in (rad/s). */
 const FADE = 3;
 const PULSE = 4.2;
@@ -47,10 +47,10 @@ export class BerthGuide implements SeaSystem {
     this.root.visible = this.level > 0;
     if (!this.root.visible) return;
     const breathe = 0.75 + 0.25 * Math.sin(ctx.time * 2.2);
-    (this.outline.material as MeshBasicMaterial).opacity = 0.75 * this.level * breathe;
+    (this.outline.material as MeshBasicMaterial).opacity = 0.9 * this.level * breathe;
     this.chevrons.forEach((m, k) => {
       const wave = 0.5 + 0.5 * Math.sin(ctx.time * PULSE - k * 1.1);
-      (m.material as MeshBasicMaterial).opacity = this.level * (0.25 + 0.6 * wave);
+      (m.material as MeshBasicMaterial).opacity = this.level * (0.35 + 0.6 * wave);
     });
   }
 
@@ -89,5 +89,5 @@ function outlineGeometry(): BufferGeometry {
 
 /** One chevron pointing along +z, flat on the water. */
 function chevronGeometry(): BufferGeometry {
-  return mergeGeometries([new BoxGeometry(0.3, 0.02, 1.5).rotateY(0.8).translate(-0.5, 0, 0), new BoxGeometry(0.3, 0.02, 1.5).rotateY(-0.8).translate(0.5, 0, 0)])!;
+  return mergeGeometries([new BoxGeometry(0.42, 0.02, 2.1).rotateY(0.8).translate(-0.72, 0, 0), new BoxGeometry(0.42, 0.02, 2.1).rotateY(-0.8).translate(0.72, 0, 0)])!;
 }

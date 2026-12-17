@@ -60,6 +60,7 @@ class restore_local_mooblox_plugin extends restore_local_plugin {
         // Backups from before 0.3.8 have no goal switch: only a typed target was a teacher's choice.
         $data->goaltarget = max(0, (int) ($data->goaltarget ?? 0));
         $data->goal = (int) ($data->goal ?? $data->goaltarget > 0);
+        $data->guide = (int) ($data->guide ?? 0);
         $data->courseid = $this->task->get_courseid();
         $existing = $DB->get_field('local_mooblox_course', 'id', ['courseid' => $data->courseid]);
         if ($existing) {

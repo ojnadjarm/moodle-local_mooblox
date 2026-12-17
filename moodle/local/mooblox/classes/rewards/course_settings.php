@@ -28,7 +28,7 @@ final class course_settings {
      * Form values of a course; a course nobody configured shows the defaults.
      *
      * @param int $courseid course id
-     * @return array enabled, weekdays, goal, goaltarget
+     * @return array enabled, weekdays, goal, goaltarget, guide
      */
     public static function get(int $courseid): array {
         global $DB;
@@ -38,6 +38,7 @@ final class course_settings {
             'weekdays' => $row ? (int) $row->weekdays : 0,
             'goal' => $row ? (int) $row->goal : 0,
             'goaltarget' => $row ? (int) $row->goaltarget : 0,
+            'guide' => $row ? (int) $row->guide : 0,
         ];
     }
 
@@ -55,6 +56,7 @@ final class course_settings {
             'weekdays' => min(5, max(0, (int) $data->weekdays)),
             'goal' => (int) $data->goal,
             'goaltarget' => max(0, (int) ($data->goaltarget ?? 0)),
+            'guide' => (int) ($data->guide ?? 0),
             'timemodified' => time(),
         ];
         $id = $DB->get_field('local_mooblox_course', 'id', ['courseid' => $courseid]);

@@ -30,6 +30,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_mooblox\local\access;
+use local_mooblox\local\guide;
 use local_mooblox\local\world_builder;
 
 /**
@@ -69,7 +70,7 @@ class get_world extends external_api {
         self::validate_context($context);
         access::require_play($context);
 
-        return world_builder::build($course, $USER);
+        return world_builder::build($course, $USER) + ['guide' => guide::of($course->id, $USER->id)];
     }
 
     /**
@@ -118,6 +119,16 @@ class get_world extends external_api {
             'firstname' => new external_value(PARAM_NOTAGS, 'First name of the user'),
             'sections' => new external_multiple_structure($section),
             'nextchange' => new external_value(PARAM_INT, 'Earliest future restriction date in the course, 0 when none'),
+            'guide' => new external_single_structure([
+                'source' => new external_value(PARAM_ALPHA, 'flow (Path flow guided flow) or sequence (course order)'),
+                'next' => new external_value(
+                    PARAM_INT,
+                    'The flow\'s next course module id, null for sequence or when done',
+                    VALUE_REQUIRED,
+                    null,
+                    NULL_ALLOWED
+                ),
+            ], 'What feeds the Next mark, null when nothing does', VALUE_REQUIRED, null, NULL_ALLOWED),
         ]);
     }
 }

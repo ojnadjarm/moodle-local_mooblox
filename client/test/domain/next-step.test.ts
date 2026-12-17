@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import e2e from '../fixtures/get_world_e2e90.json';
 import rewardsFixture from '../fixtures/get_rewards_demo.json';
 import { toWorld } from '../../src/domain/mapper';
-import { nextStep } from '../../src/domain/next-step';
+import { nextActivity, nextStep } from '../../src/domain/next-step';
 import type { RewardsDto } from '../../src/domain/rewards-dto';
 import { toRewards } from '../../src/domain/rewards-mapper';
 import type { Quest, Rewards } from '../../src/domain/rewards';
-import { CompletionState, CompletionTracking, isDone, type WorldData } from '../../src/domain/types';
+import { CompletionState, CompletionTracking, isDone, type Activity, type WorldData } from '../../src/domain/types';
 import { hudView } from '../../src/ui/hud-model';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
@@ -14,7 +14,8 @@ import { markGoal } from '../../src/sea/next-goal';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 
-const base = toWorld(e2e);
+/** Course 90 with the "Guide to activities" setting on (course order). */
+const base: WorldData = { ...toWorld(e2e), guide: { source: 'sequence' } };
 
 /** The world with the activities in `done` complete. */
 function withDone(world: WorldData, done: ReadonlySet<number>): WorldData {
@@ -119,5 +120,63 @@ describe('the quest card and the Next mark', () => {
       const after = markGoal({ ...state, trip: null });
       expect(after?.island ?? null, `run ${run}`).toBe(next);
     }
+  });
+});
+
+describe('the guide (T2729)', () => {
+  const layout = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(base);
+  const ports = harbours(layout, portSites(layout));
+  const plots = layout.zones.flatMap((z) => z.plots);
+  const islandOf = (sectionId: number): number => layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === sectionId);
+  const acts = base.sections.flatMap((s) => s.activities);
+  const tracked = acts.filter((a) => a.completion.tracking !== CompletionTracking.None);
+  /** Course order as it was before guides: sections in order, the first open, tracked, not-done activity. */
+  const courseOrder = (w: WorldData): Activity | null => w.sections.flatMap((s) => s.activities).find((a) => a.available && a.completion.tracking !== CompletionTracking.None && !isDone(a.completion)) ?? null;
+  const goalOf = (w: WorldData, trip: { island: number; plot: (typeof plots)[number]; activity: string } | null = null) => {
+    const a = nextStep(w, rewardsOf(w).quests).activity;
+    return markGoal({ walking: false, current: 0, next: a ? islandOf(a.sectionId) : null, plot: null, activity: a?.name ?? null, moored: null, ports, name: (i) => `Island ${i}`, trip });
+  };
+
+  it('without a guide: no next activity, no Next mark, no quest line', () => {
+    const none: WorldData = { ...base, guide: null };
+    expect(toWorld(e2e).guide).toBeNull();
+    expect(nextActivity(none)).toBeNull();
+    expect(nextStep(none, rewardsOf(none).quests)).toEqual({ activity: null, quest: null });
+    expect(goalOf(none)).toBeNull();
+    expect(hudView(rewardsOf(none), 2, undefined, none)).toMatchObject({ quest: '', progress: '', weeks: '2 learning weeks' });
+    const all = withDone(none, new Set(acts.map((a) => a.id)));
+    expect(hudView(rewardsOf(all), null, undefined, all)!.quest).toBe('');
+  });
+
+  it('sequence: the same activity course order gave, hidden and untracked skipped, section order kept', () => {
+    expect(acts.some((a) => !a.available) && acts.some((a) => a.completion.tracking === CompletionTracking.None)).toBe(true);
+    const rand = seeded(2729);
+    for (let run = 0; run < 200; run++) {
+      const world = withDone(base, new Set(tracked.filter(() => rand() < run / 200).map((a) => a.id)));
+      const a = nextActivity(world);
+      expect(a, `run ${run}`).toBe(courseOrder(world));
+      if (a) {
+        expect(a.available && a.completion.tracking !== CompletionTracking.None).toBe(true);
+        const before = world.sections.slice(0, world.sections.findIndex((s) => s.id === a.sectionId));
+        expect(before.flatMap((s) => s.activities).filter((x) => x.available && x.completion.tracking !== CompletionTracking.None && !isDone(x.completion))).toEqual([]);
+      }
+    }
+  });
+
+  it('flow: the activity the server names, wherever it is in course order; none when it names none', () => {
+    const last = tracked[tracked.length - 1]!;
+    const flow: WorldData = { ...base, guide: { source: 'flow', next: last.id } };
+    expect(nextActivity(flow)).toBe(last);
+    expect(nextStep(flow, rewardsOf(flow).quests).quest?.id).toBe(`sec:${last.sectionId}`);
+    expect(goalOf(flow)!.island).toBe(islandOf(last.sectionId));
+    expect(nextActivity({ ...base, guide: { source: 'flow', next: null } })).toBeNull();
+    expect(nextActivity({ ...base, guide: { source: 'flow', next: -1 } })).toBeNull();
+  });
+
+  it('a Go there trip still shows its flag without a guide', () => {
+    const none: WorldData = { ...base, guide: null };
+    const to = plots[plots.length - 1]!;
+    const island = islandOf(to.sectionId);
+    expect(goalOf(none, { island, plot: to, activity: 'Trip' })).toEqual({ x: ports[island]!.mouth.x, z: ports[island]!.mouth.z, name: `Island ${island}`, island });
   });
 });

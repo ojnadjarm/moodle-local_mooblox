@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.14 (the rainbow keeper stands onshore under the island arch, seen on arrival, talkable at the landing)';
-$plugin->version = 2026121707;
+$plugin->release = '0.3.15 (Next only from a guide: Path flow, or the "Guide to activities" setting)';
+$plugin->version = 2026121708;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

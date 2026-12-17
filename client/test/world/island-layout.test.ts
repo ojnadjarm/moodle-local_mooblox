@@ -22,7 +22,7 @@ function world(courseId: number, perSection: number[]): WorldData {
     id: 100 + i, number: i, name: `S${i}`, available: true, availableInfo: '', lock: '',
     activities: Array.from({ length: count }, () => activity(next++, 100 + i)),
   }));
-  return { courseId, courseName: 'C', firstName: 'Mia', sections, nextChange: 0 };
+  return { courseId, courseName: 'C', firstName: 'Mia', sections, nextChange: 0, guide: null };
 }
 
 const apart = (a: Circle, b: Circle) => Math.hypot(a.x - b.x, a.z - b.z) >= a.radius + b.radius - 1e-9;

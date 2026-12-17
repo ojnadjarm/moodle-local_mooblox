@@ -39,7 +39,7 @@ export interface HubScene {
   dispose(): void;
 }
 
-const EMPTY_WORLD: WorldData = { courseId: 0, courseName: '', firstName: '', sections: [], nextChange: 0 };
+const EMPTY_WORLD: WorldData = { courseId: 0, courseName: '', firstName: '', sections: [], nextChange: 0, guide: null };
 
 /** Builds the hub island: plaza, balustrade, five pads with arches, the lift, display plinths, trees, the Mooblox sign and every sign quad. */
 export function buildHubScene(kit: MaterialKit, look: Look, low: boolean, rimDetail: number): HubScene {

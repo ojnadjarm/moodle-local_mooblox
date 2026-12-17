@@ -149,5 +149,9 @@
    ]
   }
  ],
- "nextchange": 0
+ "nextchange": 0,
+ "guide": {
+  "source": "sequence",
+  "next": null
+ }
 }

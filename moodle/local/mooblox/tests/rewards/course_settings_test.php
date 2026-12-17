@@ -40,13 +40,13 @@ final class course_settings_test extends \advanced_testcase {
         $teacher = $generator->create_and_enrol($course, 'editingteacher');
         $context = \context_course::instance($course->id);
 
-        $defaults = ['enabled' => 0, 'weekdays' => 0, 'goal' => 0, 'goaltarget' => 0];
+        $defaults = ['enabled' => 0, 'weekdays' => 0, 'goal' => 0, 'goaltarget' => 0, 'guide' => 0];
         $this->assertSame($defaults, course_settings::get($course->id));
         set_config('rewardsdefault', 1, 'local_mooblox');
         $this->assertTrue(course_switch::is_on($course->id), 'the site admin may still turn rewards on for new courses');
         set_config('rewardsdefault', 0, 'local_mooblox');
 
-        $saved = ['enabled' => 1, 'weekdays' => 4, 'goal' => 1, 'goaltarget' => 12];
+        $saved = ['enabled' => 1, 'weekdays' => 4, 'goal' => 1, 'goaltarget' => 12, 'guide' => 1];
         course_settings::save($course->id, (object) $saved);
         $this->assertSame($saved, course_settings::get($course->id));
         $this->assertTrue(course_switch::is_on($course->id));

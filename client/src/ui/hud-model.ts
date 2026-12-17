@@ -30,7 +30,7 @@ export interface HudView {
   /** Share of the way from this level to the next, 0..1. */
   readonly fraction: number;
   readonly xpLabel: string;
-  /** Next quest, the all-done cheer, or empty when the course has no quests. */
+  /** Next quest, the all-done cheer, or empty when the course has no quests or no guide. */
   readonly quest: string;
   /** Quest progress (`2/3`), empty when every quest is done. */
   readonly progress: string;
@@ -52,7 +52,7 @@ export function hudView(rewards: Rewards, weeks: number | null, s: HudStrings = 
     levelLabel: fill(s.hud_level, { level: rewards.level }),
     fraction,
     xpLabel: fill(s.hud_xp, { xp: rewards.xp, next: rewards.levelNext }),
-    quest: quest ? quest.text : rewards.quests.length && rewards.quests.every((q) => q.complete) ? s.hud_alldone : '',
+    quest: quest ? quest.text : world?.guide !== null && rewards.quests.length && rewards.quests.every((q) => q.complete) ? s.hud_alldone : '',
     progress: quest ? fill(s.hud_progress, { done: quest.done, total: quest.total }) : '',
     weeks: weeks && weeks > 0 ? (weeks === 1 && rewards.weeks.welcomeBack ? s.hud_welcome : fill(weeks === 1 ? s.hud_week : s.hud_weeks, { weeks })) : null,
     weekCount: weeks && weeks > 0 ? weeks : 0,

@@ -68,7 +68,12 @@ export interface WorldData {
   readonly sections: readonly Section[];
   /** Earliest future restriction date (epoch s) the world must re-read at, 0 when none. */
   readonly nextChange: number;
+  /** What feeds the Next mark; null when the course has no guide (no Next anywhere). */
+  readonly guide: Guide | null;
 }
+
+/** A course's guide: its Path flow guided flow (`next` named by the server), or Moodle's course order. */
+export type Guide = { readonly source: 'flow'; readonly next: number | null } | { readonly source: 'sequence' };
 
 /** Whether an activity counts as done for the book and the tutor. */
 export function isDone(c: Completion): boolean {

@@ -157,13 +157,13 @@ export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[]): { x: num
   return [{ x: a.x, z: a.z }, ...routeAround(a2, b2, islands, []), { x: b.x, z: b.z }];
 }
 
-/** The rainbow keeper's spot in port space: on the landing stage beside the gangway, within 5 m of the moored boat; `land` is where a hop sets the kid down. */
-export const KEEPER = { u: 7.3, v: 2.6, land: { u: 7.2, v: 1.3 } } as const;
+/** The rainbow keeper's spot in port space: onshore at the quay's root, beside the walk up from the stair and in sight from the stage; `y` the island's ground, `land` where a hop sets the kid down. */
+export const KEEPER = { u: -1.8, v: 1.0, y: 0, land: { u: -1.9, v: -0.3 } } as const;
 
-/** Where port `h`'s keeper stands and faces (toward the stair foot), and where a hop to it lands the kid, facing inland. */
-export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>): { x: number; z: number; yaw: number; land: { x: number; z: number; yaw: number } } {
+/** Where port `h`'s keeper stands and faces (toward the stair head, the arrival), and where a hop to it lands the kid, facing inland. */
+export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>): { x: number; y: number; z: number; yaw: number; land: { x: number; z: number; yaw: number } } {
   const k = portPoint(h, KEEPER.u, KEEPER.v);
-  const look = portPoint(h, PORT.stage, 0.4);
+  const look = portPoint(h, PORT.quay, 0);
   const land = portPoint(h, KEEPER.land.u, KEEPER.land.v);
-  return { ...k, yaw: Math.atan2(look.x - k.x, look.z - k.z), land: { ...land, yaw: wrap(h.yaw + Math.PI) } };
+  return { ...k, y: KEEPER.y, yaw: Math.atan2(look.x - k.x, look.z - k.z), land: { ...land, yaw: wrap(h.yaw + Math.PI) } };
 }

@@ -7,8 +7,11 @@ export interface NextStep {
   readonly quest: Quest | null;
 }
 
-/** The first activity in course order that is open, tracked and not done. */
+/** The next activity the course's guide names: the flow's, or the first open, tracked, not-done one in course order; none without a guide. */
 export function nextActivity(world: WorldData): Activity | null {
+  const guide = world.guide;
+  if (!guide) return null;
+  if (guide.source === 'flow') return world.sections.flatMap((s) => s.activities).find((a) => a.id === guide.next) ?? null;
   for (const s of world.sections) {
     for (const a of s.activities) {
       if (a.available && a.completion.tracking !== CompletionTracking.None && !isDone(a.completion)) {
@@ -21,9 +24,10 @@ export function nextActivity(world: WorldData): Activity | null {
 
 /**
  * One source for "what next": the next activity, and its section's quest; with no section quest open for it, a quest tied
- * to no island (kind, badge, course); with nothing left to walk to, the open quest closest to done.
+ * to no island (kind, badge, course); with nothing left to walk to, the open quest closest to done; nothing without a guide.
  */
 export function nextStep(world: WorldData | null, quests: readonly Quest[]): NextStep {
+  if (world && !world.guide) return { activity: null, quest: null };
   const activity = world ? nextActivity(world) : null;
   if (!activity) return { activity, quest: nextQuest(quests) };
   const own = quests.find((q) => q.id === `sec:${activity.sectionId}` && !q.complete);

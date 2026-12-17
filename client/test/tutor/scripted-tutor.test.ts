@@ -28,6 +28,13 @@ describe('ScriptedTutor', () => {
     expect(tutor.nextStep({ world: done })).toEqual({ text: 'You did everything here. Amazing work!', activityId: null });
   });
 
+  it('only greets without a guide (T2729)', () => {
+    const none = world((d) => (d.guide = null));
+    expect(tutor.greet({ world: none })).toEqual({ text: 'Hi Mia! I am your Guide.', activityId: null });
+    expect(tutor.nextStep({ world: none })).toEqual({ text: 'Hi Mia! I am your Guide.', activityId: null });
+    expect(tutor.nextStep({ world: world((d) => (d.guide = { source: 'flow', next: 43 })) }).activityId).toBe(43);
+  });
+
   it('skips a failed graded activity Moodle counts as complete, keeps one that needs a pass', () => {
     const graded = world((d) => Object.assign(d.sections[1]!.modules[0]!, { state: 3, done: true }));
     expect(tutor.nextStep({ world: graded }).activityId).toBe(42);

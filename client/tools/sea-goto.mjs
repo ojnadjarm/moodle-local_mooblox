@@ -30,12 +30,13 @@ const play = `${live}/local/mooblox/play.php?id=${course}`;
 const ready = (page) => page.waitForFunction(() => window.mooblox?.view && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 });
 const settle = (page, ms) => page.waitForTimeout(ms);
 
-/** In-page: the next step as the course says (first open, tracked, unfinished activity) and what the quest card and Next mark show. */
+/** In-page: the next step as the course's guide says (the flow's, or the first open, tracked, unfinished activity; none without a guide) and what the quest card and Next mark show. */
 function agreement() {
   const m = window.mooblox;
   const w = m.store.world;
   const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
-  const act = w.sections.flatMap((s) => s.activities).find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion)) ?? null;
+  const acts = w.sections.flatMap((s) => s.activities);
+  const act = !w.guide ? null : w.guide.source === 'flow' ? (acts.find((a) => a.id === w.guide.next) ?? null) : (acts.find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion)) ?? null);
   const quest = document.querySelector('.mooblox-hud-quest span')?.textContent ?? '';
   const pennant = document.querySelector('.mooblox-next .flag');
   const mark = pennant && !pennant.hidden ? (pennant.querySelector('span')?.textContent ?? '') : '';

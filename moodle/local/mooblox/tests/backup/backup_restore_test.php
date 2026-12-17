@@ -105,6 +105,7 @@ final class backup_restore_test extends \advanced_testcase {
         (new \completion_info($course))->update_state($cm, COMPLETION_COMPLETE, $student->id);
         $this->runAdhocTasks();
         $DB->set_field('local_mooblox_course', 'weekdays', 3, ['courseid' => $course->id]);
+        $DB->set_field('local_mooblox_course', 'guide', 1, ['courseid' => $course->id]);
         foreach (['gem:' . $cm->id, 'crystal:' . $cm->section, 'star:' . $cm->section . ':1'] as $key) {
             $DB->insert_record('local_mooblox_found', ['courseid' => $course->id, 'userid' => $student->id,
                 'itemkey' => $key, 'timefound' => time()]);
@@ -117,6 +118,7 @@ final class backup_restore_test extends \advanced_testcase {
         $expected = ['gem:' . $newcm->id, 'crystal:' . $newcm->section, 'star:' . $newcm->section . ':1'];
         $this->assertEqualsCanonicalizing($expected, $keys);
         $this->assertEquals(3, $DB->get_field('local_mooblox_course', 'weekdays', ['courseid' => $newid]));
+        $this->assertEquals(1, $DB->get_field('local_mooblox_course', 'guide', ['courseid' => $newid]));
         $this->assertEquals(1, $DB->count_records('local_mooblox_day', ['courseid' => $newid]));
         $this->assertSame(0, $DB->count_records('local_mooblox_ledger', ['courseid' => $newid]));
         $this->runAdhocTasks(sync_course::class);

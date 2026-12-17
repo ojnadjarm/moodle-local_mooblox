@@ -41,7 +41,7 @@ class backup_local_mooblox_plugin extends backup_local_plugin {
         $plugin->add_child($wrapper);
 
         $settings = new backup_nested_element('settings', ['id'], ['enabled', 'weekdays', 'timemodified',
-            'goal', 'goaltarget']);
+            'goal', 'goaltarget', 'guide']);
         $founds = new backup_nested_element('founds');
         $found = new backup_nested_element('found', ['id'], ['userid', 'itemkey', 'timefound']);
         $days = new backup_nested_element('days');

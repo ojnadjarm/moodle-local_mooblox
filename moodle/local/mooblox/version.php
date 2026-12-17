@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.10 (manual completions earn XP; the manual-tick switch goes)';
-$plugin->version = 2026121703;
+$plugin->release = '0.3.11 (Next only from a guide: Path flow, or the "Guide to activities" setting)';
+$plugin->version = 2026121704;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

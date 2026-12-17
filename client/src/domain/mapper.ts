@@ -1,5 +1,5 @@
-import type { MediaDto, ModuleDto, SectionDto, WorldDto } from './dto';
-import type { Activity, Media, Section, WorldData } from './types';
+import type { GuideDto, MediaDto, ModuleDto, SectionDto, WorldDto } from './dto';
+import type { Activity, Guide, Media, Section, WorldData } from './types';
 
 /** Maps the get_world reply to domain objects. */
 export function toWorld(dto: WorldDto): WorldData {
@@ -9,6 +9,7 @@ export function toWorld(dto: WorldDto): WorldData {
     firstName: dto.firstname,
     sections: dto.sections.map(toSection),
     nextChange: dto.nextchange ?? 0,
+    guide: toGuide(dto.guide),
   };
 }
 
@@ -28,7 +29,13 @@ export function toDto(world: WorldData): WorldDto {
       modules: s.activities.map(toModuleDto),
     })),
     nextchange: world.nextChange,
+    guide: world.guide ? { source: world.guide.source, next: world.guide.source === 'flow' ? world.guide.next : null } : null,
   };
+}
+
+function toGuide(dto: GuideDto | null | undefined): Guide | null {
+  if (dto?.source === 'flow') return { source: 'flow', next: dto.next ?? null };
+  return dto?.source === 'sequence' ? { source: 'sequence' } : null;
 }
 
 function toSection(dto: SectionDto): Section {

@@ -48,5 +48,5 @@ export function shapeWorld(courseId: number, shape: CourseShape): WorldData {
     });
     return { id, number: i, name: i === 2 ? 'A section with a really long name for a kid-sized sign' : `Section ${i}`, available: true, availableInfo: '', lock: '', activities };
   });
-  return { courseId, courseName: `Shape ${shape.join(',')}`, firstName: 'Mia', sections, nextChange: 0 };
+  return { courseId, courseName: `Shape ${shape.join(',')}`, firstName: 'Mia', sections, nextChange: 0, guide: { source: 'sequence' } };
 }

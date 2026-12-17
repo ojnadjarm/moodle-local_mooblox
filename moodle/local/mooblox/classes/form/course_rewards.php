@@ -22,7 +22,7 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Course rewards switches: rewards, learning days per week, class goal.
+ * Course Mooblox switches: rewards, learning days per week, class goal, guide to activities.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -44,6 +44,8 @@ class course_rewards extends \moodleform {
         $mform->setType('goaltarget', PARAM_INT);
         $mform->addHelpButton('goaltarget', 'goaltarget', 'local_mooblox');
         $mform->hideIf('goaltarget', 'goal');
+        $mform->addElement('advcheckbox', 'guide', get_string('guidetoactivities', 'local_mooblox'), '', null, [0, 1]);
+        $mform->addHelpButton('guide', 'guidetoactivities', 'local_mooblox');
         $this->add_action_buttons();
     }
 

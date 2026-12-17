@@ -47,4 +47,11 @@ export interface WorldDto {
   sections: SectionDto[];
   /** Earliest future restriction date (epoch s), 0 when none. */
   nextchange?: number;
+  /** The course's guide, null when nothing feeds the Next mark. */
+  guide?: GuideDto | null;
+}
+
+export interface GuideDto {
+  source: string;
+  next: number | null;
 }

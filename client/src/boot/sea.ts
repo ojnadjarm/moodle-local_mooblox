@@ -24,7 +24,9 @@ import { FollowCamera } from '../player/follow-camera';
 import { CombinedInput, GatedInput, KeyboardInput, type InputSource } from '../player/input';
 import { decodeLook } from '../player/look';
 import type { MouseLook } from '../player/mouse-look';
+import { buried } from '../player/ground';
 import { Player } from '../player/player';
+import { Rescue } from '../player/rescue';
 import { nextActivity } from '../domain/next-step';
 import { eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
@@ -73,8 +75,9 @@ import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
-import { inAnyHarbour, seaDressing } from '../sea/sea-dressing';
-import { harbours, PORT, portSites, seaRoute, type Harbour } from '../sea/ports';
+import { inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
+import { ashoreLead, onLand } from '../sea/ashore';
+import { harbours, PORT, portPoint, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { SeaMap } from '../sea/sea-map';
 import { JournalView } from '../sea/journal-view';
 import { Logbook } from '../sea/logbook';
@@ -190,6 +193,9 @@ const EYE_UP = 1.6;
 const WAKE_SPEED = 26;
 /** Near a dock nothing new starts at sea (the hidden load has the stage). */
 const QUIET = 45;
+/** Seconds between the on-foot trap checks, and the kid's chest height (m) a buried check looks up from. */
+const RESCUE_EVERY = 0.25;
+const CHEST = 0.9;
 
 type Mode = 'walk' | 'board' | 'cast' | 'sail' | 'dock' | 'land';
 
@@ -751,6 +757,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const was = { x: state.x, z: state.z };
     if (mode === 'walk') {
       player.update(dt);
+      rescueIfTrapped(dt);
     } else if (mode === 'board') {
       // A hop from the landing stage into the stern seat.
       tween += dt / HOP_S;
@@ -799,6 +806,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         // A fall into the sea brings the kid back to this landing stage, not home.
         spawn.set(port.step.x, PORT.stageY + 0.3, port.step.z);
         player.teleport(port.step.x, port.step.z, wrap(port.yaw + Math.PI));
+        rescue.reset();
         sea.current = port.island;
         guided.cancel();
         logbook.arrive(nameOf(port.island));
@@ -810,7 +818,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           root.dataset['arrived'] = '1';
           const plot = goPlot;
           goPlot = null;
-          if (plot) walkToPlot(view, rig, plot.activityId);
+          if (plot) walkToPlot(view, rig, plot.activityId, ashoreLead(port));
         }
       }
     }
@@ -968,6 +976,20 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     budget.end();
     frames++;
   };
+  /** On foot, a kid inside solid ground, stood off every island and port, or wedged is set back on the last safe spot. */
+  const rescue = new Rescue();
+  let rescueAt = 0;
+  const rescueIfTrapped = (dt: number): void => {
+    rescueAt += dt;
+    if (rescueAt < RESCUE_EVERY) return;
+    const b = player.body.position;
+    const spot = rescue.step(rescueAt, { x: b.x, y: b.y, z: b.z, onGround: player.body.onGround, buried: buried(collider, b.x, b.y + CHEST, b.z), inBounds: onLand(circles, ports, b.x, b.z) });
+    rescueAt = 0;
+    if (!spot) return;
+    const to = spot === 'lost' ? portPoint(ports[sea.current]!, -LANDING_IN, 0) : spot;
+    guided.cancel();
+    player.teleport(to.x, to.z, camera.yaw - Math.PI);
+  };
   /** The Next mark: afloat the next port; on foot the harbour, or the activity itself once on its island. */
   const tagAt = new Vector3();
   const pointNext = (focus: { x: number; z: number }): void => {
@@ -1076,11 +1098,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     docks.clear();
     const x = plot.x + Math.sin(plot.facing) * STAND_OFF;
     const z = plot.z + Math.cos(plot.facing) * STAND_OFF;
-    spawn.set(x, 2, z);
-    player.teleport(x, z, plot.facing + Math.PI);
-    sea.current = island;
     streamer.finishWanted(x, z);
     solids();
+    spawn.set(x, 2, z);
+    player.teleport(x, z, plot.facing + Math.PI);
+    rescue.reset();
+    sea.current = island;
     first = true;
     wakeIsland(island);
     root.dataset['arrived'] = '1';

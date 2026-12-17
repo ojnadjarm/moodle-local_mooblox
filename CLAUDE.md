@@ -837,3 +837,14 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   far side and a 10 m lattice of every island of three shapes); live probe `node tools/walk-to-port.mjs <dir> --live <site>
   --user agent-student [--rigs medium,low] [--dist dir] [--strip dir]` (departs from the hub and every island in turn: per
   frame no jump past run speed, boards within 1.2 m of the step, sails; a key mid-walk cancels).
+- T2734, 2026-12-17, version 2026121711 (0.3.18): the Guide NPC is retired (owner: "take out this guy"). `tutor/`, its tests,
+  `tools/guide.mjs`, the `guide` sound and the `guide_*` strings are gone; the Book's "Go there" still walks via `walkToPlot`.
+  The rainbow keeper marks the next activity (owner: "the umbrella guy can put a marker on the next activity"):
+  `travel/next-marker.ts` `NextMarker` (pure: one activity at a time, only with a guide, `reach` clears within
+  `ENTER_RADIUS`, `sync` drops it when the guide goes) and `NextBeam` (orange hex column with a vertex-alpha fade, rings climbing
+  it, a turning gem, a ground ring; fog off, so it shows from the sea). `teleport-model.ts` `rows` takes `nextActivity`: the
+  Next activity row hops (`act` 'hop') or, on this island, marks it ('show'); `boot/sea.ts` sets the marker from that row and from
+  any `travel` to the next activity (Book), clears it on arrival with sparkles and "You made it!". Book: `book-model.ts` marks
+  the row (`next`, `elsewhere` = its island's name when the kid is on another one), `ui/next-pill.ts` is the shared orange gem pill.
+  Chart: `sea-map.ts` `legendLabels` lists "Next port" only with a Next mark. Live probe `node tools/keeper-next.mjs <dir> --live
+  <site> --user agent-student [--course 90] [--rigs medium,low] [--expect guide|none] [--dist dir]`.

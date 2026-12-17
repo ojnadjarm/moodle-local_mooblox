@@ -4,7 +4,7 @@
 // flips and text flips (a label back to the one it showed under a second ago); writes samples.json, results.json and a frame strip per case. Password: MOOBLOX_PASSWORD.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const out = process.argv[2];
 const flag = (name, fallback) => {
@@ -97,6 +97,7 @@ async function rig(name) {
     console.log(`${name} ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` (${detail})` : ''}`);
   };
   const ctx = await browser.newContext({ ...RIGS[name], deviceScaleFactor: 1, ignoreHTTPSErrors: true });
+  await noPointerLock(ctx);
   if (dist) {
     await ctx.route('**/local/mooblox/client/dist/**', (route) => {
       const path = new URL(route.request().url()).pathname.split('/client/dist/')[1];

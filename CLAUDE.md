@@ -815,3 +815,10 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `node tools/keeper-arrival.mjs <dir> --live <site> --user agent-student [--dist dir] [--islands 1,2]` (dock, stair head,
   landing prompt, E or tap opens the menu). At 400x800 the HUD rows (compass, Boat-to, Map/Boat/Logbook) cover the island's
   front at the docking frame; he shows from the first steps up the stair.
+- T2729, 2026-12-17, version 2026121708 (0.3.15): Next only from a guide (plan T2718 L0). `classes/local/flow_source.php` is the
+  one file that names Path flow (`class_exists`, no version.php dependency, read only): `course_next` = first open, tracked,
+  not-done cm step of `student_graph`. `classes/local/guide.php`: flow > the course's "Guide to activities"
+  (`local_mooblox_course.guide`, off by default, in backup) > none. `get_world.guide` = null, `{source: flow, next}` or
+  `{source: sequence}`; client `WorldData.guide`, `nextActivity` yields none without a guide, so flag, island tag, chart
+  badge, quest line and the Guide's next line all go; a Go there trip still flags. Tests: `tests/local/guide_test.php` (10),
+  `test/domain/next-step.test.ts` "the guide". Course 90: setting off (no Next).

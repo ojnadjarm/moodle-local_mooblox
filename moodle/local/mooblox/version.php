@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.13 (the rainbow keeper on every quay hops the kid to any island, boat along)';
-$plugin->version = 2026121706;
+$plugin->release = '0.3.14 (the rainbow keeper stands onshore under the island arch, seen on arrival, talkable at the landing)';
+$plugin->version = 2026121707;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

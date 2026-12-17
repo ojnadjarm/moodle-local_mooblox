@@ -807,3 +807,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   the kid beside the far keeper. Probe `window.mooblox.keepers` {count, running, open, hop, built}. Lang `teleport_*`.
   Tests: `test/travel/*` (12); live e2e `node tools/keeper-live.mjs <dir> --live <site> --user agent-student [--rigs]
   [--menu 400,...]` (headless frames crawl while a key is held, master too, so walk-away is a 3 m teleport).
+- T2732, 2026-12-17, version 2026121707 (0.3.14): the rainbow keeper stands onshore. `sea/ports.ts` `KEEPER` (port space
+  u -1.8, v 1.0, island ground y 0; hop lands the kid at u -1.9, v -0.3 facing inland): under the island's arch, between it and
+  the gateway lanterns (u -2.9, v ±1.7), facing the stair head; 13 m from the moored boat, 1.6 m from the landing (Hop prompt
+  there, the boat's never competes). `test/travel/keeper-place.test.ts`: every island of four shapes (walk grid, ground, clear
+  of boat/quay edge/rim, arrival camera frustum + line of sight at 1366 and 400x800, talk reach from the landing). Live probe
+  `node tools/keeper-arrival.mjs <dir> --live <site> --user agent-student [--dist dir] [--islands 1,2]` (dock, stair head,
+  landing prompt, E or tap opens the menu). At 400x800 the HUD rows (compass, Boat-to, Map/Boat/Logbook) cover the island's
+  front at the docking frame; he shows from the first steps up the stair.

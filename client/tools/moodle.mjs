@@ -178,8 +178,6 @@ async function avatar(page) {
   }
   await page.keyboard.press('Escape');
   check('creator closed with Esc', await page.locator('.mooblox-creator').isHidden());
-  const bubble = await page.evaluate(() => window.mooblox.guide.bubble.textContent);
-  check('guide greets the learner by first name', bubble.includes('Hi Mia!'), bubble.trim().slice(0, 40));
 }
 
 /** Stands the player a few metres before a zone's gate, facing it. */

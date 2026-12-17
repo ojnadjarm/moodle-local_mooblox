@@ -3,12 +3,10 @@ import { keepSessionAlive } from '../moodle/session-keeper';
 import { CourseStore } from '../state/course-store';
 import { createOpenerRegistry } from '../interaction/catalog';
 import { decodeLook, encodeLook } from '../player/look';
-import { DEFAULT_GUIDE_STRINGS } from '../tutor/guide';
-import { DEFAULT_TUTOR_STRINGS, ScriptedTutor } from '../tutor/scripted-tutor';
 import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
 import { preloadAssets } from './asset-preload';
 import { BOOT_MODELS } from './boot-assets';
-import { bootTier, startActivities, startAvatarPicker, startGuide } from './app';
+import { bootTier, startActivities, startAvatarPicker } from './app';
 import { readConfig, type PlayConfig } from './config';
 import { courseUrl, fallbackStrings, showFallback } from '../ui/world-fallback';
 import { watchContext } from '../world/context-watch';
@@ -124,12 +122,11 @@ async function play(root: HTMLElement, config: PlayConfig, assets: string, prelo
   const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings });
   const rewards = await startRewards(view, interaction, { gateway, courseId: config.courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store });
   if (config.huburl) hubButton(root, config.huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
-  const guide = await startGuide(view, player, avatars, new ScriptedTutor({ ...DEFAULT_TUTOR_STRINGS, ...strings }), course, { ...DEFAULT_GUIDE_STRINGS, ...strings });
-  sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, bubble: guide.bubble, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
+  sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
   const audio = sound;
   const portal = config.huburl ? startReturnPortal(view, player, { huburl: config.huburl, navigate: (url) => window.open(url, '_top'), whiteOut, engine: () => audio.engine }) : null;
   const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;
-  Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, guide, picker, rewards, sound, portal, arrival }) });
+  Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival }) });
 }
 
 const RESUME_KEY = 'mooblox-sea-resume-';

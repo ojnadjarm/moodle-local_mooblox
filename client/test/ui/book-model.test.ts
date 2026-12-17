@@ -33,3 +33,27 @@ describe('bookModel', () => {
     expect(book.sections[2]!.rows[1]!).toMatchObject({ status: 'locked', lockedInfo: 'Opens Mon 3 Nov' });
   });
 });
+
+describe('bookModel Next mark', () => {
+  const world = (guide: WorldDto['guide']) => toWorld({ ...structuredClone(fixture), guide } as WorldDto);
+  const marked = (b: ReturnType<typeof bookModel>) => b.sections.flatMap((s) => s.rows).filter((r) => r.next).map((r) => r.id);
+
+  it('marks the next activity with a guide, nothing without one', () => {
+    expect(marked(bookModel(world({ source: 'sequence', next: null })))).toEqual([41]);
+    expect(bookModel(world({ source: 'sequence', next: null })).next).toEqual({ id: 41, elsewhere: null });
+    expect(marked(bookModel(world(null)))).toEqual([]);
+    expect(bookModel(world(null)).next).toBeNull();
+  });
+
+  it('moves when the next activity changes', () => {
+    expect(marked(bookModel(world({ source: 'flow', next: 44 })))).toEqual([44]);
+    const dto: WorldDto = structuredClone(fixture);
+    dto.sections[1]!.modules[0]!.state = 1;
+    expect(marked(bookModel(toWorld(dto)))).toEqual([42]);
+  });
+
+  it('names the island when the next activity is on another one', () => {
+    expect(bookModel(world({ source: 'sequence', next: null }), 36).next).toEqual({ id: 41, elsewhere: 'Reading corner' });
+    expect(bookModel(world({ source: 'sequence', next: null }), 34).next).toEqual({ id: 41, elsewhere: null });
+  });
+});

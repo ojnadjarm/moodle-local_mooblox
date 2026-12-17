@@ -135,7 +135,6 @@ export const SHOTS = [
         gate.snap(true);
         gate.set(true, 'Finish Tick when you planted a seed first', 'Open!');
         a.clean(true);
-        m.guide.avatar.root.visible = false;
         m.player.teleport(s.g[0] + s.g[2] * 7, s.g[1] + s.g[3] * 7, Math.atan2(-s.g[2], -s.g[3]));
       }
       if (i === 215) {
@@ -167,7 +166,6 @@ export const SHOTS = [
       (sec ?? document).querySelector('.mooblox-book-go')?.click();
     }`,
   },
-  reuse('guide'),
   reuse('gem'),
   reuse('trophy'),
   reuse('badge'),

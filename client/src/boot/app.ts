@@ -50,13 +50,9 @@ import { CanvasSignPainter } from '../world/props/sign-painter';
 import { Panel } from '../ui/panel';
 import { PerfOverlay } from '../ui/perf-overlay';
 import { ActivityPrompt } from '../ui/prompt';
-import { Guide, type GuideStrings } from '../tutor/guide';
-import type { Tutor } from '../tutor/tutor';
-import { Palette } from '../world/palette';
 import { AvatarPicker, type AvatarPickerStrings } from '../ui/avatar-picker';
 import { BookController } from '../ui/book-controller';
 import { TouchControls } from '../ui/touch-controls';
-import { eKey } from '../ui/e-key';
 import { DEFAULT_LOOK_TIP_STRINGS, LookTip, type LookTipStrings } from '../ui/look-tip';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { WalkGrid } from '../world/walk-grid';
@@ -793,38 +789,10 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
     interaction.update(player.body.position.x, player.body.position.z);
     view.props.swing(interaction.nearId, dt);
   });
-  const book = new BookController(host, panel, view.gate, () => course.store.world ?? view.world, (id) => walkToPlot(view, player, id));
+  // The kid's section; -1 on a hub, where no activity stands.
+  const here = (): number => view.layout.zones[view.island - view.layout.hubs.length]?.sectionId ?? -1;
+  const book = new BookController(host, panel, view.gate, () => course.store.world ?? view.world, (id) => walkToPlot(view, player, id), here);
   return Object.assign(interaction, { book });
-}
-
-const GUIDE_LOOK: AvatarLook = { skin: 'n', tint: Palette.yellow };
-/** The Guide's spot from the player's start: metres ahead and to the right (beside the fountain). */
-const GUIDE_SPOT = { ahead: 1.2, right: 2.1 };
-const PLAZA_TOP = 0.02;
-
-/** The Guide NPC by the spawn: greets, then names the next step whenever the course changes. */
-export async function startGuide(
-  view: WorldView,
-  player: PlayerRig,
-  avatars: AvatarFactory,
-  tutor: Tutor,
-  course: Course,
-  strings: GuideStrings,
-): Promise<Guide> {
-  const avatar = await avatars.create(GUIDE_LOOK);
-  const s = view.dressing.start;
-  const fx = Math.sin(s.face);
-  const fz = Math.cos(s.face);
-  avatar.root.position.set(s.x + fx * GUIDE_SPOT.ahead - fz * GUIDE_SPOT.right, PLAZA_TOP, s.z + fz * GUIDE_SPOT.ahead + fx * GUIDE_SPOT.right);
-  const shadow = view.quality.tier === 'high' || view.quality.tier === 'xhigh';
-  avatar.root.traverse((o) => (o.castShadow = shadow));
-  view.stage.add(avatar.root);
-  const guide = new Guide(avatar, view.stage.camera, view.stage.canvasHost, strings, (id) => walkToPlot(view, player, id));
-  guide.say(tutor.greet({ world: course.store.world ?? view.world }));
-  course.store.subscribe((world) => guide.say(tutor.nextStep({ world })));
-  view.onFrame((dt) => guide.update(dt, player.avatar.root.position));
-  eKey().add({ distance: () => (view.gate.isPaused ? null : guide.showMeDistance(player.avatar.root.position)), run: () => guide.showMe() });
-  return guide;
 }
 
 /** The character creator: the world pauses behind it; Save swaps the player's model and keeps the look through `keep`. */

@@ -1,6 +1,7 @@
 import type { WorldData } from '../domain/types';
 import { Palette, PurposeColor } from '../world/palette';
-import { bookModel, type BookRow } from './book-model';
+import { bookModel, type BookNext, type BookRow } from './book-model';
+import { nextPill } from './next-pill';
 import { htmlToText, injectStyle, UI_FONT } from './style';
 
 const CSS = `
@@ -16,6 +17,9 @@ const CSS = `
   background: #fff; border: 3px solid #e3eaf3; }
 .mooblox-book-row.done { border-color: #2fbf4a; }
 .mooblox-book-row.locked { background: #f1f1f3; color: #6e6d72; }
+.mooblox-book-row.next { border-color: #ff8a00; background: #fff4e5; box-shadow: 0 0 0 3px rgba(255, 138, 0, .22); }
+.mooblox-book-row.next .mooblox-next-pill { margin-bottom: 3px; }
+.mooblox-book-row.next .mooblox-book-meta.where { color: #8a4a00; }
 .mooblox-book-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
 .mooblox-book-icon img { width: 26px; height: 26px; filter: brightness(0) invert(1); }
 .mooblox-book-main { flex: 1 1 180px; min-width: 0; }
@@ -59,10 +63,10 @@ const ICONS = {
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-/** The course book: sections, activities with icons, ticks, dates and locks, and a "Go there" per activity. */
-export function renderBook(world: WorldData, go: (activityId: number) => void): HTMLElement {
+/** The course book: sections, activities with icons, ticks, dates and locks, a "Go there" per activity, the guide's next one marked; `here` is the kid's section. */
+export function renderBook(world: WorldData, go: (activityId: number) => void, here: number | null = null): HTMLElement {
   injectStyle('mooblox-book-style', CSS);
-  const model = bookModel(world);
+  const model = bookModel(world, here);
   const root = document.createElement('div');
   root.className = 'mooblox-book';
   const inner = document.createElement('div');
@@ -90,7 +94,7 @@ export function renderBook(world: WorldData, go: (activityId: number) => void): 
     }
     const list = document.createElement('ul');
     for (const r of section.rows) {
-      list.appendChild(bookRow(r, go));
+      list.appendChild(bookRow(r, go, r.next ? model.next : null));
     }
     block.appendChild(list);
     inner.appendChild(block);
@@ -98,9 +102,9 @@ export function renderBook(world: WorldData, go: (activityId: number) => void): 
   return root;
 }
 
-function bookRow(r: BookRow, go: (activityId: number) => void): HTMLElement {
+function bookRow(r: BookRow, go: (activityId: number) => void, next: BookNext | null): HTMLElement {
   const li = document.createElement('li');
-  li.className = `mooblox-book-row ${r.status}`;
+  li.className = `mooblox-book-row ${r.status}${next ? ' next' : ''}`;
   li.dataset['cmid'] = String(r.id);
   const icon = document.createElement('span');
   icon.className = 'mooblox-book-icon';
@@ -116,6 +120,7 @@ function bookRow(r: BookRow, go: (activityId: number) => void): HTMLElement {
   const name = document.createElement('div');
   name.className = 'mooblox-book-name';
   name.textContent = r.name;
+  if (next) main.appendChild(nextPill('Next'));
   main.appendChild(name);
   const meta = [
     ...r.dates.map((d) => `${d.label} ${dateFormat.format(new Date(d.timestamp * 1000))}`),
@@ -125,6 +130,12 @@ function bookRow(r: BookRow, go: (activityId: number) => void): HTMLElement {
     const m = document.createElement('div');
     m.className = 'mooblox-book-meta';
     m.textContent = meta.join(' · ');
+    main.appendChild(m);
+  }
+  if (next?.elsewhere) {
+    const m = document.createElement('div');
+    m.className = 'mooblox-book-meta where';
+    m.textContent = `On ${next.elsewhere}: the rainbow keeper can hop you there`;
     main.appendChild(m);
   }
   const end = document.createElement('div');

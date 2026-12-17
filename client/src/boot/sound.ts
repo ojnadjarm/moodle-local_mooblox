@@ -26,8 +26,6 @@ export interface SoundDeps {
   readonly strings: Readonly<Record<string, string>>;
   readonly store: CourseStore;
   readonly rewards: RewardsStore | null;
-  /** The Guide's speech bubble, if there is a Guide. */
-  readonly bubble: HTMLElement | null;
   /** The collectibles and the class goal once rewards are on (they start late). */
   readonly collectibles?: () => CollectiblesRuntime | null;
   readonly goal?: () => ClassGoalRuntime | null;
@@ -193,14 +191,6 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     if (cue === 'levelup' || (cue === 'xp' && performance.now() / 1000 - completedAt > XP_AFTER_COMPLETE)) engine.play(cue);
   });
 
-  const bubble = deps.bubble;
-  let talking = false;
-  if (bubble) {
-    new MutationObserver(() => {
-      if (!bubble.hidden) engine.play('guide');
-    }).observe(bubble.querySelector('.mooblox-bubble-text') ?? bubble, { childList: true, characterData: true, subtree: true });
-  }
-
   const ambience = new Ambience(engine);
   let islandAt = -1;
   let ambienceIn = 0;
@@ -216,10 +206,6 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     const cue = footfall.update(at.x, at.z, player.body.onGround, dt);
     if (cue === 'step') engine.play(`step-${surfaceAt(floor, at.x, at.z)}`);
     else if (cue === 'land') engine.play('land', 0.5 + Math.min(1, footfall.landedAfter) * 0.5);
-    if (bubble && !bubble.hidden !== talking) {
-      talking = !bubble.hidden;
-      if (talking) engine.play('guide');
-    }
     if ((listenIn -= dt) <= 0) {
       listenIn = LISTEN_EVERY;
       engine.listen(at, Math.atan2(-m[8]!, -m[10]!));

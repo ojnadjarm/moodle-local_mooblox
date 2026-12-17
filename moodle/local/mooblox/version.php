@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.15 (Next only from a guide: Path flow, or the "Guide to activities" setting)';
-$plugin->version = 2026121708;
+$plugin->release = '0.3.16 (The rainbow keeper marks the next activity; the Guide NPC retired)';
+$plugin->version = 2026121709;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

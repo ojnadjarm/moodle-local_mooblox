@@ -198,22 +198,6 @@ export const SHOTS = [
     }`,
   },
   {
-    name: 'guide',
-    note: 'L9: the Guide greets the kid, Show me, the kid follows the guided walk',
-    url: PLAY,
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 360,
-    keep: ['.mooblox-bubble'],
-    keys: [[150, 'down', 'KeyE'], [156, 'up', 'KeyE']],
-    setup: `() => {
-      const m = window.mooblox, g = m.guide.avatar.root.position;
-      const me = m.player.body.position;
-      const ang = Math.atan2(me.x - g.x, me.z - g.z);
-      ${placeKid('g.x + Math.sin(ang) * 3', 'g.z + Math.cos(ang) * 3', 'g.x', 'g.z')}
-    }`,
-  },
-  {
     name: 'dog',
     note: 'L10: a dog trots over, the kid runs into it, then waves sorry',
     url: PLAY,

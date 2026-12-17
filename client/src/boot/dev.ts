@@ -20,8 +20,6 @@ import { CanvasSignPainter } from '../world/props/sign-painter';
 import { createOpenerRegistry } from '../interaction/catalog';
 import { decodeLook, encodeLook } from '../player/look';
 import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
-import { DEFAULT_GUIDE_STRINGS } from '../tutor/guide';
-import { ScriptedTutor } from '../tutor/scripted-tutor';
 import { preloadAssets } from './asset-preload';
 import { BOOT_MODELS } from './boot-assets';
 import { liveHandle } from './live-handle';
@@ -30,7 +28,7 @@ import { conceptShot } from './dev-shots';
 import { WhiteOut } from '../ui/white-out';
 import { startArrival } from './arrival';
 import { startReturnPortal } from './return-portal';
-import { bootTier, startActivities, startAvatarPicker, startGuide, startPlayer, startWorld, type WorldView } from './app';
+import { bootTier, startActivities, startAvatarPicker, startPlayer, startWorld, type WorldView } from './app';
 
 const ASSETS = '/assets/';
 const FIXTURE_HOST = 'https://moodle.example';
@@ -88,16 +86,15 @@ async function boot(): Promise<void> {
     const player = await startPlayer(view, avatars, look, [pilot]);
     const course = { store, gateway };
     const interaction = startActivities(view, player, createOpenerRegistry(gateway), course);
-    const guide = await startGuide(view, player, avatars, new ScriptedTutor(), course, DEFAULT_GUIDE_STRINGS);
     const keep = (l: typeof look) => gateway.savePreference('local_mooblox_avatar', encodeLook(l));
     const picker = startAvatarPicker(view, player, avatars, look, keep, DEFAULT_AVATAR_PICKER_STRINGS);
-    const sound = startSound(view, player, { assets: ASSETS, stored: params.get('sound') ?? '', gateway, strings: {}, store, rewards: null, bubble: guide.bubble });
+    const sound = startSound(view, player, { assets: ASSETS, stored: params.get('sound') ?? '', gateway, strings: {}, store, rewards: null });
     const whiteOut = new WhiteOut(root);
     const portal = startReturnPortal(view, player, { huburl: 'hub.html', navigate: () => undefined, whiteOut, engine: () => sound.engine });
     const warped = params.has('warp');
     if (warped) history.replaceState(history.state, '', location.href.replace(/[?&]warp=1/, '').replace(/\.html&/, '.html?'));
     const arrival = warped ? startArrival(view, player, whiteOut, sound.arrive) : null;
-    Object.assign(window, { mooblox: liveHandle(view, { probe, player, interaction, store, gateway, guide, picker, sound, portal, arrival }) });
+    Object.assign(window, { mooblox: liveHandle(view, { probe, player, interaction, store, gateway, picker, sound, portal, arrival }) });
     if (tour) {
       const grid = new WalkGrid(view.layout, view.dressing);
       const stops = tourGoals(view.layout, grid, view.dressing.start);

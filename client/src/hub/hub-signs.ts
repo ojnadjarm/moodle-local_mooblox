@@ -43,10 +43,11 @@ export class SignAtlas {
   readonly texture: CanvasTexture;
   private readonly ctx: CanvasRenderingContext2D;
 
-  constructor() {
+  /** `scale` < 1 paints the same cells on a smaller canvas (signs that never show big). */
+  constructor(private readonly scale = 1) {
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = Math.round(W * scale);
+    canvas.height = Math.round(H * scale);
     this.ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     this.texture = new CanvasTexture(canvas);
     this.texture.colorSpace = SRGBColorSpace;
@@ -56,6 +57,7 @@ export class SignAtlas {
   /** Repaints the cells from `entries` (index = cell). */
   paint(entries: readonly SignEntry[]): void {
     const c = this.ctx;
+    c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.clearRect(0, 0, W, H);
     entries.forEach((e, i) => {
       c.save();

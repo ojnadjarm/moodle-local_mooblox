@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, Raycaster, Vector2, Vector3 } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { Footfall } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -13,7 +13,7 @@ import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
 import type { SeaIsland } from '../sea/sea-life';
-import type { Harbour } from '../sea/ports';
+import type { Harbour, Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
 import type { Place, PlaceContext } from '../shell/place';
 import type { PlaceScope } from '../shell/place-scope';
@@ -24,15 +24,26 @@ import { DEFAULT_SOUND_STRINGS, SoundControl } from '../ui/sound-control';
 import { CAMPUS } from '../world/look';
 import { hallCapacity } from '../world/trophy-hall';
 import { hubTotals, type HubData, type HubGateway } from './courses';
-import { boardCount, boardRows, DepartureBoard } from './departure-board';
+import { CoursePick, pickable } from './course-pick';
+import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
+import { HorizonCards, type ScreenBox } from './horizon-cards';
+import { ISLET_R, laneClear, plan, type Slot } from './horizon-plan';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
 import { fill, hubStrings, type HubStrings } from './hub-strings';
+import { CARD_Y, CUPS, flagColour, Placeholders, type PlaceholderState } from './placeholders';
 import { Showcase } from './showcase';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const SAVE_DELAY_MS = 800;
+/** Metres from a placeholder within which E (or the prompt) picks it from the boat. */
+const ISLET_REACH = 16;
+/** HUD elements the horizon cards drop below, and how often (ms) their boxes are read again. */
+const HUD = '.mooblox-sound, .mooblox-hud-avatar, .mooblox-next, .mooblox-sea-hud .tools, .mooblox-sea-hud .counts';
+const HUD_READ_MS = 500;
+/** A tap: at most this long (ms) and this far (px) between press and release. */
+const TAP = { ms: 450, px: 10 } as const;
 
 /** The hub island: the sea's home island with its one port, the student's boat moored, and the hub's fixtures round the quay. */
 export class HubPlace implements Place {
@@ -58,6 +69,8 @@ export class HubPlace implements Place {
     const hub = await gateway.getHub();
     await preloaded;
     const models = await ctx.models();
+    let mouth: Pose = { x: 0, z: 0, yaw: 0 };
+    let slots: Slot[] = [];
     const sound = hubSound(root, assets, config.sound, (v) => gateway.savePreference(SOUND_PREFERENCE, v), config.strings);
     scope.defer(sound.close);
     const rig = await startSea(root, {
@@ -76,6 +89,11 @@ export class HubPlace implements Place {
       homeName: s.hub_port,
       greeting: s.hub_hint,
       clear: clearGround,
+      rocks: (home) => {
+        mouth = home.mouth;
+        slots = plan(hub.courses, mouth);
+        return slots.map((p) => ({ x: p.x, z: p.z, radius: ISLET_R + 1 }));
+      },
     });
     this.rig = rig;
     const { view, player, sea } = rig;
@@ -142,6 +160,9 @@ export class HubPlace implements Place {
         if (on !== shown) prompt.show((shown = on) ? { name: f.name, locked: null, openable: true } : null);
       });
     }
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s), slots, mouth, marks, picked, s, openBoard);
+    scope.defer(horizon.dispose);
+
     Object.assign(window, {
       mooblox: Object.assign(Object.create(sea) as object, {
         view,
@@ -157,6 +178,7 @@ export class HubPlace implements Place {
           },
           openBoard,
           rows: (q = '') => boardRows(hub.courses, s, q),
+          horizon: horizon.probe,
         },
       }),
     });
@@ -173,6 +195,143 @@ export class HubPlace implements Place {
     this.scope = null;
     this.rig = null;
   }
+}
+
+/**
+ * The horizon: one placeholder per course on `slots` (flag colour, grey, gold), the course cards over them, and the pick
+ * rules at sea: tap or E on a placeholder, the bow held on one (up to 10 courses), the "Pick a course" chip over 10.
+ */
+function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'], rows: readonly BoardRow[], slots: readonly Slot[], mouth: Pose, marks: MarkStore, picked: () => number | null, s: HubStrings, openBoard: () => void) {
+  const { view, sea } = rig;
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const rowOf = new Map(rows.map((r) => [r.id, r]));
+  const placeholders = new Placeholders(slots, mouth);
+  placeholders.set(new Map(courses.map((c, i): [number, { colour: number; state: PlaceholderState }] => [c.id, { colour: flagColour(i), state: c.state }])));
+  view.stage.add(placeholders.mesh);
+  const entry = (course: number): SignEntry => {
+    const r = rowOf.get(course)!;
+    return { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: r.isNew ? s.hub_new : '', gems: r.gems, trophies: r.trophies };
+  };
+  const cards = new HorizonCards(slots, entry, CARD_Y);
+  view.stage.add(cards.mesh);
+  const open = (course: number): boolean => pickable(byId.get(course)?.state ?? 'locked');
+  const pick = (course: number): void => {
+    if (!open(course)) return;
+    marks.set({ kind: 'course', course });
+    view.gate.invalidate();
+  };
+  const offMark = marks.onChange(() => view.gate.invalidate());
+
+  // Tap (or a click; under mouse-look the centre of view) on a card or a placeholder picks its course.
+  const canvas = view.stage.renderer.domElement;
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  const tapAt = (x: number, y: number): number | null => {
+    const hit = cards.rects.find((r) => Math.abs(x - r.x) <= r.w / 2 && Math.abs(y - r.y) <= r.h / 2);
+    if (hit) return hit.course;
+    const box = canvas.getBoundingClientRect();
+    ray.setFromCamera(ndc.set((x / box.width) * 2 - 1, 1 - (y / box.height) * 2), view.stage.camera);
+    const id = ray.intersectObject(placeholders.mesh, false)[0]?.instanceId;
+    return id === undefined ? null : (slots[id]?.course ?? null);
+  };
+  let down: { x: number; y: number; t: number } | null = null;
+  const onDown = (e: PointerEvent): void => {
+    down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  };
+  const onUp = (e: PointerEvent): void => {
+    const d = down;
+    down = null;
+    if (!d || performance.now() - d.t > TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP.px) return;
+    const box = canvas.getBoundingClientRect();
+    const locked = document.pointerLockElement === canvas;
+    const course = tapAt(locked ? box.width / 2 : e.clientX - box.left, locked ? box.height / 2 : e.clientY - box.top);
+    if (course !== null) pick(course);
+  };
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointerup', onUp);
+
+  // From the boat: E or the prompt picks the placeholder alongside.
+  const alongside = (): { course: number; d: number } | null => {
+    if (sea.mode !== 'sail') return null;
+    let best: { course: number; d: number } | null = null;
+    for (const p of slots) {
+      const d = Math.hypot(sea.boat.x - p.x, sea.boat.z - p.z);
+      if (d <= ISLET_REACH && open(p.course) && p.course !== picked() && (!best || d < best.d)) best = { course: p.course, d };
+    }
+    return best;
+  };
+  const pickAlongside = (): void => {
+    const a = alongside();
+    if (a) pick(a.course);
+  };
+  const islet = new ActivityPrompt(root, pickAlongside, s.hub_pick);
+  islet.element.dataset['fixture'] = 'placeholder';
+  const offE = eKey().add({ distance: () => alongside()?.d ?? null, run: pickAlongside });
+  const chip = new ActivityPrompt(root, openBoard, s.hub_board);
+  chip.element.dataset['fixture'] = 'pick-hint';
+
+  let hud: ScreenBox[] = [];
+  let hudRead = -Infinity;
+  const hudBoxes = (): ScreenBox[] => {
+    const now = performance.now();
+    if (now - hudRead < HUD_READ_MS) return hud;
+    hudRead = now;
+    const box = canvas.getBoundingClientRect();
+    hud = [...root.querySelectorAll(HUD)].flatMap((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? [{ left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top }] : [];
+    });
+    return hud;
+  };
+
+  const rules = new CoursePick(mouth, open);
+  let isletShown: number | null = null;
+  let hintShown = false;
+  view.onFrame((dt) => {
+    const boat = { x: sea.boat.x, z: sea.boat.z, yaw: sea.boat.yaw, afloat: sea.mode === 'sail' };
+    const heading = rules.step(dt, boat, slots, marks.mark !== null);
+    if (heading) pick(heading.course);
+    const a = alongside()?.course ?? null;
+    if (a !== isletShown) {
+      isletShown = a;
+      islet.show(a === null ? null : { name: rowOf.get(a)!.name, locked: null, openable: true });
+    }
+    if (rules.hint !== hintShown) chip.show((hintShown = rules.hint) ? { name: s.hub_pickhint, locked: null, openable: true } : null);
+    if (placeholders.update(dt)) view.gate.invalidate();
+    if (cards.update(view.stage.camera, canvas.clientWidth, canvas.clientHeight, picked(), null, hudBoxes())) view.gate.invalidate();
+  });
+
+  return {
+    probe: {
+      slots,
+      mouth,
+      placeholders,
+      cards,
+      entry,
+      cups: CUPS,
+      get courses() {
+        return cards.courses;
+      },
+      get rects() {
+        return cards.rects;
+      },
+      get hint() {
+        return rules.hint;
+      },
+      pick,
+      lane: (course: number) => laneClear(slots, course, mouth),
+    },
+    dispose: (): void => {
+      offMark();
+      offE();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointerup', onUp);
+      islet.element.remove();
+      chip.element.remove();
+      placeholders.dispose();
+      cards.dispose();
+    },
+  };
 }
 
 /** The atlas: the board's first course cards and title, the treasury's four plaques, the tailor's and boatyard's names. */

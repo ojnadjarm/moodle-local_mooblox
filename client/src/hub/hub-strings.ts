@@ -24,6 +24,7 @@ export interface HubStrings {
   readonly hub_search_none: string;
   readonly hub_pick: string;
   readonly hub_picked: string;
+  readonly hub_pickhint: string;
   readonly hub_locked: string;
   readonly hub_tailor: string;
   readonly hub_tailor_sub: string;
@@ -56,6 +57,7 @@ export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_search_none: 'No course matches',
   hub_pick: 'Pick',
   hub_picked: 'Your pick',
+  hub_pickhint: 'Pick a course to raise its rainbow',
   hub_locked: 'Locked',
   hub_tailor: 'Tailor',
   hub_tailor_sub: 'Your look',

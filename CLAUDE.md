@@ -893,3 +893,15 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   Tests `test/hub/departure-board.test.ts`, `hub-island.test.ts`; check `node tools/hub.mjs <dir> [--n 0,1,3,12,40] |
   --live <site> --user <u> --password <pw> [--badges <Moodle's count>]` (both rigs: 1 port, boat moored, 0 pads/lifts/portals,
   hall = badges, the 4 totals = `local_mooblox_get_courses` sums, board rows, quay start, heap + GPU <= 150 MB; 5 widths).
+- T2744, 2026-12-17, version 2026121721 (0.3.23), hub plan LH: one placeholder per course on the hub's horizon, no rainbow.
+  `hub/horizon-plan.ts` (pure: `plan(courses, mouth)` slots from the harbour mouth, pitch 150°/(n-1) kept 7.27°-30°, a 240° arc,
+  rows 160/190/220 m on alternating half-pitch grids (34/33/33 at 100); `laneClear` the slots within 16 m of the lane to a
+  pick), `hub/placeholders.ts` (one instanced mesh: islet, mast, flag in the old pad colours, grey when locked, gold flag + 2
+  gold cups when done; unfogged, tinted to the sky behind by distance; `lower` sinks lane neighbours, unwired until L5),
+  `hub/horizon-cards.ts` (the pad card on one 10-quad billboard mesh, 150-240 px wide, hung under each islet on a stem, dropped
+  below the top HUD; all up to 10 courses, over 10 the picked, Next and looked-at ones), `hub/course-pick.ts` (pure: bow held
+  1.5 s within half a pitch picks, only up to 10 and with no mark; over 10 past 100 m the "Pick a course" chip opens the
+  board). Tap or click (mouse-look: the centre of view) on a card or placeholder picks; E or the prompt beside an islet
+  afloat picks; a pick sets the mark only (the gate is L5's). The islets are boat rocks (`SeaDeps.rocks`). Check
+  `node tools/horizon.mjs <dir> [--n 3,10,12,40,100] | --live <site> --users a,b --password <pw>` (count, 1 draw call, card
+  name + trophies = `get_courses`, gold + cups, 0 gates, cards all / <= 3, no overlap, <= 150 MB; shots at 5 widths).

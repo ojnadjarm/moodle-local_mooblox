@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.22 (Hub island: one port, the departure board)';
-$plugin->version = 2026121718;
+$plugin->release = '0.3.23 (Hub horizon: one placeholder per course)';
+$plugin->version = 2026121721;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

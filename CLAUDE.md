@@ -855,3 +855,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   (walk-away is a real W hold again), bump, hub, walk-to-port, portal, sea-live, sound and trailer/session.mjs (capture). Tools
   that check the lock (entry, mouselook, flag-editor) do not. T2738 also brought two stale live checks up to the sea world:
   sea-live's activity check waits for the T2737 walk-and-sail, hub.mjs `--live --video` skips the return portal the sea lacks.
+- T2736, 2026-12-17, version 2026121712 (0.3.19): the Next mark (compass pill) stays calm up to its target (owner: "When you are
+  close to the Marker this start ti flick a lot"). Cause: the pill sat at the raw kid-to-target bearing every frame, so near the
+  spot it whipped round the bar, astern it flipped end to end, and the green and the metres toggled on hard thresholds.
+  `sea/mark-steady.ts` `MarkSteady` (pure): bearing eased and turn-capped (a camera turn still moves the pill at once), hysteresis
+  on the bar ends (ends swap only `STEADY.astern` past astern), the green and the metres; "here!" (green) within `near` m (4 on
+  foot, 12 afloat: mouth to berth), let go at 1.6x; a new target snaps. `next-mark.ts` uses it; `boot/sea.ts` passes `near`.
+  Tests `test/sea/mark-steady.test.ts`; live probe `node tools/mark-approach.mjs <dir> --live <site> --user agent-student
+  [--rigs medium,low] [--dist dir]` (needs a guide on the course; per frame no jump > 24 px, at most one end swap, no label
+  back-and-forth: boat to a port, keys up to and through an activity, walking off, circling close, the guide when present).

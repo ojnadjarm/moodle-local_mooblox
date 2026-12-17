@@ -950,3 +950,20 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `hub-island.test.ts`, `horizon-plan.test.ts` (placeholders 90 m past the coast); shots `node tools/hub-island.mjs <dir>
   dev:<n>|hub:<user>|course:<id>:<user> [--live <site> --password <pw>] [--widths ..] [--rigs ..]` (same aerial and top camera
   over island 0 for the hub and a course).
+- T2757, 2026-12-17, version 2026121729 (0.3.25), hub horizon: a rainbow arch per course replaces T2744's placeholders and
+  cards (owner sketch: the boat sails under a rainbow, clouds on its crest, the course name over the clouds). Up to 10 courses
+  an arch on every slot; over 10 one, at the pick (book Go there, bow hold, tap) or else Next (the hub has no Next data yet:
+  `null`). `hub/rainbow-arch-plan.ts` (pure: `archCourses`, `archSpot` facing the harbour mouth, `feet` (boat rocks, up to 10),
+  `crossed` front/back under the arch = the L5 entry hook, `lookUp` camera lift near an arch), `hub/rainbow-arch-art.ts` (six
+  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds; `NameAtlas` 1024 x 256 cells,
+  chunky outlined name in the course colour, gold when done, grey + padlock when locked; 2 gold cups when done),
+  `hub/rainbow-arch.ts` (`RainbowArches`: bands, clouds and names in 3 instanced, depth-tested, depth-writing meshes, so
+  islands, the boat and nearer arches cover them and they never cover the HUD; rise from the sea on a pick, sink on a change;
+  white sweep on the picked arch, orange on Next; pulse and `onCross(course, way)` when the boat passes under). Picking: tap,
+  E alongside, bow hold (up to 10). Camera: `FollowCamera.tilt`; `QUAY_TILT` 44 so the quay start shows the arches whole; afloat
+  near an arch the camera looks up (`LOOK_UP_TILT`, eased). Gone: `placeholders.ts`, `horizon-cards.ts`. Tests
+  `test/hub/rainbow-arch.test.ts`; check `node tools/horizon.mjs <dir> [--n 3,10,12,40,100] [--shots 3,10,100] | --live <site>
+  --users a,b --password <pw>` (arch count, 3 draw calls, names = `get_courses`, gold + cups, draw order by pixel compare:
+  behind the hub island and a nearer arch hidden, in the clear shown; bow hold / chip; <= 150 MB; quay, far, close and under
+  shots per rig and at 5 widths). Memory medium: 100 courses 144 MB (arches 2.9), 10 courses 163 MB (arches 13.6; the hub
+  before arches measured 151.6).

@@ -145,7 +145,7 @@ export interface SeaDeps {
   readonly tools?: readonly SeaTool[];
   /** The Boat button in the tool row (false on the hub, whose boatyard stands on the quay). */
   readonly yardButton?: boolean;
-  /** Rocks off the home port the boat sails round (the hub's course placeholders). */
+  /** Rocks off the home port the boat sails round (the feet of the hub's course arches). */
   readonly rocks?: (home: Harbour) => readonly Circle[];
   /** The home island built by its own plan instead of the course designer (the hub; a world of that one island). */
   readonly home?: HomeIsland;
@@ -237,8 +237,8 @@ const HOP_S = 0.7;
 const START_OUT = 11;
 /** Where a quay start stands in the home port's frame (`ports.ts`): on the quay's inland edge beside the keeper, the arch and the sea ahead. */
 const QUAY_START = { u: -0.6, v: -2.4 } as const;
-/** Mouse travel (px) a quay start tilts the camera up by, so it looks over the keeper's umbrella to the sea. */
-const QUAY_TILT = 180;
+/** Mouse travel (px) a quay start tilts the camera up by: over the keeper's umbrella, low enough that the course arches on the horizon show whole. */
+const QUAY_TILT = 44;
 /** Sail camera aim: metres behind the boat and above its waterline. */
 const EYE_BACK = 4;
 const EYE_UP = 1.6;

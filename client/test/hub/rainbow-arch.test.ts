@@ -1,0 +1,195 @@
+import { Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { plan, segmentDistance } from '../../src/hub/horizon-plan';
+import { RainbowArches, type ArchSource } from '../../src/hub/rainbow-arch';
+import { archGeometry, BANDS, CREST, NAME } from '../../src/hub/rainbow-arch-art';
+import { ARCH, archCourses, archSpot, crossed, feet, FOOT_R, INNER_R, local, lookUp } from '../../src/hub/rainbow-arch-plan';
+import { WATER_Y } from '../../src/world/dressing';
+
+const mouth = { x: 0, z: 0, yaw: 0 };
+const courses = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 10 + i }));
+
+describe('rainbow-arch plan', () => {
+  for (const n of [1, 3, 10]) {
+    it(`stands an arch at every course up to 10 (${n}), whatever the pick`, () => {
+      const slots = plan(courses(n), mouth);
+      expect(archCourses(slots, null, null)).toEqual(slots.map((s) => s.course));
+      expect(archCourses(slots, 10, 11)).toEqual(slots.map((s) => s.course));
+    });
+  }
+
+  for (const n of [11, 34, 100]) {
+    it(`stands exactly one arch over 10 courses (${n}): the pick, else Next, else none`, () => {
+      const slots = plan(courses(n), mouth);
+      expect(archCourses(slots, null, null)).toEqual([]);
+      expect(archCourses(slots, 15, null)).toEqual([15]);
+      expect(archCourses(slots, 15, 20)).toEqual([15]);
+      expect(archCourses(slots, null, 20)).toEqual([20]);
+      expect(archCourses(slots, 9999, 20)).toEqual([20]);
+      expect(archCourses(slots, 9999, null)).toEqual([]);
+    });
+  }
+
+  it('faces every arch to the harbour mouth', () => {
+    for (const s of plan(courses(10), mouth)) {
+      const a = archSpot(s, mouth);
+      expect(local(a, mouth).along).toBeCloseTo(Math.hypot(s.x, s.z), 5);
+      expect(local(a, mouth).across).toBeCloseTo(0, 5);
+    }
+  });
+
+  it('puts the feet either side, clear of the straight lane from the mouth, and keeps neighbours apart at 10 courses', () => {
+    const slots = plan(courses(10), mouth);
+    const all = slots.flatMap((s) => feet(archSpot(s, mouth)).map((f) => ({ ...f, course: s.course })));
+    for (const s of slots) {
+      const [l, r] = feet(archSpot(s, mouth));
+      expect(Math.hypot(l!.x - s.x, l!.z - s.z)).toBeCloseTo(ARCH.r - (ARCH.band * ARCH.bands) / 2, 5);
+      expect(Math.hypot(r!.x - s.x, r!.z - s.z)).toBeCloseTo(ARCH.r - (ARCH.band * ARCH.bands) / 2, 5);
+      for (const f of [l!, r!]) expect(segmentDistance(f, mouth, s) - f.radius).toBeGreaterThanOrEqual(8);
+    }
+    for (const a of all) for (const b of all) if (a.course !== b.course) expect(Math.hypot(a.x - b.x, a.z - b.z) - 2 * FOOT_R).toBeGreaterThan(8);
+  });
+
+  it('tells a pass under the arch, its way, and a pass beside it', () => {
+    const a = archSpot({ course: 1, x: 0, z: 100 }, mouth);
+    expect(crossed(a, { x: 0, z: 90 }, { x: 0, z: 110 })).toBe(1);
+    expect(crossed(a, { x: 3, z: 110 }, { x: 3, z: 95 })).toBe(-1);
+    expect(crossed(a, { x: INNER_R + 1, z: 90 }, { x: INNER_R + 1, z: 110 })).toBe(0);
+    expect(crossed(a, { x: 0, z: 80 }, { x: 0, z: 95 })).toBe(0);
+  });
+
+  it('looks up at an arch ahead, fully near it, not at one far off, behind or abeam', () => {
+    const a = archSpot({ course: 1, x: 0, z: 200 }, mouth);
+    expect(lookUp({ x: 0, z: 130 }, 0, [a])).toBe(1);
+    expect(lookUp({ x: 0, z: -100 }, 0, [a])).toBe(0);
+    expect(lookUp({ x: 0, z: 230 }, 0, [a])).toBe(0);
+    expect(lookUp({ x: 0, z: 140 }, Math.PI / 2, [a])).toBe(0);
+    const mid = lookUp({ x: 0, z: 40 }, 0, [a]);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+  });
+});
+
+describe('RainbowArches', () => {
+  let painted: string[] = [];
+  beforeEach(() => {
+    painted = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k) =>
+        k === 'measureText' ? (s: string) => ({ width: s.length * 40 })
+        : k === 'fillText' ? (s: string) => painted.push(s)
+        : k === 'createLinearGradient' ? () => ({ addColorStop: () => undefined })
+        : k in t ? t[k as string]
+        : () => undefined,
+      set: (t, k, v) => ((t[k as string] = v), true),
+    });
+    vi.stubGlobal('document', { createElement: () => ({ width: 300, height: 150, getContext: () => ctx }) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const source = (state: (c: number) => 'open' | 'locked' | 'done' = () => 'open'): ArchSource => ({ name: (c) => `Course ${c}`, state, colour: () => 0x2fa39a });
+  const run = (arches: RainbowArches, s: number, picked: number | null, boat: { x: number; z: number } | null = null): void => {
+    for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, null, boat);
+  };
+
+  it('is 3 depth-tested scene meshes: no overlay, no render order over the world', () => {
+    const arches = new RainbowArches(plan(courses(3), mouth), mouth, source());
+    expect(arches.group.children).toHaveLength(3);
+    for (const m of [arches.bands, arches.clouds, arches.names]) {
+      expect(m.isInstancedMesh).toBe(true);
+      expect(m.renderOrder).toBe(0);
+      const mat = m.material as { depthTest: boolean; depthWrite: boolean; transparent: boolean };
+      expect(mat.depthTest).toBe(true);
+      expect(mat.depthWrite).toBe(true);
+      expect(mat.transparent).toBe(false);
+    }
+    arches.dispose();
+  });
+
+  it('stands and names every arch up to 10 courses from the start', () => {
+    const slots = plan(courses(10), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    expect(arches.courses).toEqual(slots.map((s) => s.course));
+    expect(arches.bands.count).toBe(10);
+    expect(painted).toEqual(slots.map((s) => `Course ${s.course}`));
+    expect(arches.state(10)!.rise).toBe(1);
+    run(arches, 1, null);
+    expect(arches.courses).toHaveLength(10);
+    arches.dispose();
+  });
+
+  it('over 10 courses raises one arch at the pick, moves it on a new pick and drops it on clearing', () => {
+    const arches = new RainbowArches(plan(courses(40), mouth), mouth, source());
+    run(arches, 0.5, null);
+    expect(arches.bands.count).toBe(0);
+    run(arches, 2, 20);
+    expect(arches.courses).toEqual([20]);
+    expect(arches.state(20)!.rise).toBe(1);
+    run(arches, 0.3, 25);
+    expect(arches.courses).toEqual([25]);
+    run(arches, 2, 25);
+    expect(arches.bands.count).toBe(1);
+    expect(arches.state(20)).toBeNull();
+    run(arches, 2, null);
+    expect(arches.bands.count).toBe(0);
+    arches.dispose();
+  });
+
+  it('stands its feet in the water, the crest, cloud and name above, facing the mouth', () => {
+    const slots = plan(courses(3), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    const m = new Matrix4();
+    arches.bands.getMatrixAt(1, m);
+    const at = new Vector3().setFromMatrixPosition(m);
+    expect(at.y).toBe(WATER_Y);
+    expect(Math.hypot(at.x - slots[1]!.x, at.z - slots[1]!.z)).toBeLessThan(1e-6);
+    expect(CREST).toBeGreaterThan(INNER_R + 4);
+    expect(NAME.y - NAME.h / 2).toBeGreaterThan(CREST);
+    arches.dispose();
+  });
+
+  it('holds six bands and two gold cups, the cups shown only on a finished course', () => {
+    const g = archGeometry();
+    expect(BANDS).toHaveLength(6);
+    expect(new Set(Array.from(g.getAttribute('part').array as Float32Array))).toEqual(new Set([0, 1]));
+    g.dispose();
+    const slots = plan(courses(3), mouth);
+    const arches = new RainbowArches(slots, mouth, source((c) => (c === 10 ? 'done' : c === 11 ? 'locked' : 'open')));
+    const states = arches.bands.geometry.getAttribute('state');
+    expect([states.getX(0), states.getX(1), states.getX(2)]).toEqual([2, 1, 0]);
+    arches.dispose();
+  });
+
+  it('calls the crossing hook once when the boat sails under, and sweeps the arch bright', () => {
+    const slots = plan(courses(3), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    const s = slots[1]!;
+    const hits: [number, number][] = [];
+    arches.onCross = (c, way) => hits.push([c, way]);
+    const dir = new Vector3(s.x, 0, s.z).normalize();
+    for (let d = -20; d <= 20; d += 2) arches.update(1 / 60, null, null, { x: s.x + dir.x * d, z: s.z + dir.z * d });
+    expect(hits).toEqual([[s.course, 1]]);
+    expect(arches.state(s.course)!.pulse).toBeGreaterThan(0.5);
+    arches.update(1 / 60, null, null, null);
+    arches.update(1 / 60, null, null, { x: s.x + dir.x * 30, z: s.z + dir.z * 30 });
+    expect(hits).toHaveLength(1);
+    arches.dispose();
+  });
+
+  it('picks by a ray on the arch, the nearer arch first', () => {
+    const slots = plan(courses(3), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    arches.group.updateMatrixWorld(true);
+    const s = slots[1]!;
+    const cam = new PerspectiveCamera(55, 1366 / 768, 0.1, 900);
+    cam.position.set(0, 4, 0);
+    cam.lookAt(s.x, WATER_Y + CREST, s.z);
+    cam.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(0, 0), cam);
+    expect(arches.hit(ray)?.course).toBe(s.course);
+    ray.setFromCamera(new Vector2(0, -0.98), cam);
+    expect(arches.hit(ray)).toBeNull();
+    arches.dispose();
+  });
+});

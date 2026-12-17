@@ -28,15 +28,16 @@ import { hallCapacity } from '../world/trophy-hall';
 import { hubTotals, type HubData, type HubGateway } from './courses';
 import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
-import { HorizonCards, type ScreenBox } from './horizon-cards';
-import { ISLET_R, laneClear, plan, type Slot } from './horizon-plan';
+import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
 import { groundY } from './hub-island-plan';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
 import { fill, hubStrings, type HubStrings } from './hub-strings';
-import { CARD_Y, CUPS, flagColour, Placeholders, type PlaceholderState } from './placeholders';
+import { RainbowArches } from './rainbow-arch';
+import { courseColour } from './rainbow-arch-art';
+import { ALL_ARCHES, archSpot, feet, LOOK_UP_TILT, lookUp } from './rainbow-arch-plan';
 import { Showcase } from './showcase';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
@@ -45,9 +46,8 @@ const SAVE_DELAY_MS = 800;
 const ISLET_REACH = 16;
 /** Where a hub Go there hands the helm back: this far short of the course's placeholder, its gate just ahead (m). */
 const GO_STOP = 30;
-/** HUD elements the horizon cards drop below, and how often (ms) their boxes are read again. */
-const HUD = '.mooblox-sound, .mooblox-hud-avatar, .mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools, .mooblox-sea-hud .counts';
-const HUD_READ_MS = 500;
+/** How fast (1/s) the camera eases into and out of looking up at an arch ahead. */
+const LOOK_RATE = 1.4;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;
 
@@ -100,7 +100,8 @@ export class HubPlace implements Place {
       rocks: (home) => {
         mouth = home.mouth;
         slots = plan(hub.courses, mouth);
-        return slots.map((p) => ({ x: p.x, z: p.z, radius: ISLET_R + 1 }));
+        // Up to 10 courses every arch stands for good: the boat sails between its feet, never through one.
+        return slots.length <= ALL_ARCHES ? slots.flatMap((p) => feet(archSpot(p, mouth))) : [];
       },
     });
     this.rig = rig;
@@ -241,22 +242,26 @@ export class HubPlace implements Place {
 }
 
 /**
- * The horizon: one placeholder per course on `slots` (flag colour, grey, gold), the course cards over them, and the pick
- * rules at sea: tap or E on a placeholder, the bow held on one (up to 10 courses), the "Pick a course" chip over 10.
+ * The horizon: a rainbow arch per course on `slots` (all up to 10, over 10 the picked one), and the pick rules at sea: tap
+ * or E on an arch, the bow held on one (up to 10 courses), the "Pick a course" chip over 10. Afloat, the camera looks up
+ * as the boat heads for an arch, so the arch, its clouds and the name frame the boat.
  */
 function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'], rows: readonly BoardRow[], slots: readonly Slot[], mouth: Pose, marks: MarkStore, picked: () => number | null, s: HubStrings, openBoard: () => void) {
-  const { view, sea } = rig;
+  const { view, sea, player } = rig;
   const byId = new Map(courses.map((c) => [c.id, c]));
   const rowOf = new Map(rows.map((r) => [r.id, r]));
-  const placeholders = new Placeholders(slots, mouth);
-  placeholders.set(new Map(courses.map((c, i): [number, { colour: number; state: PlaceholderState }] => [c.id, { colour: flagColour(i), state: c.state }])));
-  view.stage.add(placeholders.mesh);
-  const entry = (course: number): SignEntry => {
-    const r = rowOf.get(course)!;
-    return { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: r.isNew ? s.hub_new : '', gems: r.gems, trophies: r.trophies };
-  };
-  const cards = new HorizonCards(slots, entry, CARD_Y);
-  view.stage.add(cards.mesh);
+  const order = new Map(courses.map((c, i) => [c.id, i]));
+  const arches = new RainbowArches(slots, mouth, {
+    name: (c) => rowOf.get(c)?.name ?? '',
+    state: (c) => byId.get(c)?.state ?? 'open',
+    colour: (c) => courseColour(order.get(c) ?? 0),
+  });
+  view.stage.add(arches.group);
+  // The names are painted at once in the fallback font and again once the page's font is in.
+  void document.fonts?.ready.then(() => {
+    arches.repaint();
+    view.gate.invalidate();
+  });
   const open = (course: number): boolean => pickable(byId.get(course)?.state ?? 'locked');
   const pick = (course: number): void => {
     if (!open(course)) return;
@@ -265,17 +270,14 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
   };
   const offMark = marks.onChange(() => view.gate.invalidate());
 
-  // Tap (or a click; under mouse-look the centre of view) on a card or a placeholder picks its course.
+  // Tap (or a click; under mouse-look the centre of view) on an arch, its clouds or its name picks its course.
   const canvas = view.stage.renderer.domElement;
   const ray = new Raycaster();
   const ndc = new Vector2();
   const tapAt = (x: number, y: number): number | null => {
-    const hit = cards.rects.find((r) => Math.abs(x - r.x) <= r.w / 2 && Math.abs(y - r.y) <= r.h / 2);
-    if (hit) return hit.course;
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(ndc.set((x / box.width) * 2 - 1, 1 - (y / box.height) * 2), view.stage.camera);
-    const id = ray.intersectObject(placeholders.mesh, false)[0]?.instanceId;
-    return id === undefined ? null : (slots[id]?.course ?? null);
+    return arches.hit(ray)?.course ?? null;
   };
   let down: { x: number; y: number; t: number } | null = null;
   const onDown = (e: PointerEvent): void => {
@@ -293,13 +295,13 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointerup', onUp);
 
-  // From the boat: E or the prompt picks the placeholder alongside.
+  // From the boat: E or the prompt picks the arch alongside.
   const alongside = (): { course: number; d: number } | null => {
     if (sea.mode !== 'sail') return null;
     let best: { course: number; d: number } | null = null;
-    for (const p of slots) {
-      const d = Math.hypot(sea.boat.x - p.x, sea.boat.z - p.z);
-      if (d <= ISLET_REACH && open(p.course) && p.course !== picked() && (!best || d < best.d)) best = { course: p.course, d };
+    for (const a of arches.standing) {
+      const d = Math.hypot(sea.boat.x - a.x, sea.boat.z - a.z);
+      if (d <= ISLET_REACH && open(a.course) && a.course !== picked() && (!best || d < best.d)) best = { course: a.course, d };
     }
     return best;
   };
@@ -313,25 +315,16 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
   const chip = new ActivityPrompt(root, openBoard, s.hub_board);
   chip.element.dataset['fixture'] = 'pick-hint';
 
-  let hud: ScreenBox[] = [];
-  let hudRead = -Infinity;
-  const hudBoxes = (): ScreenBox[] => {
-    const now = performance.now();
-    if (now - hudRead < HUD_READ_MS) return hud;
-    hudRead = now;
-    const box = canvas.getBoundingClientRect();
-    hud = [...root.querySelectorAll(HUD)].flatMap((e) => {
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 ? [{ left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top }] : [];
-    });
-    return hud;
-  };
-
+  // The look-up: an eased share of the way from the student's own tilt down to near level; their own drags keep counting.
+  const camera = player.camera;
+  let look = 0;
+  let lifted = 0;
   const rules = new CoursePick(mouth, open);
   let isletShown: number | null = null;
   let hintShown = false;
   view.onFrame((dt) => {
-    const boat = { x: sea.boat.x, z: sea.boat.z, yaw: sea.boat.yaw, afloat: sea.mode === 'sail' };
+    const afloat = sea.mode === 'sail';
+    const boat = { x: sea.boat.x, z: sea.boat.z, yaw: sea.boat.yaw, afloat };
     const heading = rules.step(dt, boat, slots, marks.mark !== null);
     if (heading) pick(heading.course);
     const a = alongside()?.course ?? null;
@@ -340,26 +333,29 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
       islet.show(a === null ? null : { name: rowOf.get(a)!.name, locked: null, openable: true });
     }
     if (rules.hint !== hintShown) chip.show((hintShown = rules.hint) ? { name: s.hub_pickhint, locked: null, openable: true } : null);
-    if (placeholders.update(dt)) view.gate.invalidate();
-    if (cards.update(view.stage.camera, canvas.clientWidth, canvas.clientHeight, picked(), null, hudBoxes())) view.gate.invalidate();
+    if (arches.update(dt, picked(), null, afloat ? boat : null)) view.gate.invalidate();
+    const own = camera.tilt + lifted;
+    const want = afloat ? lookUp(view.stage.camera.position, sea.boat.yaw, arches.standing) : 0;
+    look += (want - look) * (1 - Math.exp(-LOOK_RATE * dt));
+    lifted = look * Math.max(0, own - LOOK_UP_TILT);
+    camera.tilt = own - lifted;
   });
 
   return {
     probe: {
       slots,
       mouth,
-      placeholders,
-      cards,
-      entry,
-      cups: CUPS,
+      arches,
+      name: (course: number) => rowOf.get(course)?.name ?? '',
+      trophies: (course: number) => rowOf.get(course)?.trophies ?? 0,
       get courses() {
-        return cards.courses;
-      },
-      get rects() {
-        return cards.rects;
+        return arches.courses;
       },
       get hint() {
         return rules.hint;
+      },
+      get look() {
+        return look;
       },
       pick,
       lane: (course: number) => laneClear(slots, course, mouth),
@@ -371,8 +367,7 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
       canvas.removeEventListener('pointerup', onUp);
       islet.element.remove();
       chip.element.remove();
-      placeholders.dispose();
-      cards.dispose();
+      arches.dispose();
     },
   };
 }

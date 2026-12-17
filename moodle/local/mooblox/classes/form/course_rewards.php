@@ -22,7 +22,7 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Course rewards switches: rewards, manual-tick XP, learning days per week, class goal.
+ * Course rewards switches: rewards, learning days per week, class goal.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -35,8 +35,6 @@ class course_rewards extends \moodleform {
         $mform->addElement('hidden', 'id');
         $mform->setType('id', PARAM_INT);
         $mform->addElement('advcheckbox', 'enabled', get_string('rewardsenabled', 'local_mooblox'), '', null, [0, 1]);
-        $mform->addElement('advcheckbox', 'manualxp', get_string('manualxp', 'local_mooblox'), '', null, [0, 1]);
-        $mform->addHelpButton('manualxp', 'manualxp', 'local_mooblox');
         $days = [0 => get_string('weekdaysoff', 'local_mooblox')] + array_combine(range(1, 5), range(1, 5));
         $mform->addElement('select', 'weekdays', get_string('weekdays', 'local_mooblox'), $days);
         $mform->addHelpButton('weekdays', 'weekdays', 'local_mooblox');

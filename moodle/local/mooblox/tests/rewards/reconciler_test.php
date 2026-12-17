@@ -74,7 +74,7 @@ final class reconciler_test extends \advanced_testcase {
     }
 
     /**
-     * Ticking and unticking a manual completion on a real course adds and removes its ledger row.
+     * Ticking a manual completion with rewards on earns its XP once; unticking removes the row.
      */
     public function test_untick_removes_the_row(): void {
         global $DB;
@@ -83,7 +83,6 @@ final class reconciler_test extends \advanced_testcase {
         $this->setAdminUser();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
-        $DB->insert_record('local_mooblox_course', ['courseid' => $course->id, 'manualxp' => 1, 'timemodified' => time()]);
         $student = $gen->create_and_enrol($course, 'student');
         $page = $gen->create_module('page', ['course' => $course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $cm = get_fast_modinfo($course)->get_cm($page->cmid);
@@ -94,6 +93,8 @@ final class reconciler_test extends \advanced_testcase {
         $completion->update_state($cm, COMPLETION_COMPLETE, $student->id);
         $reconciler->sync($course->id, $student->id);
         $this->assertSame(['cm'], $DB->get_fieldset('local_mooblox_ledger', 'source', $ids));
+        $this->assertEquals(3, $DB->get_field('local_mooblox_xp', 'xp', $ids));
+        $this->assertSame(0, $reconciler->sync($course->id, $student->id));
         $this->assertEquals(3, $DB->get_field('local_mooblox_xp', 'xp', $ids));
 
         $completion->update_state($cm, COMPLETION_INCOMPLETE, $student->id);

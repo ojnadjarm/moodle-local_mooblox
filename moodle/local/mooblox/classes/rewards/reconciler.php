@@ -44,8 +44,7 @@ final class reconciler {
      */
     public function sync(int $courseid, int $userid): int {
         global $DB;
-        $manualxp = $DB->get_field('local_mooblox_course', 'manualxp', ['courseid' => $courseid]);
-        $rules = new xp_rules((bool) $manualxp);
+        $rules = new xp_rules();
         $desired = $rules->desired($this->source->load($courseid, $userid));
         $ids = ['courseid' => $courseid, 'userid' => $userid];
 

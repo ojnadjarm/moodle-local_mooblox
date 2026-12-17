@@ -16,11 +16,15 @@ Feature: Teachers switch MOOBLOX rewards per course
       | user     | course | role           |
       | teacher1 | C1     | editingteacher |
       | student1 | C1     | student        |
+    And the following config values are set as admin:
+      | name           | value | plugin        |
+      | rewardsdefault | 1     | local_mooblox |
 
   Scenario: A teacher switches rewards off and the student's rewards are off
     Given the MOOBLOX rewards of "student1" in "C1" should be on
     And I am on the "C1" "Course" page logged in as "teacher1"
     And I follow "Mooblox rewards"
+    And "XP for manual ticks" "field" should not exist
     When I set the field "Rewards in this course" to "0"
     And I press "Save changes"
     Then I should see "Changes saved"

@@ -43,17 +43,6 @@ final class xp_rules {
     ];
 
     /**
-     * Sets the course switches the rules depend on.
-     *
-     * @param bool $manualxp whether manual completions earn XP
-     */
-    public function __construct(
-        /** @var bool whether manual completions earn XP */
-        private readonly bool $manualxp = false,
-    ) {
-    }
-
-    /**
      * Ledger rows the facts earn, keyed by source:sourceid:kind.
      *
      * @param facts $facts facts of one user in one course
@@ -65,8 +54,7 @@ final class xp_rules {
             if ($c['state'] == COMPLETION_INCOMPLETE) {
                 continue;
             }
-            $xp = ($c['mode'] === facts::MANUAL && !$this->manualxp) ? 0 : self::XP[$c['mode']];
-            self::add($rows, 'cm', $cmid, 'complete', $xp, $c['time']);
+            self::add($rows, 'cm', $cmid, 'complete', self::XP[$c['mode']], $c['time']);
             if ($c['state'] == COMPLETION_COMPLETE_PASS) {
                 self::add($rows, 'cm', $cmid, 'pass', self::XP['pass'], $c['time']);
             }
@@ -92,12 +80,12 @@ final class xp_rules {
     }
 
     /**
-     * Hash of the rules and switches; a change triggers a re-sync.
+     * Hash of the rules; a change triggers a re-sync.
      *
      * @return string
      */
     public function version(): string {
-        return sha1(json_encode([self::XP, $this->manualxp]));
+        return sha1(json_encode(self::XP));
     }
 
     /**

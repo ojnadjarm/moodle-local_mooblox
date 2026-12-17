@@ -59,7 +59,7 @@ final class cleanup_test extends \advanced_testcase {
         set_config('rewardsdefault', 1, 'local_mooblox');
         $gen = $this->getDataGenerator();
         $this->course = $gen->create_course(['enablecompletion' => 1]);
-        $DB->insert_record('local_mooblox_course', ['courseid' => $this->course->id, 'manualxp' => 1, 'timemodified' => time()]);
+        $DB->insert_record('local_mooblox_course', ['courseid' => $this->course->id, 'timemodified' => time()]);
         $this->student = $gen->create_and_enrol($this->course, 'student');
         $page = $gen->create_module('page', ['course' => $this->course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $this->cm = get_fast_modinfo($this->course)->get_cm($page->cmid);

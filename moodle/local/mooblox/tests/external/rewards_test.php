@@ -129,7 +129,7 @@ final class rewards_test extends \advanced_testcase {
         $this->assertFalse($off['enabled']);
         $this->assertSame([[], 0, 0, 0], [$off['quests'], $off['xp'], $off['weeks']['weeks'], $off['goal']['week']]);
 
-        \local_mooblox\rewards\course_settings::save($course->id, (object) ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 0,
+        \local_mooblox\rewards\course_settings::save($course->id, (object) ['enabled' => 1, 'weekdays' => 0,
             'goal' => 1, 'goaltarget' => 0]);
         $on = $get();
         $this->assertTrue($on['enabled']);

@@ -200,5 +200,17 @@ function xmldb_local_mooblox_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026121701, 'local', 'mooblox');
     }
 
+    if ($oldversion < 2026121703) {
+        // Manual completions earn XP like any other mode: the manual-tick switch goes.
+        $table = new xmldb_table('local_mooblox_course');
+        $field = new xmldb_field('manualxp');
+        if ($dbman->field_exists($table, $field)) {
+            $dbman->drop_field($table, $field);
+        }
+
+        // Mooblox savepoint reached.
+        upgrade_plugin_savepoint(true, 2026121703, 'local', 'mooblox');
+    }
+
     return true;
 }

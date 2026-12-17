@@ -53,7 +53,7 @@ final class class_goal_test extends \advanced_testcase {
         $this->setTimezone('Europe/Madrid');
         $gen = $this->getDataGenerator();
         $course = $gen->create_course();
-        $on = ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 0, 'goal' => 1, 'goaltarget' => 0];
+        $on = ['enabled' => 1, 'weekdays' => 0, 'goal' => 1, 'goaltarget' => 0];
         course_settings::save($course->id, (object) $on);
         $students = [];
         for ($i = 0; $i < 4; $i++) {
@@ -97,7 +97,7 @@ final class class_goal_test extends \advanced_testcase {
             $gen->create_and_enrol($course, 'student');
         }
         $this->assertNull(class_goal::state($course->id));
-        $settings = (object) ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 0, 'goal' => 1, 'goaltarget' => 0];
+        $settings = (object) ['enabled' => 1, 'weekdays' => 0, 'goal' => 1, 'goaltarget' => 0];
         course_settings::save($course->id, $settings);
         $this->assertSame(12, class_goal::state($course->id)['target']);
         $settings->goaltarget = 3;

@@ -4,7 +4,8 @@
 // open first-row course nearest dead ahead); bands, clouds and names in 3 instanced, depth-tested meshes (3 draw calls); each name
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island and a nearer arch cover an arch behind them (pixel compare with that arch hidden), a clear line shows it; heap + GPU
-// <= 150 MB; no page errors. Dev only: holding the bow on an arch picks it up to 10 courses, over 10 the chip asks instead.
+// <= 150 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
+// picks it up to 10 courses, over 10 the chip asks instead.
 // Shots: quay, far, close and under the arch per rig; the same at every width for the --shots counts. Exit 0 = all pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -247,6 +248,13 @@ async function boatAt(page, course, short) {
   await page.waitForTimeout(2500);
 }
 
+/** Clears the student's mark (live marks are saved to Moodle) and lets a standing arch sink. */
+async function unmark(page) {
+  if (!(await page.evaluate(() => window.mooblox.marks.mark !== null))) return;
+  await page.evaluate(() => window.mooblox.marks.book.marks.clear());
+  await page.waitForTimeout(2000);
+}
+
 async function views(page, tag) {
   const c = await page.evaluate(middleCourse);
   if (c === null) return;
@@ -262,6 +270,7 @@ try {
       const tag = `${live ? n : `n${n}`}-${name}`;
       const ctx = await context(RIGS[name], n);
       const { page, errors } = await open(ctx, n);
+      if (live) await unmark(page);
       await page.screenshot({ path: join(out, `${prefix}-${tag}-quay.png`) });
       const want = await page.evaluate(wanted, !!live);
       let f = await page.evaluate(facts, MESHES);
@@ -311,6 +320,7 @@ try {
       const sail = await page.evaluate(memory);
       check(`${tag} heap + GPU <= ${MAX_MB} MB`, sail.heapMb + sail.gpuMb <= MAX_MB, `settled under the arch: heap ${sail.heapMb} + GPU ${sail.gpuMb} = ${(sail.heapMb + sail.gpuMb).toFixed(1)} MB (arches ${sail.archMb}); at load on the quay ${(mem.heapMb + mem.gpuMb).toFixed(1)} MB`);
       check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+      if (live) await unmark(page);
       await ctx.close();
     }
   }
@@ -326,6 +336,7 @@ try {
       }
       await page.screenshot({ path: join(out, `${prefix}-${tag}-quay.png`) });
       await views(page, tag);
+      if (live) await unmark(page);
       await ctx.close();
     }
   }

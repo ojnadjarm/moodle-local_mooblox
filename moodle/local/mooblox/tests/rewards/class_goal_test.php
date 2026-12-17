@@ -87,7 +87,7 @@ final class class_goal_test extends \advanced_testcase {
     }
 
     /**
-     * Off in a fresh course; turned on it shows with the automatic target, a teacher's target replaces it, off hides it.
+     * Off in a fresh course; turned on it shows with the automatic target, a teacher's target replaces it, off (target field hidden, not posted) hides it.
      */
     public function test_teacher_target_and_off(): void {
         $this->resetAfterTest();
@@ -103,7 +103,9 @@ final class class_goal_test extends \advanced_testcase {
         $settings->goaltarget = 3;
         course_settings::save($course->id, $settings);
         $this->assertSame(3, class_goal::state($course->id)['target']);
-        course_settings::save($course->id, (object) (['goal' => 0] + (array) $settings));
+        $off = (array) $settings;
+        unset($off['goaltarget']);
+        course_settings::save($course->id, (object) (['goal' => 0] + $off));
         $this->assertNull(class_goal::state($course->id));
     }
 }

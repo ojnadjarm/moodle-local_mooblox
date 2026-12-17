@@ -56,7 +56,7 @@ final class course_settings {
             'manualxp' => (int) $data->manualxp,
             'weekdays' => min(5, max(0, (int) $data->weekdays)),
             'goal' => (int) $data->goal,
-            'goaltarget' => max(0, (int) $data->goaltarget),
+            'goaltarget' => max(0, (int) ($data->goaltarget ?? 0)),
             'timemodified' => time(),
         ];
         $id = $DB->get_field('local_mooblox_course', 'id', ['courseid' => $courseid]);

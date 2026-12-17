@@ -795,3 +795,5 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   (`weekdays` 0 = no leaf counter, form option Off); `rewardsdefault` defaults off and the upgrade sets it to 0 (an admin can
   still turn it on). Restore of an older backup turns the goal on only for a typed target. Tests: `course_settings_test`,
   `class_goal_test`, `rewards_test::test_fresh_course_all_off_until_turned_on`, client `test/domain/all-off.test.ts`.
+- T2719, 2026-12-17, version 2026121702 (0.3.9), turning the class goal off saves: the form's hidden goal target is not posted,
+  `course_settings::save` reads it as 0 (it raised "Undefined property" since T1337). Test: `class_goal_test` saves off without it.

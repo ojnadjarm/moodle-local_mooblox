@@ -822,3 +822,8 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `{source: sequence}`; client `WorldData.guide`, `nextActivity` yields none without a guide, so flag, island tag, chart
   badge, quest line and the Guide's next line all go; a Go there trip still flags. Tests: `tests/local/guide_test.php` (10),
   `test/domain/next-step.test.ts` "the guide". Course 90: setting off (no Next).
+- T2735, 2026-12-17, version 2026121709 (0.3.16): HUD with XP off. `sea/sea-hud.ts` `shownCounts(values, rewards)`: rewards on, the
+  full star/gem/chest/fish/spot row as before; off, one `.finds` pill under the Book (the XP card's slot) with only fish and spotted
+  counts above 0, nothing before the first find, a pop on a new one, a tap opens the logbook; null (course not known yet) shows no
+  counter. `main.ts` feeds `sea.setRewards` from the rewards store. Tests: `test/sea/sea-hud.test.ts`; live probe
+  `tools/hud-xp-off.mjs` (both rigs, none/some finds, ready/island/boat/chart/logbook/new catch, zero/overlap checks, saves blocked).

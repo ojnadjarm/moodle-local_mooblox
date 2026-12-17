@@ -136,10 +136,10 @@ async function rig(name) {
       const after = await page.evaluate(() => ({ mode: window.mooblox.mode, guided: window.mooblox.player.guided.active }));
       check(`a movement key mid-walk takes control back (island ${here})`, r.samples.at(-1).mode === 'walk' && after.mode === 'walk' && !after.guided, `mode ${after.mode}, guided ${after.guided}`);
     }
-    const shots = strip && name === 'medium' && k === 1;
+    const shots = strip && name === 'medium' && here === 4;
     const run = page.evaluate(pick, { id: to.id, stopAfter: null });
     if (shots) {
-      for (const [n, ms] of [[1, 700], [2, 2500], [3, 2500]]) {
+      for (const [n, ms] of [[1, 400], [2, 1500], [3, 1500]]) {
         await settle(page, ms);
         await page.screenshot({ path: join(strip, `walk-${n}.png`) });
       }

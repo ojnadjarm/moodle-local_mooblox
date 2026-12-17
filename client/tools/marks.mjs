@@ -289,11 +289,16 @@ async function inCourse(rig, ctx, pick, errors) {
     await page.screenshot({ path: join(out, `spyglass-${rig}.png`) });
   } else check(`${t}: Go there puts the boat on the water`, false);
   if (target && !target.locked) {
-    await page.click('.mooblox-spy-mark');
+    // The boat sails on: the mark is whatever island the lens names at the tap.
+    const named = await page.evaluate(() => {
+      const t = window.mooblox.marks.spyglass.target;
+      document.querySelector('.mooblox-spy-mark').click();
+      return t;
+    });
     await settle(page, 500);
     s = await page.evaluate(state);
     spy = await spyState();
-    check(`${t}: the spyglass marks the island in its lens and lowers`, same(s.mark, target.dest) && !spy.open && spy.fov === fov0, `${target.name}: ${JSON.stringify(s.mark)}`);
+    check(`${t}: the spyglass marks the island in its lens and lowers`, !!named && same(s.mark, named.dest) && s.mark.kind === 'island' && !spy.open && spy.fov === fov0, `${named?.name}: ${JSON.stringify(s.mark)}`);
   } else if (target) skip(`${t}: the spyglass marks an island`, `the island in the lens is locked (${target.name})`);
   await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 120000 }).catch(() => undefined);
   results.memory[t] = await page.evaluate(memory);

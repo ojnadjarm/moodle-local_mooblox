@@ -1029,7 +1029,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       tagAt.set(ports[goal.island]!.light.x, 9, ports[goal.island]!.light.z).project(stage.camera);
       if (tagAt.z < 1 && Math.abs(tagAt.x) < 0.92 && Math.abs(tagAt.y) < 0.9) tag = { x: ((tagAt.x + 1) / 2) * root.clientWidth, y: ((1 - tagAt.y) / 2) * root.clientHeight, name: nameOf(goal.island) };
     }
-    mark.update(heading, { bearing: Math.atan2(goal.x - focus.x, goal.z - focus.z), name: goal.name, metres }, tag);
+    mark.update(heading, { bearing: Math.atan2(goal.x - focus.x, goal.z - focus.z), name: goal.name, metres, near: mode === 'walk' ? 4 : 12 }, tag);
   };
   /** The port a dock and a boarding are on offer at (kept a little past the reach, so prompts never flicker). */
   const docks = new Offer<Harbour>();

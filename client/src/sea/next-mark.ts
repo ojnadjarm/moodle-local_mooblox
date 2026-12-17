@@ -1,5 +1,6 @@
 import { injectStyle, UI_FONT } from '../ui/style';
 import { iconSvg } from './sea-icons';
+import { MarkSteady } from './mark-steady';
 
 const CSS = `
 .mooblox-next { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(440px, calc(100% - 700px));
@@ -33,8 +34,6 @@ const CSS = `
 
 /** Half the compass ribbon's span either side of the bow (rad). */
 const HALF = Math.PI / 2;
-/** Within this of dead ahead the pennant turns green (rad). */
-const AHEAD = 0.1;
 const POINTS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'] as const;
 /** The HUD boxes the island tag must never sit under (T2700). */
 const KEEP_OUT = '.mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-hud-rewards, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-sound';
@@ -78,11 +77,12 @@ export function markPlace(d: number, half: number, width: number, pad: number): 
   return { x, edge: 0 };
 }
 
-/** What the mark points at: its bearing (yaw convention), name and distance. */
+/** What the mark points at: its bearing (yaw convention), name, distance and here radius (m). */
 export interface MarkTarget {
   readonly bearing: number;
   readonly name: string;
   readonly metres: number;
+  readonly near?: number;
 }
 
 /**
@@ -98,6 +98,8 @@ export class NextMark {
   private readonly tagText: HTMLElement;
   private drawn = { heading: NaN, w: 0 };
   private flagKey = '';
+  private readonly steady = new MarkSteady();
+  private last = 0;
 
   constructor(host: HTMLElement) {
     injectStyle('mooblox-next-style', CSS);
@@ -124,21 +126,25 @@ export class NextMark {
     const w = this.element.clientWidth;
     this.drawStrip(heading, w);
     this.flag.hidden = target === null;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (!target) this.steady.reset();
     if (target) {
-      const p = markPlace(target.bearing - heading, HALF, w, 0);
-      const ahead = Math.abs(Math.atan2(Math.sin(target.bearing - heading), Math.cos(target.bearing - heading))) < AHEAD;
-      const key = `${target.name}|${Math.round(target.metres / 10)}|${p.edge}|${ahead}`;
+      const s = this.steady.step(dt, target, heading, HALF);
+      const key = `${target.name}|${s.metres}|${s.edge}|${s.ahead}|${s.here}`;
       if (key !== this.flagKey) {
         this.flagKey = key;
-        const arrow = p.edge < 0 ? '<b class="arrow">◀</b>' : '';
-        const after = p.edge > 0 ? '<b class="arrow">▶</b>' : '';
-        const m = target.metres < 1000 ? `${Math.max(10, Math.round(target.metres / 10) * 10)} m` : `${(target.metres / 1000).toFixed(1)} km`;
+        const arrow = s.edge < 0 ? '<b class="arrow">◀</b>' : '';
+        const after = s.edge > 0 ? '<b class="arrow">▶</b>' : '';
+        const m = s.here ? 'here!' : s.metres < 1000 ? `${s.metres} m` : `${(s.metres / 1000).toFixed(1)} km`;
         this.flag.innerHTML = `${arrow}${iconSvg('pennant')}<span>${escape(target.name)}</span><small>${m}</small>${after}`;
-        this.flag.classList.toggle('edge', p.edge !== 0);
-        this.flag.classList.toggle('ahead', ahead);
+        this.flag.classList.toggle('edge', s.edge !== 0);
+        this.flag.classList.toggle('ahead', s.ahead);
       }
       const fw = this.flag.offsetWidth;
-      const x = Math.max(fw / 2, Math.min(w - fw / 2, p.x));
+      const at = s.edge === 0 ? markPlace(s.off, HALF, w, 0).x : s.edge < 0 ? 0 : w;
+      const x = Math.max(fw / 2, Math.min(w - fw / 2, at));
       this.flag.style.left = `${x}px`;
     }
     if (tag && this.tagText.textContent !== tag.name) this.tagText.textContent = tag.name;

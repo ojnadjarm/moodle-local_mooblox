@@ -25,7 +25,6 @@ export type SfxId =
   | 'gem'
   | 'crystal'
   | 'star'
-  | 'goal'
   | 'fanfare'
   | 'warp'
   | 'lift'
@@ -66,7 +65,6 @@ export const SFX: Readonly<Record<SfxId, SfxSpec>> = {
   gem: { files: variants('gem', 3), gain: 0.34, vary: 0.06, gap: 0.08 },
   crystal: { files: variants('crystal', 2), gain: 0.34, vary: 0.05, gap: 0.08 },
   star: { files: ['star'], gain: 0.36, vary: 0, gap: 0.3 },
-  goal: { files: ['goal'], gain: 0.4, vary: 0, gap: 5 },
   fanfare: { files: ['fanfare'], gain: 0.42, vary: 0, gap: 1.5 },
   warp: { files: ['warp'], gain: 0.36, vary: 0, gap: 1 },
   lift: { files: ['lift'], gain: 0.3, vary: 0, gap: 0.4 },

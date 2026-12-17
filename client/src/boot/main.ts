@@ -125,7 +125,7 @@ async function play(root: HTMLElement, config: PlayConfig, assets: string, prelo
   const rewards = await startRewards(view, interaction, { gateway, courseId: config.courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store });
   if (config.huburl) hubButton(root, config.huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
   const guide = await startGuide(view, player, avatars, new ScriptedTutor({ ...DEFAULT_TUTOR_STRINGS, ...strings }), course, { ...DEFAULT_GUIDE_STRINGS, ...strings });
-  sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, bubble: guide.bubble, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
+  sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, bubble: guide.bubble, collectibles: () => rewards.collectibles, badges: rewards.badges, muteKey: false });
   const audio = sound;
   const portal = config.huburl ? startReturnPortal(view, player, { huburl: config.huburl, navigate: (url) => window.open(url, '_top'), whiteOut, engine: () => audio.engine }) : null;
   const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;

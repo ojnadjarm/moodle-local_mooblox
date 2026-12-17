@@ -28,7 +28,7 @@ final class course_settings {
      * Form values of a course; a course nobody configured shows the defaults.
      *
      * @param int $courseid course id
-     * @return array enabled, manualxp, weekdays, goal, goaltarget
+     * @return array enabled, manualxp, weekdays
      */
     public static function get(int $courseid): array {
         global $DB;
@@ -37,26 +37,22 @@ final class course_settings {
             'enabled' => (int) course_switch::is_on($courseid),
             'manualxp' => $row ? (int) $row->manualxp : 1,
             'weekdays' => $row ? (int) $row->weekdays : 2,
-            'goal' => (int) (!$row || $row->goaltarget === null || (int) $row->goaltarget > 0),
-            'goaltarget' => $row ? (int) $row->goaltarget : 0,
         ];
     }
 
     /**
-     * Saves the switches; a goal on with target 0 uses the automatic target.
+     * Saves the switches.
      *
      * @param int $courseid course id
      * @param \stdClass $data form data
      */
     public static function save(int $courseid, \stdClass $data): void {
         global $DB;
-        $target = (int) $data->goaltarget;
         $record = (object) [
             'courseid' => $courseid,
             'enabled' => (int) $data->enabled,
             'manualxp' => (int) $data->manualxp,
             'weekdays' => min(5, max(1, (int) $data->weekdays)),
-            'goaltarget' => $data->goal ? ($target > 0 ? $target : null) : 0,
             'timemodified' => time(),
         ];
         $id = $DB->get_field('local_mooblox_course', 'id', ['courseid' => $courseid]);

@@ -224,8 +224,8 @@ try {
 
   numbers.levels = await page.evaluate(async () => {
     const e = window.mooblox.sound.engine;
-    const ids = { step: 'step-grass-0', stone: 'step-stone-0', wood: 'step-wood-0', jump: 'jump-0', land: 'land-0', open: 'open', xp: 'xp', guide: 'guide', complete: 'complete', levelup: 'levelup', music: 'music-catmint', gem: 'gem-0', crystal: 'crystal-0', star: 'star', goal: 'goal', click: 'click-0', page: 'page-0', book: 'book', prompt: 'prompt', equip: 'equip-0', emote: 'emote-0', bump: 'bump-0', bark: 'bark-4', meow: 'meow-1', quack: 'quack-2', gull: 'gull-1', wave: 'wave-1', shore: 'bed-shore', birds: 'bed-birds', crackle: 'crackle-2', fire: 'bed-fire' };
-    const gains = { step: 0.32, stone: 0.22, wood: 0.26, jump: 0.3, land: 0.3, open: 0.3, xp: 0.3, guide: 0.22, complete: 0.4, levelup: 0.36, music: 0.36, gem: 0.34, crystal: 0.34, star: 0.36, goal: 0.4, click: 0.16, page: 0.22, book: 0.9, prompt: 0.14, equip: 0.3, emote: 0.22, bump: 0.44, bark: 0.32, meow: 0.24, quack: 0.2, gull: 0.18, wave: 0.3, shore: 0.55, birds: 0.3, crackle: 0.2, fire: 0.5 };
+    const ids = { step: 'step-grass-0', stone: 'step-stone-0', wood: 'step-wood-0', jump: 'jump-0', land: 'land-0', open: 'open', xp: 'xp', guide: 'guide', complete: 'complete', levelup: 'levelup', music: 'music-catmint', gem: 'gem-0', crystal: 'crystal-0', star: 'star', click: 'click-0', page: 'page-0', book: 'book', prompt: 'prompt', equip: 'equip-0', emote: 'emote-0', bump: 'bump-0', bark: 'bark-4', meow: 'meow-1', quack: 'quack-2', gull: 'gull-1', wave: 'wave-1', shore: 'bed-shore', birds: 'bed-birds', crackle: 'crackle-2', fire: 'bed-fire' };
+    const gains = { step: 0.32, stone: 0.22, wood: 0.26, jump: 0.3, land: 0.3, open: 0.3, xp: 0.3, guide: 0.22, complete: 0.4, levelup: 0.36, music: 0.36, gem: 0.34, crystal: 0.34, star: 0.36, click: 0.16, page: 0.22, book: 0.9, prompt: 0.14, equip: 0.3, emote: 0.22, bump: 0.44, bark: 0.32, meow: 0.24, quack: 0.2, gull: 0.18, wave: 0.3, shore: 0.55, birds: 0.3, crackle: 0.2, fire: 0.5 };
     const master = 0.7 * 0.7;
     const res = {};
     for (const [k, stem] of Object.entries(ids)) {

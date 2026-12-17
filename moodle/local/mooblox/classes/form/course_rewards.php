@@ -22,7 +22,7 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Course rewards switches: rewards, manual-tick XP, learning days per week, class goal.
+ * Course rewards switches: rewards, manual-tick XP, learning days per week.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -39,21 +39,6 @@ class course_rewards extends \moodleform {
         $mform->addHelpButton('manualxp', 'manualxp', 'local_mooblox');
         $mform->addElement('select', 'weekdays', get_string('weekdays', 'local_mooblox'), array_combine(range(1, 5), range(1, 5)));
         $mform->addHelpButton('weekdays', 'weekdays', 'local_mooblox');
-        $mform->addElement('advcheckbox', 'goal', get_string('goal', 'local_mooblox'), '', null, [0, 1]);
-        $mform->addHelpButton('goal', 'goal', 'local_mooblox');
-        $mform->addElement('text', 'goaltarget', get_string('goaltarget', 'local_mooblox'), ['size' => 4]);
-        $mform->setType('goaltarget', PARAM_INT);
-        $mform->addHelpButton('goaltarget', 'goaltarget', 'local_mooblox');
-        $mform->hideIf('goaltarget', 'goal');
         $this->add_action_buttons();
-    }
-
-    #[\Override]
-    public function validation($data, $files): array {
-        $errors = parent::validation($data, $files);
-        if (!empty($data['goal']) && (int) $data['goaltarget'] < 0) {
-            $errors['goaltarget'] = get_string('error');
-        }
-        return $errors;
     }
 }

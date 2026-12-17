@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.6 (M8 sea: the class goal toast wraps, never cut short)';
-$plugin->version = 2026121607;
+$plugin->release = '0.3.7 (the weekly class target is gone: no course setup needed)';
+$plugin->version = 2026121700;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

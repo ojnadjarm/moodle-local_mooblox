@@ -147,5 +147,21 @@ function xmldb_local_mooblox_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026102407, 'local', 'mooblox');
     }
 
+    if ($oldversion < 2026121700) {
+        // The weekly class target is gone: drop its table and its course setting.
+        $table = new xmldb_table('local_mooblox_goal');
+        if ($dbman->table_exists($table)) {
+            $dbman->drop_table($table);
+        }
+        $table = new xmldb_table('local_mooblox_course');
+        $field = new xmldb_field('goaltarget');
+        if ($dbman->field_exists($table, $field)) {
+            $dbman->drop_field($table, $field);
+        }
+
+        // Mooblox savepoint reached.
+        upgrade_plugin_savepoint(true, 2026121700, 'local', 'mooblox');
+    }
+
     return true;
 }

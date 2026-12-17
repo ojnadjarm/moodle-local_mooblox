@@ -11,7 +11,6 @@ import type { Player } from '../player/player';
 import type { RewardsStore } from '../rewards/rewards-store';
 import type { CourseStore } from '../state/course-store';
 import type { Circle } from '../world/layout';
-import type { ClassGoalRuntime } from './class-goal';
 import type { CollectiblesRuntime } from './collectibles';
 import type { BadgeMoment } from '../ui/badge-moment';
 import { DEFAULT_SOUND_STRINGS, SoundControl } from '../ui/sound-control';
@@ -28,9 +27,8 @@ export interface SoundDeps {
   readonly rewards: RewardsStore | null;
   /** The Guide's speech bubble, if there is a Guide. */
   readonly bubble: HTMLElement | null;
-  /** The collectibles and the class goal once rewards are on (they start late). */
+  /** The collectibles once rewards are on (they start late). */
   readonly collectibles?: () => CollectiblesRuntime | null;
-  readonly goal?: () => ClassGoalRuntime | null;
   /** The "You earned <badge>!" moment: its fanfare plays as each card shows. */
   readonly badges?: BadgeMoment | null;
   /** M mutes (off at sea, where M is the chart). */
@@ -205,7 +203,6 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   let islandAt = -1;
   let ambienceIn = 0;
   let picks: CollectiblesRuntime | null = null;
-  let shows = 0;
   let listenIn = 0;
   let waterIn = 0;
   const at = player.body.position;
@@ -243,9 +240,6 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
         picks = found;
         found.onPick = (spot) => engine.play(spot.kind);
       }
-      const goal = deps.goal?.() ?? null;
-      if (goal && goal.shows > shows) engine.play('goal');
-      shows = goal?.shows ?? 0;
     }
   });
   view.onRebuild(() => {

@@ -93,8 +93,6 @@ $placeholders = [
     'fallback_retry' => null,
     'fallback_text' => null,
     'fallback_title' => null,
-    'goal_reached' => null,
-    'goal_together' => '{target}',
     'hud_alldone' => null,
     'hud_level' => '{level}',
     'hud_progress' => (object) ['done' => '{done}', 'total' => '{total}'],

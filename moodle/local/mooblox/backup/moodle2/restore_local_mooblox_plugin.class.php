@@ -56,7 +56,7 @@ class restore_local_mooblox_plugin extends restore_local_plugin {
     public function process_local_mooblox_settings($data) {
         global $DB;
         $data = (object) $data;
-        unset($data->id);
+        unset($data->id, $data->goaltarget);
         $data->courseid = $this->task->get_courseid();
         $existing = $DB->get_field('local_mooblox_course', 'id', ['courseid' => $data->courseid]);
         if ($existing) {

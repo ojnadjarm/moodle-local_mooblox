@@ -1,4 +1,4 @@
-// Class goal toast vs the HUD on the dev rewards page (goal reached): node tools/toast-layout.mjs <outdir> [--widths 400,768,1366,1920,2560]
+// Collect toast vs the HUD on the dev rewards page (a gem picked up): node tools/toast-layout.mjs <outdir> [--widths 400,768,1366,1920,2560]
 // Writes toast-<w>.png and toast-layout.json; exit 1 when the toast covers a HUD control (T2704), cuts its text short or wraps past 2 lines (T2705), or never shows at any width.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,8 +20,13 @@ try {
     const touch = w <= 768;
     const page = await browser.newPage({ viewport: { width: w, height: HEIGHT[w] ?? 900 }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
     page.on('pageerror', (e) => console.error('pageerror:', e.message));
-    await page.goto(`${server.resolvedUrls.local[0]}rewards.html?goal=6/6${touch ? '&touch' : ''}`);
+    await page.goto(`${server.resolvedUrls.local[0]}rewards.html?collect=all${touch ? '&touch' : ''}`);
     await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 120000 });
+    await page.waitForFunction(() => window.mooblox.rewards.collectibles?.spots.length > 0, null, { timeout: 20000 });
+    await page.evaluate(() => {
+      const s = window.mooblox.rewards.collectibles.spots.find((x) => x.kind === 'gem');
+      window.mooblox.player.teleport(s.x, s.z, 0);
+    });
     const shown = await page.waitForSelector('.mooblox-collect-toast.is-on', { timeout: 20000 }).then(() => true, () => false);
     await page.waitForTimeout(400);
     const m = await page.evaluate((hud) => {

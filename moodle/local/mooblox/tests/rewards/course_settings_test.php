@@ -40,18 +40,18 @@ final class course_settings_test extends \advanced_testcase {
         $teacher = $generator->create_and_enrol($course, 'editingteacher');
         $context = \context_course::instance($course->id);
 
-        $defaults = ['enabled' => 1, 'manualxp' => 1, 'weekdays' => 2, 'goal' => 1, 'goaltarget' => 0];
+        $defaults = ['enabled' => 1, 'manualxp' => 1, 'weekdays' => 2];
         $this->assertSame($defaults, course_settings::get($course->id));
         set_config('rewardsdefault', 0, 'local_mooblox');
         $this->assertFalse(course_switch::is_on($course->id));
 
-        $saved = ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 4, 'goal' => 1, 'goaltarget' => 12];
+        $saved = ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 4];
         course_settings::save($course->id, (object) $saved);
         $this->assertSame($saved, course_settings::get($course->id));
         $this->assertTrue(course_switch::is_on($course->id));
-        course_settings::save($course->id, (object) (['goal' => 0, 'enabled' => 0] + $saved));
+        course_settings::save($course->id, (object) (['enabled' => 0] + $saved));
         $off = course_settings::get($course->id);
-        $this->assertSame([0, 0], [$off['enabled'], $off['goal']]);
+        $this->assertSame(0, $off['enabled']);
 
         $this->assertTrue(has_capability('local/mooblox:managerewards', $context, $teacher));
         $this->assertFalse(has_capability('local/mooblox:managerewards', $context, $student));

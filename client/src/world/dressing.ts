@@ -238,8 +238,6 @@ export interface Dressing {
   readonly occupancy: GroundQuery;
   /** Calm lawn kept free on the spawn hub for the trophy hall (built only while rewards are on), or null. */
   readonly hall: HallSite | null;
-  /** Spot on the spawn plaza for the class goal monument, facing the plaza centre, or null. */
-  readonly monument: HallSite | null;
   /** Spot on the spawn hub for the return portal to the hub of worlds (arch front facing the plaza), or null. */
   readonly portal: HallSite | null;
   /** At sea: one walkable point per island, by its port (islands without bridges are reached by boat). */
@@ -258,9 +256,6 @@ export interface HallSite {
 const HALL_RADII = [3.6, 3.1, 2.6];
 /** Return portal: footprint radius round its arch, the clear approach's distance in front and its radius. */
 const RETURN_PORTAL = { r: 3.1, approach: 2.6, clear: 1.6 } as const;
-/** Monument footprint radius and its distance from the plaza centre (between the spawn pad and the plaza rim). */
-const MONUMENT_R = 1.4;
-const MONUMENT_D = 4.9;
 /** The player's start, metres from the plaza centre, and the fountain wall's height: above a jump from its lip (0.76 + 1.67 m) plus the capsule's foot. */
 const START_D = 4.3;
 const FOUNTAIN_WALL = 3.4;
@@ -388,7 +383,6 @@ class Designer {
   private focus: { x: number; z: number } | null = null;
   private start: { x: number; z: number; face: number } | null = null;
   private hall: HallSite | null = null;
-  private monument: HallSite | null = null;
   private portal: HallSite | null = null;
   private frame: FrameArc[] = [];
   /** Waterline rocks of the current island's cliff, laid in `shore` once its bridges and dock are known. */
@@ -461,7 +455,6 @@ class Designer {
       this.themed(hub, i === 0 ? HUB_THEME.corners : ['plaza'], i === 0 ? 2 : 1);
       if (i === 0) {
         this.hall = this.hallSite(hub);
-        this.monument = this.monumentSite(hub);
         this.portal = this.portalSite(hub);
         this.plazaBenches(hub);
       }
@@ -495,7 +488,6 @@ class Designer {
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
       hall: this.hall,
-      monument: this.monument,
       portal: this.portal,
     };
   }
@@ -749,28 +741,6 @@ class Designer {
           this.reserve(fx, fz, clear);
           return { x, z, r, face: Math.atan2(hub.x - x, hub.z - z) };
         }
-      }
-    }
-    return null;
-  }
-
-  /**
-   * The monument spot on the spawn plaza: beside the avenue to the landmark, on the side away from the trophy hall, off every
-   * line from the pad to a bridge; no random draws.
-   */
-  private monumentSite(hub: Circle): HallSite | null {
-    const back = this.focus ? Math.atan2(this.focus.z - hub.z, this.focus.x - hub.x) : 0;
-    const hall = this.hall ? wrap(Math.atan2(this.hall.z - hub.z, this.hall.x - hub.x) - back) : 1;
-    const side = hall > 0 ? -1 : 1;
-    const bearings = this.bearingsAt(0);
-    for (let off = 0.8; off <= Math.PI; off += 0.1) {
-      for (const sign of [side, -side]) {
-        const a = back + sign * off;
-        if (bearings.some((b) => Math.abs(wrap(a - b)) < 0.45)) continue;
-        const x = hub.x + Math.cos(a) * MONUMENT_D;
-        const z = hub.z + Math.sin(a) * MONUMENT_D;
-        this.reserve(x, z, MONUMENT_R);
-        return { x, z, r: MONUMENT_R, face: Math.atan2(hub.x - x, hub.z - z) };
       }
     }
     return null;

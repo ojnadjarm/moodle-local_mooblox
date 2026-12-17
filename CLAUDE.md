@@ -784,3 +784,8 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
 - T2699, 2026-12-16, version 2026121603 (0.3.2), the flag follows a Go there trip: `MarkState.trip` (island, plot, activity) stands
   in for the next step in `markGoal` while a voyage runs, so the compass chip and the sea tag name the trip's island; arrival, Skip or
   any end of the voyage drops it back to `nextStep`. Test: `test/domain/next-step.test.ts` (T2699 case); live: `tools/sea-goto.mjs`.
+- T2717, 2026-12-17, version 2026121700 (0.3.7), the class goal is gone (owner: no feature that needs course-manager setup yet):
+  `class_goal`, its `classgoal` cache (`db/caches.php` removed), the form's goal fields, `get_rewards.goal`, its lang strings; upgrade
+  drops `local_mooblox_goal` and `local_mooblox_course.goaltarget` (restore ignores an old backup's `goaltarget`). Client: no
+  `boot/class-goal.ts`, monument (`world/monument.ts`, `dressing.monument` site), page burst (`ui/goal-burst.ts`), goal jingle,
+  `?goal=` dev param; `tools/toast-layout.mjs` now checks the collect toast (a gem picked up). Fireworks stay (sea uses them).

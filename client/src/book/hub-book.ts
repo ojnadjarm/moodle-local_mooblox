@@ -1,0 +1,89 @@
+import { legFor, MarkStore, type Leg } from '../domain/destination';
+import type { WorldData } from '../domain/types';
+import type { HubData } from '../hub/courses';
+import type { HubStrings } from '../hub/hub-strings';
+import { markName } from '../marks/mark-target';
+import { Marks } from '../marks/marks';
+import { bookButton } from '../ui/book';
+import { Panel } from '../ui/panel';
+import { DEFAULT_GLOBAL_BOOK_STRINGS, renderGlobalBook } from './global-book';
+
+/** What the hub's book needs from the hub. */
+export interface HubBookDeps {
+  readonly root: HTMLElement;
+  readonly hub: HubData;
+  readonly strings: HubStrings;
+  readonly store: MarkStore;
+  readonly world: (course: number) => Promise<WorldData>;
+  /** Pauses the world while the book is open; resolves the pause on close. */
+  readonly pause: () => void;
+  readonly resume: () => void;
+  /** Whether another panel holds the screen. */
+  readonly busy: () => boolean;
+}
+
+/** The hub's book (B or the Book button): every course, its islands and activities, each with "Mark"; the chip shows and clears the mark. */
+export class HubBook {
+  readonly marks: Marks;
+  private readonly panel: Panel;
+  private readonly worlds = new Map<number, Promise<WorldData>>();
+  private readonly loaded = new Map<number, WorldData>();
+
+  constructor(private readonly d: HubBookDeps) {
+    const names = new Map(d.hub.courses.map((c) => [c.id, c.fullname]));
+    this.marks = new Marks(d.store, d.root, (dest) => markName(dest, (id) => names.get(id) ?? null, (id) => this.loaded.get(id) ?? null, d.strings.hub_port));
+    this.panel = new Panel(d.root);
+    bookButton(d.root, () => this.toggle());
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyB' && !e.repeat && !(e.target instanceof HTMLInputElement)) this.toggle();
+    });
+    // A mark on an island or activity is named once its course's world is in.
+    const m = d.store.mark;
+    if (m && (m.kind === 'island' || m.kind === 'activity')) void this.world(m.course).catch(() => undefined);
+  }
+
+  get isOpen(): boolean {
+    return this.panel.isOpen;
+  }
+
+  /** The next leg to the mark from the hub (no clearing: arrival is the guide's). */
+  leg(): Leg | null {
+    return legFor(this.d.store.mark, { place: 'hub' });
+  }
+
+  toggle(): void {
+    if (this.panel.isOpen) this.panel.close();
+    else if (!this.d.busy()) void this.open();
+  }
+
+  /** Opens the book; a mark closes it. */
+  async open(): Promise<void> {
+    const words = { ...DEFAULT_GLOBAL_BOOK_STRINGS, search: this.d.strings.hub_search, none: this.d.strings.hub_search_none };
+    const content = renderGlobalBook(this.d.hub.courses, this.d.strings, {
+      mark: () => this.d.store.mark,
+      offer: (t) => this.marks.offer(t) && (this.panel.close(), true),
+      world: (id) => this.world(id),
+    }, words);
+    this.d.pause();
+    try {
+      await this.panel.open('Book', content);
+    } finally {
+      this.d.resume();
+    }
+  }
+
+  /** A course's world, fetched once. */
+  private world(id: number): Promise<WorldData> {
+    let w = this.worlds.get(id);
+    if (!w) {
+      w = this.d.world(id).then((world) => {
+        this.loaded.set(id, world);
+        this.marks.refresh();
+        return world;
+      });
+      w.catch(() => this.worlds.delete(id));
+      this.worlds.set(id, w);
+    }
+    return w;
+  }
+}

@@ -1,3 +1,5 @@
+import fixture from '../../test/fixtures/get_world_e2e90.json';
+import { toWorld } from '../domain/mapper';
 import type { HubData, HubRow } from '../hub/courses';
 import { HubPlace } from '../hub/hub-place';
 import { ProgressStore } from '../sea/progress-store';
@@ -44,9 +46,21 @@ const params = new URLSearchParams(location.search);
 const n = Number(params.get('n') ?? 6);
 const done = Number(params.get('done') ?? Math.min(1, n));
 const trophies = Number(params.get('trophies') ?? 3);
-const courses = fakeCourses(n, done, trophies);
-const hub: HubData = { courses, paths: [], badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: '' };
-const gateway = { getHub: async () => hub, savePreference: async () => undefined };
+// `?locked=` the last N courses locked by a path, with Path flow's reason; the mark is kept in localStorage across reloads.
+const locked = Number(params.get('locked') ?? 0);
+const courses = fakeCourses(n, done, trophies).map((c, i): HubRow => (i >= n - locked ? { ...c, state: 'locked', reason: `After “${NAMES[0]}” is finished` } : c));
+const MARK = 'mooblox-dev-mark';
+const hub: HubData = { courses, paths: [], badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: localStorage.getItem(MARK) ?? '' };
+const gateway = {
+  getHub: async () => hub,
+  getWorld: async (id: number) => {
+    const w = toWorld(fixture);
+    // No Moodle here to serve the activity icons.
+    const sections = w.sections.map((s) => ({ ...s, activities: s.activities.map((a) => ({ ...a, iconUrl: '' })) }));
+    return { ...w, sections, courseId: id, courseName: courses.find((c) => c.id === id)?.fullname ?? '' };
+  },
+  savePreference: async (name: string, value: string) => void (name === 'local_mooblox_mark' && localStorage.setItem(MARK, value)),
+};
 const root = document.getElementById('mooblox-root')!;
 const assets = new URL('/assets/', location.href).href;
 const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid: 0, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: 'off70', rev: 1, mode: 'hub' }));

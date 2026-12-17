@@ -47,6 +47,7 @@ $config = [
     'sound' => (string) get_user_preferences('local_mooblox_sound', ''),
     'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
     'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . $course->id, ''),
+    'mark' => \local_mooblox\local\mark::get((int) $USER->id),
     'rev' => (int) $rev,
     'mode' => 'play',
     'huburl' => (new moodle_url('/local/mooblox/index.php', ['from' => $course->id]))->out(false),

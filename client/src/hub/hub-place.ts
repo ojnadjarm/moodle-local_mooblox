@@ -9,6 +9,7 @@ import { BOOT_MODELS } from '../boot/boot-assets';
 import { startAvatarPicker } from '../boot/app';
 import { startSea, type SeaRig } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
+import { HubBook } from '../book/hub-book';
 import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
@@ -116,7 +117,18 @@ export class HubPlace implements Place {
     const look = decodeLook(config.avatar, rig.avatars.bodies.map((b) => b.id));
     const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });
     scope.defer(() => picker.preview.dispose());
-    const busy = (): boolean => board.isOpen || picker.isOpen;
+    const busy = (): boolean => board.isOpen || picker.isOpen || book.isOpen;
+    const book = new HubBook({
+      root,
+      hub,
+      strings: s,
+      store: marks,
+      world: (id) => gateway.getWorld(id),
+      pause: () => view.gate.pause(),
+      resume: () => view.gate.resume(),
+      busy: () => board.isOpen || picker.isOpen,
+    });
+    scope.defer(() => book.marks.dispose());
     const openBoard = (): void => {
       if (busy()) return;
       view.gate.pause();
@@ -157,6 +169,14 @@ export class HubPlace implements Place {
           },
           openBoard,
           rows: (q = '') => boardRows(hub.courses, s, q),
+        },
+        marks: {
+          get mark() {
+            return marks.mark;
+          },
+          leg: () => book.leg(),
+          book,
+          chip: book.marks.element,
         },
       }),
     });

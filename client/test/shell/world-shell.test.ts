@@ -4,9 +4,9 @@ import type { Place, PlaceContext } from '../../src/shell/place';
 import { WorldShell } from '../../src/shell/world-shell';
 import { EKey } from '../../src/ui/e-key';
 
-const config: PlayConfig = { wwwroot: 'https://m.test', courseid: 7, userid: 3, sesskey: 's', firstname: 'Mia', avatar: '', sound: '', boat: '', sea: '{"lit":[4]}', rev: 1, mode: 'play', huburl: '', strings: {} };
+const config: PlayConfig = { wwwroot: 'https://m.test', courseid: 7, userid: 3, sesskey: 's', firstname: 'Mia', avatar: '', sound: '', boat: '', sea: '{"lit":[4]}', mark: '', rev: 1, mode: 'play', huburl: '', strings: {} };
 
-/** A place whose client code adds one window listener (an E key handler), plus one root node; and counts its entries and disposals. */
+/** A place whose client code adds an E key handler (its keydown and keyup listeners), plus one root node; and counts its entries and disposals. */
 function place(fail = false): Place & { entered: number; disposed: number; ctx: PlaceContext | null } {
   return {
     id: 'test',
@@ -49,7 +49,7 @@ describe('WorldShell', () => {
     const b = place();
     await s.enter(a);
     expect(s.place).toBe(a);
-    expect(a.ctx!.scope.held).toBe(1);
+    expect(a.ctx!.scope.held).toBe(2);
     await s.enter(b);
     expect(a.disposed).toBe(1);
     expect(a.ctx!.scope.held).toBe(0);

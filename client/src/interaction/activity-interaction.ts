@@ -19,6 +19,8 @@ export class ActivityInteraction {
   private x = 0;
   private z = 0;
   private readonly closed = new Set<ClosedListener>();
+  /** Holding E (long press on touch) at a pad: marks its activity; null for none. */
+  markHold: ((a: Activity) => void) | null = null;
 
   constructor(
     private readonly plots: () => readonly Plot[],
@@ -29,9 +31,17 @@ export class ActivityInteraction {
     private readonly gate: FrameGate,
     private readonly actionsFor: PanelActions = () => [],
   ) {
+    const hold = (): (() => void) | null => {
+      const a = this.activity;
+      const mark = this.markHold;
+      return a && mark ? () => mark(a) : null;
+    };
     eKey().add({
       distance: () => (this.current && !this.panel.isOpen ? Math.hypot(this.current.x - this.x, this.current.z - this.z) : null),
       run: () => void this.openCurrent(),
+      get hold() {
+        return hold();
+      },
     });
   }
 
@@ -59,6 +69,8 @@ export class ActivityInteraction {
   /** Re-reads the prompt after the world changed (completion, availability). */
   refreshPrompt(): void {
     const a = this.activity;
+    const mark = this.markHold;
+    this.prompt.hold = a && mark ? () => mark(a) : null;
     this.prompt.show(
       a ? { name: a.name, locked: a.available ? null : a.lock || htmlToText(a.availableInfo), openable: this.openers.resolve(a) !== null } : null,
     );

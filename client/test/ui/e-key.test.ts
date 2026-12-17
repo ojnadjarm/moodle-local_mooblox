@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EKey } from '../../src/ui/e-key';
+import { EKey, HOLD_MS } from '../../src/ui/e-key';
 
-/** A key target that hands back its keydown listener. */
-function target(): { add: Pick<Window, 'addEventListener'>; press: (code: string, repeat?: boolean) => void } {
-  let listener: (e: unknown) => void = () => {};
+/** A key target that hands back its keydown and keyup listeners. */
+function target(): { add: Pick<Window, 'addEventListener'>; press: (code: string, repeat?: boolean) => void; release: (code: string) => void } {
+  const listeners: Record<string, (e: unknown) => void> = {};
+  const fire = (type: string, code: string, repeat = false) => listeners[type]?.({ code, repeat, target: null, preventDefault: () => {} });
   return {
-    add: { addEventListener: ((_: string, fn: (e: unknown) => void) => (listener = fn)) as Window['addEventListener'] },
-    press: (code, repeat = false) => listener({ code, repeat, target: null, preventDefault: () => {} }),
+    add: { addEventListener: ((type: string, fn: (e: unknown) => void) => (listeners[type] = fn)) as Window['addEventListener'] },
+    press: (code, repeat = false) => fire('keydown', code, repeat),
+    release: (code) => fire('keyup', code),
   };
 }
 
@@ -42,5 +44,42 @@ describe('the E key', () => {
     expect(keys.pick()).not.toBeNull();
     remove();
     expect(keys.pick()).toBeNull();
+  });
+
+  it('an action that can be held: a tap runs it on release, a hold of HOLD_MS marks instead', () => {
+    vi.stubGlobal('HTMLInputElement', class {});
+    vi.useFakeTimers();
+    try {
+      const t = target();
+      const keys = new EKey(t.add);
+      const run = vi.fn();
+      const hold = vi.fn();
+      keys.add({ distance: () => 1, run, hold });
+      t.press('KeyE');
+      expect(run).not.toHaveBeenCalled();
+      t.release('KeyE');
+      expect([run.mock.calls.length, hold.mock.calls.length]).toEqual([1, 0]);
+      t.press('KeyE');
+      t.press('KeyE', true);
+      vi.advanceTimersByTime(HOLD_MS);
+      t.release('KeyE');
+      expect([run.mock.calls.length, hold.mock.calls.length]).toEqual([1, 1]);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('an action with no hold still runs on the press', () => {
+    vi.stubGlobal('HTMLInputElement', class {});
+    try {
+      const t = target();
+      const run = vi.fn();
+      new EKey(t.add).add({ distance: () => 1, run, hold: null });
+      t.press('KeyE');
+      expect(run).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -138,6 +138,10 @@ export interface SeaDeps {
   readonly greeting?: string;
   /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
   readonly clear?: (home: Harbour) => readonly Circle[];
+  /** Holding E (long press) on a port's Dock prompt marks that island (the island's index). */
+  readonly markIsland?: (island: number) => void;
+  /** More buttons for the sea HUD's tool row (the spyglass). */
+  readonly tools?: readonly { readonly label: string; readonly key: string; run(): void }[];
 }
 
 /** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
@@ -430,6 +434,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Map', key: 'M', run: () => openMap() },
     { label: 'Boat', key: 'Y', run: () => yard.toggle() },
     { label: 'Logbook', key: 'J', run: () => openJournal() },
+    ...(deps.tools ?? []),
   ], deps.course ? null : true, () => openJournal(true));
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
@@ -555,7 +560,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   });
 
   // Prompts: one per action, the nearest on offer shows and E runs it.
-  type Action = { prompt: ActivityPrompt; name: string; run: () => void; locked?: string };
+  type Action = { prompt: ActivityPrompt; name: string; run: () => void; locked?: string; hold?: () => void };
   const prompts = new Map<string, ActivityPrompt>();
   const promptFor = (label: string): ActivityPrompt => {
     let p = prompts.get(label);
@@ -574,9 +579,16 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       next.prompt.show({ name: next.name, locked: next.locked ?? null, openable: next.locked === undefined });
       next.prompt.element.dataset['name'] = next.name;
     }
+    if (next) next.prompt.hold = next.hold ?? null;
     shownPrompt = next?.prompt ?? null;
   };
-  eKey().add({ distance: () => (action && !yard.open ? 0 : null), run: () => action?.run() });
+  eKey().add({
+    distance: () => (action && !yard.open ? 0 : null),
+    run: () => action?.run(),
+    get hold() {
+      return action?.hold ?? null;
+    },
+  });
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.target instanceof HTMLInputElement) return;
     if (yard.open) {
@@ -1091,8 +1103,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const h = docking;
     // A closed section's island keeps its port shut, like the course world's gate on its bridge.
     const shut = h ? sectionOf(h.island) : null;
-    if (h && shut && !shut.available) return { prompt: promptFor('Dock'), name: nameOf(h.island), locked: shut.lock || shut.availableInfo, run: () => undefined };
-    if (h) return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h) };
+    const markHere = h && deps.markIsland ? { hold: () => deps.markIsland!(h.island) } : {};
+    if (h && shut && !shut.available) return { prompt: promptFor('Dock'), name: nameOf(h.island), locked: shut.lock || shut.availableInfo, run: () => undefined, ...markHere };
+    if (h) return { prompt: promptFor('Dock'), name: `Dock at ${nameOf(h.island)}`, run: () => dock(h), ...markHere };
     const t = treasureRings.here(ctx);
     if (t) return { prompt: promptFor('Haul'), name: 'Treasure below! Haul it up', run: () => treasureRings.haul(t) };
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };

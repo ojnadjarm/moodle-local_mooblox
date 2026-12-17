@@ -1,4 +1,6 @@
 import type { WorldData } from '../domain/types';
+import { DEFAULT_GLOBAL_BOOK_STRINGS, markButton, type GlobalBookDeps } from '../book/global-book';
+import { activityTarget, islandTarget } from '../marks/mark-target';
 import { Palette, PurposeColor } from '../world/palette';
 import { bookModel, type BookNext, type BookRow } from './book-model';
 import { nextPill } from './next-pill';
@@ -11,6 +13,8 @@ const CSS = `
 .mooblox-book-progress { display: flex; align-items: center; gap: 12px; }
 .mooblox-book-bar { flex: 1; height: 16px; border-radius: 999px; background: #dde6f0; overflow: hidden; }
 .mooblox-book-bar span { display: block; height: 100%; background: #2fbf4a; border-radius: inherit; }
+.mooblox-book-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.mooblox-book-head h3 { flex: 1 1 160px; margin: 0 !important; }
 .mooblox-book-section h3 { margin: 0 0 8px; font: 800 20px ${UI_FONT}; color: #1e88e5; }
 .mooblox-book-section ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .mooblox-book-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 16px;
@@ -63,8 +67,11 @@ const ICONS = {
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-/** The course book: sections, activities with icons, ticks, dates and locks, a "Go there" per activity, the guide's next one marked; `here` is the kid's section. */
-export function renderBook(world: WorldData, go: (activityId: number) => void, here: number | null = null): HTMLElement {
+/** Marking from the book: the mark now and a way to offer one (false = refused). */
+export type BookMarking = Pick<GlobalBookDeps, 'mark' | 'offer'>;
+
+/** The course book: sections, activities with icons, ticks, dates and locks, a "Go there" per activity, the guide's next one marked; `here` is the kid's section; with `marking` a "Mark" per island and activity. */
+export function renderBook(world: WorldData, go: (activityId: number) => void, here: number | null = null, marking: BookMarking | null = null): HTMLElement {
   injectStyle('mooblox-book-style', CSS);
   const model = bookModel(world, here);
   const root = document.createElement('div');
@@ -84,7 +91,13 @@ export function renderBook(world: WorldData, go: (activityId: number) => void, h
     block.className = 'mooblox-book-section';
     const h = document.createElement('h3');
     h.textContent = section.name;
-    block.appendChild(h);
+    const island = marking ? islandTarget(world, section.id) : null;
+    if (marking && island) {
+      const head = document.createElement('div');
+      head.className = 'mooblox-book-head';
+      head.append(h, markButton(island, marking, DEFAULT_GLOBAL_BOOK_STRINGS, head));
+      block.appendChild(head);
+    } else block.appendChild(h);
     if (section.lockedInfo) {
       const p = document.createElement('p');
       p.className = 'mooblox-book-meta mooblox-book-lock';
@@ -94,7 +107,10 @@ export function renderBook(world: WorldData, go: (activityId: number) => void, h
     }
     const list = document.createElement('ul');
     for (const r of section.rows) {
-      list.appendChild(bookRow(r, go, r.next ? model.next : null));
+      const li = bookRow(r, go, r.next ? model.next : null);
+      const target = marking ? activityTarget(world, r.id) : null;
+      if (marking && target) li.querySelector('.mooblox-book-end')!.prepend(markButton(target, marking, DEFAULT_GLOBAL_BOOK_STRINGS, li));
+      list.appendChild(li);
     }
     block.appendChild(list);
     inner.appendChild(block);

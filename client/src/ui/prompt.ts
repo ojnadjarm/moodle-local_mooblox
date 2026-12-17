@@ -1,3 +1,4 @@
+import { HOLD_MS } from './e-key';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
@@ -35,6 +36,8 @@ export class ActivityPrompt {
   readonly element: HTMLElement;
   private readonly text: HTMLElement;
   private readonly go: HTMLButtonElement;
+  /** What a long press on the button does (marking), null for none. */
+  hold: (() => void) | null = null;
 
   constructor(host: HTMLElement, onOpen: () => void, label = 'Open') {
     injectStyle('mooblox-prompt-style', CSS);
@@ -48,7 +51,21 @@ export class ActivityPrompt {
     this.text = this.element.querySelector('.mooblox-prompt-text')!;
     this.go = this.element.querySelector('.mooblox-prompt-go')!;
     this.go.querySelector('span')!.textContent = label;
-    this.go.addEventListener('click', onOpen);
+    let timer = 0;
+    let held = false;
+    const stop = (): void => window.clearTimeout(timer);
+    this.go.addEventListener('pointerdown', () => {
+      held = false;
+      stop();
+      const hold = this.hold;
+      if (hold) timer = window.setTimeout(() => ((held = true), hold()), HOLD_MS);
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel'] as const) this.go.addEventListener(type, stop);
+    this.go.addEventListener('contextmenu', (e) => this.hold && e.preventDefault());
+    this.go.addEventListener('click', () => {
+      if (held) held = false;
+      else onOpen();
+    });
   }
 
   show(content: PromptContent | null): void {

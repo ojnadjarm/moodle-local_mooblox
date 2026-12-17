@@ -1,0 +1,108 @@
+import type { PerspectiveCamera } from 'three';
+import { legFor, MarkStore, type Destination, type Leg, type Where } from '../domain/destination';
+import type { Activity, WorldData } from '../domain/types';
+import type { HubData } from '../hub/courses';
+import type { SeaIsland } from '../sea/sea-life';
+import type { BookController } from '../ui/book-controller';
+import { Spyglass, type SpyTarget } from '../ui/spyglass';
+import type { MarkTarget } from './mark-target';
+import { activityTarget, islandTarget, markName, whereInCourse } from './mark-target';
+import { Marks } from './marks';
+
+/** What marking needs from the running course. */
+export interface CourseMarkingDeps {
+  readonly root: HTMLElement;
+  readonly course: number;
+  readonly stored: string;
+  readonly save: (value: string) => Promise<void>;
+  readonly world: () => WorldData;
+  readonly islands: () => readonly SeaIsland[];
+  readonly camera: PerspectiveCamera;
+  readonly redraw: () => void;
+  /** The kid's spot and the boat's, whether on foot, and the pad at hand. */
+  readonly kid: () => { readonly x: number; readonly z: number };
+  readonly boat: () => { readonly x: number; readonly z: number };
+  readonly walking: () => boolean;
+  readonly at: () => number | null;
+  readonly interaction: { markHold: ((a: Activity) => void) | null };
+  readonly book: BookController;
+  /** The hub payload, to name a mark in another course. */
+  readonly hub: () => Promise<HubData>;
+}
+
+/** Marking in a course world: book rows, hold E at pads and ports, the spyglass, the chip with its clear button. */
+export class CourseMarking {
+  readonly marks: Marks;
+  readonly spyglass: Spyglass;
+  private courseNames: Map<number, string> | null = null;
+
+  constructor(private readonly d: CourseMarkingDeps) {
+    const store = new MarkStore(d.stored, d.save);
+    this.marks = new Marks(store, d.root, (dest) => markName(dest, (id) => this.courseName(id), (id) => (id === d.course ? d.world() : null)));
+    const offer = (t: MarkTarget | null): boolean => !!t && this.marks.offer(t);
+    d.interaction.markHold = (a) => offer(activityTarget(d.world(), a.id));
+    d.book.marking = { mark: () => store.mark, offer };
+    this.spyglass = new Spyglass(d.root, d.camera, () => this.spyTargets(), offer, d.redraw);
+  }
+
+  get mark(): Destination | null {
+    return this.marks.mark;
+  }
+
+  /** Marks island `index` of the sea (hold E on its Dock prompt). */
+  island(index: number): void {
+    const s = this.d.islands()[index]?.section;
+    const t = s ? islandTarget(this.d.world(), s.id) : null;
+    if (t) this.marks.offer(t);
+  }
+
+  /** Where the kid is, for `legFor`. */
+  where(): Where {
+    const walking = this.d.walking();
+    const p = walking ? this.d.kid() : this.d.boat();
+    return whereInCourse(this.d.course, this.d.islands(), p.x, p.z, walking, walking ? this.d.at() : null);
+  }
+
+  /** The next leg to the mark from here (no clearing: arrival is the guide's). */
+  leg(): Leg | null {
+    return legFor(this.marks.mark, this.where());
+  }
+
+  /** Q raises or lowers the spyglass, Escape lowers it. */
+  key(e: KeyboardEvent): void {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
+    if (e.code === 'KeyQ') this.spyglass.toggle();
+    else if (e.code === 'Escape') this.spyglass.toggle(false);
+  }
+
+  dispose(): void {
+    this.d.interaction.markHold = null;
+    this.d.book.marking = null;
+    this.spyglass.dispose();
+    this.marks.dispose();
+  }
+
+  private spyTargets(): SpyTarget[] {
+    const world = this.d.world();
+    const out: SpyTarget[] = [];
+    for (const i of this.d.islands()) {
+      const t = i.section ? islandTarget(world, i.section.id) : null;
+      if (t) out.push({ x: i.x, z: i.z, r: i.radius, target: t });
+    }
+    return out;
+  }
+
+  /** Another course's name, read once from the hub payload when a mark needs it. */
+  private courseName(id: number): string | null {
+    if (this.courseNames) return this.courseNames.get(id) ?? null;
+    this.courseNames = new Map();
+    this.d.hub().then(
+      (hub) => {
+        for (const c of hub.courses) this.courseNames!.set(c.id, c.fullname);
+        this.marks.refresh();
+      },
+      () => undefined,
+    );
+    return null;
+  }
+}

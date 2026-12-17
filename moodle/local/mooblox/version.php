@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.22 (Hub island: one port, the departure board)';
-$plugin->version = 2026121718;
+$plugin->release = '0.3.23 (Book and world marking)';
+$plugin->version = 2026121719;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

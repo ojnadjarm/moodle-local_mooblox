@@ -13,6 +13,8 @@ export interface PlayConfig {
   readonly boat: string;
   /** The stored sea progress of this course (`local_mooblox_sea_<courseid>`, JSON), '' when none. */
   readonly sea: string;
+  /** The student's stored mark (`local_mooblox_mark`), '' when none. */
+  readonly mark: string;
   readonly rev: number;
   /** `hub` on the hub page (index.php, where `courseid` is the course the kid came back from), else `play`. */
   readonly mode: 'play' | 'hub';
@@ -52,6 +54,7 @@ export function readConfig(json: string | null | undefined): PlayConfig {
     sound: o['sound'] === undefined ? '' : str(o, 'sound'),
     boat: o['boat'] === undefined ? '' : str(o, 'boat'),
     sea: o['sea'] === undefined ? '' : str(o, 'sea'),
+    mark: o['mark'] === undefined ? '' : str(o, 'mark'),
     rev: int(o, 'rev'),
     mode: o['mode'] === 'hub' ? 'hub' : 'play',
     huburl: o['huburl'] === undefined ? '' : str(o, 'huburl'),

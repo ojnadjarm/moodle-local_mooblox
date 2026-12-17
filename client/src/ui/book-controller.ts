@@ -1,6 +1,6 @@
 import type { WorldData } from '../domain/types';
 import type { FrameGate } from '../perf/frame-gate';
-import { bookButton, bookTabs, renderBook } from './book';
+import { bookButton, bookTabs, renderBook, type BookMarking } from './book';
 import type { Panel } from './panel';
 
 /** An extra page of the book (rewards pages); rendered fresh each time it is shown. */
@@ -15,6 +15,8 @@ export class BookController {
   private showing = false;
   private readonly pages: BookPage[] = [];
   private courseLabel = 'Course';
+  /** Marking from the book's rows; a mark closes the book. */
+  marking: BookMarking | null = null;
 
   constructor(
     host: HTMLElement,
@@ -62,6 +64,7 @@ export class BookController {
             this.panel.close();
           },
           this.here(),
+          this.marking && { mark: this.marking.mark, offer: (t) => this.marking!.offer(t) && (this.panel.close(), true) },
         ),
     };
     const content = this.pages.length ? bookTabs([course, ...this.pages], pageId) : course.render();

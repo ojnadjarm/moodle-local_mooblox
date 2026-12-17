@@ -18,6 +18,8 @@ import { WhiteOut } from '../ui/white-out';
 import { dropEKey } from '../ui/e-key';
 import { entersCourse, startArrival } from '../boot/arrival';
 import { startReturnPortal } from '../boot/return-portal';
+import { MARK_PREFERENCE } from '../domain/destination';
+import { CourseMarking } from '../marks/course-marking';
 import type { Place, PlaceContext } from './place';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
@@ -68,6 +70,7 @@ export class CoursePlace implements Place {
       location.reload();
     };
     let sound: SoundRuntime | null = null;
+    let marking: CourseMarking | null = null;
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -81,6 +84,8 @@ export class CoursePlace implements Place {
       strings: config.strings,
       restructured: restart,
       course: true,
+      markIsland: (island) => marking?.island(island),
+      tools: [{ label: 'Spyglass', key: 'Q', run: () => marking?.spyglass.toggle() }],
       ...(resume !== null ? { resume } : {}),
     });
     this.rig = rig;
@@ -119,7 +124,27 @@ export class CoursePlace implements Place {
     });
     const portal = config.huburl ? startReturnPortal(view, player, { huburl: config.huburl, navigate: (url) => window.open(url, '_top'), whiteOut, engine: () => audio.engine }) : null;
     const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;
-    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival }) });
+    const marks = (marking = new CourseMarking({
+      root,
+      course: courseid,
+      stored: config.mark,
+      save: (v) => gateway.savePreference(MARK_PREFERENCE, v),
+      world: () => store.world!,
+      islands: () => sea.islands,
+      camera: view.stage.camera,
+      redraw: () => view.gate.invalidate(),
+      kid: () => player.body.position,
+      boat: () => sea.boat,
+      walking: () => sea.mode === 'walk',
+      at: () => interaction.nearId,
+      interaction,
+      book: interaction.book,
+      hub: () => gateway.getHub(),
+    }));
+    scope.defer(() => marks.dispose());
+    window.addEventListener('keydown', (e) => marks.key(e));
+    view.onFrame(() => marks.spyglass.step());
+    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival, marks }) });
     scope.defer(() => {
       progress.flush();
       dropEKey();

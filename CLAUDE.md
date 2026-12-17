@@ -827,3 +827,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   counts above 0, nothing before the first find, a pop on a new one, a tap opens the logbook; null (course not known yet) shows no
   counter. `main.ts` feeds `sea.setRewards` from the rewards store. Tests: `test/sea/sea-hud.test.ts`; live probe
   `tools/hud-xp-off.mjs` (both rigs, none/some finds, ready/island/boat/chart/logbook/new catch, zero/overlap checks, saves blocked).
+- T2737, 2026-12-17, version 2026121710 (0.3.17): a Book or Guide pick for another island walks the kid to the own island's port
+  before the boat (owner: "pretty much a teleportation to the boat"). `sea/ashore.ts` `departureRoute(grid, h, from)`: the walk
+  grid to the island's landing, then the quay and the stair down to `h.step` (from the quay, stair or piers straight down).
+  `boot/sea.ts` `travel` starts it as a guided walk (`departing`); at the step `depart` boards and plans the voyage from the
+  port's mouth, as before. A movement key ends the walk with no voyage, a keeper's hop too; a walk that gives up stuck or is
+  rescued falls back to the old hop onto the deck; no route at all, the old hop at once. The flag names the trip's island
+  during the walk. `app.ts` `walkGridOf(view)` shares the one walk grid. Tests: `test/sea/departure.test.ts` (every activity,
+  far side and a 10 m lattice of every island of three shapes); live probe `node tools/walk-to-port.mjs <dir> --live <site>
+  --user agent-student [--rigs medium,low] [--dist dir] [--strip dir]` (departs from the hub and every island in turn: per
+  frame no jump past run speed, boards within 1.2 m of the step, sails; a key mid-walk cancels).

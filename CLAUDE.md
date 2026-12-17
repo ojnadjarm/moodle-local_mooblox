@@ -848,3 +848,8 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   the row (`next`, `elsewhere` = its island's name when the kid is on another one), `ui/next-pill.ts` is the shared orange gem pill.
   Chart: `sea-map.ts` `legendLabels` lists "Next port" only with a Next mark. Live probe `node tools/keeper-next.mjs <dir> --live
   <site> --user agent-student [--course 90] [--rigs medium,low] [--expect guide|none] [--dist dir]`.
+- T2733, 2026-12-17, no game change: the "hold S stalls headless Chrome ~78 s" was the test harness. The first key press takes
+  pointer lock (T1402); a locked chromium headless shell (1247) sends the page phantom mousemoves (30-60/s idle, 155k in 7.6 s
+  in a stalled trace) until the renderer crawls or dies; headed Chrome under Xvfb sends none. `tools/playwright.mjs`
+  `noPointerLock(context)` refuses the lock in a test context; key-holding headless tools call it (keeper-live.mjs walk-away is
+  a real W hold again). Tools that check the lock (entry, mouselook, flag-editor) do not.

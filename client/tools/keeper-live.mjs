@@ -4,7 +4,7 @@
 // cast; heap + GPU after N hops within 10% of before. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const out = process.argv[2];
 const flag = (name, fallback) => {
@@ -85,6 +85,7 @@ async function rig(name) {
   };
   const shot = (page, label) => page.screenshot({ path: join(out, `${name}-${label}.png`) });
   const ctx = await browser.newContext({ ...RIGS[name], deviceScaleFactor: 1, ...(video ? { recordVideo: { dir: out, size: RIGS[name].viewport } } : {}) });
+  await noPointerLock(ctx);
   if (dist) {
     await ctx.route('**/local/mooblox/client/dist/**', (route) => {
       const path = new URL(route.request().url()).pathname.split('/client/dist/')[1];
@@ -175,15 +176,10 @@ async function rig(name) {
   const other = await page.evaluate(() => window.mooblox.islands.find((s) => s.index !== window.mooblox.view.island && (!s.section || s.section.available)).index);
   const started = await page.evaluate((k) => window.mooblox.keepers.hop(k), other);
   console.log(`${name} walk-away hop to ${other}: ${started}`);
-  // Headless frames crawl while a key is held (master too), so the kid steps 3 m inland at once instead.
-  await settle(page, 400);
-  await page.evaluate(() => {
-    const v = window.mooblox;
-    const p = v.player.body.position;
-    const c = v.islands[v.view.island];
-    const d = Math.hypot(c.x - p.x, c.z - p.z);
-    v.player.teleport(p.x + ((c.x - p.x) / d) * 3, p.z + ((c.z - p.z) / d) * 3, 0);
-  });
+  // A real key hold: the kid walks inland (forward) past the 2.5 m cancel radius before the 1.2 s cast ends.
+  await page.keyboard.down('KeyW');
+  await settle(page, 1000);
+  await page.keyboard.up('KeyW');
   await settle(page, 500);
   const after = await page.evaluate(() => ({ hop: window.mooblox.keepers.running, island: window.mooblox.view.island }));
   check('walking away cancels the cast', started && after.hop === null && after.island === far.i, JSON.stringify(after));

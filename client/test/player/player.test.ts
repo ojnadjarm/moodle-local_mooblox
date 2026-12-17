@@ -60,3 +60,16 @@ describe('Player motion against a wall', () => {
     expect(puffs.length).toBe(pressed);
   });
 });
+
+describe('Player teleport (T2724)', () => {
+  it('stands the kid on the ground under the spot, not at the spawn height (no landing inside a raised island)', () => {
+    const { player } = rig();
+    const top = new Mesh(new BoxGeometry(10, 3, 10).translate(40, 1.5, 0));
+    const p = new Player(player.avatar, BvhCollider.fromMeshes([new Mesh(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2)), top]), new Vector3(0, -2.2, 0), { read: () => ({ x: 0, z: 0, run: false, jump: false }) }, player.camera);
+    p.teleport(40, 0, 0);
+    expect(p.body.position.y).toBeCloseTo(3, 2);
+    p.teleport(0, 0, 0);
+    expect(p.body.position.y).toBeCloseTo(0, 2);
+  });
+});
+

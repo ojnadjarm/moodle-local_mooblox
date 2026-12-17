@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.10 (manual completions earn XP; the manual-tick switch goes)';
-$plugin->version = 2026121703;
+$plugin->release = '0.3.13 (the rainbow keeper on every quay hops the kid to any island, boat along)';
+$plugin->version = 2026121706;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

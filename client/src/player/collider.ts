@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Line3, Vector3, type BufferAttribute, type Mesh, type Object3D } from 'three';
+import { Box3, BufferGeometry, DoubleSide, Line3, Ray, Vector3, type BufferAttribute, type Mesh, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BVH, ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 
@@ -6,6 +6,14 @@ import { BVH, ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 export interface Collider {
   /** Offset that moves the capsule (segment start..end, radius) out of every surface it overlaps; valid until the next call. */
   resolve(start: Vector3, end: Vector3, radius: number): Vector3;
+  /** First surface along the ray within `far` m: its distance and its normal's y (up-facing > 0), or null. */
+  cast?(origin: Vector3, dir: Vector3, far: number): RayHit | null;
+}
+
+/** A ray's first surface. */
+export interface RayHit {
+  readonly distance: number;
+  readonly up: number;
 }
 
 /** Triangles whose normal rises less than this are walls. */
@@ -23,6 +31,7 @@ export class BvhCollider implements Collider {
   private readonly push = new Vector3();
   private radius = 0;
   private readonly tri = new ExtendedTriangle();
+  private readonly ray = new Ray();
   private readonly index: BufferAttribute;
   private readonly position: BufferAttribute;
   /** Built once: MeshBVH.shapecast would wrap the callbacks in fresh objects and closures on every call. */
@@ -85,6 +94,11 @@ export class BvhCollider implements Collider {
       throw new Error('mooblox: no collision geometry');
     }
     return new BvhCollider(merged);
+  }
+
+  cast(origin: Vector3, dir: Vector3, far: number): RayHit | null {
+    const hit = this.bvh.raycastFirst(this.ray.set(origin, dir), DoubleSide, 0, far);
+    return hit?.face ? { distance: hit.distance, up: hit.face.normal.y } : null;
   }
 
   resolve(start: Vector3, end: Vector3, radius: number): Vector3 {

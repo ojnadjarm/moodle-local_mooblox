@@ -8,6 +8,9 @@ const CSS = `
 .mooblox-spy { position: absolute; inset: 0; z-index: 8; pointer-events: none;
   background: radial-gradient(circle at 50% 50%, transparent 0 min(34vmin, 260px), rgba(10, 24, 40, .82) calc(min(34vmin, 260px) + 2px)); }
 .mooblox-spy[hidden] { display: none; }
+.mooblox-spy.ashore { background: none; }
+.mooblox-spy.ashore .mooblox-spy-ring, .mooblox-spy.ashore .mooblox-spy-mark { display: none; }
+.mooblox-spying .mooblox-prompt, .mooblox-spying .mooblox-next, .mooblox-spying .mooblox-next-tag { visibility: hidden; }
 .mooblox-spy-ring { position: absolute; left: 50%; top: 50%; width: min(68vmin, 520px); aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%; box-shadow: inset 0 0 0 6px #b8863b, inset 0 0 0 9px #ffd27a; }
 .mooblox-spy-ring:after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
@@ -34,7 +37,7 @@ export interface SpyTarget extends SpyPoint {
 /** How much the lens zooms (the camera's field of view is divided by it). */
 const ZOOM = 3;
 
-/** The spyglass: look through it (key Q or the sea HUD's button), the lens zooms, what sits in the circle is named, "Mark" marks it. */
+/** The spyglass, from the boat: look through it (key Q or the sea HUD's button), the lens zooms, what sits in the circle is named, "Mark" marks it; ashore it says to sail out. */
 export class Spyglass {
   readonly element: HTMLElement;
   private readonly name: HTMLElement;
@@ -44,6 +47,9 @@ export class Spyglass {
   private aimed: SpyTarget | null = null;
   private shown = '';
   private readonly forward = new Vector3();
+  private readonly host: HTMLElement;
+  private zoomed = false;
+  private timer = 0;
 
   constructor(
     host: HTMLElement,
@@ -51,9 +57,11 @@ export class Spyglass {
     private readonly targets: () => readonly SpyTarget[],
     private readonly offer: (t: MarkTarget) => boolean,
     private readonly redraw: () => void,
-    private readonly words = { mark: 'Mark', close: 'Close', none: 'Turn to aim at an island' },
+    private readonly afloat: () => boolean,
+    private readonly words = { mark: 'Mark', close: 'Close', none: 'Turn to aim at an island', ashore: 'Sail out to use the spyglass' },
   ) {
     injectStyle('mooblox-spy-style', CSS);
+    this.host = host;
     this.element = document.createElement('div');
     this.element.className = 'mooblox-spy';
     this.element.hidden = true;
@@ -79,26 +87,42 @@ export class Spyglass {
     return this.aimed?.target ?? null;
   }
 
-  /** Raises or lowers the spyglass; the camera zooms while it is up. */
+  /** Raises or lowers the spyglass; afloat the camera zooms while it is up, ashore it only says to sail out. */
   toggle(open = !this.open): void {
     if (open === this.open) return;
+    window.clearTimeout(this.timer);
     this.element.hidden = !open;
+    this.host.classList.toggle('mooblox-spying', open && this.afloat());
+    this.aimed = null;
+    this.shown = '';
+    if (open && !this.afloat()) {
+      this.element.classList.add('ashore');
+      this.card.classList.add('empty');
+      this.name.textContent = this.words.ashore;
+      this.timer = window.setTimeout(() => this.toggle(false), 2500);
+      return;
+    }
+    this.element.classList.remove('ashore');
     if (open) {
       this.fov = this.camera.fov;
       this.camera.fov = this.fov / ZOOM;
+      this.zoomed = true;
       this.step();
-    } else {
+    } else if (this.zoomed) {
       this.camera.fov = this.fov;
-      this.aimed = null;
-      this.shown = '';
+      this.zoomed = false;
     }
     this.camera.updateProjectionMatrix();
     this.redraw();
   }
 
-  /** Names what the lens looks at; call each frame while up. */
+  /** Names what the lens looks at; call each frame while up. Docking or landing lowers it. */
   step(): void {
-    if (!this.open) return;
+    if (!this.open || this.element.classList.contains('ashore')) return;
+    if (!this.afloat()) {
+      this.toggle(false);
+      return;
+    }
     this.camera.getWorldDirection(this.forward);
     const all = this.targets();
     const i = spyAim({ x: this.camera.position.x, z: this.camera.position.z }, { x: this.forward.x, z: this.forward.z }, all);

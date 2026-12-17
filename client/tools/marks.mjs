@@ -4,7 +4,7 @@
 // island and activity refuse "Mark" with their reason and leave the mark alone; marking an activity of a course from the hub book
 // closes it and sets local_mooblox_mark, the chip names it, legFor says gate to that course; a reload keeps it. Book shots at 5 widths.
 // Course (live), per rig: the mark arrives with the page; legFor gives port, then (Go there sails and walks) pad, then arrived;
-// the course book's Mark, hold E (long press on touch) at a pad, the spyglass (Q or its button) on an island each replace the mark.
+// the course book's Mark, hold E (long press on touch) at a pad, the spyglass from the boat (Q or its button) on an island each replace the mark.
 // --full: hub → gate at its placeholder → island → pad by boat in one runtime (L5); skipped with its reason until the gate exists.
 // Without --live the hub runs on the dev page (hub.html, ?locked=1). Writes results.json; exit 0 = every check passed.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -259,34 +259,43 @@ async function inCourse(rig, ctx, pick, errors) {
   s = await page.evaluate(state);
   const panel = await page.evaluate(() => !!document.querySelector('.mooblox-panel-backdrop:not([hidden]), .mooblox-panel:not([hidden]) iframe'));
   check(`${t}: holding ${rig === 'low' ? 'the prompt' : 'E'} at the pad marks it, nothing opens`, near === pick.cmid && s.mark?.activity === pick.cmid && !panel, `near ${near}, ${JSON.stringify(s.mark)}`);
-  // The spyglass: Q (or its sea HUD button) raises it; what sits in the lens can be marked.
-  if (rig === 'low') await page.evaluate(() => [...document.querySelectorAll('.mooblox-sea-hud .tools button')].find((b) => b.textContent.startsWith('Spyglass'))?.click());
-  else await page.keyboard.press('KeyQ');
-  await settle(page, 400);
-  let spy = await page.evaluate(() => ({ open: !document.querySelector('.mooblox-spy').hidden, fov: window.mooblox.view.stage.camera.fov }));
-  check(`${t}: the spyglass rises and zooms`, spy.open && spy.fov < 30, JSON.stringify(spy));
-  // Turn the camera toward the nearest other island until the lens names it.
-  let target = await page.evaluate(() => window.mooblox.marks.spyglass.target);
-  for (let i = 0; i < 24 && !target; i++) {
-    await page.mouse.move(683, 384);
-    await page.mouse.down();
-    await page.mouse.move(683 + 60, 384, { steps: 3 });
-    await page.mouse.up();
-    await settle(page, 250);
-    target = await page.evaluate(() => window.mooblox.marks.spyglass.target);
-  }
-  await page.screenshot({ path: join(out, `spyglass-${rig}.png`) });
+  // The spyglass: Q (or its sea HUD button). Ashore it only says to sail out; afloat it zooms and marks the island in its lens.
+  const raise = () => (rig === 'low' ? page.evaluate(() => [...document.querySelectorAll('.mooblox-sea-hud .tools button')].find((b) => b.textContent.startsWith('Spyglass'))?.click()) : page.keyboard.press('KeyQ'));
+  const spyState = () => page.evaluate(() => ({ open: !document.querySelector('.mooblox-spy').hidden, ashore: document.querySelector('.mooblox-spy').classList.contains('ashore'), fov: window.mooblox.view.stage.camera.fov, target: window.mooblox.marks.spyglass.target }));
+  const fov0 = (await spyState()).fov;
+  await raise();
+  await settle(page, 300);
+  let spy = await spyState();
+  check(`${t}: ashore the spyglass says to sail out and does not zoom`, spy.open && spy.ashore && spy.fov === fov0, JSON.stringify(spy));
+  await settle(page, 2600);
+  // Go there to the other activity (another island) and raise the spyglass once afloat: the island ahead comes into the lens.
+  if (rig === 'low') await page.tap('.mooblox-hud-book');
+  else await page.keyboard.press('KeyB');
+  await page.waitForSelector(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`, { timeout: 5000 });
+  await page.$eval(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`, (b) => b.scrollIntoView());
+  await page.click(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`);
+  const sailing = await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 90000 }).then(() => true, () => false);
+  let target = null;
+  if (sailing) {
+    await raise();
+    const t1 = Date.now();
+    while (Date.now() - t1 < 30000 && !target) {
+      await settle(page, 300);
+      spy = await spyState();
+      target = spy.target;
+      if (!spy.open) break;
+    }
+    check(`${t}: afloat the spyglass rises, zooms and names the island ahead`, spy.open && !spy.ashore && spy.fov < fov0 / 2 && !!target, `${target?.name ?? 'none'}, fov ${spy.fov}`);
+    await page.screenshot({ path: join(out, `spyglass-${rig}.png`) });
+  } else check(`${t}: Go there puts the boat on the water`, false);
   if (target && !target.locked) {
     await page.click('.mooblox-spy-mark');
     await settle(page, 500);
     s = await page.evaluate(state);
-    spy = await page.evaluate(() => ({ open: !document.querySelector('.mooblox-spy').hidden, fov: window.mooblox.view.stage.camera.fov }));
-    check(`${t}: the spyglass marks the island in its lens and lowers`, same(s.mark, target.dest) && !spy.open && spy.fov > 30, `${target.name}: ${JSON.stringify(s.mark)}`);
-  } else {
-    skip(`${t}: the spyglass marks an island`, target ? `the island in the lens is locked (${target.name})` : 'no island came into the lens while turning');
-    if (rig === 'low') await page.evaluate(() => document.querySelector('.mooblox-spy-close').click());
-    else await page.keyboard.press('KeyQ');
-  }
+    spy = await spyState();
+    check(`${t}: the spyglass marks the island in its lens and lowers`, same(s.mark, target.dest) && !spy.open && spy.fov === fov0, `${target.name}: ${JSON.stringify(s.mark)}`);
+  } else if (target) skip(`${t}: the spyglass marks an island`, `the island in the lens is locked (${target.name})`);
+  await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 120000 }).catch(() => undefined);
   results.memory[t] = await page.evaluate(memory);
   // Leave the student with no mark.
   await page.click('.mooblox-mark-clear').catch(() => undefined);

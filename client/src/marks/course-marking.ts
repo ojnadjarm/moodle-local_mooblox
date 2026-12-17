@@ -42,7 +42,7 @@ export class CourseMarking {
     const offer = (t: MarkTarget | null): boolean => !!t && this.marks.offer(t);
     d.interaction.markHold = (a) => offer(activityTarget(d.world(), a.id));
     d.book.marking = { mark: () => store.mark, offer };
-    this.spyglass = new Spyglass(d.root, d.camera, () => this.spyTargets(), offer, d.redraw);
+    this.spyglass = new Spyglass(d.root, d.camera, () => this.spyTargets(), offer, d.redraw, () => !d.walking());
   }
 
   get mark(): Destination | null {

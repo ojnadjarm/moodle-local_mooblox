@@ -36,7 +36,7 @@ const CSS = `
 .mooblox-keeper { height: 100%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
   padding: 16px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); font: 700 16px/1.3 ${UI_FONT}; }
 .mooblox-keeper-inner { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
-.mooblox-keeper-say { position: relative; margin: 0 0 4px; padding: 12px 16px; border-radius: 18px; background: #fff8dc;
+.mooblox-keeper-say { position: sticky; top: -16px; z-index: 1; margin: 0 0 4px; padding: 12px 16px; border-radius: 18px; background: #fff8dc;
   border: 3px solid #f6c445; color: #5a4300; }
 .mooblox-keeper-say.locked { background: #f1f1f3; border-color: #6e6d72; color: #3d3c41; }
 .mooblox-keeper-rainbow { height: 8px; border-radius: 999px;

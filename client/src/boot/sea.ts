@@ -170,7 +170,7 @@ export interface SeaView {
   /** Starts a sea phenomenon ahead of the bow now (dev and shots). */
   phenomenon(kind: PhenomenonKind): boolean;
   /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
-  readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean };
+  readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean; built(island: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
 }
@@ -1243,6 +1243,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       },
       open: () => openKeeper(),
       hop: (island: number) => startHop(island),
+      built: (island: number) => builds[island]?.isBuilt ?? false,
     },
     get show() {
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };

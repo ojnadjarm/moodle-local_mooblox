@@ -46,9 +46,11 @@ final class sync_trigger_test extends \advanced_testcase {
     public function test_bulk_update_syncs_via_hook(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $this->setAdminUser();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
+        $DB->insert_record('local_mooblox_course', ['courseid' => $course->id, 'manualxp' => 1, 'timemodified' => time()]);
         $student = $gen->create_and_enrol($course, 'student');
         $page = $gen->create_module('page', ['course' => $course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $cm = get_fast_modinfo($course)->get_cm($page->cmid);
@@ -72,6 +74,7 @@ final class sync_trigger_test extends \advanced_testcase {
     public function test_three_events_queue_one_task(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $this->setAdminUser();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);

@@ -52,11 +52,14 @@ final class cleanup_test extends \advanced_testcase {
      * Builds a course with one manual completion page the student completed and syncs it.
      */
     protected function setUp(): void {
+        global $DB;
         parent::setUp();
         $this->resetAfterTest();
         $this->setAdminUser();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $gen = $this->getDataGenerator();
         $this->course = $gen->create_course(['enablecompletion' => 1]);
+        $DB->insert_record('local_mooblox_course', ['courseid' => $this->course->id, 'manualxp' => 1, 'timemodified' => time()]);
         $this->student = $gen->create_and_enrol($this->course, 'student');
         $page = $gen->create_module('page', ['course' => $this->course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $this->cm = get_fast_modinfo($this->course)->get_cm($page->cmid);
@@ -89,7 +92,6 @@ final class cleanup_test extends \advanced_testcase {
         $DB->insert_record('local_mooblox_unlock', $unlock);
         $DB->insert_record('local_mooblox_found', ['courseid' => $this->course->id, 'userid' => $this->student->id,
             'itemkey' => 'gem:' . $this->cm->id, 'timefound' => time()]);
-        $DB->insert_record('local_mooblox_course', ['courseid' => $this->course->id, 'timemodified' => time()]);
 
         delete_user($this->student);
         foreach (cleanup::USER_TABLES as $table) {

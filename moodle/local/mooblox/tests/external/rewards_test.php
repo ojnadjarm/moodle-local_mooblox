@@ -44,6 +44,7 @@ final class rewards_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $course = $generator->create_course(['enablecompletion' => 1]);
         $student = $generator->create_and_enrol($course, 'student');
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $view = ['course' => $course->id, 'completion' => COMPLETION_TRACKING_AUTOMATIC, 'completionview' => 1];
         $page = $generator->create_module('page', $view + ['section' => 1]);
         $other = $generator->create_module('page', $view + ['section' => 2]);
@@ -108,5 +109,31 @@ final class rewards_test extends \advanced_testcase {
         $this->assertSame([], $result['quests']);
         $this->expectExceptionMessage(get_string('rewardsoff', 'local_mooblox'));
         claim_collectible::execute($course->id, 'gem:1');
+    }
+
+    /**
+     * A fresh course runs no configurable feature (rewards, week counter, class goal); a teacher turning them on brings them back.
+     */
+    public function test_fresh_course_all_off_until_turned_on(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['enablecompletion' => 1]);
+        $students = [];
+        for ($i = 0; $i < 5; $i++) {
+            $students[] = $generator->create_and_enrol($course, 'student');
+        }
+        $this->setUser($students[0]);
+        $get = fn() => external_api::clean_returnvalue(get_rewards::execute_returns(), get_rewards::execute($course->id));
+
+        $off = $get();
+        $this->assertFalse($off['enabled']);
+        $this->assertSame([[], 0, 0, 0], [$off['quests'], $off['xp'], $off['weeks']['weeks'], $off['goal']['week']]);
+
+        \local_mooblox\rewards\course_settings::save($course->id, (object) ['enabled' => 1, 'manualxp' => 0, 'weekdays' => 0,
+            'goal' => 1, 'goaltarget' => 0]);
+        $on = $get();
+        $this->assertTrue($on['enabled']);
+        $this->assertGreaterThan(0, $on['goal']['week']);
+        $this->assertSame(6, $on['goal']['target']);
     }
 }

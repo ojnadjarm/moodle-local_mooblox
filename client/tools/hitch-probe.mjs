@@ -1,7 +1,7 @@
 // First-appearance hitch probe: node tools/hitch-probe.mjs [out.json] [--rigs low,medium] [--shapes demo,20x30] [--throttle 4]
 // Builds the dev pages, then per rig triggers each effect twice (first appearance, then a repeat) and reads the worst frame in a
 // window after it, the programs and textures the world renderer added in that window, and long tasks: sparkles, a collectible
-// pick-up, the wardrobe (open, wear, save), the pet (on medium and up), and a walk to the farthest plot
+// pick-up, the class-goal fireworks, the wardrobe (open, wear, save), the pet (on medium and up), and a walk to the farthest plot
 // (impostors, decals, new islands). Low = the realistic proxy (Iris Xe, DPR 1, 400x800, 4x CPU); medium = 1366x768 at the same CPU.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -92,6 +92,20 @@ const sparkle = (page) => page.evaluate(() => {
   const p = window.mooblox.player.avatar.root.position;
   window.mooblox.sparkle(p.x + 1, p.y + 1, p.z);
 });
+/** Opens activity `cmid` through the world's interaction and closes it with Esc (the close completes it). */
+async function openAndClose(page, cmid, act) {
+  await page.evaluate((id) => {
+    const a = window.mooblox.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
+    void window.mooblox.interaction.open(a);
+  }, cmid);
+  const panel = page.locator('.mooblox-panel-backdrop');
+  await panel.waitFor({ state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(300);
+  return act(async () => {
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden', timeout: 5000 });
+  });
+}
 /** Stands the player 3 m from an unfound collectible of `kind` (a teleport: its island builds at once); `step` walks onto it. */
 const approach = (page, kind) => page.evaluate((k) => {
   const v = window.mooblox;
@@ -127,12 +141,14 @@ try {
   for (const tier of rigs) {
     const rig = RIG[tier];
     const tag = { tier, w: rig.w, throttle };
-    const page = await open(rig, 'rewards.html', `nokids&xp=60&collect=all&quality=${tier}`);
-    await page.waitForFunction(() => window.mooblox.rewards.collectibles?.spots.length, null, { timeout: 20000 });
+    // Rewards page: the goal one completion short, so closing an activity sets off the fireworks.
+    const page = await open(rig, 'rewards.html', `nokids&goal=5/6&xp=60&collect=all&quality=${tier}`);
+    await page.waitForFunction(() => window.mooblox.rewards.goal?.monument && window.mooblox.rewards.collectibles?.spots.length, null, { timeout: 20000 });
     log({ ...tag, ...(await measure(page, 'idle', async () => {}, 1500)) });
     for (const n of ['1st', '2nd']) log({ ...tag, ...(await measure(page, `sparkles ${n}`, () => sparkle(page), 1500)) });
     for (const n of ['1st', '2nd', '3rd']) log({ ...tag, ...(await collect(page, 'gem', `collect gem ${n}`)) });
     log({ ...tag, ...(await collect(page, 'star', 'collect star 1st')) });
+    log({ ...tag, ...(await openAndClose(page, 42, (close) => measure(page, 'fireworks 1st', close, 3500))) });
     log({ ...tag, ...(await measure(page, 'wardrobe open 1st', () => wardrobe(page, null), 1200)) });
     log({ ...tag, ...(await measure(page, 'wardrobe wear hat 1st', () => page.click('.mooblox-ward-item[data-item="hat-cap"]'), 1200)) });
     log({ ...tag, ...(await measure(page, 'wardrobe save 1st', () => page.click('.mooblox-creator-save'), 1500)) });

@@ -49,7 +49,7 @@ final class xp_rules {
      */
     public function __construct(
         /** @var bool whether manual completions earn XP */
-        private readonly bool $manualxp = true,
+        private readonly bool $manualxp = false,
     ) {
     }
 

@@ -79,9 +79,11 @@ final class reconciler_test extends \advanced_testcase {
     public function test_untick_removes_the_row(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $this->setAdminUser();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
+        $DB->insert_record('local_mooblox_course', ['courseid' => $course->id, 'manualxp' => 1, 'timemodified' => time()]);
         $student = $gen->create_and_enrol($course, 'student');
         $page = $gen->create_module('page', ['course' => $course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $cm = get_fast_modinfo($course)->get_cm($page->cmid);

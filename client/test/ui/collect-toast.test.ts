@@ -27,7 +27,7 @@ const MEDIUM_LAND: Box[] = [
   { x: 12, y: 74, w: 340, h: 86 },
 ];
 
-describe('the collect toast never covers the HUD (T2704)', () => {
+describe('the collect / class goal toast never covers the HUD (T2704)', () => {
   it('at 400 px at sea it clears Book, My avatar and every box below them', () => {
     const size = { w: 376, h: 44 };
     const y = toastTop(400, size, 14, LOW_SEA);

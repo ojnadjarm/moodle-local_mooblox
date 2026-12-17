@@ -26,7 +26,7 @@ namespace local_mooblox\rewards;
 final class cleanup {
     /** Tables keyed by course. */
     const COURSE_TABLES = ['local_mooblox_course', 'local_mooblox_ledger', 'local_mooblox_xp', 'local_mooblox_day',
-        'local_mooblox_found'];
+        'local_mooblox_found', 'local_mooblox_goal'];
 
     /** Tables keyed by user. */
     const USER_TABLES = ['local_mooblox_ledger', 'local_mooblox_xp', 'local_mooblox_day', 'local_mooblox_unlock',

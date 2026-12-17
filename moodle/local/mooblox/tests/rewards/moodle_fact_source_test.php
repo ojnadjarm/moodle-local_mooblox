@@ -89,7 +89,7 @@ final class moodle_fact_source_test extends \advanced_testcase {
         $this->assertNotNull($passed->coursecompleted);
         $this->assertNull($failed->coursecompleted);
 
-        $xp = fn(facts $f) => array_sum(array_column((new xp_rules())->desired($f), 'xp'));
+        $xp = fn(facts $f) => array_sum(array_column((new xp_rules(true))->desired($f), 'xp'));
         $this->assertSame(5 + 3 + 10 + 10 + 10 + 25 + 50, $xp($passed));
         $this->assertSame(5 + 10, $xp($failed));
     }

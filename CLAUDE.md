@@ -789,3 +789,9 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   drops `local_mooblox_goal` and `local_mooblox_course.goaltarget` (restore ignores an old backup's `goaltarget`). Client: no
   `boot/class-goal.ts`, monument (`world/monument.ts`, `dressing.monument` site), page burst (`ui/goal-burst.ts`), goal jingle,
   `?goal=` dev param; `tools/toast-layout.mjs` now checks the collect toast (a gem picked up). Fireworks stay (sea uses them).
+- T2719, 2026-12-17, version 2026121701 (0.3.8), every course setting is off until a teacher turns it on (owner: keep the
+  configuration, all off by default, the goal too): T2717 reverted (class goal, monument, toast, jingle back), then the goal is
+  its own switch (`local_mooblox_course.goal`, `goaltarget` 0 = automatic target); `manualxp` and `weekdays` default 0
+  (`weekdays` 0 = no leaf counter, form option Off); `rewardsdefault` defaults off and the upgrade sets it to 0 (an admin can
+  still turn it on). Restore of an older backup turns the goal on only for a typed target. Tests: `course_settings_test`,
+  `class_goal_test`, `rewards_test::test_fresh_course_all_off_until_turned_on`, client `test/domain/all-off.test.ts`.

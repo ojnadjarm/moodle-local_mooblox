@@ -10,7 +10,7 @@ export interface ColliderPart {
 /** Static world collision made of parts that come and go (streamed districts): each part the capsule touches pushes in turn. */
 export class CompositeCollider implements Collider {
   private parts: readonly ColliderPart[] = [];
-  /** Parts outside streaming (the trophy hall); `set` keeps them. */
+  /** Parts outside streaming (the trophy hall, the monument); `set` keeps them. */
   private statics: ColliderPart[] = [];
   private readonly a = new Vector3();
   private readonly b = new Vector3();

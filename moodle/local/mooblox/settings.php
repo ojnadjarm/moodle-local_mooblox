@@ -45,7 +45,7 @@ if ($hassiteconfig) {
             'local_mooblox/rewardsdefault',
             get_string('rewardsdefault', 'local_mooblox'),
             get_string('rewardsdefault_desc', 'local_mooblox'),
-            1
+            0
         ));
     }
 }

@@ -94,16 +94,17 @@ final class backup_restore_test extends \advanced_testcase {
     public function test_restore_remaps_found_keys_and_rebuilds_xp(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $this->setAdminUser();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
+        $DB->insert_record('local_mooblox_course', ['courseid' => $course->id, 'manualxp' => 1, 'timemodified' => time()]);
         $student = $gen->create_and_enrol($course, 'student');
         $page = $gen->create_module('page', ['course' => $course, 'completion' => COMPLETION_TRACKING_MANUAL]);
         $cm = get_fast_modinfo($course)->get_cm($page->cmid);
         (new \completion_info($course))->update_state($cm, COMPLETION_COMPLETE, $student->id);
         $this->runAdhocTasks();
-        $DB->insert_record('local_mooblox_course', ['courseid' => $course->id, 'manualxp' => 1, 'weekdays' => 3,
-            'timemodified' => time()]);
+        $DB->set_field('local_mooblox_course', 'weekdays', 3, ['courseid' => $course->id]);
         foreach (['gem:' . $cm->id, 'crystal:' . $cm->section, 'star:' . $cm->section . ':1'] as $key) {
             $DB->insert_record('local_mooblox_found', ['courseid' => $course->id, 'userid' => $student->id,
                 'itemkey' => $key, 'timefound' => time()]);

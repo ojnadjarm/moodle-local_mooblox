@@ -35,6 +35,7 @@ final class course_rewards_test extends \advanced_testcase {
         global $DB, $CFG;
         require_once($CFG->libdir . '/badgeslib.php');
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
         $student = $gen->create_and_enrol($course, 'student');

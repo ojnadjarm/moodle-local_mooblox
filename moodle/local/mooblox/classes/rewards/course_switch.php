@@ -17,7 +17,7 @@
 namespace local_mooblox\rewards;
 
 /**
- * Tells whether rewards are on for a course: the site switches, then the course row (no row or null means on).
+ * Tells whether rewards are on for a course: the site switches, then the course row (no row or null follows the site default, off).
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -38,7 +38,7 @@ final class course_switch {
         }
         $enabled = $DB->get_field('local_mooblox_course', 'enabled', ['courseid' => $courseid]);
         if ($enabled === false || $enabled === null) {
-            return get_config('local_mooblox', 'rewardsdefault') !== '0';
+            return !empty(get_config('local_mooblox', 'rewardsdefault'));
         }
         return (bool) $enabled;
     }

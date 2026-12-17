@@ -69,6 +69,7 @@ final class course_list_test extends \advanced_testcase {
     public function test_for_user_lists_playable_courses(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('rewardsdefault', 1, 'local_mooblox');
         $generator = $this->getDataGenerator();
         $half = $generator->create_course(['fullname' => 'Volcanoes', 'summary' => '<p>Hot <b>rocks</b></p>',
             'enablecompletion' => 1]);

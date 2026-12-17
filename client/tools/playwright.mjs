@@ -10,3 +10,10 @@ export async function loadChromium() {
   }
   return (await import(path)).chromium;
 }
+
+/** Refuses pointer lock in every page of `context`: a locked headless shell floods the page with phantom mousemoves and stalls it (T2733). */
+export async function noPointerLock(context) {
+  await context.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('pointer lock is off in test rigs', 'NotSupportedError'));
+  });
+}

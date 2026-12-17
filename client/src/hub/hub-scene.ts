@@ -1,196 +1,138 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, type Material, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { WorldData } from '../domain/types';
-import { IslandBuilder } from '../world/island-builder';
-import { box, cone, facet, prism, rock } from '../world/landmarks/shapes';
-import { THEMES, type ThemeId } from '../world/landmarks/themes';
-import type { Look, LookPalette } from '../world/look';
-import type { MaterialKit } from '../world/material-kit';
-import { seededRandom } from '../world/random';
-import { archParts } from './portal-arch';
+import { alternate, box, cone, prism } from '../world/landmarks/shapes';
+import { THEMES } from '../world/landmarks/themes';
+import type { LookPalette } from '../world/look';
 import { SIGN_CELLS, signCell, SignAtlas } from './hub-signs';
-import { archSpots, displaySpots, HUB, padSpots, type Spot } from './hub-layout';
+import { LOGO_SCALE, type HubSpots, type Spot } from './hub-layout';
 import { logoSignParts } from './logo-sign';
 
-const THEME_ORDER: readonly ThemeId[] = ['library', 'science', 'sports', 'arts', 'harbour'];
+/** Sign cells: the board's four course cards and its title, the treasury's four plaques, the tailor's and the boatyard's names. */
+export const CELL = { cards: 0, title: 4, treasury: 5, tailor: 9, boatyard: 10 } as const;
+/** Course cards the board itself shows (the rest are in its list). */
+export const BOARD_CARDS = 4;
+/** The departure board: posts, face (w x h from `y`), the card grid on it. */
+const BOARD = { w: 3.8, h: 2.7, y: 1.0, post: 0.16, title: { w: 1.62, h: 0.81 }, card: { w: 1.62, h: 0.81 } } as const;
+/** A treasury plinth (radius, height) and its plaque. */
+export const PLINTH = { r: 0.8, h: 1.05 } as const;
+const PLAQUE = { w: 2.2, h: 1.1, y: 0.62 } as const;
+const STALL = { w: 3.2, d: 2.2, h: 2.5 } as const;
+const NAME = { w: 2.4, h: 1.2 } as const;
+const AWNING = THEMES.arts;
 
-/** Accent and shade of pad slot i (the same colour on every floor, as a warp room's buttons). */
-export const padTheme = (i: number): { accent: number; shade: number } => {
-  const t = THEMES[THEME_ORDER[i % THEME_ORDER.length]!];
-  return { accent: t.accent, shade: t.accentShade };
-};
-
-const PAD_H = 0.3;
-/** Trophy plinths either side of each arch (local x), their radius and height: a finished course's gold cups stand on them. */
-export const PLINTH = { x: 3.3, r: 0.46, h: 1.2 } as const;
-const WALL_H = 0.95;
-/** Sign cells: pads 0..4, displays 5..8, the lift's floor number 9. */
-export const CELL = { display: 5, lift: 9 } as const;
-const SIGN = { pad: { w: 3.8, h: 1.9, y: 7.0 }, display: { w: 2.2, h: 1.1, y: 0.62 }, lift: { w: 4, h: 2, y: 0.43 } } as const;
-
-/** The built hub: everything static plus the sign atlas the floors repaint. */
+/** The hub's own fixtures: one merged mesh, the sign atlas they show, and the meshes the kid collides with. */
 export interface HubScene {
   readonly group: Group;
-  readonly water: ShaderMaterial | null;
   readonly signs: SignAtlas;
-  readonly signMesh: Mesh;
-  /** Meshes the kid collides with. */
   readonly solids: readonly Mesh[];
   dispose(): void;
 }
 
-const EMPTY_WORLD: WorldData = { courseId: 0, courseName: '', firstName: '', sections: [], nextChange: 0, guide: null };
-
-/** Builds the hub island: plaza, balustrade, five pads with arches, the lift, display plinths, trees, the Mooblox sign and every sign quad. */
-export function buildHubScene(kit: MaterialKit, look: Look, low: boolean, rimDetail: number): HubScene {
-  const hub = { x: 0, z: 0, radius: HUB.radius };
-  // One island holding one plot (its pad hides inside the lift): the builder needs a studded top to merge.
-  const zone = { ...hub, sectionId: 0, angle: 0, anchor: hub, plots: [{ x: 0, z: 0, radius: 2, activityId: 0, sectionId: 0, facing: 0 }] };
-  const group = new IslandBuilder(kit, look, low, rimDetail).build(EMPTY_WORLD, { hub, hubs: [], links: [], spawn: { x: 0, z: 0 }, zones: [zone], extent: HUB.radius + 8 });
-  group.name = 'hub';
-  const p = look.palette;
+/** Builds the departure board, the treasury plinths, the tailor's stall, the boatyard and the logo gateway at `spots`, on ground `y` per spot. */
+export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
   const parts: BufferGeometry[] = [];
-  ring(parts, p);
-  wall(parts, p);
-  padSpots().forEach((s, i) => pad(parts, p, s, i));
-  archSpots().forEach((s, i) => arch(parts, p, s, i));
-  archSpots().forEach((s, i) => plinths(parts, p, s, i));
-  lift(parts, p);
-  for (const s of displaySpots()) parts.push(at(prism(0.8, 0.95, 1.05, 8, p.trim), s), at(prism(0.84, 0.84, 0.08, 8, padTheme(0).accent, 0, 1.05), s));
-  trees(parts, p);
-  parts.push(...logoSignParts(p));
-  const solid = merged('hub-dressing', parts, kit.plastic);
-  solid.castShadow = !low;
-  group.add(solid);
+  const put = (g: BufferGeometry[], s: Spot): void => {
+    const y = ground(s);
+    for (const x of g) parts.push(x.rotateY(s.yaw).translate(s.x, y, s.z));
+  };
+  put(boardParts(p), spots.board);
+  for (const s of spots.treasury) put([prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)], s);
+  put(stallParts(p), spots.tailor);
+  put(yardParts(p), spots.boatyard);
+  put(logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo);
+  const solid = merged('hub-fixtures', parts, plastic);
+  solid.castShadow = true;
 
   const signs = new SignAtlas();
   const material = new MeshBasicMaterial({ map: signs.texture, alphaTest: 0.5, toneMapped: false });
   const quads: BufferGeometry[] = [];
-  archSpots().forEach((s, i) => quads.push(quad(SIGN.pad.w, SIGN.pad.h, SIGN.pad.y, 0.45, signCell(i), s)));
-  displaySpots().forEach((s, i) => quads.push(quad(SIGN.display.w, SIGN.display.h, SIGN.display.y, 0.97, signCell(CELL.display + i), s, -0.25)));
-  quads.push(quad(SIGN.lift.w, SIGN.lift.h, 0, 0, signCell(CELL.lift), { x: HUB.lift.x, z: HUB.lift.z, yaw: 0 }, -Math.PI / 2).translate(0, SIGN.lift.y, 0));
-  if (quads.length > SIGN_CELLS) throw new Error('hub: more signs than atlas cells');
+  const on = (g: BufferGeometry, s: Spot): BufferGeometry => g.rotateY(s.yaw).translate(s.x, ground(s), s.z);
+  const face = BOARD.y + BOARD.h;
+  quads.push(on(quad(BOARD.title.w, BOARD.title.h, CELL.title).translate(0, face - 0.48, 0.13), spots.board));
+  for (let i = 0; i < BOARD_CARDS; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    quads.push(on(quad(BOARD.card.w, BOARD.card.h, CELL.cards + i).translate((col - 0.5) * (BOARD.card.w + 0.12), face - 1.42 - row * (BOARD.card.h + 0.1), 0.13), spots.board));
+  }
+  spots.treasury.forEach((s, i) => quads.push(on(quad(PLAQUE.w, PLAQUE.h, CELL.treasury + i).rotateX(-0.25).translate(0, PLAQUE.y, PLINTH.r + 0.17), s)));
+  quads.push(on(quad(NAME.w, NAME.h, CELL.tailor).translate(0, STALL.h + 0.75, STALL.d / 2 + 0.06), spots.tailor));
+  quads.push(on(quad(NAME.w, NAME.h, CELL.boatyard).translate(0, 2.9, -0.55), spots.boatyard));
+  if (CELL.boatyard >= SIGN_CELLS) throw new Error('hub: more signs than atlas cells');
   const signMesh = new Mesh(mergeGeometries(quads, false)!, material);
   signMesh.name = 'hub-signs';
-  group.add(signMesh);
+  for (const g of quads) g.dispose();
 
-  const water = group.getObjectByName('water') as Mesh | undefined;
-  const wm = water?.material;
-  const land = group.children.filter((o): o is Mesh => o instanceof Mesh && (o.name === 'land' || o.name === 'tops'));
+  const group = new Group();
+  group.name = 'hub';
+  group.add(solid, signMesh);
   return {
     group,
-    water: wm && 'uniforms' in wm ? (wm as ShaderMaterial) : null,
     signs,
-    signMesh,
-    solids: [...land, solid],
+    solids: [solid],
     dispose: () => {
+      solid.geometry.dispose();
+      signMesh.geometry.dispose();
       signs.dispose();
       material.dispose();
     },
   };
 }
 
-/** Moves a part from local (front +z) to a spot. */
-function at(g: BufferGeometry, s: Spot): BufferGeometry {
-  return g.rotateY(s.yaw).translate(s.x, 0, s.z);
+/** The departure board: two wooden posts, a deep-blue face in a cream frame under a little roof; it faces +z. */
+function boardParts(p: LookPalette): BufferGeometry[] {
+  const { w, h, y, post } = BOARD;
+  const top = y + h;
+  return [
+    ...[-1, 1].map((side) => box(post * 2, top + 0.5, post * 2, p.woodDark, side * (w / 2 + post), 0, 0)),
+    box(w + 0.3, h + 0.3, 0.16, p.trim, 0, y - 0.15, 0),
+    box(w, h, 0.2, 0x24477a, 0, y, 0.02),
+    box(w + 0.9, 0.14, 1.0, p.trimShade, 0, top + 0.5, 0),
+    cone((w + 0.9) / 2, 0.55, 4, AWNING.accent, 0, top + 0.64, 0, Math.PI / 4).scale(1, 1, 0.32),
+  ];
 }
 
-/** The terracotta walk ring the pads and displays stand on, edged in cream. */
-function ring(into: BufferGeometry[], p: LookPalette): void {
-  const flat = (inner: number, outer: number, colour: number, y: number) => facet(new RingGeometry(inner, outer, 72, 1).rotateX(-Math.PI / 2), colour, 0, y, 0);
-  into.push(flat(11.2, 19.6, p.trimShade, 0.12), flat(11.5, 19.3, p.path[0]!, 0.15));
+/** The tailor's stall: four posts, a counter, a striped awning, a mannequin and a clothes rail; open to +z. */
+function stallParts(p: LookPalette): BufferGeometry[] {
+  const { w, d, h } = STALL;
+  const out: BufferGeometry[] = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(0.16, h, 0.16, p.woodDark, sx * (w / 2 - 0.1), 0, sz * (d / 2 - 0.1)));
+  out.push(box(w, 0.9, 0.5, p.wood, 0, 0, d / 2 - 0.3), box(w + 0.1, 0.08, 0.6, p.trim, 0, 0.9, d / 2 - 0.3));
+  out.push(alternate(box(w + 0.5, 0.5, d + 0.5, AWNING.accent, 0, h, 0), 0xfff4e0, 2));
+  out.push(cone(Math.hypot(w, d) / 2 + 0.3, 0.6, 4, AWNING.accentShade, 0, h + 0.5, 0, Math.PI / 4).scale(w / Math.hypot(w, d) * 1.2, 1, d / Math.hypot(w, d) * 1.2));
+  // Mannequin in a bright tunic, and a rail of shirts behind the counter.
+  out.push(prism(0.06, 0.06, 1.0, 6, p.woodDark, -0.8, 0, -0.2), prism(0.28, 0.36, 0.75, 8, 0x4f8fe6, -0.8, 1.0, -0.2), prism(0.18, 0.18, 0.3, 8, p.trim, -0.8, 1.75, -0.2));
+  out.push(box(1.6, 0.06, 0.06, p.woodDark, 0.5, 1.95, -0.6));
+  [0xe5484d, 0xf6c445, 0x5db761, 0x8e5ad8].forEach((c, i) => out.push(box(0.32, 0.7, 0.1, c, -0.1 + i * 0.4, 1.2, -0.6)));
+  return out;
 }
 
-/** A cream balustrade round the floor: posts and a rail, solid. */
-function wall(into: BufferGeometry[], p: LookPalette): void {
-  const posts = 56;
-  for (let i = 0; i < posts; i++) {
-    const a = (i / posts) * Math.PI * 2;
-    const x = Math.sin(a) * HUB.wall;
-    const z = Math.cos(a) * HUB.wall;
-    into.push(prism(0.24, 0.3, WALL_H, 6, p.trim, x, 0, z));
-    const b = ((i + 0.5) / posts) * Math.PI * 2;
-    const len = (Math.PI * 2 * HUB.wall) / posts + 0.08;
-    into.push(box(len, 0.18, 0.34, p.trimShade, 0, WALL_H - 0.2, 0).rotateY(b).translate(Math.sin(b) * HUB.wall, 0, Math.cos(b) * HUB.wall));
-    into.push(box(len, 0.5, 0.16, p.trim, 0, 0.1, 0).rotateY(b).translate(Math.sin(b) * HUB.wall, 0, Math.cos(b) * HUB.wall));
-  }
+/** The boatyard: a little hull upside down on two trestles, paint pots and a name board on a post; it faces +z. */
+function yardParts(p: LookPalette): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  for (const x of [-0.9, 0.9]) out.push(box(0.12, 0.8, 1.2, p.woodDark, x, 0, 0), box(0.5, 0.1, 1.3, p.wood, x, 0.8, 0));
+  out.push(prism(0.55, 0.85, 0.45, 6, 0x2fa39a, 0, 0.9, 0).scale(1.9, 1, 0.8), prism(0.86, 0.86, 0.08, 6, p.trim, 0, 0.9, 0).scale(1.9, 1, 0.8));
+  [0xe5484d, 0xf6c445, 0x2f7fe0].forEach((c, i) => out.push(prism(0.16, 0.14, 0.28, 8, c, -0.5 + i * 0.5, 0, 0.95)));
+  out.push(box(0.14, 2.6, 0.14, p.woodDark, 1.45, 0, -0.55), box(0.14, 2.6, 0.14, p.woodDark, -1.45, 0, -0.55));
+  return out;
 }
 
-/** A warp pad: a cream drum with an accent top and a darker rim, the button the kid walks onto. */
-function pad(into: BufferGeometry[], p: LookPalette, s: Spot, i: number): void {
-  const t = padTheme(i);
-  into.push(at(prism(HUB.padRadius, HUB.padRadius + 0.15, PAD_H, 24, p.trim), s));
-  into.push(at(prism(HUB.padRadius - 0.2, HUB.padRadius - 0.2, 0.05, 24, t.shade, 0, PAD_H), s));
-  into.push(at(prism(HUB.padRadius - 0.5, HUB.padRadius - 0.5, 0.05, 24, t.accent, 0, PAD_H + 0.04), s));
-}
-
-/** A portal arch in the pad's accent (`portal-arch.ts`). */
-function arch(into: BufferGeometry[], p: LookPalette, s: Spot, i: number): void {
-  const t = padTheme(i);
-  for (const g of archParts({ trim: p.trim, trimShade: p.trimShade, accent: t.accent, shade: t.shade })) into.push(at(g, s));
-}
-
-/** The two trophy plinths beside an arch: a cream drum with an accent cap, clear of the arch base. */
-function plinths(into: BufferGeometry[], p: LookPalette, s: Spot, i: number): void {
-  for (const g of plinthParts(p, i)) into.push(at(g, s));
-}
-
-/** The plinth pair of arch slot i in the arch's local space. */
-export function plinthParts(p: Pick<LookPalette, 'trim'>, i: number): BufferGeometry[] {
-  const t = padTheme(i);
-  return [-1, 1].flatMap((side) => [
-    prism(PLINTH.r - 0.06, PLINTH.r + 0.04, PLINTH.h - 0.12, 8, p.trim, side * PLINTH.x),
-    prism(PLINTH.r, PLINTH.r, 0.12, 8, t.accent, side * PLINTH.x, PLINTH.h - 0.12),
-  ]);
-}
-
-/** The centre lift: a stepped teal platform with up arrows. */
-function lift(into: BufferGeometry[], p: LookPalette): void {
-  const { x, z, r } = HUB.lift;
-  into.push(prism(r + 0.55, r + 0.7, 0.22, 32, p.trimShade, x, 0, z));
-  into.push(prism(r + 0.2, r + 0.3, 0.36, 32, p.trim, x, 0, z));
-  into.push(prism(r - 0.1, r - 0.1, 0.05, 32, 0x2fa39a, x, 0.36, z));
-  // Chevrons north of the floor number in the centre.
-  for (const dz of [-1.95, -1.45]) {
-    for (const side of [-1, 1]) into.push(box(0.16, 0.04, 0.7, 0xffffff, 0, 0.41, 0).rotateY(side * 0.75).translate(x + side * 0.24, 0, z + dz));
-  }
-}
-
-/** Trees and rocks on the lawn outside the balustrade, seeded. */
-function trees(into: BufferGeometry[], p: LookPalette): void {
-  const random = seededRandom(1393);
-  const count = 22;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + random() * 0.15;
-    const d = HUB.wall + 1.1 + random() * 0.6;
-    const x = Math.sin(a) * d;
-    const z = Math.cos(a) * d;
-    const h = 2.4 + random() * 1.4;
-    into.push(prism(0.2, 0.26, h * 0.4, 6, p.woodDark, x, 0, z));
-    into.push(cone(1.1 + random() * 0.4, h, 7, p.leaves[Math.floor(random() * p.leaves.length)]!, x, h * 0.3, z, random()));
-    if (random() < 0.4) into.push(rock(0.45, p.rock, Math.sin(a + 0.13) * (d + 0.3), 0, Math.cos(a + 0.13) * (d + 0.3)));
-  }
-}
-
-/** A sign quad w x h facing the spot's front, centred `y` up and `forward` along its front, mapped to `rect`; `tilt` leans it back. */
-function quad(w: number, h: number, y: number, forward: number, rect: readonly [number, number, number, number], s: Spot, tilt = 0): BufferGeometry {
-  const [u0, v0, u1, v1] = rect;
+/** A sign quad w x h facing +z, mapped to atlas cell `cell`. */
+function quad(w: number, h: number, cell: number): BufferGeometry {
+  const [u0, v0, u1, v1] = signCell(cell);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]), 3));
   g.setAttribute('uv', new BufferAttribute(new Float32Array([u0, v0, u1, v0, u1, v1, u0, v1]), 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.rotateX(tilt).translate(0, y, forward);
-  return at(g.toNonIndexed(), s);
+  return g.toNonIndexed();
 }
 
-/** One mesh of many parts, each reduced to position, normal and colour. */
+/** One mesh of many parts, each reduced to position, normal, colour and (when any part is tagged) surface. */
 function merged(name: string, parts: readonly BufferGeometry[], material: Material): Mesh {
   const tagged = parts.some((g) => g.getAttribute('surface'));
   const clean = parts.map((g) => {
     const flat = g.index ? g.toNonIndexed() : g;
     for (const key of Object.keys(flat.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'color' && key !== 'surface') flat.deleteAttribute(key);
     if (!flat.getAttribute('normal')) flat.computeVertexNormals();
-    // Surface 0 = layer from colour and slope.
     if (tagged && !flat.getAttribute('surface')) flat.setAttribute('surface', new BufferAttribute(new Float32Array(flat.getAttribute('position').count), 1));
     return flat;
   });

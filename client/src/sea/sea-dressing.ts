@@ -27,6 +27,13 @@ export function seaDressing(designed: Dressing, arts: readonly PortArt[], circle
   return { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), sails: [], landings };
 }
 
+/** The dressing with no placement or life spot inside any of `clear` (ground another builder fills). */
+export function clearGround(d: Dressing, clear: readonly Circle[]): Dressing {
+  if (!clear.length) return d;
+  const free = (x: number, z: number): boolean => clear.every((c) => Math.hypot(x - c.x, z - c.z) >= c.radius);
+  return { ...d, districts: d.districts.map((k) => ({ ...k, placements: k.placements.filter((p) => free(p.x, p.z)) })), life: d.life.filter((l) => free(l.x, l.z)) };
+}
+
 /** Whether (x, z) lies in a port's harbour water: the slip, the stage and the approach to the mouth. */
 export function inAnyHarbour(ports: readonly Harbour[], x: number, z: number): boolean {
   return ports.some((h) => {

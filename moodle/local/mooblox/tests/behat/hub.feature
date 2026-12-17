@@ -2,7 +2,7 @@
 Feature: Students pick a course world in the Mooblox hub
   In order to choose what to learn
   As a student
-  I need a hub with a portal to every course I can play
+  I need a hub island whose departure board lists every course I can play
 
   Background:
     Given the following "users" exist:

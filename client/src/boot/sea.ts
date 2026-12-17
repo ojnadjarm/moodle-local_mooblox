@@ -75,7 +75,7 @@ import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
-import { inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
+import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand } from '../sea/ashore';
 import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { Hop } from '../travel/hop';
@@ -130,6 +130,14 @@ export interface SeaDeps {
   readonly restructured?: (sectionId: number | null) => void;
   /** Runs inside the course page beside its HUD (book, rewards, sound, avatar): the sea HUD moves out of their way. */
   readonly course?: boolean;
+  /** Start on the home port's quay facing the sea, the boat moored below (the hub). */
+  readonly quay?: boolean;
+  /** The home island's name on its arch and in the toasts ('Home' when left out). */
+  readonly homeName?: string;
+  /** The first toast ashore (the course's "walk down to the harbour" when left out). */
+  readonly greeting?: string;
+  /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
+  readonly clear?: (home: Harbour) => readonly Circle[];
 }
 
 /** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
@@ -199,6 +207,10 @@ const REACH = { fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
 const START_OUT = 11;
+/** Where a quay start stands in the home port's frame (`ports.ts`): on the quay's inland edge beside the keeper, the arch and the sea ahead. */
+const QUAY_START = { u: -0.6, v: -2.4 } as const;
+/** Mouse travel (px) a quay start tilts the camera up by, so it looks over the keeper's umbrella to the sea. */
+const QUAY_TILT = 180;
 /** Sail camera aim: metres behind the boat and above its waterline. */
 const EYE_BACK = 4;
 const EYE_UP = 1.6;
@@ -238,7 +250,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
   const designed = designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
   const arts = ports.map((h) => portArt(h, look.palette));
-  const dressing = seaDressing(designed, arts, circles, ports);
+  const dressing = clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
   const districts = dressing.districts;
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
@@ -320,8 +332,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const hub0 = layout.hubs[0]!;
   const out = Math.atan2(ports[0]!.x - hub0.x, ports[0]!.z - hub0.z);
   const resumed = deps.resume === undefined ? -1 : circles.findIndex((_, i) => sectionOf(i)?.id === deps.resume);
-  const startAt = resumed > 0 ? { ...ports[resumed]!.step } : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
-  const startFace = resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : out;
+  const startAt = resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
+  const startFace = resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : deps.quay ? ports[0]!.yaw : out;
   const spawn = new Vector3(startAt.x, resumed > 0 ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
@@ -331,6 +343,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   at = player.body.position;
   // The kid starts on the plaza facing the harbour: the avenue, the arch with the island's name and the sea beyond.
   player.teleport(startAt.x, startAt.z, startFace);
+  if (deps.quay && resumed <= 0) camera.turn(0, QUAY_TILT);
   let mouse: MouseLook | null = null;
 
   // Sound: the page's engine in the course world; on the dev page the world's mix, the lullaby, splashes, gulls and finds.
@@ -370,7 +383,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (i < layout.hubs.length) return i === 0 ? (world.sections.find((s) => s.number === 0 && !layout.zones.some((z) => z.sectionId === s.id)) ?? null) : null;
     return world.sections.find((s) => s.id === layout.zones[i - layout.hubs.length]!.sectionId) ?? null;
   }
-  const nameOf = (i: number): string => (i === 0 ? 'Home' : (sectionOf(i)?.name ?? `Island ${i}`));
+  const nameOf = (i: number): string => (i === 0 ? (deps.homeName ?? 'Home') : (sectionOf(i)?.name ?? `Island ${i}`));
   const finished = (s: Section | null): boolean => !!s && s.activities.every((a) => a.completion.tracking === CompletionTracking.None || isDone(a.completion));
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
 
@@ -1267,7 +1280,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
-  hud.toast(deps.start ? `Off to ${nameOf(deps.start.to)}!` : 'Walk down to the harbour and press E to set sail!');
+  hud.toast(deps.start ? `Off to ${nameOf(deps.start.to)}!` : (deps.greeting ?? 'Walk down to the harbour and press E to set sail!'));
 
   const seaView: SeaView = {
     stage,

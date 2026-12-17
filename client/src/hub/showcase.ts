@@ -8,13 +8,13 @@ import type { MaterialKit } from '../world/material-kit';
 import { ATLAS_WHITE, atlasCell, TrophyAtlas } from '../world/trophy-atlas';
 import { hallCapacity, hallGeometry, metalOf, type HallItem } from '../world/trophy-hall';
 import { withShine } from '../world/trophy-shine';
-import type { HubTotals } from './courses';
-import { displaySpots, HUB } from './hub-layout';
+import type { HubTrophy } from './courses';
+import type { Spot } from './hub-layout';
 
 /** Float height and size of the display models over their plinths. */
 const FLOAT = { y: 2.15, scale: 2.3 } as const;
 
-/** The show-off area: every trophy in the hall, and a gem, crystal, star and level coin turning over their plinths. */
+/** The harbour hall with every badge, and the treasury: a gem, crystal, star and level coin turning over their plinths. */
 export class Showcase {
   readonly group = new Group();
   /** The hall (solid). */
@@ -25,18 +25,18 @@ export class Showcase {
   private readonly atlas: TrophyAtlas;
   private readonly materials: Material[] = [];
 
-  constructor(kit: MaterialKit, totals: HubTotals, changed: () => void, shadows: boolean) {
+  constructor(kit: MaterialKit, badges: readonly HubTrophy[], hall: { x: number; z: number; r: number; face: number }, displays: readonly Spot[], changed: () => void, shadows: boolean) {
     this.group.name = 'showcase';
     this.atlas = new TrophyAtlas(changed);
     const hallMaterial = withShine(kit.paintedPlastic(this.atlas.texture), kit.time);
     hallMaterial.customProgramCacheKey = () => 'mooblox-trophy-hall';
-    const trophies: Trophy[] = totals.trophies.map((t) => ({ badgeId: t.badgeid, name: t.name, imageUrl: t.image, timeIssued: t.timeissued }));
-    const capacity = hallCapacity(HUB.hall.r);
+    const trophies: Trophy[] = badges.map((t) => ({ badgeId: t.badgeid, name: t.name, imageUrl: t.image, timeIssued: t.timeissued }));
+    const capacity = hallCapacity(hall.r);
     const entries = hallEntries(trophies, capacity);
     const ids = trophies.map((t) => t.badgeId);
     const items: HallItem[] = entries.map((e, i) => (e.kind === 'badge' ? { metal: metalOf(ids[i]!), trophy: true } : { metal: e.kind === 'more' ? 'gold' : 'silver', trophy: false }));
     this.atlas.paint(entries);
-    this.hall = new Mesh(hallGeometry(HUB.hall, items, entries.map((_, i) => atlasCell(i)), ATLAS_WHITE).geometry, hallMaterial);
+    this.hall = new Mesh(hallGeometry(hall, items, entries.map((_, i) => atlasCell(i)), ATLAS_WHITE).geometry, hallMaterial);
     this.hall.name = 'trophy-hall';
     this.hall.castShadow = shadows;
     this.hall.receiveShadow = true;
@@ -45,7 +45,7 @@ export class Showcase {
     const modelMaterial = new MeshLambertMaterial({ vertexColors: true, emissive: 0x3a3450 });
     this.materials.push(hallMaterial, modelMaterial);
     const geometries: BufferGeometry[] = [collectibleGeometry('gem'), collectibleGeometry('crystal'), collectibleGeometry('star'), coin()];
-    displaySpots().forEach((s, i) => {
+    displays.forEach((s, i) => {
       const m = new Mesh(geometries[i], modelMaterial);
       m.name = `display-${i}`;
       m.position.set(s.x, FLOAT.y, s.z);

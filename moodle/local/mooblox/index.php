@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Mooblox hub: a room the kid walks around, with a warp portal to every course they can play.
+ * Mooblox hub: an island with one port; its departure board lists every course the kid can play.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -24,7 +24,6 @@
 
 require('../../config.php');
 
-$from = optional_param('from', 0, PARAM_INT);
 
 require_login(null, false);
 if (!get_config('local_mooblox', 'enabled')) {
@@ -43,31 +42,27 @@ $courses = \local_mooblox\local\course_list::for_user($USER->id);
 $config = [
     'mode' => 'hub',
     'wwwroot' => $CFG->wwwroot,
-    'courseid' => $from,
+    'courseid' => 0,
     'userid' => (int) $USER->id,
     'sesskey' => sesskey(),
     'firstname' => $USER->firstname,
     'avatar' => (string) get_user_preferences('local_mooblox_avatar', ''),
     'sound' => (string) get_user_preferences('local_mooblox_sound', ''),
+    'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
+    'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . '0', ''),
     'rev' => (int) $rev,
-    'strings' => [],
+    'strings' => \local_mooblox\local\world_strings::get(),
 ];
-$keys = ['crystals', 'done', 'down', 'empty_text', 'empty_title', 'free', 'gems', 'hint', 'lift_go', 'list', 'new', 'stars', 'title',
-    'trophies', 'up'];
+$keys = ['board', 'board_title', 'boatyard', 'boatyard_sub', 'crystals', 'done', 'empty_text', 'empty_title', 'free', 'gems', 'hint',
+    'list', 'locked', 'new', 'open', 'pick', 'picked', 'port', 'search', 'search_none', 'stars', 'tailor', 'tailor_sub', 'title',
+    'trophies'];
 foreach ($keys as $key) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox');
 }
-$placeholders = ['floor' => (object) ['floor' => '{floor}', 'floors' => '{floors}'], 'level' => '{level}', 'lift' => '{floor}',
-    'progress' => '{progress}', 'warping' => '{name}', 'xp' => '{xp}'];
+$placeholders = ['board_count' => '{count}', 'level' => '{level}', 'progress' => '{progress}', 'xp' => '{xp}'];
 foreach ($placeholders as $key => $a) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox', $a);
 }
-$keys = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'look_click', 'fallback_link', 'fallback_retry', 'fallback_text', 'fallback_title'];
-foreach ($keys as $key) {
-    $config['strings'][$key] = get_string($key, 'local_mooblox');
-}
-$config['strings']['look_ctrl'] = get_string('look_ctrl', 'local_mooblox', '{ctrl}');
-$config['strings']['look_release'] = get_string('look_release', 'local_mooblox', '{ctrl}');
 
 $bundleurl = new moodle_url('/local/mooblox/client/dist/mooblox.js', ['rev' => $rev]);
 $PAGE->requires->js_call_amd('local_mooblox/boot', 'init', [$bundleurl->out(false)]);

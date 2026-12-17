@@ -1,5 +1,8 @@
-// Hub checks: node tools/hub.mjs <outdir> [--n 0,1,3,6,12,40] [--widths 400,768,1366,1920,2560] [--video] [--perf] [--prefix hub]
-//   [--live <site> --user <name> --password <pw>]  (live: the 5.2 site's index.php instead of the dev page; exit 0 = all pass)
+// Hub island checks: node tools/hub.mjs <outdir> [--n 0,1,3,12,40] [--widths 400,768,1366,1920,2560] [--rigs medium,low] [--prefix hub]
+//   [--live <site> --user <name> --password <pw> [--badges <Moodle's count>]]  (live: the site's index.php; exit 0 = all pass)
+// Per student and rig: 1 port with the boat moored, no pad/lift/portal/warp beam, the hall's badges, the 4 totals (live: equal to
+// today's hub, local_mooblox_get_courses), a board row per course with the card's 4 values (search past 10), the start on the quay
+// facing the sea, heap + GPU MB <= 150; a shot per width.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -8,28 +11,26 @@ import { loadChromium, noPointerLock } from './playwright.mjs';
 const args = process.argv.slice(2);
 const out = args.shift();
 if (!out) {
-  console.error('usage: node tools/hub.mjs <outdir> [--n ..] [--widths ..] [--video] [--perf] [--live site --user u --password p]');
+  console.error('usage: node tools/hub.mjs <outdir> [--n ..] [--widths ..] [--rigs ..] [--live site --user u --password p [--badges n]]');
   process.exit(2);
 }
 const flag = (name, dflt) => {
   const i = args.indexOf(name);
   return i < 0 ? dflt : args.splice(i, 2)[1];
 };
-const has = (name) => {
-  const i = args.indexOf(name);
-  if (i >= 0) args.splice(i, 1);
-  return i >= 0;
-};
 const live = flag('--live', '');
 const user = flag('--user', '');
 const password = flag('--password', '');
-const counts = flag('--n', live ? 'live' : '0,1,3,6,12,40').split(',').filter(Boolean);
-const widths = flag('--widths', '400,768,1366,1920,2560').split(',').map(Number);
-const video = has('--video');
-const perf = has('--perf');
+const badges = flag('--badges', '');
+const counts = flag('--n', live ? user : '0,1,3,12,40').split(',').filter(Boolean);
+const widths = flag('--widths', '400,768,1366,1920,2560').split(',').filter(Boolean).map(Number);
+const rigs = flag('--rigs', 'medium,low').split(',').filter(Boolean);
 const prefix = flag('--prefix', 'hub');
 mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
+const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
+const MAX_MB = 150;
+const QUAY = { u: [-1.2, 3.5], v: 7.5 };
 
 let server = null;
 let base = live;
@@ -38,18 +39,17 @@ if (!live) {
   await server.listen();
   base = server.resolvedUrls.local[0];
 }
-const chromium = await loadChromium();
-const browser = await chromium.launch({ headless: true, args: ['--mute-audio', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = [];
 let fails = 0;
 const check = (name, ok, detail = '') => {
-  results.push({ name, ok, detail });
+  results.push({ name, ok: !!ok, detail });
   if (!ok) fails++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 
-async function context(w, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: HEIGHT[w] ?? 900 }, deviceScaleFactor: 1, hasTouch: w < 800, isMobile: false, ...opts });
+async function context(opts) {
+  const ctx = await browser.newContext({ deviceScaleFactor: 1, ...opts });
   await noPointerLock(ctx);
   if (live) {
     const page = await ctx.newPage();
@@ -62,190 +62,145 @@ async function context(w, opts = {}) {
   return ctx;
 }
 
-async function open(ctx, n, query = '') {
+async function open(ctx, n) {
   const page = await ctx.newPage();
-  page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()));
-  page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const started = Date.now();
-  await page.goto(live ? `${live}/local/mooblox/index.php${query ? `?${query}` : ''}` : `${base}hub.html?n=${n}${query ? `&${query}` : ''}`);
-  await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 30000 });
-  const paint = Date.now() - started;
-  await page.waitForTimeout(800);
-  return { page, paint };
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
+  await page.goto(live ? `${live}/local/mooblox/index.php` : `${base}hub.html?n=${n}`);
+  await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 120000 });
+  await page.waitForTimeout(1500);
+  return { page, errors };
 }
 
-/** Layout facts: scroll width, HUD rects (margins to each side), render numbers. */
-const facts = (page) =>
-  page.evaluate(() => {
-    const rect = (sel) => {
-      const e = document.querySelector(sel);
-      if (!e || e.hidden || getComputedStyle(e).display === 'none') return null;
-      const r = e.getBoundingClientRect();
-      return { left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), width: Math.round(r.width) };
-    };
-    const r = window.mooblox.stage.renderer;
-    return {
-      scrollW: document.documentElement.scrollWidth,
-      title: rect('.mooblox-hub-title'),
-      floor: rect('.mooblox-hub-floor'),
-      sound: rect('.mooblox-sound'),
-      hint: rect('.mooblox-hub-hint'),
-      empty: rect('.mooblox-hub-empty'),
-      calls: r.info.render.calls,
-      tris: r.info.render.triangles,
-      programs: r.info.programs.length,
-      courses: window.mooblox.courses.length,
-      floors: window.mooblox.floors,
-      links: document.querySelectorAll('.mooblox-hub-list a').length,
-    };
-  });
+/** In-page: the scene facts the checks read. */
+function facts() {
+  const m = window.mooblox;
+  const p = m.ports[0];
+  const b = m.player.body.position;
+  const dx = b.x - p.x;
+  const dz = b.z - p.z;
+  const turn = m.player.avatar.root.rotation.y - p.yaw;
+  const banned = [];
+  m.view.stage.scene.traverse((o) => /^(pads?|lifts?|portals?|portal-fluid|portal-arch|arch-cups|warp-beam)$/i.test(o.name) && banned.push(o.name));
+  return {
+    place: m.place,
+    ports: m.ports.length,
+    islands: m.islands.length,
+    mode: m.mode,
+    berth: Math.hypot(m.boat.x - p.berth.x, m.boat.z - p.berth.z),
+    banned,
+    oldHud: document.querySelectorAll('.mooblox-hub-floor, .mooblox-hub-flash').length,
+    quay: { u: dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw), v: dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw) },
+    facing: Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))),
+    courses: m.hub.data.courses.length,
+    badges: m.hub.data.badges.length,
+    hall: m.hub.hall,
+    totals: m.hub.totals,
+    scrollW: document.documentElement.scrollWidth,
+  };
+}
 
-const overlap = (a, b, w) => a && b && a.left < w - b.right && b.left < w - a.right && a.top < b.top + 60 && b.top < a.top + 60;
-const whiteOut = (page) => page.evaluate(() => Number(document.querySelector('.mooblox-hub-flash').style.opacity || 0));
-const navigated = (page) => page.evaluate(() => document.getElementById('mooblox-root').dataset.navigated ?? '');
+/** In-page: heap and the GPU estimate (geometry, textures, canvas, shadow map), as tools/sea-live.mjs. */
+function memory() {
+  const v = window.mooblox;
+  const r = v.view.stage.renderer;
+  const geos = new Set();
+  const textures = new Set();
+  v.view.stage.scene.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    for (const m of [o.material].flat()) if (m?.map) textures.add(m.map);
+  });
+  let bytes = 0;
+  for (const g of geos) {
+    for (const a of Object.values(g.attributes)) bytes += a.array?.byteLength ?? a.count * a.itemSize * 4;
+    if (g.index) bytes += g.index.array.byteLength;
+  }
+  for (const t of textures) if (t.image?.width) bytes += t.image.width * t.image.height * 4 * 1.33;
+  const samples = r.getContext().getContextAttributes().antialias ? 4 : 1;
+  const shadow = v.view.stage.sun.castShadow ? v.view.stage.sun.shadow.mapSize.x : 0;
+  bytes += r.domElement.width * r.domElement.height * 8 * samples + shadow * shadow * 4;
+  return { heapMb: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), gpuMb: +(bytes / 1048576).toFixed(1) };
+}
+
+/** In-page: today's hub totals for the same student (`local_mooblox_get_courses`, summed as the old hub did). */
+async function todayTotals() {
+  const cfg = JSON.parse(document.getElementById('mooblox-config').textContent);
+  const res = await fetch(`${cfg.wwwroot}/lib/ajax/service.php?sesskey=${cfg.sesskey}&info=local_mooblox_get_courses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([{ index: 0, methodname: 'local_mooblox_get_courses', args: {} }]),
+  });
+  const [r] = await res.json();
+  if (r.error) return { error: JSON.stringify(r.exception) };
+  const sum = (k) => r.data.reduce((n, c) => n + c[k], 0);
+  return { gems: sum('gems'), crystals: sum('crystals'), stars: sum('stars'), xp: sum('xp') };
+}
+
+/** Opens the board; every course a row with its name, progress, gems and trophies; past 10 the search narrows it. */
+async function board(page, tag) {
+  await page.evaluate(() => window.mooblox.hub.openBoard());
+  await page.waitForSelector('.mooblox-board', { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(out, `${prefix}-${tag}-board.png`) });
+  const r = await page.evaluate(() => {
+    const want = window.mooblox.hub.rows();
+    const rows = [...document.querySelectorAll('.mooblox-board-row')];
+    const bad = want.filter((w, i) => {
+      const li = rows[i];
+      return !li || li.dataset.course !== String(w.id) || !li.querySelector('.mooblox-board-name').textContent.startsWith(w.name) || li.querySelector('.mooblox-board-bar span').textContent !== w.status || li.querySelector('.gems span').textContent !== w.gems || li.querySelector('.trophies span').textContent !== String(w.trophies);
+    });
+    return { want: want.length, rows: rows.length, bad: bad.map((w) => w.id), search: !!document.querySelector('.mooblox-board-search input'), first: want[0]?.name ?? '' };
+  });
+  const empty = r.want === 0 ? await page.locator('.mooblox-board-empty').count() : 1;
+  check(`${tag} a board row per course with its 4 values`, r.rows === r.want && r.bad.length === 0 && empty === 1, `${r.rows}/${r.want} rows, bad ${r.bad.join(',') || 'none'}`);
+  check(`${tag} search only past 10`, r.search === r.want > 10, `${r.want} courses, search ${r.search}`);
+  if (r.search) {
+    const word = r.first.split(/\s+/).pop();
+    await page.fill('.mooblox-board-search input', word);
+    await page.waitForTimeout(200);
+    const hit = await page.evaluate((q) => ({ shown: document.querySelectorAll('.mooblox-board-row').length, want: window.mooblox.hub.rows(q).length }), word);
+    await page.screenshot({ path: join(out, `${prefix}-${tag}-search.png`) });
+    check(`${tag} search narrows the board`, hit.shown === hit.want && hit.shown >= 1 && hit.shown < r.want, `"${word}": ${hit.shown}/${r.want}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+}
 
 try {
   for (const n of counts) {
-    for (const w of widths) {
-      const ctx = await context(w);
-      const { page, paint } = await open(ctx, n);
-      const f = await facts(page);
-      const tag = `${live ? 'live' : `n${n}`}-${w}`;
-      await page.screenshot({ path: join(out, `${prefix}-${tag}.png`) });
-      check(`${tag} no horizontal scroll`, f.scrollW <= w, `scrollW ${f.scrollW}`);
-      check(`${tag} first paint < 3 s`, paint < 3000, `${paint} ms`);
-      check(`${tag} a link per course`, f.links === f.courses, `${f.links}/${f.courses}`);
-      check(`${tag} floors of five`, f.floors === Math.max(1, Math.ceil(f.courses / 5)), `${f.floors} floors`);
-      check(`${tag} HUD inside the screen, no overlaps`, [f.title, f.floor, f.sound].every((r) => !r || (r.left >= 0 && r.right >= 0)) && !overlap(f.title, f.sound, w) && !overlap(f.floor, f.sound, w), JSON.stringify({ t: f.title, f: f.floor, s: f.sound }));
-      check(`${tag} title and floor share the margin`, !f.title || !f.floor || Math.abs(f.title.left - f.floor.right) < 2, `${f.title?.left} / ${f.floor?.right}`);
-      if (f.courses === 0) check(`${tag} empty card centred`, !!f.empty && Math.abs(f.empty.left - f.empty.right) < 2 && f.empty.left >= 11, JSON.stringify(f.empty));
-      if (f.hint) check(`${tag} hint centred`, Math.abs(f.hint.left - f.hint.right) < 2 && f.hint.left >= 11, JSON.stringify(f.hint));
-      await page.evaluate(() => window.mooblox.player.teleport(0, 5, 0));
-      await page.waitForTimeout(900);
-      await page.screenshot({ path: join(out, `${prefix}-${tag}-show.png`) });
-      console.log(`${tag} paint ${paint} ms calls=${f.calls} tris=${f.tris} programs=${f.programs}`);
-      results.push({ name: `${tag} numbers`, ok: true, detail: JSON.stringify({ paint, calls: f.calls, tris: f.tris, programs: f.programs }) });
+    for (const name of rigs) {
+      const tag = `${live ? n : `n${n}`}-${name}`;
+      const ctx = await context(RIGS[name]);
+      const { page, errors } = await open(ctx, n);
+      await page.screenshot({ path: join(out, `${prefix}-${tag}-start.png`) });
+      const f = await page.evaluate(facts);
+      check(`${tag} the hub place`, f.place === 'hub' && f.islands === 1, `${f.place}, ${f.islands} island`);
+      check(`${tag} 1 port, the boat moored`, f.ports === 1 && f.mode === 'walk' && f.berth < 1.5, `${f.ports} port, ${f.mode}, boat ${f.berth.toFixed(2)} m from the berth`);
+      check(`${tag} 0 pads, lifts, portal arches, warp beams`, f.banned.length === 0 && f.oldHud === 0, f.banned.join(',') || 'none');
+      check(`${tag} starts on the quay facing the sea`, f.quay.u >= QUAY.u[0] && f.quay.u <= QUAY.u[1] && Math.abs(f.quay.v) <= QUAY.v && f.facing < 0.1, `u ${f.quay.u.toFixed(1)} v ${f.quay.v.toFixed(1)}, ${f.facing.toFixed(2)} rad off`);
+      const cap = f.hall.capacity;
+      check(`${tag} the hall shows the student's badges`, (badges === '' || f.badges === +badges) && f.hall.shown === (f.badges <= cap ? f.badges : cap - 1), `${f.badges} badges${badges === '' ? '' : ` (Moodle ${badges})`}, ${f.hall.shown} shown, ${cap} places`);
+      if (live) {
+        const t = await page.evaluate(todayTotals);
+        const same = ['gems', 'crystals', 'stars', 'xp'].every((k) => t[k] === f.totals[k]);
+        check(`${tag} the 4 totals equal today's hub`, same, `gems ${f.totals.gems}/${t.gems}, crystals ${f.totals.crystals}/${t.crystals}, stars ${f.totals.stars}/${t.stars}, level ${f.totals.level} (xp ${f.totals.xp}/${t.xp})${t.error ?? ''}`);
+      } else check(`${tag} the 4 totals`, f.totals.level >= 1, JSON.stringify({ gems: f.totals.gems, crystals: f.totals.crystals, stars: f.totals.stars, level: f.totals.level }));
+      await board(page, tag);
+      const mem = await page.evaluate(memory);
+      check(`${tag} heap + GPU <= ${MAX_MB} MB`, mem.heapMb + mem.gpuMb <= MAX_MB, `heap ${mem.heapMb} + GPU ${mem.gpuMb} = ${(mem.heapMb + mem.gpuMb).toFixed(1)} MB`);
+      check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
       await ctx.close();
     }
-  }
-
-  if (perf) {
-    const ctx = await context(1366);
-    const { page } = await open(ctx, live ? 'live' : '6');
-    const p = await page.evaluate(async () => {
-      const f0 = window.mooblox.frames;
-      const t0 = performance.now();
-      let worst = 0;
-      let last = t0;
-      await new Promise((done) => {
-        const tick = (t) => {
-          worst = Math.max(worst, t - last);
-          last = t;
-          if (t - t0 < 5000) requestAnimationFrame(tick);
-          else done();
-        };
-        requestAnimationFrame(tick);
-      });
-      const heap = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : -1;
-      const r = window.mooblox.stage.renderer.info;
-      return { fps: ((window.mooblox.frames - f0) * 1000) / (performance.now() - t0), worst, heap, calls: r.render.calls, programs: r.programs.length };
-    });
-    check('fps >= 55 at 1366', p.fps >= 55, `${p.fps.toFixed(1)} fps, worst ${p.worst.toFixed(1)} ms, draws ${p.calls}, programs ${p.programs}`);
-    check('heap <= 800 MB', p.heap < 800, `${p.heap.toFixed(0)} MB`);
-    results.push({ name: 'perf numbers', ok: true, detail: JSON.stringify(p) });
-    await ctx.close();
-  }
-
-  if (!live && counts.includes('12')) {
-    const ctx = await context(1366);
-    const { page } = await open(ctx, 12);
-    await page.click('.mooblox-hub-floor button[aria-label="Floor above"]');
-    await page.waitForTimeout(900);
-    check('the floor button rides up a floor', (await page.evaluate(() => window.mooblox.floor)) === 1);
-    await page.evaluate(() => window.mooblox.walkTo(5));
-    await page.waitForFunction(() => window.mooblox.warping >= 0, null, { timeout: 15000 });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: join(out, `${prefix}-warp.png`) });
-    await page.waitForFunction(() => document.getElementById('mooblox-root').dataset.navigated, null, { timeout: 5000 });
-    const want = await page.evaluate(() => window.mooblox.courses[5].url);
-    check('walking through a portal warps into its course', (await navigated(page)).startsWith(want), await navigated(page));
-    await page.close();
-    const lift = await open(ctx, 12);
-    await lift.page.evaluate(() => window.mooblox.walkTo(0));
-    await lift.page.waitForTimeout(400);
-    await lift.page.keyboard.down('KeyS');
-    await lift.page.waitForTimeout(600);
-    await lift.page.keyboard.up('KeyS');
-    await lift.page.evaluate(() => window.mooblox.walkToLift());
-    await lift.page.waitForTimeout(4000);
-    check('stepping onto the lift alone stays on the floor', (await lift.page.evaluate(() => window.mooblox.floor)) === 0);
-    await lift.page.keyboard.press('KeyE');
-    await lift.page.waitForFunction(() => window.mooblox.floor === 1, null, { timeout: 5000 }).catch(() => undefined);
-    check('E on the lift goes up a floor', (await lift.page.evaluate(() => window.mooblox.floor)) === 1);
-    check('no warp from the lift', (await navigated(lift.page)) === '');
-    await lift.page.close();
-    const from = await open(ctx, 12, 'from=107');
-    const back = await from.page.evaluate(() => ({ floor: window.mooblox.floor, i: window.mooblox.courses.findIndex((c) => c.id === 107), x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
-    check('coming back lands on the floor of that course', back.floor === Math.floor(back.i / 5), JSON.stringify(back));
-    await from.page.waitForTimeout(1500);
-    check('no warp on arrival', (await navigated(from.page)) === '');
-    check('the arrival white-out clears', (await whiteOut(from.page)) === 0);
-    await ctx.close();
-  }
-
-  if (video) {
-    const vdir = join(out, 'video');
-    const ctx = await context(1366, { recordVideo: { dir: vdir, size: { width: 1366, height: 768 } } });
-    const { page } = await open(ctx, live ? 'live' : '6');
-    const i = await page.evaluate(() => Math.min(1, window.mooblox.courses.length - 1));
-    const want = await page.evaluate((k) => window.mooblox.courses[k].url, i);
-    await page.waitForTimeout(800);
-    await page.evaluate(() => window.mooblox.player.teleport(0, 4, 0));
-    await page.waitForTimeout(2500);
-    await page.evaluate(() => window.mooblox.player.teleport(0, -3.5, Math.PI));
-    await page.waitForTimeout(800);
-    if (live) {
-      await Promise.all([page.waitForURL(/play\.php/, { timeout: 30000, waitUntil: 'commit' }), page.evaluate((k) => window.mooblox.walkTo(k), i)]);
-      check('walking through a portal opens play.php', page.url().includes(want.split('/local/')[1]), page.url());
-      const played = await page.waitForFunction(() => (window.mooblox?.arrival?.t ?? -1) >= 0, null, { timeout: 60000 }).then(() => true, () => false);
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: join(out, `${prefix}-play-arrival.png`) });
-      check('the arrival plays after a warp', played);
-      await page.waitForFunction(() => window.mooblox.arrival.t === -1, null, { timeout: 10000 }).catch(() => undefined);
-      check('the arrival ends and the warp flag leaves the address', !page.url().includes('warp=') && (await page.evaluate(() => window.mooblox.arrival.t)) === -1, page.url());
-      await page.waitForSelector('.mooblox-hud-hub', { timeout: 60000 });
-      await page.waitForTimeout(2500);
-      await page.screenshot({ path: join(out, `${prefix}-play-back.png`) });
-      await Promise.all([page.waitForURL(/index\.php\?from=/, { timeout: 15000, waitUntil: 'commit' }), page.click('.mooblox-hud-hub')]);
-      check('the Hub button comes back to the hub', page.url().includes('/local/mooblox/index.php?from='), page.url());
-      await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 60000 });
-      await page.waitForTimeout(2500);
-      await page.screenshot({ path: join(out, `${prefix}-returned.png`) });
-      const pos = await page.evaluate(() => window.mooblox.player.body.position);
-      check('back in front of the pad', Math.hypot(pos.x, pos.z) > 8, JSON.stringify(pos));
-      check('the arrival white-out clears', (await whiteOut(page)) === 0);
-      await page.goto(want);
-      await page.waitForFunction(() => window.mooblox?.player && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 60000 });
-      await page.waitForTimeout(1500);
-      check('no arrival on a direct entry', (await page.evaluate(() => window.mooblox.arrival?.t ?? -1)) === -1);
-      const site = await page.evaluate(() => window.mooblox.dressing?.portal ?? null);
-      // The sea course world (T2694) has no return portal: the Hub button above is its way back.
-      if (site) {
-        await page.evaluate((st) => window.mooblox.player.teleport(st.x + Math.sin(st.face) * 5, st.z + Math.cos(st.face) * 5, st.face + Math.PI), site);
-        await page.waitForTimeout(1500);
-        await page.screenshot({ path: join(out, `${prefix}-play-return-portal.png`) });
-        await page.keyboard.down('KeyW');
-        const home = await page.waitForURL(/local\/mooblox\/index\.php/, { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
-        check('the return portal warps back to the hub', home, page.url());
-      } else console.log('the course world is the sea: no return portal to walk through');
-    } else {
-      await page.evaluate((k) => window.mooblox.walkTo(k), i);
-      await page.waitForFunction(() => document.getElementById('mooblox-root').dataset.navigated, null, { timeout: 20000 });
-      check('video walk warps into the course', (await navigated(page)).startsWith(want), await navigated(page));
-      await page.waitForTimeout(400);
+    for (const w of widths) {
+      const ctx = await context({ viewport: { width: w, height: HEIGHT[w] ?? 900 }, hasTouch: w < 800 });
+      const { page } = await open(ctx, n);
+      const tag = `${live ? n : `n${n}`}-${w}`;
+      await page.screenshot({ path: join(out, `${prefix}-${tag}.png`) });
+      const f = await page.evaluate(facts);
+      check(`${tag} no horizontal scroll`, f.scrollW <= w, `scrollW ${f.scrollW}`);
+      await ctx.close();
     }
-    await ctx.close();
-    console.log(`video in ${vdir}`);
   }
 } finally {
   writeFileSync(join(out, `${prefix}-checks.json`), JSON.stringify(results, null, 1));

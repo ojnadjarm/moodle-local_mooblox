@@ -94,7 +94,8 @@ export class IslandBuilder {
     group.add(this.perIsland(layout.hubs.length + layout.zones.length));
     // The lawn and rims are flat or face the unshadowed water: they receive the sun's shadow but never need to cast one.
     group.add(this.mesh('land', this.land, this.kit.plastic, false));
-    group.add(this.mesh('tops', this.tops, this.kit.studs, true));
+    // An island with no plots (the hub) has no studded tops.
+    if (this.tops.length) group.add(this.mesh('tops', this.tops, this.kit.studs, true));
     const circles = [...layout.hubs, ...layout.zones];
     const water = this.low
       ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)

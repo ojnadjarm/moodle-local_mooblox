@@ -21,7 +21,7 @@ export type SignEntry =
 export const CELL_W = 512;
 export const CELL_H = 256;
 const COLS = 2;
-export const SIGN_CELLS = 10;
+export const SIGN_CELLS = 12;
 const W = CELL_W * COLS;
 const H = CELL_H * (SIGN_CELLS / COLS);
 

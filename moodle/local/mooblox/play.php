@@ -50,88 +50,8 @@ $config = [
     'rev' => (int) $rev,
     'mode' => 'play',
     'huburl' => (new moodle_url('/local/mooblox/index.php', ['from' => $course->id]))->out(false),
-    'strings' => [
-        'gate_open' => get_string('gate_open', 'local_mooblox'),
-        'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
-        'avatar' => get_string('avatar', 'local_mooblox'),
-        'look_click' => get_string('look_click', 'local_mooblox'),
-        'look_ctrl' => get_string('look_ctrl', 'local_mooblox', '{ctrl}'),
-        'look_release' => get_string('look_release', 'local_mooblox', '{ctrl}'),
-    ],
+    'strings' => \local_mooblox\local\world_strings::get(),
 ];
-foreach (['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label'] as $key) {
-    $config['strings'][$key] = get_string($key, 'local_mooblox');
-}
-foreach (['title', 'hair', 'face', 'skin', 'clothes', 'random', 'undo', 'save', 'cancel'] as $key) {
-    $config['strings']['creator_' . $key] = get_string('creator_' . $key, 'local_mooblox');
-}
-foreach (array_keys(\local_mooblox\character::catalogue()['fields']) as $field) {
-    $config['strings']['creator_field_' . $field] = get_string('creator_field_' . $field, 'local_mooblox');
-}
-
-$placeholders = [
-    'badge_earned' => '{badge}',
-    'book_earned' => '{date}',
-    'book_found' => (object) ['found' => '{found}', 'total' => '{total}'],
-    'book_hidden' => null,
-    'book_notrophies' => null,
-    'book_tab_collection' => null,
-    'book_tab_course' => null,
-    'book_tab_quests' => null,
-    'book_tab_trophies' => null,
-    'book_unlocked' => '{item}',
-    'book_unlocks' => '{item}',
-    'collect_count' => (object) ['found' => '{found}', 'total' => '{total}'],
-    'collect_crystal' => null,
-    'collect_gem' => null,
-    'collect_star' => null,
-    'fallback_link' => null,
-    'fallback_retry' => null,
-    'fallback_text' => null,
-    'fallback_title' => null,
-    'goal_reached' => null,
-    'goal_together' => '{target}',
-    'hud_alldone' => null,
-    'hud_level' => '{level}',
-    'hud_progress' => (object) ['done' => '{done}', 'total' => '{total}'],
-    'hud_week' => null,
-    'hud_weeks' => '{weeks}',
-    'hud_welcome' => null,
-    'hud_xp' => (object) ['xp' => '{xp}', 'next' => '{next}'],
-    'levelup_skip' => null,
-    'levelup_title' => '{level}',
-    'levelup_tryon' => null,
-    'levelup_unlocked' => '{item}',
-    'teleport_arrived' => null,
-    'teleport_cancelled' => null,
-    'teleport_casting' => '{island}',
-    'teleport_course' => null,
-    'teleport_hello' => null,
-    'teleport_here' => null,
-    'teleport_hop' => null,
-    'teleport_locked' => null,
-    'teleport_marked' => '{activity}',
-    'teleport_mark' => null,
-    'teleport_next' => null,
-    'teleport_nexthere' => null,
-    'teleport_nexton' => '{island}',
-    'teleport_progress' => (object) ['done' => '{done}', 'total' => '{total}'],
-    'teleport_show' => null,
-    'teleport_title' => null,
-    'wardrobe_bylevel' => null,
-    'wardrobe_byquest' => '{quest}',
-    'wardrobe_hat' => null,
-    'wardrobe_none' => null,
-    'wardrobe_outfit' => null,
-    'wardrobe_pet' => null,
-    'wardrobe_tab' => null,
-];
-foreach (\local_mooblox\rewards\catalog::ids() as $id) {
-    $placeholders['item_' . str_replace('-', '_', $id)] = null;
-}
-foreach ($placeholders as $key => $a) {
-    $config['strings'][$key] = get_string($key, 'local_mooblox', $a);
-}
 
 $bundleurl = new moodle_url('/local/mooblox/client/dist/mooblox.js', ['rev' => $rev]);
 $PAGE->requires->js_call_amd('local_mooblox/boot', 'init', [$bundleurl->out(false)]);

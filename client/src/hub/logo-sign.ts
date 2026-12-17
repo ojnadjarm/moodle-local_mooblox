@@ -1,7 +1,6 @@
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, ExtrudeGeometry, Path, Shape, SphereGeometry, Vector2, type BufferGeometry } from 'three';
 import type { LookPalette } from '../world/look';
 import { Surface } from '../world/surfaces';
-import { HUB } from './hub-layout';
 import wordmark from './wordmark.json';
 
 /** The two sign designs: chunky letters on a plate standing on a gateway beam, or a framed wooden board hanging from it. */
@@ -9,8 +8,8 @@ export type LogoSignDesign = 'gateway' | 'board';
 
 type Wood = Pick<LookPalette, 'trim' | 'trimShade' | 'wood' | 'woodDark'>;
 
-/** Where the sign stands: outside the north balustrade, behind the middle portal, facing the hub centre (+z). Metres. */
-export const LOGO_SIGN = { z: -(HUB.wall + 1), post: 6.4, beam: 9.6 } as const;
+/** The sign's own frame: centred on the origin, facing +z (the hub places it); post spread and beam height. Metres. */
+export const LOGO_SIGN = { z: 0, post: 6.4, beam: 9.6 } as const;
 
 /** Logo colours, lit and shade. */
 const COLOURS = {

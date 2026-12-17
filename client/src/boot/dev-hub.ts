@@ -1,12 +1,18 @@
-import type { CourseListGateway, HubCourse } from '../hub/courses';
-import { startHub } from './hub';
+import type { HubData, HubRow } from '../hub/courses';
+import { HubPlace } from '../hub/hub-place';
+import { ProgressStore } from '../sea/progress-store';
+import type { PlaceContext } from '../shell/place';
+import { PlaceScope } from '../shell/place-scope';
+import { modelIds } from '../world/dressing';
+import { ModelLibrary } from '../world/model-library';
+import { readConfig } from './config';
 
 const NAMES = ['Volcanoes', 'Ocean friends', 'Space camp', 'Dinosaurs', 'Fractions fun', 'Rainforest', 'Robots 101', 'Music makers', 'Weather watch',
   'Ancient Egypt', 'Plants and seeds', 'Story writing', 'My body', 'Maps and flags', 'Coding with blocks', 'Healthy food'];
 const BADGES = ['Island champion', 'Quiz whiz', 'Bookworm', 'Explorer', 'Star reader', 'Team player'];
 
 /** Dev page course list (`?n=` courses, `?done=` finished ones, `?trophies=` badges spread over them): some never visited, some free browse. */
-function fakeCourses(n: number, done: number, trophies: number): HubCourse[] {
+function fakeCourses(n: number, done: number, trophies: number): HubRow[] {
   const day = 86400;
   const now = Math.floor(Date.now() / 1000);
   return Array.from({ length: n }, (_, i) => {
@@ -28,6 +34,8 @@ function fakeCourses(n: number, done: number, trophies: number): HubCourse[] {
       stars: i % 4,
       trophies: Array.from({ length: trophies }, (_, k) => k).filter((k) => k % Math.max(1, n) === i)
         .map((k) => ({ badgeid: 500 + k, name: BADGES[k % BADGES.length]!, image: '', timeissued: now - (trophies - k) * day })),
+      state: i < done ? 'done' : 'open',
+      reason: '',
     };
   });
 }
@@ -36,13 +44,22 @@ const params = new URLSearchParams(location.search);
 const n = Number(params.get('n') ?? 6);
 const done = Number(params.get('done') ?? Math.min(1, n));
 const trophies = Number(params.get('trophies') ?? 3);
-const gateway: CourseListGateway & { savePreference(name: string, value: string): Promise<void> } = {
-  getCourses: async () => fakeCourses(n, done, trophies),
-  savePreference: async () => undefined,
-};
+const courses = fakeCourses(n, done, trophies);
+const hub: HubData = { courses, paths: [], badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: '' };
+const gateway = { getHub: async () => hub, savePreference: async () => undefined };
 const root = document.getElementById('mooblox-root')!;
 const assets = new URL('/assets/', location.href).href;
-const deps = { gateway, strings: {}, assets, avatar: params.get('avatar') ?? '', sound: 'off70', from: Number(params.get('from') ?? 0), navigate: (url: string) => (root.dataset['navigated'] = url) };
-startHub(root, deps)
-  .then((hub) => Object.assign(window, { mooblox: hub }))
-  .catch((e: unknown) => console.error('mooblox: hub failed', e));
+const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid: 0, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: 'off70', rev: 1, mode: 'hub' }));
+const scope = new PlaceScope([window, document, root], root);
+let models: Promise<ModelLibrary> | null = null;
+const ctx = {
+  root,
+  config,
+  assets,
+  gateway,
+  scope,
+  models: () => (models ??= ModelLibrary.load(assets, modelIds())),
+  progress: () => new ProgressStore('', async () => undefined),
+} as unknown as PlaceContext;
+const place = new HubPlace();
+place.enter(ctx).catch((e: unknown) => console.error('mooblox: hub failed', e));

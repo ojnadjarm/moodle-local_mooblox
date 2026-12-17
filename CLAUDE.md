@@ -879,3 +879,17 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `node tools/shell-cycle.mjs <dir> --live <site> --user agent-student [--rigs medium,low] [--cycles 5] [--dist dir]`
   (course button → island 0, 0 gates, then 5 dispose + enter: heap after GC and GPU within 10%, same canvases, nodes, listeners).
   Stage, boat, player and sea still live in the place; they move up into the shell when a crossing carries them (L5).
+- T2742, 2026-12-17, version 2026121718 (0.3.22), hub plan L4: the hub is one island with one port. `HubPlace`
+  (`client/src/hub/hub-place.ts`) on the `WorldShell` runs `startSea` on `HUB_WORLD` (a course with no sections: the plaza
+  island, its port, the boat moored, keeper, lighthouse, sea life, chart, logbook, boatyard Y) with `quay: true` (start on the
+  quay's inland edge beside the keeper facing the sea, camera tilted over the umbrella), `homeName` (Mooblox Harbour) and
+  `clear` (the designer's trees kept off the fixtures' ground, `sea-dressing.ts` `clearGround`). Fixtures on the lawns behind
+  the quay (`hub-layout.ts` `FIXTURES`, port frame): departure board (`departure-board.ts`: a Panel row per course with the
+  card's 4 values, Path flow's state and reason, search past 10, a pick sets the mark), treasury plinths (gems, crystals,
+  stars, level), tailor (avatar picker), boatyard (the sea's yard), hall (`showcase.ts`, the badges of `get_hub`), the logo
+  gateway over the avenue. `index.php` boots it with `courseid 0` (sea progress `local_mooblox_sea_0`) and the shared
+  `world_strings::get()` (play.php uses it too). Gone: `boot/hub.ts`, `hub-hud.ts`, `portals.ts` (pads, lifts, floors, portal
+  arches, page-load warp); `portal-arch`, `portal-fluid`, `warp`, `warp-beam` stay for the course's return portal until L6.
+  Tests `test/hub/departure-board.test.ts`, `hub-island.test.ts`; check `node tools/hub.mjs <dir> [--n 0,1,3,12,40] |
+  --live <site> --user <u> --password <pw> [--badges <Moodle's count>]` (both rigs: 1 port, boat moored, 0 pads/lifts/portals,
+  hall = badges, the 4 totals = `local_mooblox_get_courses` sums, board rows, quay start, heap + GPU <= 150 MB; 5 widths).

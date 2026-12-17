@@ -2,49 +2,65 @@
 export interface HubStrings {
   readonly hub_title: string;
   readonly hub_hint: string;
+  readonly hub_port: string;
   readonly hub_progress: string;
   readonly hub_done: string;
   readonly hub_free: string;
   readonly hub_new: string;
-  readonly hub_floor: string;
-  readonly hub_lift: string;
-  readonly hub_lift_go: string;
-  readonly hub_up: string;
-  readonly hub_down: string;
   readonly hub_gems: string;
   readonly hub_crystals: string;
   readonly hub_stars: string;
   readonly hub_trophies: string;
   readonly hub_level: string;
   readonly hub_xp: string;
-  readonly hub_warping: string;
   readonly hub_empty_title: string;
   readonly hub_empty_text: string;
   readonly hub_list: string;
+  readonly hub_board: string;
+  readonly hub_board_title: string;
+  readonly hub_board_count: string;
+  readonly hub_open: string;
+  readonly hub_search: string;
+  readonly hub_search_none: string;
+  readonly hub_pick: string;
+  readonly hub_picked: string;
+  readonly hub_locked: string;
+  readonly hub_tailor: string;
+  readonly hub_tailor_sub: string;
+  readonly hub_boatyard: string;
+  readonly hub_boatyard_sub: string;
 }
 
 export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_title: 'Your worlds',
-  hub_hint: 'Walk through a portal to jump into a world',
+  hub_hint: 'Walk to the departure board to pick a course',
+  hub_port: 'Mooblox Harbour',
   hub_progress: '{progress}% done',
   hub_done: 'Finished!',
   hub_free: 'Explore freely',
   hub_new: 'New!',
-  hub_floor: 'Floor {floor} of {floors}',
-  hub_lift: 'Lift to floor {floor}',
-  hub_lift_go: 'Go',
-  hub_up: 'Floor above',
-  hub_down: 'Floor below',
   hub_gems: 'Gems',
   hub_crystals: 'Crystals',
   hub_stars: 'Stars',
   hub_trophies: 'Trophies',
   hub_level: 'Level {level}',
   hub_xp: '{xp} XP',
-  hub_warping: 'Off to {name}!',
   hub_empty_title: 'No worlds yet',
-  hub_empty_text: 'When your teacher adds you to a course, its portal lights up here.',
-  hub_list: 'Your worlds, one portal for each course',
+  hub_empty_text: 'When your teacher adds you to a course, it shows up on the departure board.',
+  hub_list: 'Your worlds, one row for each course',
+  hub_board: 'Departure board',
+  hub_board_title: 'Departures',
+  hub_board_count: '{count} courses',
+  hub_open: 'Open',
+  hub_search: 'Find a course',
+  hub_search_none: 'No course matches',
+  hub_pick: 'Pick',
+  hub_picked: 'Your pick',
+  hub_locked: 'Locked',
+  hub_tailor: 'Tailor',
+  hub_tailor_sub: 'Your look',
+  hub_boatyard: 'Boatyard',
+  hub_boatyard_sub: 'Your boat',
 };
 
 /** The hub texts from the config strings, defaults for missing keys. */

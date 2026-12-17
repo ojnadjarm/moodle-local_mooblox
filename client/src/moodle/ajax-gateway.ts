@@ -4,7 +4,7 @@ import type { ClaimDto, LookDto } from '../domain/rewards-dto';
 import { assertRewardsDto, toLook, toLookDto, toRewards } from '../domain/rewards-mapper';
 import { toWorld } from '../domain/mapper';
 import type { WorldData } from '../domain/types';
-import { toHubCourses, type CourseListGateway, type HubCourse } from '../hub/courses';
+import { toHubCourses, toHubData, type CourseListGateway, type HubCourse, type HubData, type HubGateway } from '../hub/courses';
 import type { MoodleGateway } from './gateway';
 import { MoodleError } from './moodle-error';
 
@@ -16,7 +16,7 @@ export interface AjaxSession {
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 /** Gateway over lib/ajax/service.php with the user's session and sesskey. */
-export class AjaxGateway implements MoodleGateway, CourseListGateway {
+export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway {
   constructor(
     private readonly session: AjaxSession,
     private readonly fetchFn: Fetch = (input, init) => fetch(input, init),
@@ -66,6 +66,15 @@ export class AjaxGateway implements MoodleGateway, CourseListGateway {
       return toHubCourses(dto);
     } catch (e) {
       throw new MoodleError('protocol', `local_mooblox_get_courses: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  async getHub(): Promise<HubData> {
+    const dto = await this.call<unknown>('local_mooblox_get_hub', {});
+    try {
+      return toHubData(dto);
+    } catch (e) {
+      throw new MoodleError('protocol', `local_mooblox_get_hub: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

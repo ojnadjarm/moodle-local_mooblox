@@ -34,6 +34,30 @@ export interface CourseListGateway {
   getCourses(): Promise<HubCourse[]>;
 }
 
+/** A course row of `local_mooblox_get_hub`: open, done, or locked by a course path with Path flow's reason. */
+export interface HubRow extends HubCourse {
+  readonly state: 'open' | 'locked' | 'done';
+  readonly reason: string;
+}
+
+/** A badge the user holds, site (course 0) or course. */
+export interface HubBadge extends HubTrophy {
+  readonly courseid: number;
+}
+
+/** The hub payload: courses in site order, the course paths as sent (read by later tickets), badges, the stored mark. */
+export interface HubData {
+  readonly courses: readonly HubRow[];
+  readonly paths: readonly unknown[];
+  readonly badges: readonly HubBadge[];
+  readonly mark: string;
+}
+
+/** Transport for the hub island. */
+export interface HubGateway {
+  getHub(): Promise<HubData>;
+}
+
 type Kind = 'number' | 'string' | 'boolean';
 
 const FIELDS: Readonly<Record<Exclude<keyof HubCourse, 'trophies'>, Kind>> = {
@@ -74,6 +98,24 @@ export function toHubCourses(dto: unknown): HubCourse[] {
     if (!Array.isArray(trophies)) throw new Error(`courses[${i}].trophies must be a list`);
     return { ...course, trophies: trophies.map((t: unknown, k) => pick<HubTrophy>(t, TROPHY, `courses[${i}].trophies[${k}]`)) };
   });
+}
+
+/** Validates the `local_mooblox_get_hub` payload; throws an Error naming the first bad field. */
+export function toHubData(dto: unknown): HubData {
+  if (typeof dto !== 'object' || dto === null) throw new Error('hub is not an object');
+  const o = dto as Record<string, unknown>;
+  const rows = Array.isArray(o['courses']) ? o['courses'] : null;
+  if (!rows) throw new Error('courses is not a list');
+  const courses = toHubCourses(rows).map((c, i): HubRow => {
+    const { state, reason } = pick<{ state: string; reason: string }>(rows[i], { state: 'string', reason: 'string' }, `courses[${i}]`);
+    if (state !== 'open' && state !== 'locked' && state !== 'done') throw new Error(`courses[${i}].state is ${state}`);
+    return { ...c, state, reason };
+  });
+  if (!Array.isArray(o['paths'])) throw new Error('paths is not a list');
+  if (!Array.isArray(o['badges'])) throw new Error('badges is not a list');
+  const badges = o['badges'].map((b: unknown, i) => pick<HubBadge>(b, { ...TROPHY, courseid: 'number' }, `badges[${i}]`));
+  if (typeof o['mark'] !== 'string') throw new Error('mark must be a string');
+  return { courses, paths: o['paths'], badges, mark: o['mark'] };
 }
 
 /** What the show-off area displays: every trophy (oldest first) and the totals over all courses. */

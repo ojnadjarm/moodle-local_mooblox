@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, ConeGeometry, CylinderGeometry, SphereGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, ConeGeometry, CylinderGeometry, SphereGeometry, BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintPlace } from '../world/dressing';
 import { sceneryGeometry } from '../world/scenery';
@@ -20,7 +20,7 @@ export function mergeParts(parts: readonly BufferGeometry[]): BufferGeometry {
     if (!g.getAttribute('surface')) g.setAttribute('surface', new BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
     return g;
   });
-  return mergeGeometries(ready)!;
+  return ready.length ? mergeGeometries(ready)! : new BufferGeometry();
 }
 
 /** Eyes on both flanks at (±x, y, z), looking sideways like a fish's, with a cheek below each. */

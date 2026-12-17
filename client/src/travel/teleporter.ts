@@ -1,7 +1,7 @@
 import type { Material } from 'three';
 import type { AvatarFactory } from '../player/avatar-kit';
 import { WAVE } from '../player/idle-acts';
-import { PORT, keeperPoint, type Harbour } from '../sea/ports';
+import { keeperPoint, type Harbour } from '../sea/ports';
 import { makeKeeper, umbrellaGeometry, type Keeper } from './keeper';
 
 /** Metres within which the keeper waves (re-armed past `again`), offers the menu, and animates at all. */
@@ -22,7 +22,7 @@ export class Teleporter {
   /** One keeper per port, placed from the port's own frame. */
   static async create(avatars: AvatarFactory, ports: readonly Harbour[], material: Material, add: (k: Keeper) => void): Promise<Teleporter> {
     const umbrella = umbrellaGeometry();
-    const keepers = await Promise.all(ports.map((h) => makeKeeper(avatars, h.island, { ...keeperPoint(h), y: PORT.stageY }, umbrella, material)));
+    const keepers = await Promise.all(ports.map((h) => makeKeeper(avatars, h.island, keeperPoint(h), umbrella, material)));
     for (const k of keepers) add(k);
     return new Teleporter(keepers);
   }

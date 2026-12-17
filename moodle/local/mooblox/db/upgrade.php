@@ -212,7 +212,7 @@ function xmldb_local_mooblox_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026121703, 'local', 'mooblox');
     }
 
-    if ($oldversion < 2026121707) {
+    if ($oldversion < 2026121708) {
         // The "Guide to activities" course setting, off until a course manager turns it on.
         $table = new xmldb_table('local_mooblox_course');
         $field = new xmldb_field('guide', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'goaltarget');
@@ -221,7 +221,7 @@ function xmldb_local_mooblox_upgrade(int $oldversion): bool {
         }
 
         // Mooblox savepoint reached.
-        upgrade_plugin_savepoint(true, 2026121707, 'local', 'mooblox');
+        upgrade_plugin_savepoint(true, 2026121708, 'local', 'mooblox');
     }
 
     return true;

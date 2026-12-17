@@ -893,7 +893,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   Tests `test/hub/departure-board.test.ts`, `hub-island.test.ts`; check `node tools/hub.mjs <dir> [--n 0,1,3,12,40] |
   --live <site> --user <u> --password <pw> [--badges <Moodle's count>]` (both rigs: 1 port, boat moored, 0 pads/lifts/portals,
   hall = badges, the 4 totals = `local_mooblox_get_courses` sums, board rows, quay start, heap + GPU <= 150 MB; 5 widths).
-- T2745, 2026-12-17, version 2026121722 (0.3.23), hub plan L8: book and world marking on L2's `MarkStore`. Every way to mark
+- T2745, 2026-12-17, version 2026121723 (0.3.23), hub plan L8: book and world marking on L2's `MarkStore`. Every way to mark
   goes through `marks/marks.ts` `Marks.offer(target)`: a `MarkTarget` (`marks/mark-target.ts`: course from the hub row, island
   or activity from a course world, each with Moodle's or Path flow's lock reason) is set (replacing the one mark) or, locked,
   refused with its reason; `MarkChip` (teal own flag under the Book button) names the mark and clears it. Hub: `book/hub-book.ts`
@@ -902,7 +902,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   Course (`marks/course-marking.ts`): the course book's rows and islands get "Mark" (`BookController.marking`), holding E 600 ms
   (`ui/e-key.ts` `hold`; long press on the prompt button on touch) at a pad marks its activity and at a port's Dock prompt its
   island (`SeaDeps.markIsland`), the spyglass from the boat (`ui/spyglass.ts`, Q or the sea HUD's Spyglass tool; ashore it says to sail out; `spyglass-aim.ts` pure) zooms
-  the camera 3x and marks the island in its lens (a named island holds until 2 cones off: the boat rolls on). `play.php` passes the mark in the config (`mark`). `legFor` is read for the
+  the camera 3x, looks level to the horizon and marks the island in its lens (a named island holds until 2 cones off: the boat rolls on). `play.php` passes the mark in the config (`mark`). `legFor` is read for the
   probes only (`window.mooblox.marks.leg()`); arrival clearing, flags and trails are L9's. Tests `test/marks/`, `test/book/`,
   `test/ui/spyglass-aim.test.ts`, `e-key.test.ts`; check `node tools/marks.mjs <dir> [--live <site> --user agent-student
   --password <pw> [--course 90]] [--locked-user agent-fx-path] [--full]` (`--full`: hub → gate → island → pad, skipped until L5).

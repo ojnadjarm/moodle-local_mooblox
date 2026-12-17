@@ -10,7 +10,7 @@ const CSS = `
 .mooblox-spy[hidden] { display: none; }
 .mooblox-spy.ashore { background: none; }
 .mooblox-spy.ashore .mooblox-spy-ring, .mooblox-spy.ashore .mooblox-spy-mark { display: none; }
-.mooblox-spying .mooblox-prompt, .mooblox-spying .mooblox-next, .mooblox-spying .mooblox-next-tag { visibility: hidden; }
+.mooblox-spying .mooblox-prompt, .mooblox-spying .mooblox-next, .mooblox-spying .mooblox-next-tag, .mooblox-spying .mooblox-sea-hud { visibility: hidden; }
 .mooblox-spy-ring { position: absolute; left: 50%; top: 50%; width: min(68vmin, 520px); aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%; box-shadow: inset 0 0 0 6px #b8863b, inset 0 0 0 9px #ffd27a; }
 .mooblox-spy-ring:after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
@@ -36,6 +36,8 @@ export interface SpyTarget extends SpyPoint {
 
 /** How much the lens zooms (the camera's field of view is divided by it). */
 const ZOOM = 3;
+/** The lens looks this far above level (rad), so the horizon sits a little under the middle. */
+const LIFT = 0.01;
 
 /** The spyglass, from the boat: look through it (key Q or the sea HUD's button), the lens zooms, what sits in the circle is named, "Mark" marks it; ashore it says to sail out. */
 export class Spyglass {
@@ -47,6 +49,7 @@ export class Spyglass {
   private aimed: SpyTarget | null = null;
   private shown = '';
   private readonly forward = new Vector3();
+  private readonly look = new Vector3();
   private readonly host: HTMLElement;
   private zoomed = false;
   private timer = 0;
@@ -123,7 +126,15 @@ export class Spyglass {
       this.toggle(false);
       return;
     }
+    // The sail camera looks down at the boat: the lens looks level along the same bearing, to the horizon.
     this.camera.getWorldDirection(this.forward);
+    this.forward.y = 0;
+    if (this.forward.lengthSq() > 0) {
+      this.forward.normalize();
+      this.look.copy(this.camera.position).addScaledVector(this.forward, 100);
+      this.look.y += 100 * Math.tan(LIFT);
+      this.camera.lookAt(this.look);
+    }
     const all = this.targets();
     const held = this.aimed ? all.findIndex((t) => JSON.stringify(t.target.dest) === JSON.stringify(this.aimed!.target.dest)) : -1;
     const i = spyAim({ x: this.camera.position.x, z: this.camera.position.z }, { x: this.forward.x, z: this.forward.z }, all, undefined, undefined, held < 0 ? null : held);

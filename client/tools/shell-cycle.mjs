@@ -1,7 +1,7 @@
 // The world shell on a live course: node tools/shell-cycle.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--cycles 5] [--dist <dir>]
 // Per rig: Moodle's course button (course page -> Mooblox) lands on the course's central island (island 0, Home) with no hub
 // and 0 gates; then the shell disposes and enters the course again `--cycles` times: heap (after a GC) + GPU MB of
-// every entry within 10% of the first, the same canvases and root nodes, no growing window/document listeners. Shots; writes results.json.
+// every entry within 10% of the first, the same canvases, root nodes and window/document listeners. Shots; writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium, noPointerLock } from './playwright.mjs';
@@ -146,7 +146,7 @@ for (const name of rigs) {
   const worstGpu = Math.max(...entries.map((e) => pct(first.gpuMb, e.gpuMb)));
   check(`${cycles} disposes + entries: heap within 10% of the first entry`, worstHeap <= 10, `${first.heapMb} → ${last.heapMb} MB, worst ${worstHeap.toFixed(1)}%`);
   check(`${cycles} disposes + entries: GPU within 10% of the first entry`, worstGpu <= 10, `${first.gpuMb} → ${last.gpuMb} MB, worst ${worstGpu.toFixed(1)}%; geometries ${first.geometries} → ${last.geometries}, textures ${first.textures} → ${last.textures}`);
-  check('the same canvases, root nodes and no more page listeners after every entry', entries.every((e) => e.canvases === first.canvases && e.listeners <= first.listeners && e.rootNodes === first.rootNodes), entries.map((e) => `${e.canvases}c/${e.listeners}l/${e.rootNodes}n`).join(' '));
+  check('the same canvases, root nodes and page listeners after every entry', entries.every((e) => e.canvases === first.canvases && e.listeners === first.listeners && e.rootNodes === first.rootNodes), entries.map((e) => `${e.canvases}c/${e.listeners}l/${e.rootNodes}n`).join(' '));
   check('every entry on the central island, 0 page loads', entries.every((e) => e.island === 0 && e.onHome) && (await page.evaluate(() => window.__sameDocument === true)));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   results[name] = { checks, entries, errors };

@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayConfig } from '../../src/boot/config';
 import type { Place, PlaceContext } from '../../src/shell/place';
 import { WorldShell } from '../../src/shell/world-shell';
+import { EKey } from '../../src/ui/e-key';
 
 const config: PlayConfig = { wwwroot: 'https://m.test', courseid: 7, userid: 3, sesskey: 's', firstname: 'Mia', avatar: '', sound: '', boat: '', sea: '{"lit":[4]}', rev: 1, mode: 'play', huburl: '', strings: {} };
 
-/** A place that adds one window listener and one root node, and counts its entries and disposals. */
+/** A place whose client code adds one window listener (an E key handler), plus one root node; and counts its entries and disposals. */
 function place(fail = false): Place & { entered: number; disposed: number; ctx: PlaceContext | null } {
   return {
     id: 'test',
@@ -17,7 +18,7 @@ function place(fail = false): Place & { entered: number; disposed: number; ctx: 
     async enter(ctx) {
       this.ctx = ctx;
       this.entered++;
-      window.addEventListener('keydown', () => undefined);
+      new EKey(window);
       ctx.root.appendChild({ remove: () => undefined } as unknown as Node);
       if (fail) throw new Error('no world');
     },

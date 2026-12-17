@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.21 (World shell: the course behind a Place)';
-$plugin->version = 2026121716;
+$plugin->version = 2026121717;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

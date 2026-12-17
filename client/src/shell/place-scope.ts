@@ -10,9 +10,18 @@ interface Listener {
 
 const captureOf = (o: boolean | EventListenerOptions | undefined): boolean => (typeof o === 'boolean' ? o : !!o?.capture);
 
+/** The path the client's code is served from (the bundle and its chunks; `src/` in dev and tests). */
+const CLIENT = new URL('../', import.meta.url).pathname;
+
+/** Whether the code adding a listener is the client's: frame 1 of `stack` is the scope's wrapper, frame 2 its caller. */
+export function clientStack(stack: string, client = CLIENT): boolean {
+  return stack.split('\n')[2]?.includes(client) ?? false;
+}
+
 /**
- * What a place leaves on the page while it runs: listeners on the targets that outlive it (window, document, the shell's
- * root), the nodes it adds under the root, and its own teardown steps. `close()` undoes them all.
+ * What a place leaves on the page while it runs: listeners the client's code adds to the targets that outlive it (window,
+ * document, the shell's root; Moodle's own scripts keep theirs), the nodes it adds under the root, and its own teardown
+ * steps. `close()` undoes them all.
  */
 export class PlaceScope {
   private listeners: Listener[] = [];
@@ -25,6 +34,7 @@ export class PlaceScope {
   constructor(
     private readonly targets: readonly EventTarget[],
     private readonly host: Element,
+    private readonly mine: (stack: string) => boolean = clientStack,
   ) {}
 
   /** Starts recording: every listener added to a target and every node added under the host belongs to the place. */
@@ -36,7 +46,7 @@ export class PlaceScope {
       const remove = target.removeEventListener as Unlisten;
       target.addEventListener = (type: string, fn: EventListenerOrEventListenerObject | null, o?: boolean | AddEventListenerOptions): void => {
         add.call(target, type, fn, o);
-        if (fn) this.listeners.push({ target, type, fn, capture: captureOf(o) });
+        if (fn && this.mine(new Error().stack ?? '')) this.listeners.push({ target, type, fn, capture: captureOf(o) });
       };
       target.removeEventListener = (type: string, fn: EventListenerOrEventListenerObject | null, o?: boolean | EventListenerOptions): void => {
         remove.call(target, type, fn, o);

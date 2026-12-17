@@ -21,4 +21,15 @@ describe('spyglass aim', () => {
     expect(spyAim(eye, north, [{ x: 0, z: 300 }, { x: 0, z: 150 }])).toBe(1);
     expect(spyAim(eye, north, [{ x: 0, z: 5, r: 40 }])).toBeNull();
   });
+
+  it('keeps the island it named until it is two cones off', () => {
+    const at = (deg: number, d: number) => ({ x: Math.sin((deg * Math.PI) / 180) * d, z: Math.cos((deg * Math.PI) / 180) * d });
+    const cone = (SPY_CONE * 180) / Math.PI;
+    const t = [at(cone * 1.5, 200), at(cone * 0.5, 300)];
+    expect(spyAim(eye, north, t)).toBe(1);
+    expect(spyAim(eye, north, t, undefined, undefined, 0)).toBe(0);
+    expect(spyAim(eye, north, [at(cone * 2.5, 200), at(cone * 0.5, 300)], undefined, undefined, 0)).toBe(1);
+    expect(spyAim(eye, north, [at(cone * 1.5, 200)], undefined, undefined, 0)).toBe(0);
+    expect(spyAim(eye, north, [at(cone * 1.5, 200)])).toBeNull();
+  });
 });

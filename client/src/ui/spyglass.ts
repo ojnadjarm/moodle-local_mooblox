@@ -125,7 +125,8 @@ export class Spyglass {
     }
     this.camera.getWorldDirection(this.forward);
     const all = this.targets();
-    const i = spyAim({ x: this.camera.position.x, z: this.camera.position.z }, { x: this.forward.x, z: this.forward.z }, all);
+    const held = this.aimed ? all.findIndex((t) => JSON.stringify(t.target.dest) === JSON.stringify(this.aimed!.target.dest)) : -1;
+    const i = spyAim({ x: this.camera.position.x, z: this.camera.position.z }, { x: this.forward.x, z: this.forward.z }, all, undefined, undefined, held < 0 ? null : held);
     const next = i === null ? null : all[i]!;
     this.aimed = next;
     const key = next ? JSON.stringify(next.target) : '-';

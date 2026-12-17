@@ -290,6 +290,7 @@ async function inCourse(rig, ctx, pick, errors) {
   } else check(`${t}: Go there puts the boat on the water`, false);
   if (target && !target.locked) {
     // The boat sails on: the mark is whatever island the lens names at the tap.
+    await page.waitForFunction(() => window.mooblox.marks.spyglass.target, null, { timeout: 10000 }).catch(() => undefined);
     const named = await page.evaluate(() => {
       const t = window.mooblox.marks.spyglass.target;
       document.querySelector('.mooblox-spy-mark').click();

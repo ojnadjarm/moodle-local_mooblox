@@ -131,6 +131,7 @@ export class CoursePlace implements Place {
       save: (v) => gateway.savePreference(MARK_PREFERENCE, v),
       world: () => store.world!,
       islands: () => sea.islands,
+      drawn: (i) => sea.drawn(i),
       camera: view.stage.camera,
       redraw: () => view.gate.invalidate(),
       kid: () => player.body.position,

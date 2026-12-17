@@ -17,6 +17,8 @@ export interface CourseMarkingDeps {
   readonly save: (value: string) => Promise<void>;
   readonly world: () => WorldData;
   readonly islands: () => readonly SeaIsland[];
+  /** Whether island `index` is drawn now (not still hidden in the sea haze). */
+  readonly drawn: (index: number) => boolean;
   readonly camera: PerspectiveCamera;
   readonly redraw: () => void;
   /** The kid's spot and the boat's, whether on foot, and the pad at hand. */
@@ -42,7 +44,7 @@ export class CourseMarking {
     const offer = (t: MarkTarget | null): boolean => !!t && this.marks.offer(t);
     d.interaction.markHold = (a) => offer(activityTarget(d.world(), a.id));
     d.book.marking = { mark: () => store.mark, offer };
-    this.spyglass = new Spyglass(d.root, d.camera, () => this.spyTargets(), offer, d.redraw, () => !d.walking());
+    this.spyglass = new Spyglass(d.root, d.camera, () => spyTargets(d.world(), d.islands(), d.drawn), offer, d.redraw, () => !d.walking());
   }
 
   get mark(): Destination | null {
@@ -82,16 +84,6 @@ export class CourseMarking {
     this.marks.dispose();
   }
 
-  private spyTargets(): SpyTarget[] {
-    const world = this.d.world();
-    const out: SpyTarget[] = [];
-    for (const i of this.d.islands()) {
-      const t = i.section ? islandTarget(world, i.section.id) : null;
-      if (t) out.push({ x: i.x, z: i.z, r: i.radius, target: t });
-    }
-    return out;
-  }
-
   /** Another course's name, read once from the hub payload when a mark needs it. */
   private courseName(id: number): string | null {
     if (this.courseNames) return this.courseNames.get(id) ?? null;
@@ -105,4 +97,14 @@ export class CourseMarking {
     );
     return null;
   }
+}
+
+/** What the spyglass can name: every island with a section that is drawn now; one still hidden in the sea haze is not. */
+export function spyTargets(world: WorldData, islands: readonly Pick<SeaIsland, 'index' | 'x' | 'z' | 'radius' | 'section'>[], drawn: (index: number) => boolean): SpyTarget[] {
+  const out: SpyTarget[] = [];
+  for (const i of islands) {
+    const t = i.section && drawn(i.index) ? islandTarget(world, i.section.id) : null;
+    if (t) out.push({ x: i.x, z: i.z, r: i.radius, target: t });
+  }
+  return out;
 }

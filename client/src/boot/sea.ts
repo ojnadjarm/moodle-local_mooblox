@@ -170,6 +170,8 @@ export interface SeaView {
   readonly ports: readonly Harbour[];
   /** What the running sea was built with: bridge spans, bridges and bridge-kit or dock parts (all 0), ports and hub ports (1). */
   readonly built: { readonly spans: number; readonly bridges: number; readonly bridgeParts: number; readonly ports: number; readonly hubPorts: number };
+  /** Whether island `index` is drawn now: false while it is still hidden in the sea haze. */
+  drawn(index: number): boolean;
   /** Puts the boat at (x, z) heading `yaw` (dev, shots). */
   place(x: number, z: number, yaw: number): void;
   openYard(open: boolean): void;
@@ -1322,6 +1324,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       ports: ports.length,
       hubPorts: ports.filter((h) => h.island === 0).length,
     },
+    drawn: (index) => landParts[index]?.visible ?? false,
     place: (x, z, yaw) => {
       Object.assign(state, { x, z, yaw, speed: 0 });
       if (mode === 'walk') {

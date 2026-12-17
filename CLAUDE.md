@@ -797,3 +797,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `class_goal_test`, `rewards_test::test_fresh_course_all_off_until_turned_on`, client `test/domain/all-off.test.ts`.
 - T2719, 2026-12-17, version 2026121702 (0.3.9), turning the class goal off saves: the form's hidden goal target is not posted,
   `course_settings::save` reads it as 0 (it raised "Undefined property" since T1337). Test: `class_goal_test` saves off without it.
+- T2730, 2026-12-17, version 2026121706 (0.3.13), hub plan ticket LT: the rainbow keeper on every quay (plan
+  `~/agent-work/research/2026-12-17/T2718/PLAN.md` §7). `src/travel/keeper.ts` (avatar-kit look: yellow hoodie raincoat,
+  sou'wester wearable, seven-panel rainbow umbrella on the body), `teleporter.ts` (one per port from `ports.ts` `keeperPoint`,
+  wave within 6 m, E/tap within 2.2 m when nearer than the boarding step), `teleport-model.ts` (pure rows: Your mark when set,
+  Next only with `get_world.guide`, every island with done/total, here, locked with `availableInfo`), `hop.ts` (pure: cast
+  ≥ 1.2 s until the island is built, white-out, land, clear; 2.5 m walk-away cancels), `ui/teleport-menu.ts` (Panel). In
+  `boot/sea.ts` the streamer metric pins the hop's island to 0 so it builds during the cast; `landHop` moors the boat and stands
+  the kid beside the far keeper. Probe `window.mooblox.keepers` {count, running, open, hop, built}. Lang `teleport_*`.
+  Tests: `test/travel/*` (12); live e2e `node tools/keeper-live.mjs <dir> --live <site> --user agent-student [--rigs]
+  [--menu 400,...]` (headless frames crawl while a key is held, master too, so walk-away is a 3 m teleport).

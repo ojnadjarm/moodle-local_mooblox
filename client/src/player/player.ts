@@ -4,6 +4,7 @@ import type { Avatar } from './avatar';
 import type { Collider } from './collider';
 import { Physics, stepBody, type Body } from './controller';
 import { FixedStep } from './fixed-step';
+import { groundAt } from './ground';
 import { accelerate, Feel, JumpGate, landing, squash, stretch } from './game-feel';
 import type { FollowCamera } from './follow-camera';
 import type { InputSource } from './input';
@@ -188,9 +189,9 @@ export class Player {
     }
   }
 
-  /** Moves the player to (x, z), facing `facing`, with the camera snapped behind. */
+  /** Moves the player onto the ground at (x, z) (the spawn height where there is none), facing `facing`, with the camera snapped behind. */
   teleport(x: number, z: number, facing: number): void {
-    this.body.position.set(x, this.spawn.y, z);
+    this.body.position.set(x, groundAt(this.collider, x, z) ?? this.spawn.y, z);
     this.body.velocity.set(0, 0, 0);
     this.velocity.x = this.velocity.z = 0;
     this.moved.x = this.moved.z = 0;
@@ -214,10 +215,10 @@ export class Player {
   }
 
   respawn(): void {
-    this.body.position.copy(this.spawn);
+    this.body.position.set(this.spawn.x, groundAt(this.collider, this.spawn.x, this.spawn.z) ?? this.spawn.y, this.spawn.z);
     this.body.velocity.set(0, 0, 0);
     this.velocity.x = this.velocity.z = 0;
     this.moved.x = this.moved.z = 0;
-    this.prev.copy(this.spawn);
+    this.prev.copy(this.body.position);
   }
 }

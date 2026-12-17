@@ -18,7 +18,7 @@ import { BvhCollider } from '../player/collider';
 import { FencedCollider } from '../player/fenced-collider';
 import { Dust } from '../player/dust';
 import { FollowCamera } from '../player/follow-camera';
-import { GuidedWalk } from '../player/guided-walk';
+import { GuidedWalk, type Waypoint } from '../player/guided-walk';
 import { CombinedInput, GatedInput, KeyboardInput, type InputSource } from '../player/input';
 import { MouseLook } from '../player/mouse-look';
 import { Player } from '../player/player';
@@ -870,8 +870,11 @@ export function goToPlot(view: WorldView, player: Player, activityId: number): b
 
 let walkGrid: { layout: WorldLayout; grid: WalkGrid } | null = null;
 
-/** Walks the player over paths and bridges to an open activity's prop (teleports when no walk gets there); refuses locked ones and closed zones. */
-export function walkToPlot(view: WorldView, player: PlayerRig, activityId: number): boolean {
+/**
+ * Walks the player over paths and bridges to an open activity's prop (teleports when no walk gets there); refuses locked ones
+ * and closed zones. A `lead` (up a port's stair) is walked before the grid walk.
+ */
+export function walkToPlot(view: WorldView, player: PlayerRig, activityId: number, lead: readonly Waypoint[] = []): boolean {
   const plot = view.layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === activityId);
   const activity = view.world.sections.flatMap((s) => s.activities).find((a) => a.id === activityId);
   if (!plot || !activity?.available || view.fence.isClosed(plot.sectionId)) {
@@ -880,7 +883,7 @@ export function walkToPlot(view: WorldView, player: PlayerRig, activityId: numbe
   const travelled = view.travel?.(plot);
   if (travelled !== undefined) return travelled;
   if (walkGrid?.layout !== view.layout) walkGrid = { layout: view.layout, grid: new WalkGrid(view.layout, view.dressing) };
-  const route = plotRoute(walkGrid.grid, player.body.position, plot);
+  const route = plotRoute(walkGrid.grid, player.body.position, plot, lead);
   if (!route) return goToPlot(view, player, activityId);
   player.guided.start(route);
   return true;

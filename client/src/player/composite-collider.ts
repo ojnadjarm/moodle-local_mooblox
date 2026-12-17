@@ -1,5 +1,5 @@
-import { Box3, Vector3 } from 'three';
-import type { Collider } from './collider';
+import { Box3, Ray, Vector3 } from 'three';
+import type { Collider, RayHit } from './collider';
 
 /** One static collider and the world box it covers. */
 export interface ColliderPart {
@@ -16,6 +16,8 @@ export class CompositeCollider implements Collider {
   private readonly b = new Vector3();
   private readonly box = new Box3();
   private readonly push = new Vector3();
+  private readonly ray = new Ray();
+  private readonly far = new Vector3();
 
   /** Replaces the parts (after a district was built or freed). */
   set(parts: readonly ColliderPart[]): void {
@@ -28,6 +30,18 @@ export class CompositeCollider implements Collider {
     return () => {
       this.statics = this.statics.filter((p) => p !== part);
     };
+  }
+
+  cast(origin: Vector3, dir: Vector3, far: number): RayHit | null {
+    const ray = this.ray.set(origin, dir);
+    let best: RayHit | null = null;
+    for (const parts of [this.parts, this.statics]) {
+      for (const part of parts) {
+        const hit = part.bounds.containsPoint(origin) || ray.intersectBox(part.bounds, this.far) ? part.collider.cast?.(origin, dir, far) : null;
+        if (hit && (!best || hit.distance < best.distance)) best = hit;
+      }
+    }
+    return best;
   }
 
   resolve(start: Vector3, end: Vector3, radius: number): Vector3 {

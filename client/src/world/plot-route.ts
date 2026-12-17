@@ -7,8 +7,12 @@ export const STAND_OFF = 1.6;
 const LEG = 1.2;
 const STAND = 0.4;
 
-/** A walk from `from` over paths and bridges to the spot in front of `plot`, then a step towards its prop; null when no walk gets there. */
-export function plotRoute(grid: WalkGrid, from: GroundPoint, plot: Plot): { x: number; z: number; r: number }[] | null {
+/**
+ * A walk from `from` over paths and bridges to the spot in front of `plot`, then a step towards its prop; null when no walk gets
+ * there. A `lead` (off the grid, e.g. up a port's stair) is walked first and the grid walk starts where it ends.
+ */
+export function plotRoute(grid: WalkGrid, from: GroundPoint, plot: Plot, lead: readonly { x: number; z: number; r: number }[] = []): { x: number; z: number; r: number }[] | null {
+  from = lead.at(-1) ?? from;
   const stand = { x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF };
   let legs: GroundPoint[];
   try {
@@ -16,7 +20,7 @@ export function plotRoute(grid: WalkGrid, from: GroundPoint, plot: Plot): { x: n
   } catch {
     return null;
   }
-  const route = legs.map((p) => ({ x: p.x, z: p.z, r: LEG }));
+  const route = [...lead, ...legs.map((p) => ({ x: p.x, z: p.z, r: LEG }))];
   route[route.length - 1] = { ...stand, r: STAND };
   route.push({ x: plot.x, z: plot.z, r: STAND_OFF - 0.3 });
   return route;

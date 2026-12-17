@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Builds the Mooblox hub fixtures on the Moodle sandbox (idempotent); the PHP side refuses any site not marked as the sandbox.
+set -euo pipefail
+usage() {
+    cat <<'TXT'
+usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path]
+  Students agent-fx-c0, -c1, -c3, -c10, -c12, -c40, -c100 enrolled in that many of the courses mbx-fx-001..100 (site order),
+  and agent-fx-path on the 6-course Path flow path "Mooblox voyage (fixture)" (courses mbx-fx-path-1..6).
+  --lock        the path's "Next course" lock: open, hidden (Hidden until the previous course is finished) or enrol
+                (Not enrolled until then); kept as is when not given (a new path starts open)
+  --finish=N    agent-fx-path finishes path course N (marks its one page done); Path flow opens the next one
+  --reset-path  agent-fx-path back to no path course finished
+  Needs MOOBLOX_FIXTURES_PASSWORD (password for new students). MOOBLOX_SANDBOX_CONTAINER (default moodle52sandbox-app-1).
+  Guard: the site must hold local_mooblox/fixturesite = its own wwwroot, set once by hand on the sandbox:
+    admin/cli/cfg.php --component=local_mooblox --name=fixturesite --set=<wwwroot>
+  Exit: 0 done, 2 usage, 3 refused (not the sandbox), 1 other error.
+TXT
+}
+for a in "$@"; do case "$a" in -h|--help) usage; exit 0 ;; --lock=open|--lock=hidden|--lock=enrol|--reset-path) ;;
+    --finish=[1-6]) ;; *) usage >&2; exit 2 ;; esac; done
+C=${MOOBLOX_SANDBOX_CONTAINER:-moodle52sandbox-app-1}
+docker cp "$(dirname "$0")/fixtures.php" "$C":/tmp/mooblox-fixtures.php
+docker exec -e MOOBLOX_FIXTURES_PASSWORD -u www-data -w /var/www/html "$C" php /tmp/mooblox-fixtures.php "$@"

@@ -76,4 +76,78 @@ final class flow_source {
         }
         return ['next' => null];
     }
+
+    /**
+     * The paths a user takes, each course step with Path flow's state and reason and whether Moodle lets the user in now.
+     *
+     * A step under a Hidden lock that has not opened (enforced, no entry, a suspended enrolment) is left out, with its links.
+     *
+     * @param int $userid user id
+     * @return array[] id, name, steps (courseid, name, order, state, reason, enforced, enter, progress) in path order and
+     *     links (from, to); [] when Path flow is absent or fails
+     */
+    public function paths(int $userid): array {
+        if (!$this->available()) {
+            return [];
+        }
+        try {
+            $paths = [];
+            foreach (($this->api)::paths_for_user($userid) as $summary) {
+                $graph = ($this->api)::path_graph((int) $summary['id'], $userid);
+                $steps = [];
+                foreach ($graph['steps'] ?? [] as $step) {
+                    $courseid = (int) ($step['courseid'] ?? 0);
+                    $enter = can_access_course(get_course($courseid), $userid, '', true);
+                    $enforced = !empty($step['enforced']);
+                    if (!$enter && $enforced && self::suspended($courseid, $userid)) {
+                        continue;
+                    }
+                    $steps[$courseid] = [
+                        'courseid' => $courseid,
+                        'name' => (string) ($step['name'] ?? ''),
+                        'order' => (int) ($step['order'] ?? 0),
+                        'state' => (string) ($step['state'] ?? ''),
+                        'reason' => (string) ($step['reason'] ?? ''),
+                        'enforced' => $enforced,
+                        'enter' => $enter,
+                        'progress' => (int) ($step['progress'] ?? 0),
+                    ];
+                }
+                $links = [];
+                foreach ($graph['edges'] ?? [] as $edge) {
+                    $from = (int) ($edge['from'] ?? 0);
+                    $to = (int) ($edge['to'] ?? 0);
+                    if (isset($steps[$from], $steps[$to])) {
+                        $links[] = ['from' => $from, 'to' => $to];
+                    }
+                }
+                $paths[] = [
+                    'id' => (int) ($graph['id'] ?? $summary['id']),
+                    'name' => (string) ($graph['name'] ?? ''),
+                    'steps' => array_values($steps),
+                    'links' => $links,
+                ];
+            }
+            return $paths;
+        } catch (\Throwable $e) {
+            debugging('Path flow could not be read: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return [];
+        }
+    }
+
+    /**
+     * Whether the user holds a suspended enrolment in the course.
+     *
+     * @param int $courseid course id
+     * @param int $userid user id
+     * @return bool
+     */
+    private static function suspended(int $courseid, int $userid): bool {
+        global $DB;
+        $sql = "SELECT 1
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.id = ue.enrolid
+                 WHERE e.courseid = :courseid AND ue.userid = :userid AND ue.status = :status";
+        return $DB->record_exists_sql($sql, ['courseid' => $courseid, 'userid' => $userid, 'status' => ENROL_USER_SUSPENDED]);
+    }
 }

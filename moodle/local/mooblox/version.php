@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.19 (The Next mark stays calm up to its target)';
-$plugin->version = 2026121712;
+$plugin->release = '0.3.20 (Hub server: get_hub, enter_course, get_course_islands, course paths, the mark)';
+$plugin->version = 2026121715;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

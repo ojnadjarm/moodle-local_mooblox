@@ -60,23 +60,36 @@ class course_list {
             if (!has_capability('local/mooblox:play', $context, $userid)) {
                 continue;
             }
-            $progress = \core_completion\progress::get_course_progress_percentage($course, $userid);
-            $progress = $progress === null ? -1 : (int) floor($progress);
-            $summary = format_text((string) $course->summary, $course->summaryformat, ['context' => $context]);
-            $summary = html_entity_decode(strip_tags(str_replace('<', ' <', $summary)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $summary = preg_replace('/\s+/u', ' ', $summary);
-            $image = \core_course\external\course_summary_exporter::get_course_image($course);
-            $rows[] = [
-                'id' => (int) $course->id,
-                'fullname' => format_string($course->fullname, true, ['context' => $context]),
-                'summary' => shorten_text(trim($summary), self::SUMMARY_LENGTH),
-                'image' => $image ? (string) $image : '',
-                'progress' => $progress,
-                'completed' => $progress === 100 || (new \completion_info($course))->is_course_complete($userid),
-                'lastaccess' => (int) ($lastaccess[$course->id] ?? 0),
-                'url' => (new \moodle_url('/local/mooblox/play.php', ['id' => $course->id]))->out(false),
-            ] + course_rewards::for_course((int) $course->id, $userid);
+            $rows[] = self::row($course, $userid, (int) ($lastaccess[$course->id] ?? 0));
         }
         return $rows;
+    }
+
+    /**
+     * Returns the hub row of one course for a user.
+     *
+     * @param \stdClass $course course record with summary, summaryformat and enablecompletion
+     * @param int $userid user id
+     * @param int $lastaccess last visit, 0 when never
+     * @return array row as for_user() gives it
+     */
+    public static function row(\stdClass $course, int $userid, int $lastaccess): array {
+        $context = \context_course::instance($course->id);
+        $progress = \core_completion\progress::get_course_progress_percentage($course, $userid);
+        $progress = $progress === null ? -1 : (int) floor($progress);
+        $summary = format_text((string) $course->summary, $course->summaryformat, ['context' => $context]);
+        $summary = html_entity_decode(strip_tags(str_replace('<', ' <', $summary)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $summary = preg_replace('/\s+/u', ' ', $summary);
+        $image = \core_course\external\course_summary_exporter::get_course_image($course);
+        return [
+            'id' => (int) $course->id,
+            'fullname' => format_string($course->fullname, true, ['context' => $context]),
+            'summary' => shorten_text(trim($summary), self::SUMMARY_LENGTH),
+            'image' => $image ? (string) $image : '',
+            'progress' => $progress,
+            'completed' => $progress === 100 || (new \completion_info($course))->is_course_complete($userid),
+            'lastaccess' => $lastaccess,
+            'url' => (new \moodle_url('/local/mooblox/play.php', ['id' => $course->id]))->out(false),
+        ] + course_rewards::for_course((int) $course->id, $userid);
     }
 }

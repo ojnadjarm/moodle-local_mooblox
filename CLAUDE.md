@@ -864,3 +864,17 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   Tests `test/sea/mark-steady.test.ts`; live probe `node tools/mark-approach.mjs <dir> --live <site> --user agent-student
   [--rigs medium,low] [--dist dir]` (needs a guide on the course; per frame no jump > 24 px, at most one end swap, no label
   back-and-forth: boat to a port, keys up to and through an activity, walking off, circling close, the guide when present).
+- T2741, 2026-12-17, version 2026121716 (0.3.21), hub plan L3: `WorldShell` + `Place` (`client/src/shell/`). The shell owns what
+  outlives a place (gateway, session touch, the kit models, one sea `ProgressStore` per course) and hosts one place at a time:
+  `enter(place)` leaves the old one first, a failed entry is disposed and rethrown. `CoursePlace` is today's course wiring
+  (`startSea` + activities, avatar picker, rewards, sound, hub button, return portal, arrival) moved out of `boot/main.ts`
+  unchanged; `play.php` (config `mode: 'play'`) boots through the shell onto the central island (island 0, Home; a restart
+  still resumes its island). Dispose: `PlaceScope` records listeners added to window, document and the root while the place
+  runs and the nodes it adds under the root, and undoes them with the place's own steps (loop stop, pointer lock, GPU, creator
+  preview context, audio context and music, E key handler, `window.mooblox`). `releaseGpu(scene, renderer)` disposes every
+  geometry, material (shadow depth ones too) and texture, three's DFG lookup texture included: without it the dispose
+  listeners a renderer leaves on page-lived resources (`SKINNED_DEPTH`, the DFG LUT) kept every left renderer alive (+3.6 MB a
+  re-entry). Probe `window.moobloxShell` (`enterCourse(id)`, `place`). Tests `test/shell/`; live check
+  `node tools/shell-cycle.mjs <dir> --live <site> --user agent-student [--rigs medium,low] [--cycles 5] [--dist dir]`
+  (course button → island 0, 0 gates, then 5 dispose + enter: heap after GC and GPU within 10%, same canvases, nodes, listeners).
+  Stage, boat, player and sea still live in the place; they move up into the shell when a crossing carries them (L5).

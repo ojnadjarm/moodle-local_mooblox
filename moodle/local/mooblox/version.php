@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.20 (Hub server: get_hub, enter_course, get_course_islands, course paths, the mark)';
-$plugin->version = 2026121715;
+$plugin->release = '0.3.21 (World shell: the course behind a Place)';
+$plugin->version = 2026121716;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

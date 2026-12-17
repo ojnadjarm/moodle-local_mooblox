@@ -178,7 +178,7 @@ class Town {
       }
     }
     this.model('pirate/boat-row-small', beached, 0.9, 1.1, { solid: true, detail: true, y: 0 });
-    for (const [du, dv, id, h] of [[-1.6, 1.6, 'pirate/barrel', 0.8], [-2.3, 0.6, 'pirate/crate', 0.6]] as const) this.model(id, { u: beached.u + du, v: beached.v + dv }, h, this.random() * 6, { solid: true, detail: true });
+    for (const [du, dv, id, h] of [[-1.6, 1.6, 'pirate/barrel', 0.8], [-2.3, 0.6, 'pirate/crate', 0.8]] as const) this.model(id, { u: beached.u + du, v: beached.v + dv }, h, this.random() * 6, { solid: true, detail: true });
     const b = this.world(boat);
     this.life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: b.x, y: WATER_Y - 0.15, z: b.z, yaw: this.port.yaw - 0.6, height: 1.1 });
   }
@@ -211,7 +211,7 @@ class Town {
     const local = (dx: number, dz: number): UV => ({ u: MARKET.u + Math.cos(face) * dz - Math.sin(face) * dx, v: MARKET.v + Math.sin(face) * dz + Math.cos(face) * dx });
     for (const [id, dx] of [['town/stall-red', -1.5], ['town/stall-green', 1.5]] as const) this.model(id, local(dx, 0), 2.6, face + Math.PI, { solid: true });
     // Goods with their own footprints (m): the cart's wheels, a barrel, a crate, a banner's pole.
-    const goods: readonly (readonly [string, number, number, number, number])[] = [['town/cart', -4.2, -1.4, 1.1, 1.1], ['pirate/barrel', 3.6, 0.5, 0.8, 0.45], ['pirate/crate', 3.9, -1.0, 0.65, 0.5], ['pirate/barrel', -3.4, 1.0, 0.8, 0.45], ['town/banner-red', -3.1, 2.1, 2.4, 0.3], ['town/banner-green', 3.1, 2.1, 2.4, 0.3]];
+    const goods: readonly (readonly [string, number, number, number, number])[] = [['town/cart', -4.2, -1.4, 1.1, 1.1], ['pirate/barrel', 3.6, 0.5, 0.8, 0.45], ['pirate/crate', 3.9, -1.0, 0.8, 0.55], ['pirate/barrel', -3.4, 1.0, 0.8, 0.45], ['town/banner-red', -3.1, 2.1, 2.4, 0.3], ['town/banner-green', 3.1, 2.1, 2.4, 0.3]];
     for (const [id, dx, dz, h, reach] of goods) this.model(id, local(dx, dz), h, face + this.random() * 0.6, { solid: true, detail: true, reach });
     for (const dx of [-1.5, 1.5]) {
       const q = local(dx, -1.9);

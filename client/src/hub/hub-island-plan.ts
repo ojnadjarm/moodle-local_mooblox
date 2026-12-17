@@ -29,8 +29,13 @@ const COAST: readonly (readonly [number, number])[] = [
   [55, 33], [78, 27.5], [100, 29.5], [125, 33.5], [152, 31], [180, 33],
 ];
 
-/** Coast radius (m) at bearing `theta` (radians off the harbour axis): a closed Catmull-Rom through `COAST`, never past the reach. */
+/** Coast radius (m) at bearing `theta` (radians off the harbour axis), read from `COAST_TABLE`. */
 export function coastRadius(theta: number): number {
+  return lookup(COAST_TABLE, theta);
+}
+
+/** The coast's closed Catmull-Rom through `COAST`, never past the reach. */
+function coastSpline(theta: number): number {
   const deg = wrap(theta) / DEG;
   const n = COAST.length;
   let k = COAST.findIndex((c, i) => deg >= c[0] && deg < (i + 1 < n ? COAST[i + 1]![0] : COAST[0]![0] + 360));
@@ -52,6 +57,19 @@ export function coastRadius(theta: number): number {
   const t3 = t2 * t;
   const r = (2 * t3 - 3 * t2 + 1) * r1 + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * r2 + (t3 - t2) * m2;
   return Math.min(HUB_ISLAND_R, r);
+}
+
+/** Bearings sampled per turn by the radius tables (the town asks for radii thousands of times while it places things). */
+const STEPS = 1440;
+const sample = (f: (theta: number) => number): Float64Array => Float64Array.from({ length: STEPS + 1 }, (_, i) => f((i / STEPS) * 2 * Math.PI));
+const COAST_TABLE = sample(coastSpline);
+
+/** A table's value at bearing `theta`, linear between samples. */
+function lookup(table: Float64Array, theta: number): number {
+  const t = ((((theta / (2 * Math.PI)) % 1) + 1) % 1) * STEPS;
+  const i = Math.floor(t);
+  const f = t - i;
+  return table[i]! * (1 - f) + table[i + 1]! * f;
 }
 
 /** Bearing (radians off the harbour axis) and distance of a point from the island's centre. */
@@ -115,13 +133,20 @@ const TIER_COAST = 2.5;
 /** The great lighthouse on the top terrace: base radius and its lantern's height (m) over the town's ground. */
 export const LIGHTHOUSE = { u: TIERS[1]!.u, v: TIERS[1]!.v, r: 3, lantern: 18.1 } as const;
 
-/** A terrace's edge distance (m) from its centre at bearing `phi` (radians off the harbour axis): its circle, kept off the coast. */
+/** A terrace's edge distance (m) from its centre at bearing `phi` (radians off the harbour axis), read from `TIER_TABLES`. */
 export function tierRadius(k: number, phi: number): number {
+  return lookup(TIER_TABLES[k]!, phi);
+}
+
+/** A terrace's circle at bearing `phi`, cut back where it would come within `TIER_COAST` of the coast. */
+function tierEdge(k: number, phi: number): number {
   const t = TIERS[k]!;
   let d = 0;
   while (d < t.r && onIsland({ u: t.u + Math.cos(phi) * (d + 0.25), v: t.v + Math.sin(phi) * (d + 0.25) }, TIER_COAST)) d += 0.25;
   return Math.min(t.r, d);
 }
+
+const TIER_TABLES = TIERS.map((_, k) => sample((phi) => tierEdge(k, phi)));
 
 /** A flight up to terrace `tier` from the level below: its top edge on the terrace's edge at bearing `phi` (down the flight), its width. */
 export interface HillStair {
@@ -169,13 +194,13 @@ const house = (u: number, v: number, id: string, h: number, roof: number, face?:
 
 /** The houses: an arc round the plaza's right, one each side of the left street, two by the hill's foot. */
 export const HOUSES: readonly House[] = [
-  house(-9, 12.8, 'suburb/building-type-e', 4, 0xe5484d),
+  house(-9, 12.8, 'suburb/building-type-h', 4, 0xe5484d),
   house(-16.5, 15.5, 'suburb/building-type-a', 3.9, 0x2f7fe0),
   house(-28, 11.5, 'suburb/building-type-h', 4, 0xf6a833),
-  house(-24.5, -16, 'suburb/building-type-e', 4.1, 0x8e5ad8),
+  house(-24.5, -16, 'suburb/building-type-a', 3.8, 0x8e5ad8),
   house(-31, -20.5, 'suburb/building-type-a', 3.4, 0x2fa39a),
   house(-38, 11, 'suburb/building-type-h', 3.8, 0xe0844f, -Math.PI / 2),
-  house(-46.5, 16, 'suburb/building-type-e', 3.6, 0x5db761, -2.2),
+  house(-46.5, 16, 'suburb/building-type-h', 4, 0x5db761, -2.2),
 ];
 
 /** The beach camp: campfire ring, its logs, a tent, a rowboat drawn up on the sand, and another off the cove. */

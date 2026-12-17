@@ -2,11 +2,10 @@ import fixture from '../../test/fixtures/get_world_e2e90.json';
 import { toWorld } from '../domain/mapper';
 import type { HubData, HubRow } from '../hub/courses';
 import { HubPlace } from '../hub/hub-place';
-import { ProgressStore } from '../sea/progress-store';
-import type { PlaceContext } from '../shell/place';
-import { PlaceScope } from '../shell/place-scope';
-import { modelIds } from '../world/dressing';
-import { ModelLibrary } from '../world/model-library';
+import type { AjaxGateway } from '../moodle/ajax-gateway';
+import { FakeGateway } from '../moodle/fake-gateway';
+import type { WorldDto } from '../domain/dto';
+import { WorldShell } from '../shell/world-shell';
 import { readConfig } from './config';
 
 const NAMES = ['Volcanoes', 'Ocean friends', 'Space camp', 'Dinosaurs', 'Fractions fun', 'Rainforest', 'Robots 101', 'Music makers', 'Weather watch',
@@ -51,29 +50,27 @@ const locked = Number(params.get('locked') ?? 0);
 const courses = fakeCourses(n, done, trophies).map((c, i): HubRow => (i >= n - locked ? { ...c, state: 'locked', reason: `After “${NAMES[0]}” is finished` } : c));
 const MARK = 'mooblox-dev-mark';
 const hub: HubData = { courses, paths: [], badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: localStorage.getItem(MARK) ?? '' };
-const gateway = {
+const world = async (id: number) => {
+  const w = toWorld(fixture);
+  // No Moodle here to serve the activity icons.
+  const sections = w.sections.map((s) => ({ ...s, activities: s.activities.map((a) => ({ ...a, iconUrl: '' })) }));
+  return { ...w, sections, courseId: id, courseName: courses.find((c) => c.id === id)?.fullname ?? '' };
+};
+// A course crossed into is the e2e fixture under the picked course's name; `?slow=` holds its entry back (ms).
+const fake = new FakeGateway(fixture as unknown as WorldDto);
+const slow = Number(params.get('slow') ?? 0);
+const gateway = Object.assign(fake, {
   getHub: async () => hub,
-  getWorld: async (id: number) => {
-    const w = toWorld(fixture);
-    // No Moodle here to serve the activity icons.
-    const sections = w.sections.map((s) => ({ ...s, activities: s.activities.map((a) => ({ ...a, iconUrl: '' })) }));
-    return { ...w, sections, courseId: id, courseName: courses.find((c) => c.id === id)?.fullname ?? '' };
+  getWorld: world,
+  enterCourse: async (id: number) => {
+    await new Promise((done) => setTimeout(done, slow));
+    return { world: await world(id), rewards: await fake.getRewards(fixture.courseid), sea: '', sectionid: 0, urls: { play: `hub.html?course=${id}`, course: '' } };
   },
   savePreference: async (name: string, value: string) => void (name === 'local_mooblox_mark' && localStorage.setItem(MARK, value)),
-};
+});
 const root = document.getElementById('mooblox-root')!;
 const assets = new URL('/assets/', location.href).href;
 const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid: 0, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: 'off70', rev: 1, mode: 'hub' }));
-const scope = new PlaceScope([window, document, root], root);
-let models: Promise<ModelLibrary> | null = null;
-const ctx = {
-  root,
-  config,
-  assets,
-  gateway,
-  scope,
-  models: () => (models ??= ModelLibrary.load(assets, modelIds())),
-  progress: () => new ProgressStore('', async () => undefined),
-} as unknown as PlaceContext;
-const place = new HubPlace();
-place.enter(ctx).catch((e: unknown) => console.error('mooblox: hub failed', e));
+const shell = new WorldShell(root, config, assets, gateway as unknown as AjaxGateway);
+Object.assign(window, { moobloxShell: shell });
+shell.enter(new HubPlace()).catch((e: unknown) => console.error('mooblox: hub failed', e));

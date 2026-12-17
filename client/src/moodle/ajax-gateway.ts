@@ -5,6 +5,7 @@ import { assertRewardsDto, toLook, toLookDto, toRewards } from '../domain/reward
 import { toWorld } from '../domain/mapper';
 import type { WorldData } from '../domain/types';
 import { toHubCourses, toHubData, type CourseListGateway, type HubCourse, type HubData, type HubGateway } from '../hub/courses';
+import type { CourseEntry, EntryGateway } from '../shell/place-loader';
 import type { MoodleGateway } from './gateway';
 import { MoodleError } from './moodle-error';
 
@@ -16,7 +17,7 @@ export interface AjaxSession {
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 /** Gateway over lib/ajax/service.php with the user's session and sesskey. */
-export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway {
+export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway, EntryGateway {
   constructor(
     private readonly session: AjaxSession,
     private readonly fetchFn: Fetch = (input, init) => fetch(input, init),
@@ -76,6 +77,16 @@ export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway
     } catch (e) {
       throw new MoodleError('protocol', `local_mooblox_get_hub: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  async enterCourse(courseId: number): Promise<CourseEntry> {
+    const dto = await this.call<{ world: WorldDto; rewards: unknown; sea: string; sectionid: number; urls: { play: string; course: string } }>('local_mooblox_enter_course', { courseid: courseId });
+    try {
+      assertRewardsDto(dto.rewards);
+    } catch (e) {
+      throw new MoodleError('protocol', `local_mooblox_enter_course: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return { world: toWorld(dto.world), rewards: toRewards(dto.rewards), sea: dto.sea, sectionid: dto.sectionid, urls: dto.urls };
   }
 
   private async call<T>(methodname: string, args: Record<string, unknown>): Promise<T> {

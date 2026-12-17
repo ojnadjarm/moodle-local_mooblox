@@ -3,6 +3,7 @@ import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
 import { archGeometry, cloudBankGeometry, NameAtlas, nameGeometry, skyTint, type ArchState } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
+import { ArchPortal, portalLight } from './portal';
 
 /** Seconds an arch takes to rise out of the sea (or sink back) when the pick moves it. */
 const RISE_S = 1.1;
@@ -15,15 +16,15 @@ const PULSE_S = 1.6;
 /** Most the far haze tints the bands and clouds, and the names (kept lower so they read). */
 const HAZE = 0.45;
 const NAME_HAZE = 0.3;
-/** Instances over 10 courses: the arch rising and the one sinking. */
-const FEW = 2;
+/** Instances over 10 courses: the arch rising, the one a boat came back through and the one sinking. */
+const FEW = 3;
+/** How much the lit portal brightens its arch's bands. */
+const PORTAL_SHEEN = 0.6;
 
 /** What an arch shows for its course. */
 export interface ArchSource {
   name(course: number): string;
   state(course: number): ArchState;
-  /** The course colour: the ring round its open name. */
-  colour(course: number): number;
 }
 
 /** One drawn arch: its spot, how far up it is (0-1), its rise target, its name cell and its last crossing pulse. */
@@ -37,13 +38,16 @@ interface Live {
 
 /**
  * The hub's course arches: a rainbow arch standing in open water on each course's slot, a cloud bank on its crest, the
- * course name over the clouds (gold with two gold cups when finished, grey with a padlock when locked). Up to 10 courses
+ * course name over the clouds in plain letters (two gold cups beside it when finished, grey with a padlock when locked). Up to 10 courses
  * every arch stands; over 10 only the picked (else Next) course's, rising out of the sea when the pick moves. Bands, clouds
  * and names are 3 instanced, depth-tested meshes (3 draw calls): islands, the boat and nearer arches cover them. The marked
- * arch shimmers; sailing under an arch sweeps it bright and calls `onCross` (the hook for entering the course, plan L5).
+ * arch shimmers; the open arch a boat heads for lights up as a portal; sailing under an arch sweeps it bright and calls
+ * `onCross` (the crossing into the course).
  */
 export class RainbowArches {
   readonly group = new Group();
+  /** The one portal, lit inside the arch the boat sails for. */
+  readonly portal = new ArchPortal();
   readonly bands: InstancedMesh;
   readonly clouds: InstancedMesh;
   readonly names: InstancedMesh;
@@ -132,6 +136,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
       skyTint(shader, NAME_HAZE);
     };
     this.names = this.mesh(name, nameMaterial, n, 'arch-names');
+    this.group.add(this.portal.group);
     this.group.name = 'course-arches';
 
     if (all) for (const s of slots) this.raise(s.course, 1);
@@ -159,18 +164,28 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
     return l ? { rise: l.rise, cell: l.cell, pulse: l.pulse } : null;
   }
 
+  /** Stands `course`'s arch at once, risen (the arch a boat comes back through); `update` keeps it while asked to. */
+  stand(course: number): void {
+    const l = this.live.find((x) => x.spot.course === course);
+    if (l) l.rise = 1;
+    else this.raise(course, 1);
+    this.dirty = true;
+  }
+
   /** Repaints every standing name (fonts arrived, or a course's values changed). */
   repaint(): void {
     for (const l of this.live) this.paint(l);
   }
 
   /**
-   * One frame: which arches stand for the pick (`picked`, `next`; only over 10 courses does it move them), their rise and
-   * shimmer, and the crossing check for the boat at `boat` (null on foot). Returns true while anything moved.
+   * One frame: which arches stand for the pick (`picked`, `next`, and `keep`, the course a boat came back from; only over 10
+   * courses does it move them), their rise and shimmer, the portal lit for the boat at `boat` (null on foot) and its
+   * crossing check. Returns true while anything moved.
    */
-  update(dt: number, picked: number | null, next: number | null, boat: { x: number; z: number } | null): boolean {
+  update(dt: number, picked: number | null, next: number | null, boat: { x: number; z: number } | null, keep: number | null = null): boolean {
     this.time.value += dt;
     const want = new Set(archCourses(this.slots, picked, next));
+    if (keep !== null && this.spots.has(keep)) want.add(keep);
     for (const l of this.live) l.up = want.has(l.spot.course);
     for (const c of want) if (!this.live.some((l) => l.spot.course === c)) this.raise(c, 0);
     let moved = this.dirty;
@@ -196,6 +211,15 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
       }
     }
     this.boat = boat ? { x: boat.x, z: boat.z } : null;
+    let lit: Live | null = null;
+    let light = 0;
+    if (boat) {
+      for (const l of this.live) {
+        const v = l.rise > 0.5 && this.source.state(l.spot.course) !== 'locked' ? portalLight(l.spot, boat) : 0;
+        if (v > light) [lit, light] = [l, v];
+      }
+    }
+    if (this.portal.update(dt, lit?.spot ?? null, light)) moved = true;
     if (moved) this.pose();
     this.mark(picked, next);
     this.dirty = false;
@@ -212,6 +236,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
 
   dispose(): void {
     this.group.removeFromParent();
+    this.portal.dispose();
     for (const mesh of [this.bands, this.clouds, this.names]) {
       mesh.geometry.dispose();
       mesh.dispose();
@@ -253,7 +278,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
 
   private paint(l: Live): void {
     const c = l.spot.course;
-    this.atlas.paint(l.cell, this.source.name(c), this.source.state(c), this.source.colour(c));
+    this.atlas.paint(l.cell, this.source.name(c), this.source.state(c));
   }
 
   /** Every drawn arch on its spot, risen out of the sea by an ease with a little overshoot. */
@@ -277,11 +302,12 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
     this.cellUv.needsUpdate = true;
   }
 
-  /** The shimmer: 1 on the picked arch, 2 (orange) on the Next one; and each arch's crossing pulse. */
+  /** The shimmer: 1 on the picked arch, 2 (orange) on the Next one; each arch's crossing pulse, and the lit portal's sheen. */
   private mark(picked: number | null, next: number | null): void {
+    const portal = this.portal.course;
     this.live.forEach((l, k) => {
       const c = l.spot.course;
-      this.fx.setXY(k, c === picked ? 1 : c === next ? 2 : 0, l.pulse);
+      this.fx.setXY(k, c === picked ? 1 : c === next ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0));
     });
     this.fx.needsUpdate = true;
   }

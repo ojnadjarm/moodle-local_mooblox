@@ -72,13 +72,16 @@ describe('rainbow-arch plan', () => {
 
 describe('RainbowArches', () => {
   let painted: string[] = [];
+  let inks: { fill: Set<unknown>; stroke: Set<unknown>; gradients: number } = { fill: new Set(), stroke: new Set(), gradients: 0 };
   beforeEach(() => {
     painted = [];
+    inks = { fill: new Set(), stroke: new Set(), gradients: 0 };
     const ctx = new Proxy({} as Record<string, unknown>, {
       get: (t, k) =>
         k === 'measureText' ? (s: string) => ({ width: s.length * 40 })
-        : k === 'fillText' ? (s: string) => painted.push(s)
-        : k === 'createLinearGradient' ? () => ({ addColorStop: () => undefined })
+        : k === 'fillText' ? (s: string) => (painted.push(s), inks.fill.add(t['fillStyle']))
+        : k === 'strokeText' ? () => inks.stroke.add(t['strokeStyle'])
+        : k === 'createLinearGradient' ? () => (inks.gradients++, { addColorStop: () => undefined })
         : k in t ? t[k as string]
         : () => undefined,
       set: (t, k, v) => ((t[k as string] = v), true),
@@ -87,14 +90,14 @@ describe('RainbowArches', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const source = (state: (c: number) => 'open' | 'locked' | 'done' = () => 'open'): ArchSource => ({ name: (c) => `Course ${c}`, state, colour: () => 0x2fa39a });
+  const source = (state: (c: number) => 'open' | 'locked' | 'done' = () => 'open'): ArchSource => ({ name: (c) => `Course ${c}`, state });
   const run = (arches: RainbowArches, s: number, picked: number | null, boat: { x: number; z: number } | null = null): void => {
     for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, null, boat);
   };
 
-  it('is 3 depth-tested scene meshes: no overlay, no render order over the world', () => {
+  it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world', () => {
     const arches = new RainbowArches(plan(courses(3), mouth), mouth, source());
-    expect(arches.group.children).toHaveLength(3);
+    expect(arches.group.children).toEqual([arches.bands, arches.clouds, arches.names, arches.portal.group]);
     for (const m of [arches.bands, arches.clouds, arches.names]) {
       expect(m.isInstancedMesh).toBe(true);
       expect(m.renderOrder).toBe(0);
@@ -132,6 +135,21 @@ describe('RainbowArches', () => {
     expect(arches.state(20)).toBeNull();
     run(arches, 2, null);
     expect(arches.bands.count).toBe(0);
+    arches.dispose();
+  });
+
+  it('paints every open and finished name plain: one cream fill, the dark outline only, no coloured ring or gradient', () => {
+    const slots = plan(courses(4), mouth);
+    const arches = new RainbowArches(slots, mouth, source((c) => (c === 10 ? 'done' : 'open')));
+    expect(painted).toHaveLength(4);
+    expect(inks.gradients).toBe(0);
+    expect(inks.fill.size).toBe(1);
+    expect(inks.stroke.size).toBe(1);
+    const [fill] = [...inks.fill] as string[];
+    const [ink] = [...inks.stroke] as string[];
+    const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).reduce((a, b) => a + b, 0) / 3;
+    expect(lum(fill!)).toBeGreaterThan(225);
+    expect(lum(ink!)).toBeLessThan(80);
     arches.dispose();
   });
 
@@ -187,6 +205,28 @@ describe('RainbowArches', () => {
     arches.update(1 / 60, null, null, null);
     arches.update(1 / 60, null, null, { x: s.x + dir.x * 30, z: s.z + dir.z * 30 });
     expect(hits).toHaveLength(1);
+    arches.dispose();
+  });
+
+  it('lights only the open arch the boat sails at, the others stay still, and darkens it once passed', () => {
+    const slots = plan(courses(3), mouth);
+    const arches = new RainbowArches(slots, mouth, source((c) => (c === slots[2]!.course ? 'locked' : 'open')));
+    const s = slots[1]!;
+    const dir = new Vector3(s.x, 0, s.z).normalize();
+    const at = (d: number) => ({ x: s.x + dir.x * d, z: s.z + dir.z * d });
+    run(arches, 0.5, null, at(-80));
+    expect(arches.portal.course).toBe(s.course);
+    run(arches, 3, null, at(-20));
+    expect(arches.portal.glow).toBeGreaterThan(0.8);
+    expect(arches.portal.group.visible).toBe(true);
+    arches.onCross = () => undefined;
+    run(arches, 4, null, at(40));
+    expect(arches.portal.glow).toBe(0);
+    expect(arches.portal.group.visible).toBe(false);
+    const locked = slots[2]!;
+    const ld = new Vector3(locked.x, 0, locked.z).normalize();
+    run(arches, 3, null, { x: locked.x - ld.x * 20, z: locked.z - ld.z * 20 });
+    expect(arches.portal.glow).toBe(0);
     arches.dispose();
   });
 

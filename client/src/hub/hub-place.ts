@@ -17,12 +17,16 @@ import type { SeaIsland } from '../sea/sea-life';
 import { toPort } from '../sea/harbour';
 import type { Harbour, Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
-import type { Place, PlaceContext } from '../shell/place';
+import type { Place, PlaceContext, TravelTo } from '../shell/place';
+import { PlaceLoader, type EntryGateway } from '../shell/place-loader';
 import type { PlaceScope } from '../shell/place-scope';
+import { Sail } from '../sea/boat-motion';
+import type { Circle } from '../world/layout';
 import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
 import { dropEKey, eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { DEFAULT_SOUND_STRINGS, SoundControl } from '../ui/sound-control';
+import { injectStyle } from '../ui/style';
 import { CAMPUS } from '../world/look';
 import { hallCapacity } from '../world/trophy-hall';
 import { hubTotals, type HubData, type HubGateway } from './courses';
@@ -36,8 +40,8 @@ import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
 import { fill, hubStrings, type HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
-import { courseColour } from './rainbow-arch-art';
-import { ALL_ARCHES, archSpot, feet, LOOK_UP_TILT, lookUp } from './rainbow-arch-plan';
+import { ALL_ARCHES, archSpot, feet, LOOK_UP_TILT, LOOK_UP_TILT_TALL, lookUp } from './rainbow-arch-plan';
+import { ARRIVE } from './portal-gate';
 import { Showcase } from './showcase';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
@@ -50,12 +54,22 @@ const GO_STOP = 30;
 const LOOK_RATE = 1.4;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;
+/** How far (m) the boat sails from the arch it came back through before that arch may sink (over 10 courses). */
+const KEEP_R = 110;
+/** Metres past the marked arch an autopilot crossing heads for (probes). */
+const THROUGH = 30;
+/** On a portrait view the compass steps aside for the marked arch's own name inside this far (m) ahead, where it would cover it. */
+const NAME_AHEAD = 175;
+const NAME_AHEAD_CSS = `.mooblox-arch-ahead .mooblox-next { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }`;
 
 /** The hub island: the sea's home island with its one port, the student's boat moored, and the hub's fixtures round the quay. */
 export class HubPlace implements Place {
   readonly id = 'hub';
   private rig: SeaRig | null = null;
   private scope: PlaceScope | null = null;
+
+  /** `from`: the course the student comes back from: the boat sails out of that course's arch. */
+  constructor(readonly from?: number) {}
 
   get islands(): readonly SeaIsland[] {
     return this.rig?.sea.islands ?? [];
@@ -77,6 +91,7 @@ export class HubPlace implements Place {
     const models = await ctx.models();
     let mouth: Pose = { x: 0, z: 0, yaw: 0 };
     let slots: Slot[] = [];
+    const rocks: Circle[] = [];
     const sound = hubSound(root, assets, config.sound, (v) => gateway.savePreference(SOUND_PREFERENCE, v), config.strings);
     scope.defer(sound.close);
     const rig = await startSea(root, {
@@ -100,8 +115,9 @@ export class HubPlace implements Place {
       rocks: (home) => {
         mouth = home.mouth;
         slots = plan(hub.courses, mouth);
-        // Up to 10 courses every arch stands for good: the boat sails between its feet, never through one.
-        return slots.length <= ALL_ARCHES ? slots.flatMap((p) => feet(archSpot(p, mouth))) : [];
+        // The boat sails between an arch's feet, never through one: up to 10 courses every arch stands for good, over 10 the horizon keeps the list.
+        if (slots.length <= ALL_ARCHES) rocks.push(...slots.flatMap((p) => feet(archSpot(p, mouth))));
+        return rocks;
       },
     });
     this.rig = rig;
@@ -196,7 +212,8 @@ export class HubPlace implements Place {
         if (on !== shown) prompt.show((shown = on) ? { name: f.name, locked: null, openable: true } : null);
       });
     }
-    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s), slots, mouth, marks, picked, s, openBoard);
+    const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine });
     scope.defer(horizon.dispose);
 
     Object.assign(window, {
@@ -216,6 +233,7 @@ export class HubPlace implements Place {
           rows: (q = '') => boardRows(hub.courses, s, q),
           horizon: horizon.probe,
         },
+        gate: horizon.gate,
         marks: {
           get mark() {
             return marks.mark;
@@ -246,15 +264,26 @@ export class HubPlace implements Place {
  * or E on an arch, the bow held on one (up to 10 courses), the "Pick a course" chip over 10. Afloat, the camera looks up
  * as the boat heads for an arch, so the arch, its clouds and the name frame the boat.
  */
-function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'], rows: readonly BoardRow[], slots: readonly Slot[], mouth: Pose, marks: MarkStore, picked: () => number | null, s: HubStrings, openBoard: () => void) {
+function startHorizon(
+  root: HTMLElement,
+  rig: SeaRig,
+  courses: HubData['courses'],
+  rows: readonly BoardRow[],
+  slots: readonly Slot[],
+  mouth: Pose,
+  marks: MarkStore,
+  picked: () => number | null,
+  s: HubStrings,
+  openBoard: () => void,
+  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine },
+) {
   const { view, sea, player } = rig;
+  const { rocks, loader, travel, engine } = ways;
   const byId = new Map(courses.map((c) => [c.id, c]));
   const rowOf = new Map(rows.map((r) => [r.id, r]));
-  const order = new Map(courses.map((c, i) => [c.id, i]));
   const arches = new RainbowArches(slots, mouth, {
     name: (c) => rowOf.get(c)?.name ?? '',
     state: (c) => byId.get(c)?.state ?? 'open',
-    colour: (c) => courseColour(order.get(c) ?? 0),
   });
   view.stage.add(arches.group);
   // The names are painted at once in the fallback font and again once the page's font is in.
@@ -268,7 +297,30 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
     marks.set({ kind: 'course', course });
     view.gate.invalidate();
   };
-  const offMark = marks.onChange(() => view.gate.invalidate());
+  // The picked course loads while the student sails to its arch; clearing the pick drops the load.
+  loader.want(open(picked() ?? -1) ? picked() : null);
+  const offMark = marks.onChange(() => {
+    loader.want(open(picked() ?? -1) ? picked() : null);
+    view.gate.invalidate();
+  });
+  // Sailing out under an open course's arch crosses into that course (heading for it picked it, up to 10 courses).
+  let crossing = false;
+  arches.onCross = (course, way) => {
+    if (way !== 1 || crossing || !open(course)) return;
+    crossing = true;
+    if (picked() !== course) pick(course);
+    engine.play('warp');
+    travel({ kind: 'course', course, entry: loader.take(course) });
+  };
+  // Back from a course: the boat sails out of that course's arch, its portal still shining.
+  let keep = ways.from;
+  const back = keep === null ? null : arches.spot(keep);
+  if (back) {
+    arches.stand(back.course);
+    const dir = { x: Math.sin(back.yaw), z: Math.cos(back.yaw) };
+    sea.place(back.x + dir.x * ARRIVE.behind, back.z + dir.z * ARRIVE.behind, back.yaw, Sail.cruise);
+    arches.portal.set(back, ARRIVE.glow);
+  }
 
   // Tap (or a click; under mouse-look the centre of view) on an arch, its clouds or its name picks its course.
   const canvas = view.stage.renderer.domElement;
@@ -322,6 +374,8 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
   const rules = new CoursePick(mouth, open);
   let isletShown: number | null = null;
   let hintShown = false;
+  let nameAhead = false;
+  injectStyle('mooblox-arch-ahead', NAME_AHEAD_CSS);
   view.onFrame((dt) => {
     const afloat = sea.mode === 'sail';
     const boat = { x: sea.boat.x, z: sea.boat.z, yaw: sea.boat.yaw, afloat };
@@ -333,15 +387,50 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
       islet.show(a === null ? null : { name: rowOf.get(a)!.name, locked: null, openable: true });
     }
     if (rules.hint !== hintShown) chip.show((hintShown = rules.hint) ? { name: s.hub_pickhint, locked: null, openable: true } : null);
-    if (arches.update(dt, picked(), null, afloat ? boat : null)) view.gate.invalidate();
+    if (keep !== null && back && Math.hypot(boat.x - back.x, boat.z - back.z) > KEEP_R) keep = null;
+    if (arches.update(dt, picked(), null, afloat ? boat : null, keep)) view.gate.invalidate();
+    if (slots.length > ALL_ARCHES) {
+      rocks.length = 0;
+      for (const a of arches.standing) if ((arches.state(a.course)?.rise ?? 0) > 0.5) rocks.push(...feet(a));
+    }
     const own = camera.tilt + lifted;
     const want = afloat ? lookUp(view.stage.camera.position, sea.boat.yaw, arches.standing) : 0;
     look += (want - look) * (1 - Math.exp(-LOOK_RATE * dt));
-    lifted = look * Math.max(0, own - LOOK_UP_TILT);
+    lifted = look * Math.max(0, own - (view.stage.camera.aspect < 1 ? LOOK_UP_TILT_TALL : LOOK_UP_TILT));
     camera.tilt = own - lifted;
+    const mark = picked() === null ? null : arches.spot(picked()!);
+    const ahead =
+      afloat && mark !== null && view.stage.camera.aspect < 1 && Math.hypot(mark.x - boat.x, mark.z - boat.z) < NAME_AHEAD && lookUp(view.stage.camera.position, boat.yaw, [mark]) > 0.05;
+    if (ahead !== nameAhead) root.classList.toggle('mooblox-arch-ahead', (nameAhead = ahead));
   });
 
   return {
+    gate: {
+      /** Arches standing for the marked course (0 or 1), and that course. */
+      get raised() {
+        const c = picked();
+        return c !== null && arches.courses.includes(c) ? 1 : 0;
+      },
+      get course() {
+        return picked();
+      },
+      /** The course loading for the crossing, the lit portal and how lit, whether the boat has crossed. */
+      get loading() {
+        return loader.course;
+      },
+      get portal() {
+        return { course: arches.portal.course, glow: arches.portal.glow };
+      },
+      get crossed() {
+        return crossing;
+      },
+      /** Sails the boat out under the marked course's arch (probes). */
+      autopilot: (): boolean => {
+        const a = picked() === null ? null : arches.spot(picked()!);
+        if (!a) return false;
+        return sea.sailTo(a.x - Math.sin(a.yaw) * THROUGH, a.z - Math.cos(a.yaw) * THROUGH, 0, rowOf.get(a.course)?.name ?? '');
+      },
+    },
     probe: {
       slots,
       mouth,
@@ -367,6 +456,7 @@ function startHorizon(root: HTMLElement, rig: SeaRig, courses: HubData['courses'
       canvas.removeEventListener('pointerup', onUp);
       islet.element.remove();
       chip.element.remove();
+      root.classList.remove('mooblox-arch-ahead');
       arches.dispose();
     },
   };

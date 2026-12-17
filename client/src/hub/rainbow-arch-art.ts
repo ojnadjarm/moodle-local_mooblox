@@ -2,7 +2,6 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Float32BufferAtt
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { litCloud, type Puff } from '../sea/weather-art';
 import { UI_FONT } from '../ui/style';
-import { THEMES, type ThemeId } from '../world/landmarks/themes';
 import { CAMPUS } from '../world/look';
 import { SKY_GLSL, SKY_UNIFORMS } from '../world/sky';
 import { trophyModel } from '../world/trophy-cup';
@@ -25,11 +24,7 @@ const CUP = { scale: 4.8, x: 7.2, y: CREST - 0.6, z: 2.6 } as const;
 /** Pixels of one name cell (4:1, as the panel). */
 const CELL = { w: 1024, h: 256 } as const;
 
-const THEME_ORDER: readonly ThemeId[] = ['library', 'science', 'sports', 'arts', 'harbour'];
-/** The colour of the course at site-order position i (the pad colours, in the same order). */
-export const courseColour = (i: number): number => THEMES[THEME_ORDER[i % THEME_ORDER.length]!].accent;
-
-/** What a name shows: open (white letters, the course colour round them), finished (gold) or locked by a path (grey, padlock). */
+/** What a name shows: open, finished (the gold cups on the crest are its mark) or locked by a path (grey, padlock). */
 export type ArchState = 'open' | 'locked' | 'done';
 
 /** Tags every vertex of `g` with `part` (0 band, 1 cup), keeping only position, normal and colour. */
@@ -42,9 +37,9 @@ function tag(g: BufferGeometry, part: number): BufferGeometry {
 
 /**
  * The arch facing +z, its feet in the water: six flat bands round a half circle centred `ARCH.sink` m under the water line
- * (y 0), with the red rim outside and the violet rim inside; plus two gold cups on the crest (`part` 1, shown when finished).
+ * (y 0), with the red rim outside and the violet rim inside; plus, with `cups`, two gold cups on the crest (`part` 1, shown when finished).
  */
-export function archGeometry(): BufferGeometry {
+export function archGeometry(cups = true): BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const h = ARCH.depth / 2;
@@ -72,8 +67,8 @@ export function archGeometry(): BufferGeometry {
   bands.setAttribute('position', new Float32BufferAttribute(pos, 3));
   bands.setAttribute('color', new Float32BufferAttribute(col, 3));
   bands.computeVertexNormals();
-  const cups = [-1, 1].flatMap((side) => trophyModel('gold').parts.map((g) => g.clone().scale(CUP.scale, CUP.scale, CUP.scale).translate(side * CUP.x, CUP.y, CUP.z)));
-  const parts = [tag(bands, 0), ...cups.map((g) => tag(g, 1))];
+  const gold = cups ? [-1, 1].flatMap((side) => trophyModel('gold').parts.map((g) => g.clone().scale(CUP.scale, CUP.scale, CUP.scale).translate(side * CUP.x, CUP.y, CUP.z))) : [];
+  const parts = [tag(bands, 0), ...gold.map((g) => tag(g, 1))];
   const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
   return merged;
@@ -116,15 +111,11 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(skyColour(
     );
 }
 
-/** Letter colours per state: fill top and bottom, the ring round the letters (the course colour when open) and the ink outline. */
+/** The letters: one plain cream fill (a locked name greyed), and the dark ink outline that reads against the sky. */
 const INK = '#26305a';
-const LOOKS = {
-  open: { top: '#ffffff', bottom: '#fff1d6' },
-  done: { top: '#fff6b0', bottom: '#ffc21a', ring: '#e08a00' },
-  locked: { top: '#eef0f3', bottom: '#c9ced6', ring: '#8a93a3' },
-} as const;
+const FILL = { open: '#fff8e8', done: '#fff8e8', locked: '#d6dae1' } as const;
 
-/** The names: one 4:1 cell per standing arch on one canvas, big chunky letters with a coloured ring and an ink outline. */
+/** The names: one 4:1 cell per standing arch on one canvas, big chunky plain letters with an ink outline. */
 export class NameAtlas {
   readonly texture: CanvasTexture;
   readonly cells: number;
@@ -152,14 +143,12 @@ export class NameAtlas {
     return [x, 1 - y - 1 / this.rows, x + 1 / this.cols, 1 - y];
   }
 
-  /** Paints `name` into cell i: open letters ringed in `colour`, finished gold, locked grey behind a padlock. */
-  paint(i: number, name: string, state: ArchState, colour: number): void {
+  /** Paints `name` into cell i in plain letters, a locked one grey behind a padlock. */
+  paint(i: number, name: string, state: ArchState): void {
     const c = this.ctx;
     c.save();
     c.translate((i % this.cols) * CELL.w, Math.floor(i / this.cols) * CELL.h);
     c.clearRect(0, 0, CELL.w, CELL.h);
-    const look = LOOKS[state];
-    const ring = 'ring' in look ? look.ring : `#${new Color(colour).getHexString()}`;
     const lock = state === 'locked' ? 120 : 0;
     const fit = fitName(c, name, CELL.w - 72 - lock);
     c.font = `900 ${fit.size}px ${UI_FONT}`;
@@ -169,21 +158,15 @@ export class NameAtlas {
     const line = fit.size * 1.02;
     const x = CELL.w / 2 + lock / 2;
     const ys = fit.text.map((_, k) => CELL.h / 2 + (k - (fit.text.length - 1) / 2) * line);
-    const fill = c.createLinearGradient(0, ys[0]! - fit.size / 2, 0, ys[ys.length - 1]! + fit.size / 2);
-    fill.addColorStop(0, look.top);
-    fill.addColorStop(1, look.bottom);
-    // A drop of ink under the letters, the ink outline, the coloured ring, then the letters.
-    const outline = fit.size * 0.36;
+    // A drop of ink under the letters, the ink outline, then the letters.
+    const outline = fit.size * 0.3;
     const drop = fit.size * 0.08;
     fit.text.forEach((t, k) => {
       c.strokeStyle = INK;
       c.lineWidth = outline;
       c.strokeText(t, x, ys[k]! + drop);
       c.strokeText(t, x, ys[k]!);
-      c.strokeStyle = ring;
-      c.lineWidth = outline * 0.55;
-      c.strokeText(t, x, ys[k]!);
-      c.fillStyle = fill;
+      c.fillStyle = FILL[state];
       c.fillText(t, x, ys[k]!);
     });
     if (lock) padlock(c, x - c.measureText(fit.text[0]!).width / 2 - outline / 2 - 64, CELL.h / 2, 46);

@@ -145,7 +145,7 @@ export interface SeaDeps {
   readonly tools?: readonly SeaTool[];
   /** The Boat button in the tool row (false on the hub, whose boatyard stands on the quay). */
   readonly yardButton?: boolean;
-  /** Rocks off the home port the boat sails round (the feet of the hub's course arches). */
+  /** Rocks off the home port the boat sails round (the feet of the hub's course arches); read every frame, so the list may change. */
   readonly rocks?: (home: Harbour) => readonly Circle[];
   /** The home island built by its own plan instead of the course designer (the hub; a world of that one island). */
   readonly home?: HomeIsland;
@@ -188,8 +188,8 @@ export interface SeaView {
   readonly ports: readonly Harbour[];
   /** What the running sea was built with: bridge spans, bridges and bridge-kit or dock parts (all 0), ports and hub ports (1). */
   readonly built: { readonly spans: number; readonly bridges: number; readonly bridgeParts: number; readonly ports: number; readonly hubPorts: number };
-  /** Puts the boat at (x, z) heading `yaw` (dev, shots). */
-  place(x: number, z: number, yaw: number): void;
+  /** Puts the boat at (x, z) heading `yaw`, under way at `speed` m/s (a portal crossing; dev, shots). */
+  place(x: number, z: number, yaw: number, speed?: number): void;
   /** The student's own mark for the compass: its destination, name and, beyond this sea, the spot standing for it; `clear` empties it. */
   setAim(aim: OwnAim | null): void;
   /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z). */
@@ -639,8 +639,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ...ports.flatMap((h) => h.solids),
     ...lighthouses.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
     ...sights.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
-    ...(deps.rocks?.(ports[0]!) ?? []),
   ];
+  const fixedSolids = boatSolids.length;
+  const rocks = deps.rocks?.(ports[0]!) ?? [];
   const nextName = (): string => (next === null ? '' : nameOf(next));
   const board = (h: Harbour): void => {
     port = h;
@@ -937,6 +938,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         jump = raw.jump;
       } else if (raw && fishing.open && Math.hypot(raw.x, raw.z) > 0.6) fishing.close();
       if (mode === 'sail') {
+        boatSolids.length = fixedSolids;
+        for (const r of rocks) boatSolids.push(r);
         sail(state, wx, wz, boost, jump, dt * (voyage?.warp ?? 1), boatSolids, ev);
         if (ev.hopped) engine.play('jump');
         if (ev.landed > 2) {
@@ -1407,8 +1410,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       ports: ports.length,
       hubPorts: ports.filter((h) => h.island === 0).length,
     },
-    place: (x, z, yaw) => {
-      Object.assign(state, { x, z, yaw, speed: 0 });
+    place: (x, z, yaw, speed = 0) => {
+      Object.assign(state, { x, z, yaw, speed });
       if (mode === 'walk') {
         moored = null;
         harbourLife.moor(null);

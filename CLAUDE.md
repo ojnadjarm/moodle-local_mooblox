@@ -967,3 +967,25 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   behind the hub island and a nearer arch hidden, in the clear shown; bow hold / chip; <= 150 MB; quay, far, close and under
   shots per rig and at 5 widths). Memory medium: 100 courses 144 MB (arches 2.9), 10 courses 163 MB (arches 13.6; the hub
   before arches measured 151.6).
+- T2759, 2026-12-17, version 2026121731 (0.3.26), hub plan L5: the arch is a portal and sailing under it crosses into the
+  course in one runtime (owner 12-17 20:51: "portal animation and that you cross", "no colors on the names"). Names plain: one
+  cream fill with the dark ink outline (locked grey), gold cups still mark a finished course. `hub/portal.ts` (`ArchPortal`: a
+  faceted swirl of the band colours filling the opening plus 22 motes, lit by `portalLight` as the boat sails at an open arch
+  within 85 m, only the arch you sail at; seen from the front only, it thins out as a camera passes through). The crossing:
+  `shell/crossing.ts` (`Crossing`: swallow 0.25 s → tunnel, the place swap, at least 0.3 s → emerge 0.4 s; one at a time; a
+  failed swap still emerges, on the hub), `shell/crossing-veil.ts` (`CrossingVeil`: DOM veil animated on the compositor
+  (WAAPI transform/opacity) so it keeps turning while the next place builds: a canvas rainbow tunnel with twinkles and a
+  cream core; reduced motion: a short light fade), `shell/place-loader.ts` (`PlaceLoader`: fetches the picked course's
+  `local_mooblox_enter_course` while the boat sails at it, dropped on a new or cleared pick). `WorldShell.travel(to, push)`
+  swaps HubPlace/CoursePlace under the veil (no shared scene, no origin rebase: each place keeps its own origin),
+  `pushState` (`{mooblox: {kind, course}}`, play.php?id= / index.php), popstate crosses back; `markEntry()` at boot.
+  Arrival: `hub/portal-gate.ts` (`PortalGate`: an arch with its portal 1 m behind the boat at the course's central port, it
+  shines then sinks; the boat starts at cruise speed); `CoursePlace(courseid, {entry, portal})` builds from the entry. Return
+  hook (L6): the in-course return portal travels to the hub, where the boat sails out of that course's arch (kept standing over
+  10 courses until 110 m away). Over 10 courses the standing arch's feet are boat rocks (re-read every frame by the sea).
+  Phone (portrait): the compass steps aside within 175 m of the marked arch ahead and the look-up stops higher
+  (`LOOK_UP_TILT_TALL` 0.25), so the name shows clear at 45-170 m. Tests `test/shell/crossing.test.ts`,
+  `test/shell/place-loader.test.ts`, `test/hub/portal.test.ts`, `test/hub/rainbow-arch.test.ts`; e2e `node tools/marks.mjs
+  <dir> --full [--crossings 6] [--live <site> --user u --password p --course id]` (hub book Go there, arch, portal lights,
+  swallow → tunnel → emerge in one runtime, veil never black, arrival arch, course legs port → pad → arrived, hold E, spyglass,
+  6 crossings' memory peak <= 800 MB). Dev: `hub.html` boots through `WorldShell` with a fake `enterCourse` (`?slow=` ms).

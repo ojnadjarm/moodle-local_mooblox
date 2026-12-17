@@ -12,6 +12,8 @@ export const INNER_R = ARCH.r - ARCH.band * ARCH.bands;
 export const FOOT_R = (ARCH.band * ARCH.bands) / 2 + 0.6;
 /** Camera tilt the look-up eases to near an arch ahead (camera height per metre of distance; level is about 0.21): a little above level, so the name stands clear under the compass. */
 export const LOOK_UP_TILT = 0.14;
+/** The same on a portrait view, whose compass steps aside near the marked arch: higher, so the name stands clear above the Map row. */
+export const LOOK_UP_TILT_TALL = 0.25;
 /** Distances (m, camera to arch) over which the look-up comes in: none past `far`, all of it inside `near`. */
 const LOOK_UP = { far: 210, near: 110 } as const;
 /** Angles off the bow (rad) over which the look-up comes in: all of it inside `on`, none past `off`. */

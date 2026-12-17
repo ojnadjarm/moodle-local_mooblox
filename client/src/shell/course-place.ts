@@ -21,8 +21,10 @@ import { startReturnPortal } from '../boot/return-portal';
 import { MARK_PREFERENCE } from '../domain/destination';
 import { CourseMarking } from '../marks/course-marking';
 import type { Place, PlaceContext } from './place';
+import type { CourseEntry } from './place-loader';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
+import { PortalGate, portalArrival } from '../hub/portal-gate';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
@@ -33,8 +35,17 @@ export class CoursePlace implements Place {
   private rig: SeaRig | null = null;
   private scope: PlaceScope | null = null;
 
-  constructor(readonly courseid: number) {
+  /** `entry`: the course already fetched (a crossing); `portal`: the student sails out of a portal off the central port. */
+  constructor(
+    readonly courseid: number,
+    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean } = {},
+  ) {
     this.id = `course:${courseid}`;
+  }
+
+  /** The course world's address (the history entry a crossing adds). */
+  get playUrl(): string {
+    return this.via.entry?.urls.play ?? `play.php?id=${this.courseid}`;
   }
 
   get islands(): readonly SeaIsland[] {
@@ -47,20 +58,22 @@ export class CoursePlace implements Place {
 
   /** Builds the course on its central island (island 0), or on the island a restart left the kid on. */
   async enter(ctx: PlaceContext): Promise<void> {
-    const { root, config, assets, gateway, scope } = ctx;
+    const { root, config, assets, scope } = ctx;
     this.scope = scope;
     const courseid = this.courseid;
+    const { entry, portal: viaPortal = false } = this.via;
+    const gateway = entry ? firstRewards(ctx.gateway, entry) : ctx.gateway;
     const preloaded = preloadAssets(assets, BOOT_MODELS);
     const fallback = (): HTMLElement => showFallback(root, courseUrl(config.wwwroot, courseid), fallbackStrings(config.strings));
-    const arriving = entersCourse();
+    const arriving = !viaPortal && entersCourse();
     const whiteOut = new WhiteOut(root, arriving ? 1 : 0);
     const store = new CourseStore();
-    store.set(await gateway.getWorld(courseid));
+    store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
     const xhigh = bootTier() === 'xhigh';
     await preloaded;
     const models = await ctx.models();
-    const progress = ctx.progress(courseid);
+    const progress = ctx.progress(courseid, entry?.sea);
     const resumeKey = `${RESUME_KEY}${courseid}`;
     const resume = takeResume(resumeKey);
     // The sea is laid out once: when the course changes shape (or the GPU drops the scene) the page starts again on the same island.
@@ -87,6 +100,7 @@ export class CoursePlace implements Place {
       markIsland: (island) => marking?.island(island),
       tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
       ...(resume !== null ? { resume } : {}),
+      ...(viaPortal ? { greeting: store.world!.courseName } : {}),
     });
     this.rig = rig;
     const { view, player, sea, avatars, outfitter: dressed } = rig;
@@ -115,15 +129,34 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    if (config.huburl) hubButton(root, config.huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
+    const huburl = config.huburl || (viaPortal ? ctx.hubUrl : '');
+    if (huburl) hubButton(root, huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();
       audio.engine.close();
     });
-    const portal = config.huburl ? startReturnPortal(view, player, { huburl: config.huburl, navigate: (url) => window.open(url, '_top'), whiteOut, engine: () => audio.engine }) : null;
+    // Back to the hub crosses through the portal in this page; the return portal's warp ends in that crossing.
+    const portal = huburl ? startReturnPortal(view, player, { huburl, navigate: () => ctx.travel({ kind: 'hub', from: courseid }), whiteOut, engine: () => audio.engine }) : null;
+    scope.defer(() => {
+      delete root.dataset['navigated'];
+      delete root.dataset['warping'];
+    });
     const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;
+    let gate: PortalGate | null = null;
+    if (viaPortal) {
+      gate = portalArrival(sea, sea.ports[0]!);
+      view.stage.add(gate.group);
+      scope.defer(() => gate?.dispose());
+      audio.arrive();
+      view.onFrame((dt) => {
+        if (gate && !gate.update(dt)) {
+          gate.dispose();
+          gate = null;
+        }
+      });
+    }
     const marks = (marking = new CourseMarking({
       root,
       course: courseid,
@@ -149,6 +182,7 @@ export class CoursePlace implements Place {
       marks.step(dt);
     });
     Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival, marks }) });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null });
     scope.defer(() => {
       progress.flush();
       dropEKey();
@@ -164,6 +198,14 @@ export class CoursePlace implements Place {
     this.scope = null;
     this.rig = null;
   }
+}
+
+/** `gateway` with the entry's rewards served once, for the first read of them. */
+function firstRewards(gateway: PlaceContext['gateway'], entry: CourseEntry): PlaceContext['gateway'] {
+  let first = true;
+  return Object.assign(Object.create(gateway) as PlaceContext['gateway'], {
+    getRewards: (id: number) => (first && id === entry.world.courseId ? ((first = false), Promise.resolve(entry.rewards)) : gateway.getRewards(id)),
+  });
 }
 
 /** The section a restart left the kid on (read once), or null. */

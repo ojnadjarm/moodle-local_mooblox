@@ -66,4 +66,24 @@ $functions = [
         'type' => 'write',
         'ajax' => true,
     ],
+    'local_mooblox_get_hub' => [
+        'classname' => 'local_mooblox\external\get_hub',
+        'description' => 'Returns the current user\'s hub: courses in site order, course paths, badges and mark.',
+        'type' => 'read',
+        'ajax' => true,
+    ],
+    'local_mooblox_enter_course' => [
+        'classname' => 'local_mooblox\external\enter_course',
+        'description' => 'Enters a course the user may enter now: its world, rewards and sea, logged as a course view.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'local/mooblox:play',
+    ],
+    'local_mooblox_get_course_islands' => [
+        'classname' => 'local_mooblox\external\get_course_islands',
+        'description' => 'Returns the islands of a course with tracked activities done and in total.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'local/mooblox:play',
+    ],
 ];

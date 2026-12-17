@@ -71,6 +71,13 @@ function local_mooblox_user_preferences(): array {
             'default' => '',
             'permissioncallback' => [core_user::class, 'is_current_user'],
         ],
+        \local_mooblox\local\mark::NAME => [
+            'type' => PARAM_RAW,
+            'cleancallback' => [\local_mooblox\local\mark::class, 'clean'],
+            'null' => NULL_NOT_ALLOWED,
+            'default' => '',
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
         '/^' . \local_mooblox\sea::PROGRESS . '\d+$/' => [
             'isregex' => true,
             'type' => PARAM_RAW,

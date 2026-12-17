@@ -181,6 +181,7 @@ $string['privacy:metadata:peaklevel'] = 'The highest level the user reached.';
 $string['privacy:metadata:preference:avatar'] = 'The character the user built for the world, as JSON: version, skin tone, hairstyle and hair colour, eye shape and colour, eyebrows, mouth, glasses and outfit (top, bottom, shoes, each with a colour). Older values hold a preset body letter and shirt colour.';
 $string['privacy:metadata:preference:boat'] = 'The boat the user sails at sea: hull, sail and trim colours, sail pattern and the flag they drew.';
 $string['privacy:metadata:preference:look'] = 'The cosmetics the user wears in the world: hat, outfit and pet.';
+$string['privacy:metadata:preference:mark'] = 'The one destination the user marked to be led to: the hub, or a course with an optional island and activity. It is emptied when they get there.';
 $string['privacy:metadata:preference:sea'] = 'What the user met at sea in each course (one preference per course): woken islands, lit lighthouses, hauled treasures, and the logbook of things spotted, caught, found and ports docked at.';
 $string['privacy:metadata:preference:sound'] = 'Whether the world plays sound for the user and how loud (on or off, volume 0-100).';
 $string['privacy:metadata:source'] = 'Where the XP came from (activity, grade, badge, course).';

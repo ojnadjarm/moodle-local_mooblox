@@ -107,6 +107,7 @@ $string['hub_new'] = 'New!';
 $string['hub_open'] = 'Open';
 $string['hub_pick'] = 'Pick';
 $string['hub_picked'] = 'Your pick';
+$string['hub_pickhint'] = 'Pick a course to raise its rainbow';
 $string['hub_port'] = 'Mooblox Harbour';
 $string['hub_progress'] = '{$a}% done';
 $string['hub_search'] = 'Find a course';

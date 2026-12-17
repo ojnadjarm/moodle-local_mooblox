@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.23 (Book and world marking)';
-$plugin->version = 2026121723;
+$plugin->release = '0.3.24 (Book and world marking)';
+$plugin->version = 2026121724;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

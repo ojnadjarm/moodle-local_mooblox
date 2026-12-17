@@ -142,6 +142,8 @@ export interface SeaDeps {
   readonly markIsland?: (island: number) => void;
   /** More buttons for the sea HUD's tool row (the spyglass). */
   readonly tools?: readonly { readonly label: string; readonly key: string; run(): void }[];
+  /** Rocks off the home port the boat sails round (the hub's course placeholders). */
+  readonly rocks?: (home: Harbour) => readonly Circle[];
 }
 
 /** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
@@ -614,6 +616,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ...ports.flatMap((h) => h.solids),
     ...lighthouses.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
     ...sights.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
+    ...(deps.rocks?.(ports[0]!) ?? []),
   ];
   const nextName = (): string => (next === null ? '' : nameOf(next));
   const board = (h: Harbour): void => {

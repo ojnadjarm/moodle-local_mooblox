@@ -955,8 +955,8 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   an arch on every slot; over 10 one, at the pick (book Go there, bow hold, tap) or else Next (the hub has no Next data yet:
   `null`). `hub/rainbow-arch-plan.ts` (pure: `archCourses`, `archSpot` facing the harbour mouth, `feet` (boat rocks, up to 10),
   `crossed` front/back under the arch = the L5 entry hook, `lookUp` camera lift near an arch), `hub/rainbow-arch-art.ts` (six
-  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds, 4.2 m in front of them; `NameAtlas` 1024 x 256 cells,
-  chunky outlined name in the course colour, gold when done, grey + padlock when locked; 2 gold cups when done),
+  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds, 4.2 m in front of them;
+  `NameAtlas` 1024 x 256 cells, chunky outlined name in the course colour, gold when done, grey + padlock when locked; 2 gold cups when done),
   `hub/rainbow-arch.ts` (`RainbowArches`: bands, clouds and names in 3 instanced, depth-tested, depth-writing meshes, so
   islands, the boat and nearer arches cover them and they never cover the HUD; rise from the sea on a pick, sink on a change;
   white sweep on the picked arch, orange on Next; pulse and `onCross(course, way)` when the boat passes under). Picking: tap,

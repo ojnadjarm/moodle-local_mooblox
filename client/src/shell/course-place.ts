@@ -85,7 +85,7 @@ export class CoursePlace implements Place {
       restructured: restart,
       course: true,
       markIsland: (island) => marking?.island(island),
-      tools: [{ label: 'Spyglass', key: 'Q', run: () => marking?.spyglass.toggle() }],
+      tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
       ...(resume !== null ? { resume } : {}),
     });
     this.rig = rig;
@@ -140,10 +140,14 @@ export class CoursePlace implements Place {
       interaction,
       book: interaction.book,
       hub: () => gateway.getHub(),
+      aim: (a) => sea.setAim(a),
     }));
     scope.defer(() => marks.dispose());
     window.addEventListener('keydown', (e) => marks.key(e));
-    view.onFrame(() => marks.spyglass.step());
+    view.onFrame((dt) => {
+      marks.spyglass.step();
+      marks.step(dt);
+    });
     Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival, marks }) });
     scope.defer(() => {
       progress.flush();

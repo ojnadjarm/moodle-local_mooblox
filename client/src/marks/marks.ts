@@ -3,7 +3,7 @@ import { htmlToText } from '../ui/style';
 import { MarkChip } from './mark-chip';
 import type { MarkTarget } from './mark-target';
 
-/** Marking for a place: every way to mark goes through `offer`, which refuses a locked target with its reason; the chip shows the mark and clears it. */
+/** Marking for a place: every way to mark goes through `offer`, which refuses a locked target with its reason on the chip; the compass shows the mark. */
 export class Marks {
   private readonly chip: MarkChip;
   private readonly off: () => void;
@@ -36,10 +36,15 @@ export class Marks {
     this.store.clear();
   }
 
-  /** Re-reads the mark's name (a course world it names arrived). */
-  refresh(): void {
+  /** The mark's name, '…' while its course world is on its way; null with no mark. */
+  name(): string | null {
     const m = this.store.mark;
-    this.chip.show(m ? this.nameOf(m) || '…' : null);
+    return m ? this.nameOf(m) || '…' : null;
+  }
+
+  /** Ends a refusal on show once the mark changes. */
+  refresh(): void {
+    this.chip.show(null);
   }
 
   /** The chip's element (probes). */

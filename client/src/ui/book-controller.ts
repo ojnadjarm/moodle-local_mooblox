@@ -1,5 +1,6 @@
 import type { WorldData } from '../domain/types';
 import type { FrameGate } from '../perf/frame-gate';
+import { activityTarget } from '../marks/mark-target';
 import { bookButton, bookTabs, renderBook, type BookMarking } from './book';
 import type { Panel } from './panel';
 
@@ -10,12 +11,12 @@ export interface BookPage {
   render(): HTMLElement;
 }
 
-/** Opens the course book from the HUD button or key B; "Go there" closes it and hands the activity to `goTo`. */
+/** Opens the course book from the HUD button or key B; "Go there" closes it, marks the activity and hands it to `goTo`. */
 export class BookController {
   private showing = false;
   private readonly pages: BookPage[] = [];
   private courseLabel = 'Course';
-  /** Marking from the book's rows; a mark closes the book. */
+  /** The student's mark: Go there sets it on the activity. */
   marking: BookMarking | null = null;
 
   constructor(
@@ -64,7 +65,6 @@ export class BookController {
             this.panel.close();
           },
           this.here(),
-          this.marking && { mark: this.marking.mark, offer: (t) => this.marking!.offer(t) && (this.panel.close(), true) },
         ),
     };
     const content = this.pages.length ? bookTabs([course, ...this.pages], pageId) : course.render();
@@ -77,7 +77,19 @@ export class BookController {
       this.gate.resume();
     }
     if (chosen !== null) {
-      this.goTo(chosen);
+      goThere(world, chosen, this.marking, this.goTo);
     }
   }
+}
+
+/** Go there: the activity becomes the student's mark (a locked one is refused with its reason), then the trip starts. */
+export function goThere(world: WorldData, activityId: number, marking: BookMarking | null, goTo: (activityId: number) => void): boolean {
+  const target = activityTarget(world, activityId);
+  if (target?.locked) {
+    marking?.offer(target);
+    return false;
+  }
+  if (target) marking?.offer(target);
+  goTo(activityId);
+  return true;
 }

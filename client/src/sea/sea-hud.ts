@@ -22,13 +22,13 @@ const CSS = `
   .mooblox-sea-hud .toast { top: calc(max(10px, env(safe-area-inset-top)) + 158px); }
 }
 .mooblox-sea-hud .counts[hidden], .mooblox-sea-hud .finds[hidden], .mooblox-sea-hud .finds span[hidden] { display: none; }
-.mooblox-sea-hud .finds { position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 62px); pointer-events: auto; cursor: pointer;
-  display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 3px 14px 3px 8px; border-radius: 999px; border: 4px solid #fff;
-  background: rgba(255, 252, 244, .94); color: #2b2f3a; font: 900 16px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3); }
-.mooblox-sea-hud .finds span { display: flex; align-items: center; gap: 4px; }
-.mooblox-sea-hud .finds svg { width: 26px; height: 26px; }
+.mooblox-sea-hud .tools button { display: inline-flex; align-items: center; gap: 6px; }
+.mooblox-sea-hud .tools button[hidden] { display: none; }
+.mooblox-sea-hud .finds { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(255, 252, 244, .96); color: #2b2f3a; font: 900 13px ${UI_FONT}; }
+.mooblox-sea-hud .finds span { display: flex; align-items: center; gap: 2px; }
+.mooblox-sea-hud .finds svg { width: 18px; height: 18px; }
 .mooblox-sea-hud .finds.pop { animation: mooblox-finds-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes mooblox-finds-pop { 40% { transform: scale(1.18); } }
+@keyframes mooblox-finds-pop { 40% { transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .mooblox-sea-hud .finds.pop { animation: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .mooblox-at-sea .mooblox-sea-hud .tools { right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 136px); }
@@ -58,12 +58,23 @@ export function shownCounts(values: Readonly<Partial<Record<CountId, number>>>, 
 /** How long a toast shows, and the pause before the next one (ms); at most this many wait. */
 const TOAST = { show: 2800, gap: 450, queue: 3 } as const;
 
-/** The sea HUD: counters (a row, or with rewards off one finds pill under the Book), Map / Boat / Logbook buttons, toasts one at a time, and the white flash. */
+/** A tool row button; `afloat` ones show only in the boat, `finds` carries the finds count (rewards off). */
+export interface SeaTool {
+  readonly label: string;
+  readonly key: string;
+  readonly afloat?: boolean;
+  readonly finds?: boolean;
+  run(): void;
+}
+
+/** The sea HUD: counters (a row, or with rewards off the finds on the Logbook button), the tool buttons, toasts one at a time, and the white flash. */
 export class SeaHud {
   readonly element: HTMLElement;
   private readonly counts = new Map<CountId, HTMLElement>();
   private readonly row: HTMLElement;
-  private readonly finds: HTMLButtonElement;
+  private readonly finds: HTMLElement;
+  private readonly afloatOnly: HTMLButtonElement[] = [];
+  private afloat: boolean | null = null;
   private readonly found = new Map<CountId, HTMLElement>();
   private readonly values: Partial<Record<CountId, number>> = {};
   private readonly toastEl: HTMLElement;
@@ -72,12 +83,11 @@ export class SeaHud {
   private showing: string | null = null;
   private readonly waiting: string[] = [];
 
-  /** `rewards`: whether the course's rewards are on, null until known (no counter shows); `logbook` opens the logbook from the finds pill. */
+  /** `rewards`: whether the course's rewards are on, null until known (no counter shows). */
   constructor(
     host: HTMLElement,
-    buttons: readonly { label: string; key: string; run: () => void }[],
+    buttons: readonly SeaTool[],
     private rewards: boolean | null = true,
-    logbook: () => void = () => undefined,
   ) {
     injectStyle('mooblox-sea-hud-style', CSS);
     const el = document.createElement('div');
@@ -96,10 +106,8 @@ export class SeaHud {
       this.counts.set(id, n);
     }
     this.row = counts;
-    this.finds = document.createElement('button');
-    this.finds.type = 'button';
+    this.finds = document.createElement('span');
     this.finds.className = 'finds';
-    this.finds.title = 'Logbook (J)';
     for (const id of FINDS) {
       const f = document.createElement('span');
       f.dataset['id'] = id;
@@ -107,16 +115,14 @@ export class SeaHud {
       this.finds.append(f);
       this.found.set(id, f);
     }
-    this.finds.addEventListener('click', (e) => {
-      e.stopPropagation();
-      logbook();
-    });
     this.finds.addEventListener('animationend', () => this.finds.classList.remove('pop'));
     const tools = div('tools');
     for (const b of buttons) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.innerHTML = `${b.label}<kbd>${b.key}</kbd>`;
+      if (b.finds) btn.append(this.finds);
+      if (b.afloat) this.afloatOnly.push(btn);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         b.run();
@@ -126,7 +132,7 @@ export class SeaHud {
     this.toastEl = div('toast');
     this.toastEl.setAttribute('role', 'status');
     this.flashEl = div('flash');
-    el.append(this.flashEl, counts, this.finds, tools, this.toastEl);
+    el.append(this.flashEl, counts, tools, this.toastEl);
     host.append(el);
     this.render();
   }
@@ -141,6 +147,13 @@ export class SeaHud {
       void this.finds.offsetWidth;
       this.finds.classList.add('pop');
     }
+  }
+
+  /** In the boat or ashore: the afloat-only buttons show or hide. */
+  setAfloat(on: boolean): void {
+    if (on === this.afloat) return;
+    this.afloat = on;
+    for (const b of this.afloatOnly) b.hidden = !on;
   }
 
   /** The course's rewards turned on or off: the counter row, or the finds pill. */
@@ -158,7 +171,7 @@ export class SeaHud {
       f.hidden = !c;
       f.querySelector('b')!.textContent = c ? String(c.n) : '';
     }
-    this.finds.setAttribute('aria-label', `Logbook: ${shown.map((c) => `${c.n} ${c.id === 'spot' ? 'spotted' : c.id}`).join(', ')}`);
+    this.finds.setAttribute('aria-label', `${shown.map((c) => `${c.n} ${c.id === 'spot' ? 'spotted' : c.id}`).join(', ')}`);
   }
 
   /** Shows `text` once the one on screen has had its time; repeats and overflow are dropped. */

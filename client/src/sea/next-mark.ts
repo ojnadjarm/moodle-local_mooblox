@@ -20,6 +20,14 @@ const CSS = `
 .mooblox-next .flag .arrow { font-size: 13px; }
 .mooblox-next .flag.ahead { background: #2fbf4a; box-shadow: 0 0 0 4px rgba(47,191,74,.25), 0 3px 10px rgba(0,40,80,.25); }
 .mooblox-next .flag.ahead:before { background: #2fbf4a; }
+.mooblox-next .flag.own { background: #2fa39a; }
+.mooblox-next .flag.own:before { background: #2fa39a; }
+.mooblox-next .flag.own.ahead { background: #2fbf4a; }
+.mooblox-next .flag.free:before { display: none; }
+.mooblox-next .clear { position: absolute; right: 3px; top: 3px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: #2fa39a; color: #fff;
+  font: 900 15px ${UI_FONT}; cursor: pointer; pointer-events: auto; box-shadow: 0 2px 6px rgba(0,40,80,.25); }
+.mooblox-next .clear:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-next[hidden], .mooblox-next .clear[hidden] { display: none; }
 .mooblox-next-tag { position: absolute; z-index: 7; transform: translate(-50%, -100%); pointer-events: none; display: flex; flex-direction: column; align-items: center;
   font: 900 15px ${UI_FONT}; color: #fff; text-shadow: 0 2px 3px rgba(0,30,60,.55); transition: opacity .3s; }
 .mooblox-next-tag span { padding: 2px 10px; border-radius: 999px; background: rgba(232, 102, 31, .88); border: 2px solid #fff; }
@@ -77,18 +85,24 @@ export function markPlace(d: number, half: number, width: number, pad: number): 
   return { x, edge: 0 };
 }
 
-/** What the mark points at: its bearing (yaw convention), name, distance and here radius (m). */
+/** What the mark points at: its bearing (yaw convention; null = beyond this sea, name only), name, distance and here radius (m); `own` = the student's mark. */
 export interface MarkTarget {
-  readonly bearing: number;
+  readonly bearing: number | null;
   readonly name: string;
   readonly metres: number;
   readonly near?: number;
+  readonly own?: boolean;
+}
+
+/** Whether the compass shows: always afloat, on foot only with something to point at. */
+export function compassShown(walking: boolean, target: MarkTarget | null): boolean {
+  return !walking || target !== null;
 }
 
 /**
- * The Next mark: a compass ribbon (ticks, the eight points, the bow notch) and a pennant with the next place's name and
- * distance that rides the ribbon at its bearing, pins to an end with an arrow when behind, and turns green dead ahead;
- * plus a small tag over the next port in the 3D view while it is far.
+ * The compass: a ribbon (ticks, the eight points, the bow notch) and a pennant with the target's name and distance that rides
+ * the ribbon at its bearing, pins to an end with an arrow when behind, and turns green dead ahead: teal for the student's own
+ * mark (with a clear button), orange for the guide's Next; plus a small tag over the target's port in the 3D view while it is far.
  */
 export class NextMark {
   readonly element: HTMLElement;
@@ -96,12 +110,13 @@ export class NextMark {
   private readonly flag: HTMLElement;
   private readonly tagEl: HTMLElement;
   private readonly tagText: HTMLElement;
+  private readonly clear: HTMLButtonElement;
   private drawn = { heading: NaN, w: 0 };
   private flagKey = '';
   private readonly steady = new MarkSteady();
   private last = 0;
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, onClear: () => void = () => undefined, clearLabel = 'Clear mark') {
     injectStyle('mooblox-next-style', CSS);
     this.element = document.createElement('div');
     this.element.className = 'mooblox-next';
@@ -109,7 +124,18 @@ export class NextMark {
     strip.className = 'strip';
     const bow = document.createElement('div');
     bow.className = 'bow';
-    strip.append(this.canvas, bow);
+    this.clear = document.createElement('button');
+    this.clear.type = 'button';
+    this.clear.className = 'clear';
+    this.clear.textContent = '✕';
+    this.clear.hidden = true;
+    this.clear.setAttribute('aria-label', clearLabel);
+    this.clear.title = clearLabel;
+    this.clear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onClear();
+    });
+    strip.append(this.canvas, bow, this.clear);
     this.flag = document.createElement('div');
     this.flag.className = 'flag';
     this.flag.setAttribute('role', 'status');
@@ -121,29 +147,34 @@ export class NextMark {
     host.append(this.element, this.tagEl);
   }
 
-  /** Bow heading (yaw), the target (null hides the pennant), and the tag's screen spot over the next port (null hides it). */
-  update(heading: number, target: MarkTarget | null, tag: { x: number; y: number; name: string } | null): void {
+  /** Bow heading (yaw), the target (null hides the pennant), the tag's screen spot over its port (null hides it), and whether the kid is on foot. */
+  update(heading: number, target: MarkTarget | null, tag: { x: number; y: number; name: string } | null, walking = false): void {
+    const shown = compassShown(walking, target);
+    if (this.element.hidden === shown) this.element.hidden = !shown;
+    this.clear.hidden = !target?.own;
     const w = this.element.clientWidth;
     this.drawStrip(heading, w);
     this.flag.hidden = target === null;
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    if (!target) this.steady.reset();
+    if (!target || target.bearing === null) this.steady.reset();
     if (target) {
-      const s = this.steady.step(dt, target, heading, HALF);
-      const key = `${target.name}|${s.metres}|${s.edge}|${s.ahead}|${s.here}`;
+      const s = target.bearing === null ? null : this.steady.step(dt, { ...target, bearing: target.bearing }, heading, HALF);
+      const key = `${target.name}|${target.own}|${s ? `${s.metres}|${s.edge}|${s.ahead}|${s.here}` : 'free'}`;
       if (key !== this.flagKey) {
         this.flagKey = key;
-        const arrow = s.edge < 0 ? '<b class="arrow">◀</b>' : '';
-        const after = s.edge > 0 ? '<b class="arrow">▶</b>' : '';
-        const m = s.here ? 'here!' : s.metres < 1000 ? `${s.metres} m` : `${(s.metres / 1000).toFixed(1)} km`;
-        this.flag.innerHTML = `${arrow}${iconSvg('pennant')}<span>${escape(target.name)}</span><small>${m}</small>${after}`;
-        this.flag.classList.toggle('edge', s.edge !== 0);
-        this.flag.classList.toggle('ahead', s.ahead);
+        const arrow = s && s.edge < 0 ? '<b class="arrow">◀</b>' : '';
+        const after = s && s.edge > 0 ? '<b class="arrow">▶</b>' : '';
+        const m = !s ? '' : s.here ? 'here!' : s.metres < 1000 ? `${s.metres} m` : `${(s.metres / 1000).toFixed(1)} km`;
+        this.flag.innerHTML = `${arrow}${iconSvg('pennant')}<span>${escape(target.name)}</span>${m ? `<small>${m}</small>` : ''}${after}`;
+        this.flag.classList.toggle('edge', !!s && s.edge !== 0);
+        this.flag.classList.toggle('ahead', !!s?.ahead);
+        this.flag.classList.toggle('own', !!target.own);
+        this.flag.classList.toggle('free', !s);
       }
       const fw = this.flag.offsetWidth;
-      const at = s.edge === 0 ? markPlace(s.off, HALF, w, 0).x : s.edge < 0 ? 0 : w;
+      const at = !s ? w / 2 : s.edge === 0 ? markPlace(s.off, HALF, w, 0).x : s.edge < 0 ? 0 : w;
       const x = Math.max(fw / 2, Math.min(w - fw / 2, at));
       this.flag.style.left = `${x}px`;
     }

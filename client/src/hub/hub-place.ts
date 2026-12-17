@@ -40,6 +40,8 @@ const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const SAVE_DELAY_MS = 800;
 /** Metres from a placeholder within which E (or the prompt) picks it from the boat. */
 const ISLET_REACH = 16;
+/** Where a hub Go there hands the helm back: this far short of the course's placeholder, its gate just ahead (m). */
+const GO_STOP = 30;
 /** HUD elements the horizon cards drop below, and how often (ms) their boxes are read again. */
 const HUD = '.mooblox-sound, .mooblox-hud-avatar, .mooblox-next, .mooblox-sea-hud .tools, .mooblox-sea-hud .counts';
 const HUD_READ_MS = 500;
@@ -89,6 +91,7 @@ export class HubPlace implements Place {
       quay: true,
       homeName: s.hub_port,
       greeting: s.hub_hint,
+      yardButton: false,
       clear: clearGround,
       rocks: (home) => {
         mouth = home.mouth;
@@ -145,8 +148,23 @@ export class HubPlace implements Place {
       pause: () => view.gate.pause(),
       resume: () => view.gate.resume(),
       busy: () => board.isOpen || picker.isOpen,
+      go: (id) => {
+        const slot = slots.find((p) => p.course === id);
+        if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, hub.courses.find((c) => c.id === id)?.fullname ?? '');
+      },
     });
     scope.defer(() => book.marks.dispose());
+    // The compass points at the marked course's placeholder; a mark on the hub itself is reached here.
+    marks.leg({ place: 'hub' });
+    sea.setAim({
+      mark: () => {
+        const m = marks.mark;
+        if (!m) return null;
+        const slot = m.kind === 'hub' ? undefined : slots.find((p) => p.course === m.course);
+        return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH } } : {}) };
+      },
+      clear: () => marks.clear(),
+    });
     const openBoard = (): void => {
       if (busy()) return;
       view.gate.pause();

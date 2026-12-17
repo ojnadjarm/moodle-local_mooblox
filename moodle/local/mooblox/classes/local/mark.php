@@ -17,7 +17,7 @@
 namespace local_mooblox\local;
 
 /**
- * The student's one mark: a destination kept in a user preference, the hub or a course with an optional island and activity.
+ * The student's one mark: a destination kept in a user preference, the hub, a course, an island or an activity.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -30,11 +30,16 @@ final class mark {
     /** Longest stored value, in bytes. */
     const MAX = 2048;
 
-    /** Optional ids a course mark may carry. */
-    const PARTS = ['section', 'activity'];
+    /** Ids each kind of mark carries, in order. */
+    const KINDS = [
+        'hub' => [],
+        'course' => ['course'],
+        'island' => ['course', 'section'],
+        'activity' => ['course', 'section', 'activity'],
+    ];
 
     /**
-     * Cleans a mark: {"hub":true} or {"course":id} with optional section and activity ids, re-encoded; anything else ''.
+     * Cleans a mark: {"kind": hub, course, island or activity} with exactly that kind's positive ids, re-encoded; else ''.
      *
      * @param mixed $value the submitted value
      * @param string $name the preference name
@@ -45,25 +50,18 @@ final class mark {
             return '';
         }
         $data = json_decode($value, true, 2);
-        if (!is_array($data)) {
+        $kind = is_array($data) ? ($data['kind'] ?? null) : null;
+        if (!is_string($kind) || !isset(self::KINDS[$kind]) || count($data) !== count(self::KINDS[$kind]) + 1) {
             return '';
         }
-        if (($data['hub'] ?? null) === true && count($data) === 1) {
-            return json_encode(['hub' => true]);
-        }
-        if (!self::id($data['course'] ?? null)) {
-            return '';
-        }
-        $mark = ['course' => $data['course']];
-        foreach (self::PARTS as $part) {
-            if (array_key_exists($part, $data)) {
-                if (!self::id($data[$part])) {
-                    return '';
-                }
-                $mark[$part] = $data[$part];
+        $mark = ['kind' => $kind];
+        foreach (self::KINDS[$kind] as $key) {
+            if (!is_int($data[$key] ?? null) || $data[$key] <= 0) {
+                return '';
             }
+            $mark[$key] = $data[$key];
         }
-        return count($mark) === count($data) ? json_encode($mark) : '';
+        return json_encode($mark);
     }
 
     /**
@@ -74,15 +72,5 @@ final class mark {
      */
     public static function get(int $userid): string {
         return (string) get_user_preferences(self::NAME, '', $userid);
-    }
-
-    /**
-     * Whether a value is a positive integer id.
-     *
-     * @param mixed $value value
-     * @return bool
-     */
-    private static function id($value): bool {
-        return is_int($value) && $value > 0;
     }
 }

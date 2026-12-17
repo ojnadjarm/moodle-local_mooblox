@@ -34,3 +34,14 @@ Feature: Teachers switch MOOBLOX rewards per course
   Scenario: A student gets no rewards settings link
     When I am on the "C1" "Course" page logged in as "student1"
     Then "Mooblox rewards" "link" should not exist
+
+  @javascript
+  Scenario: The class goal target shows only while the class goal is on
+    Given I am on the "C1" "Course" page logged in as "teacher1"
+    And I navigate to "Mooblox rewards" in current page administration
+    And the field "Class goal" matches value "0"
+    Then "Class goal target" "field" should not be visible
+    When I set the field "Class goal" to "1"
+    Then "Class goal target" "field" should be visible
+    When I set the field "Class goal" to "0"
+    Then "Class goal target" "field" should not be visible

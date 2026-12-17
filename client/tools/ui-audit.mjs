@@ -177,6 +177,21 @@ for (const rig of rigs) {
     const s = await page.evaluate(() => ({ ...(() => { const f = document.querySelector('.mooblox-next .flag'); return { flag: f && !f.hidden ? f.textContent.trim() : null }; })(), mark: window.mooblox.marks.mark, book: !!document.querySelector('.mooblox-gbook') }));
     check(`hub ${rig}: Go to marks the course, closes the book, compass names it`, s.mark?.kind === 'course' && s.mark.course === course && !s.book && !!s.flag, JSON.stringify(s));
     await page.screenshot({ path: join(out, `hub-goto-${rig}.png`) });
+    // The walk to the port, the boarding and the sail out end afloat, short of the course's placeholder, the helm the kid's.
+    const sailed = await page
+      .waitForFunction((id) => {
+        const v = window.mooblox;
+        const slot = v.hub.horizon.slots.find((p) => p.course === id);
+        return document.querySelector('#mooblox-root').dataset['arrived'] === '1' && v.mode === 'sail' && Math.hypot(v.boat.x - slot.x, v.boat.z - slot.z) < 45;
+      }, course, { timeout: 120000 })
+      .then(() => true, () => false);
+    const where = await page.evaluate((id) => {
+      const v = window.mooblox;
+      const slot = v.hub.horizon.slots.find((p) => p.course === id);
+      return { mode: v.mode, metres: Math.round(Math.hypot(v.boat.x - slot.x, v.boat.z - slot.z)) };
+    }, course);
+    check(`hub ${rig}: Go to walks to the port, boards and sails out to the course`, sailed, JSON.stringify(where));
+    await page.screenshot({ path: join(out, `hub-sailed-${rig}.png`) });
     await page.evaluate(() => window.mooblox.marks.book.marks.clear());
     await settle(page, 600);
     const c = await page.evaluate(compass);

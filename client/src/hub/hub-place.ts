@@ -43,7 +43,7 @@ const ISLET_REACH = 16;
 /** Where a hub Go there hands the helm back: this far short of the course's placeholder, its gate just ahead (m). */
 const GO_STOP = 30;
 /** HUD elements the horizon cards drop below, and how often (ms) their boxes are read again. */
-const HUD = '.mooblox-sound, .mooblox-hud-avatar, .mooblox-next, .mooblox-sea-hud .tools, .mooblox-sea-hud .counts';
+const HUD = '.mooblox-sound, .mooblox-hud-avatar, .mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools, .mooblox-sea-hud .counts';
 const HUD_READ_MS = 500;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;

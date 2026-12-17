@@ -918,3 +918,19 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   probes only (`window.mooblox.marks.leg()`); arrival clearing, flags and trails are L9's. Tests `test/marks/`, `test/book/`,
   `test/ui/spyglass-aim.test.ts`, `e-key.test.ts`; check `node tools/marks.mjs <dir> [--live <site> --user agent-student
   --password <pw> [--course 90]] [--locked-user agent-fx-path] [--full]` (`--full`: hub → gate → island → pad, skipped until L5).
+- T2751, 2026-12-17, UI coherence (one owner for the screen; audit `~/drop/T2751/AUDIT.md`). The book has one action per row:
+  **Go there** is the mark (`ui/book-controller.ts` `goThere`: offers the activity's `MarkTarget`, a locked one refused, then
+  the trip); no "Mark" buttons in any book. The hub book (`book/global-book.ts`, `hubBookRows`) lists the student's courses
+  only (open, done, locked with Path flow's reason), each with Go there: the course is marked and `SeaView.sailTo` walks the
+  kid to the hub port, boards and sails (`sea/voyage.ts` `planVoyageTo`, `Voyage.to` null) to 30 m short of its placeholder,
+  then hands the helm back (E skips). The compass (`sea/next-mark.ts`) shows the student's mark: `SeaView.setAim(OwnAim)`
+  from `CourseMarking` / the hub; in the course `next-goal.ts` `ownTrip` turns an island or activity mark into the trip
+  (port, boat, then the pad), a hub course mark points at its placeholder, a mark beyond the sea shows its name only; teal
+  pennant with a ✕ that clears it, green "here!" near (T2736 smoothing); the guide's orange Next only with no own mark; on
+  foot the compass hides with nothing to point at. Arriving clears the mark (`CourseMarking.step`: `MarkStore.leg` 4 Hz), so
+  the compass lets go. `MarkChip` now only says why a mark was refused. Sea HUD: no Boat button on the hub (its boatyard
+  stands on the quay, `SeaDeps.yardButton`), Spyglass only afloat (`SeaTool.afloat`), the finds pill sits on the Logbook
+  button (`SeaTool.finds`). Tests `test/book/global-book-model.test.ts`, `test/ui/book-go-there.test.ts`,
+  `test/sea/compass-mark.test.ts`; live check `node tools/ui-audit.mjs <dir> --live <site> --user agent-student --password
+  <pw> [--course 90] --checks` (shots and HUD inventory per place, hub book courses only, Go there marks + sails, compass shows
+  and clears on arrival). `tools/marks.mjs`'s book "Mark" and "Islands" steps are superseded by it.

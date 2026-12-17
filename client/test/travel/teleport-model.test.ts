@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
+import { act, hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
 
 const islands: IslandEntry[] = [
   { island: 0, name: 'Home', done: 0, total: 2, locked: null },
@@ -7,7 +7,7 @@ const islands: IslandEntry[] = [
   { island: 2, name: 'Practice', done: 1, total: 4, locked: null },
   { island: 3, name: 'Red team only', done: 0, total: 0, locked: 'Not available unless: You belong to <strong>Red team</strong>' },
 ];
-const base = { islands, here: 0, mark: null, next: 2, guide: null };
+const base = { islands, here: 0, mark: null, next: 2, nextActivity: { id: 44, name: 'Volcano quiz' }, guide: null };
 
 describe('keeper menu rows', () => {
   it('lists every island of the course, the current one as here', () => {
@@ -33,13 +33,21 @@ describe('keeper menu rows', () => {
     expect(rows(base).some((x) => x.kind === 'next')).toBe(false);
   });
 
-  it('shows Next with a guide: a flow or the Guide to activities setting', () => {
+  it('shows Next activity with a guide: a flow or the Guide to activities setting', () => {
     for (const guide of [{ source: 'flow', next: 12 }, { source: 'sequence' }]) {
       const r = rows({ ...base, guide });
-      expect(r.filter((x) => x.kind === 'next').map((x) => x.island)).toEqual([2]);
+      expect(r.filter((x) => x.kind === 'next').map((x) => [x.island, x.activity?.name])).toEqual([[2, 'Volcano quiz']]);
       expect(r[0]!.kind).toBe('next');
     }
-    expect(rows({ ...base, guide: { source: 'flow', next: null }, next: null }).some((x) => x.kind === 'next')).toBe(false);
+    expect(rows({ ...base, guide: { source: 'flow', next: null }, next: null, nextActivity: null }).some((x) => x.kind === 'next')).toBe(false);
+  });
+
+  it('Next on another island hops there; on this island it marks it ("show"); no guide, the keeper only teleports', () => {
+    const guide = { source: 'sequence' };
+    expect(act(rows({ ...base, guide })[0]!)).toBe('hop');
+    expect(act(rows({ ...base, guide, here: 2 })[0]!)).toBe('show');
+    expect(rows(base).map(act)).toEqual([null, 'hop', 'hop', null]);
+    expect(rows(base).every((r) => r.activity === null)).toBe(true);
   });
 
   it('puts the mark first, only when one is set', () => {

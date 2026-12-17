@@ -19,7 +19,6 @@ export type SfxId =
   | 'equip'
   | 'emote'
   | 'xp'
-  | 'guide'
   | 'complete'
   | 'levelup'
   | 'gem'
@@ -53,7 +52,6 @@ export const SFX: Readonly<Record<SfxId, SfxSpec>> = {
   open: { files: ['open'], gain: 0.3, vary: 0, gap: 0.2 },
   close: { files: ['close'], gain: 0.3, vary: 0, gap: 0.2 },
   xp: { files: ['xp'], gain: 0.3, vary: 0, gap: 0.5 },
-  guide: { files: ['guide'], gain: 0.22, vary: 0.04, gap: 4 },
   complete: { files: ['complete'], gain: 0.4, vary: 0, gap: 1 },
   levelup: { files: ['levelup'], gain: 0.36, vary: 0, gap: 2 },
   bump: { files: variants('bump', 2), gain: 0.22, vary: 0.08, gap: 0.4 },

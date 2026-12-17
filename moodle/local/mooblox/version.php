@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.17 (a Book pick for another island walks the kid to the port, then boards)';
-$plugin->version = 2026121710;
+$plugin->release = '0.3.18 (The rainbow keeper marks the next activity; the Guide NPC retired)';
+$plugin->version = 2026121711;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

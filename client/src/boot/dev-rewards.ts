@@ -146,7 +146,7 @@ async function boot(): Promise<void> {
   if (!params.has('fresh')) localStorage.setItem(celebratedKey(0, fixture.courseid), JSON.stringify(rewards.trophies.map((t) => t.badgeid)));
   const rewardsUi = await startRewards(view, interaction, { gateway, courseId: fixture.courseid, userId: 0, strings: {}, assets: ASSETS, player, outfitter: dressed, picker, course: store, ...(weeks === null ? {} : { weeks: () => weeks }) });
   const sound = params.has('earn')
-    ? startSound(view, player, { assets: ASSETS, stored: '', gateway, strings: {}, store, rewards: rewardsUi.store, bubble: null, badges: rewardsUi.badges })
+    ? startSound(view, player, { assets: ASSETS, stored: '', gateway, strings: {}, store, rewards: rewardsUi.store, badges: rewardsUi.badges })
     : null;
   if (params.has('earn')) {
     const [badge] = devTrophies(5).slice(4);

@@ -1,4 +1,5 @@
-import { hops, type Row } from '../travel/teleport-model';
+import { act, type Row } from '../travel/teleport-model';
+import { NEXT_GEM, nextPill } from './next-pill';
 import { Panel } from './panel';
 import { htmlToText, injectStyle, UI_FONT } from './style';
 
@@ -16,13 +17,20 @@ export interface TeleportStrings {
   /** `{island}` replaced. */
   readonly teleport_casting: string;
   readonly teleport_cancelled: string;
+  readonly teleport_show: string;
+  /** `{island}` replaced. */
+  readonly teleport_nexton: string;
+  readonly teleport_nexthere: string;
+  /** `{activity}` replaced. */
+  readonly teleport_marked: string;
+  readonly teleport_arrived: string;
 }
 
 export const DEFAULT_TELEPORT_STRINGS: TeleportStrings = {
   teleport_title: 'Rainbow keeper',
   teleport_hello: 'Where to? I can hop you to any island, boat and all!',
   teleport_mark: 'Your mark',
-  teleport_next: 'Next',
+  teleport_next: 'Next activity',
   teleport_course: 'This course',
   teleport_here: 'You are here',
   teleport_hop: 'Hop',
@@ -30,6 +38,11 @@ export const DEFAULT_TELEPORT_STRINGS: TeleportStrings = {
   teleport_progress: '{done} / {total} done',
   teleport_casting: 'Hold on tight! Off to {island}…',
   teleport_cancelled: 'Hop cancelled.',
+  teleport_show: 'Show me',
+  teleport_nexton: 'On {island}: I can hop you there',
+  teleport_nexthere: 'On this island',
+  teleport_marked: 'Follow the orange light to {activity}!',
+  teleport_arrived: 'You made it!',
 };
 
 const CSS = `
@@ -62,6 +75,9 @@ const CSS = `
 .mooblox-keeper-go.locked { background: #c9c8cc; color: #4a4950; box-shadow: none; }
 .mooblox-keeper-go:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
 .mooblox-keeper-go svg { width: 16px; height: 16px; vertical-align: -2px; margin-right: 4px; }
+.mooblox-keeper-row.next { border-color: #ff8a00; background: #fff4e5; }
+.mooblox-keeper-row.next .mooblox-keeper-chip svg { width: 26px; height: 26px; }
+.mooblox-keeper-row.next .mooblox-next-pill { margin-bottom: 3px; }
 `;
 
 const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
@@ -83,10 +99,10 @@ export class TeleportMenu {
     return this.panel.isOpen;
   }
 
-  /** Shows `rows`; resolves with the row picked for a hop, or null when closed without one. */
-  open(rows: readonly Row[]): Promise<Row | null> {
+  /** Shows `rows`; resolves with the row picked and what it does (a hop, or marking Next on this island), or null when closed without one. */
+  open(rows: readonly Row[]): Promise<{ row: Row; act: 'hop' | 'show' } | null> {
     const s = this.strings;
-    let picked: Row | null = null;
+    let picked: { row: Row; act: 'hop' | 'show' } | null = null;
     const root = document.createElement('div');
     root.className = 'mooblox-keeper';
     const inner = document.createElement('div');
@@ -107,8 +123,9 @@ export class TeleportMenu {
       }
       const ul = document.createElement('ul');
       for (const r of items) ul.appendChild(this.row(r, () => {
-        if (hops(r)) {
-          picked = r;
+        const does = act(r);
+        if (does) {
+          picked = { row: r, act: does };
           this.panel.close();
         } else if (r.locked !== null) {
           say.className = 'mooblox-keeper-say locked';
@@ -131,25 +148,26 @@ export class TeleportMenu {
     const s = this.strings;
     const li = document.createElement('li');
     const done = r.total > 0 && r.done >= r.total;
-    li.className = `mooblox-keeper-row ${r.here ? 'here' : r.locked !== null ? 'locked' : done ? 'done' : ''}`.trim();
+    li.className = `mooblox-keeper-row ${r.kind === 'next' ? 'next' : r.here ? 'here' : r.locked !== null ? 'locked' : done ? 'done' : ''}`.trim();
     li.dataset['island'] = String(r.island);
     li.dataset['kind'] = r.kind;
     const chip = document.createElement('span');
     chip.className = 'mooblox-keeper-chip';
     chip.style.background = CHIP[r.kind];
-    chip.textContent = r.kind === 'mark' ? s.teleport_mark : r.kind === 'next' ? s.teleport_next : String(r.island + 1);
+    if (r.kind === 'next') chip.innerHTML = NEXT_GEM;
+    else chip.textContent = r.kind === 'mark' ? s.teleport_mark : String(r.island + 1);
     const main = document.createElement('div');
     main.className = 'mooblox-keeper-main';
     const name = document.createElement('div');
     name.className = 'mooblox-keeper-name';
-    name.textContent = r.name;
+    name.textContent = r.activity?.name ?? r.name;
     const meta = document.createElement('div');
     meta.className = 'mooblox-keeper-meta';
-    meta.textContent = r.locked !== null ? htmlToText(r.locked) : r.total > 0 ? s.teleport_progress.replace('{done}', String(r.done)).replace('{total}', String(r.total)) : '';
-    main.append(name, ...(meta.textContent ? [meta] : []));
+    meta.textContent = r.locked !== null ? htmlToText(r.locked) : r.kind === 'next' ? (r.here ? s.teleport_nexthere : s.teleport_nexton.replace('{island}', r.name)) : r.total > 0 ? s.teleport_progress.replace('{done}', String(r.done)).replace('{total}', String(r.total)) : '';
+    main.append(...(r.kind === 'next' ? [nextPill(s.teleport_next)] : []), name, ...(meta.textContent ? [meta] : []));
     const end = document.createElement('div');
     end.className = 'mooblox-keeper-end';
-    if (r.here) {
+    if (r.here && r.kind !== 'next') {
       const here = document.createElement('span');
       here.className = 'mooblox-keeper-here';
       here.textContent = s.teleport_here;
@@ -159,7 +177,7 @@ export class TeleportMenu {
       b.type = 'button';
       b.className = `mooblox-keeper-go${r.locked !== null ? ' locked' : ''}`;
       b.innerHTML = r.locked !== null ? LOCK : '';
-      b.append(r.locked !== null ? s.teleport_locked : s.teleport_hop);
+      b.append(r.locked !== null ? s.teleport_locked : act(r) === 'show' ? s.teleport_show : s.teleport_hop);
       b.addEventListener('click', tap);
       end.appendChild(b);
     }

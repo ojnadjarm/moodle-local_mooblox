@@ -58,7 +58,6 @@ const SFX = [
   ['open', 'interface-sounds/Audio/open_001.ogg', UI],
   ['close', 'interface-sounds/Audio/close_001.ogg', UI],
   ['xp', 'interface-sounds/Audio/confirmation_001.ogg', UI],
-  ['guide', 'interface-sounds/Audio/question_003.ogg', UI],
   ['complete', 'music-jingles/Audio/Pizzicato jingles/jingles_PIZZI02.ogg', JINGLES],
   ['levelup', 'music-jingles/Audio/Steel jingles/jingles_STEEL02.ogg', JINGLES],
   ['gem-0', 'interface-sounds/Audio/glass_001.ogg', UI],

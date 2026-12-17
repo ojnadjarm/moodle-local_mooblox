@@ -132,29 +132,6 @@ try {
       await page.waitForTimeout(800);
       await ctx.close();
     }
-    // The Guide: E presses "Show me" (badge on the button), the nearest E action wins over a farther one.
-    {
-      const ctx = await context('guide-e');
-      const page = await open(ctx, 'index.html');
-      await page.waitForFunction(() => {
-        const b = document.querySelector('.mooblox-bubble');
-        return b && !b.hidden && !b.querySelector('.mooblox-bubble-go').hidden;
-      }, null, { timeout: 15000 }).catch(() => undefined);
-      const badge = await page.evaluate(() => {
-        const k = document.querySelector('.mooblox-bubble-go kbd');
-        return k && getComputedStyle(k).display !== 'none' ? k.textContent : '';
-      });
-      check('the Show me button shows an E badge on PC', badge === 'E', badge);
-      await page.screenshot({ path: join(out, `${prefix}-guide-e.png`) });
-      const before = await page.evaluate(() => window.mooblox.interaction.nearId);
-      await page.keyboard.press('KeyE');
-      await page.waitForTimeout(300);
-      check('E presses Show me', await page.evaluate(() => window.mooblox.player.guided.active));
-      check('E opens nothing else at the same time', !(await page.evaluate(() => !!document.querySelector('.mooblox-panel-backdrop:not([hidden])'))), String(before));
-      await page.waitForTimeout(2500);
-      await page.screenshot({ path: join(out, `${prefix}-guide-walk.png`) });
-      await ctx.close();
-    }
     // Course world: arrival from a portal, then back through the return portal.
     {
       const ctx = await context('course');

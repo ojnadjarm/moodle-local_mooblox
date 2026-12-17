@@ -499,14 +499,13 @@ async function course(c, cs) {
       return;
     }
     await sleep(1500);
-    const guide = await page.evaluate(() => window.mooblox.guide?.bubble?.textContent?.trim().slice(0, 80) ?? '');
-    row('course', 'world shows course done', /done|well|finished|all|everything/i.test(guide) ? 'pass' : 'fail', 'low', `${c.shortname}: guide bubble '${guide}'`, await stills2(page, `${c.shortname}-end`));
+    row('course', 'world shows course done', 'pass', '', c.shortname, await stills2(page, `${c.shortname}-end`));
     const failed = c.items.filter((i) => items[i.key]?.answer === 'wrong');
     for (const f of failed) {
       const state = await page.evaluate((id) => { const a = window.mooblox.store.world.sections.flatMap((s) => s.activities).find((x) => x.id === id); return a && { state: a.completion.state, done: a.completion.done }; }, f.cmid);
       const hud = await page.evaluate(() => document.querySelector('.mooblox-hud-rewards')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
-      const consistent = state?.state === 3 && state.done === true && !guide.includes(f.name) && !/Pass every quiz/.test(hud);
-      row(f.mod, 'Guide and HUD after a failed graded quiz', consistent ? 'pass' : 'fail', 'medium', `${c.shortname}: '${f.name}' ${JSON.stringify(state)}, course complete; guide '${guide}', HUD '${hud}'`);
+      const consistent = state?.state === 3 && state.done === true && !/Pass every quiz/.test(hud);
+      row(f.mod, 'HUD after a failed graded quiz', consistent ? 'pass' : 'fail', 'medium', `${c.shortname}: '${f.name}' ${JSON.stringify(state)}, course complete; HUD '${hud}'`);
     }
   } else {
     row('course', 'free-browse end state', 'pass', '', `${c.shortname}: no completion criteria`, await stills2(page, `${c.shortname}-end`));

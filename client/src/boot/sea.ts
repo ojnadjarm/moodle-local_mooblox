@@ -80,6 +80,7 @@ import { ashoreLead, departureRoute, onLand } from '../sea/ashore';
 import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type IslandEntry } from '../travel/teleport-model';
+import { NextBeam, NextMarker } from '../travel/next-marker';
 import { Teleporter } from '../travel/teleporter';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
 import { WhiteOut } from '../ui/white-out';
@@ -176,6 +177,8 @@ export interface SeaView {
   phenomenon(kind: PhenomenonKind): boolean;
   /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
   readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean; built(island: number): boolean };
+  /** The keeper's Next marker: the marked activity, whether its beam stands in the world, and marking by hand (probes). */
+  readonly marker: { readonly activity: number | null; readonly shown: boolean; mark(id: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
 }
@@ -307,7 +310,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider);
   const coarse = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const touch = new TouchControls(stage.canvasHost, coarse || new URLSearchParams(location.search).has('touch'));
-  // Paused while a full-screen editor is open, under the sail gate too; the book's and the Guide's walks steer under the sail gate.
+  // Paused while a full-screen editor is open, under the sail gate too; the book's walks steer under the sail gate.
   const paused = new GatedInput(new CombinedInput([new KeyboardInput(), touch]));
   const input: InputSource = paused;
   let at: { x: number; z: number } = { x: 0, z: 0 };
@@ -469,6 +472,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const keeperStrings = { ...DEFAULT_TELEPORT_STRINGS, ...deps.strings };
   const keeperMenu = new TeleportMenu(root, keeperStrings);
   const whiteOut = new WhiteOut(root);
+  // The keeper's Next marker: set from the keeper's Next activity row or a book pick of the next activity, gone on arrival.
+  const nextMarker = new NextMarker();
+  const beam = new NextBeam();
+  stage.add(beam.group);
+  const markNext = (id: number): boolean => nextMarker.set(id, world.guide);
   const keeperIslands = (): IslandEntry[] =>
     circles.map((_, i) => {
       const s = sectionOf(i);
@@ -689,7 +697,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   window.addEventListener('resize', resize);
   resize();
 
-  // The sea as the course world's view: activities, book, rewards, the Guide and sound wire onto it like onto the bridge world.
+  // The sea as the course world's view: activities, book, rewards and sound wire onto it like onto the bridge world.
   const frameSteps = new Set<(dt: number) => void>();
   const gate = new FrameGate((dt) => frame(dt));
   const fence = new AccessFence(layout);
@@ -745,6 +753,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       nextAct = nextActivity(w);
       next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
       nextPlot = plotOf(nextAct?.id);
+      nextMarker.sync(w.guide);
       (ctx as { next: number | null }).next = next;
       gate.invalidate();
     },
@@ -969,6 +978,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     offer(voyage ? skipOffer(voyage) : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     pointNext(focus);
+    stepMarker(dt);
     if (afloat) trackPush(track, state.x, state.z);
     if (chart.open) {
       const to = next === null ? null : ports[next]!;
@@ -1075,6 +1085,21 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };
     return null;
   };
+  /** The beam over the marked activity; arriving clears it with a burst of sparkles. */
+  const stepMarker = (dt: number): void => {
+    const id = nextMarker.activity;
+    const plot = id === null ? null : plotOf(id);
+    const y = id === null ? 0 : (props.get(id)?.root.position.y ?? 0);
+    if (id !== null && plot && mode === 'walk') {
+      const p = player.body.position;
+      if (nextMarker.reach(id, Math.hypot(p.x - plot.x, p.z - plot.z))) {
+        sparkles.kick(plot.x, y + 1.2, plot.z, 24, 1);
+        hud.toast(keeperStrings.teleport_arrived);
+      }
+    }
+    beam.place(nextMarker.activity !== null && plot ? { x: plot.x, y, z: plot.z } : null);
+    beam.update(dt);
+  };
   /** A walk to this island's port for a voyage to island `to`, under way. */
   let departing: { readonly h: Harbour; readonly to: number } | null = null;
   /** The walk to the port is over: on the step the kid boards and sails; a movement key or a keeper's hop took over; stuck or rescued, the old hop onto the deck. */
@@ -1092,9 +1117,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     board(d.h);
     voyage = planVoyage(d.h.mouth, ports[d.to]!, circles);
   };
-  /** Book and Guide: a plot on another island (or any plot while afloat) is a voyage there, walking to this island's port first; same island walks as before. */
+  /** Book: a plot on another island (or any plot while afloat) is a voyage there, walking to this island's port first; same island walks as before. Going to the next activity marks it. */
   const travel = (plot: Plot): boolean | undefined => {
     departing = null;
+    if (plot.activityId === nextAct?.id) markNext(plot.activityId);
     const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
     if (island < layout.hubs.length) return false;
     if (mode === 'walk' && island === sea.current) return undefined;
@@ -1170,14 +1196,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** The keeper's menu: the world holds still behind it; a hop row starts the cast. */
   const openKeeper = (): void => {
     if (mode !== 'walk' || keeperMenu.isOpen) return;
-    const guide = (world as { guide?: unknown }).guide ?? null;
+    const guide = world.guide ?? null;
+    const nextActivity = nextAct ? { id: nextAct.id, name: nextAct.name } : null;
     paused.frozen = true;
     mouse?.panel(true);
     engine.play('open');
-    void keeperMenu.open(keeperRows({ islands: keeperIslands(), here: sea.current, mark: null, next, guide })).then((row) => {
+    void keeperMenu.open(keeperRows({ islands: keeperIslands(), here: sea.current, mark: null, next, nextActivity, guide })).then((pick) => {
       paused.frozen = false;
       mouse?.panel(false);
-      if (row) startHop(row.island);
+      if (!pick) return;
+      if (pick.row.activity) markNext(pick.row.activity.id);
+      if (pick.act === 'hop') startHop(pick.row.island);
+      else hud.toast(keeperStrings.teleport_marked.replace('{activity}', pick.row.activity?.name ?? ''));
     });
   };
   /** The keeper by the kid twirls the umbrella; the destination island builds meanwhile. */
@@ -1298,6 +1328,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       open: () => openKeeper(),
       hop: (island: number) => startHop(island),
       built: (island: number) => builds[island]?.isBuilt ?? false,
+    },
+    marker: {
+      get activity() {
+        return nextMarker.activity;
+      },
+      get shown() {
+        return beam.group.visible;
+      },
+      mark: (id: number) => markNext(id),
     },
     get show() {
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };

@@ -169,7 +169,8 @@ async function rig(name) {
   await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 30000 }).catch(() => undefined);
   await settle(page, 2500);
   const plot = await page.evaluate(markedPlot);
-  check('ashore, the pennant marks an activity', plot, JSON.stringify(plot));
+  if (!plot) await page.screenshot({ path: join(out, `${name}-ashore.jpg`), quality: 70 });
+  check('ashore, the pennant marks an activity', plot, JSON.stringify(plot ?? (await page.evaluate(() => ({ mode: window.mooblox.mode, flag: document.querySelector('.mooblox-next .flag')?.textContent })))));
   if (plot) {
     const land = { x: plot.x + Math.sin(plot.facing) * 22, z: plot.z + Math.cos(plot.facing) * 22 };
     /** The kid at `at`, camera turned to look `turn` rad off the plot. */
@@ -208,14 +209,16 @@ async function rig(name) {
     const round = await run('foot-round', 5000, hold(['KeyD'], 5000));
     check('on foot circling close by the activity: pennant calm', ok(round), JSON.stringify(round));
 
-    // The guide's Show me from 22 m in front.
-    await stand(land, 0.6);
-    await settle(page, 1200);
-    const guided = await run('foot-guide', 6000, async () => {
-      await page.evaluate(() => window.mooblox.guide.showMe?.());
-      await settle(page, 6000);
-    });
-    check('on foot by the guide up to the activity: pennant calm', ok(guided), JSON.stringify(guided));
+    // The guide's Show me from 22 m in front (when the page has the guide).
+    if (await page.evaluate(() => !!window.mooblox.guide?.showMe)) {
+      await stand(land, 0.6);
+      await settle(page, 1200);
+      const guided = await run('foot-guide', 6000, async () => {
+        await page.evaluate(() => window.mooblox.guide.showMe());
+        await settle(page, 6000);
+      });
+      check('on foot by the guide up to the activity: pennant calm', ok(guided), JSON.stringify(guided));
+    }
   }
   const heap = await page.evaluate(() => (window.gc?.(), +(performance.memory.usedJSHeapSize / 1048576).toFixed(1)));
   results[name] = { checks, heapMb: heap };

@@ -1,5 +1,5 @@
 // Browser session for trailer shots: headless Chrome on the real GPU, the virtual clock, a logged-in kid, and no writes to the site.
-import { loadChromium } from '../playwright.mjs';
+import { loadChromium, noPointerLock } from '../playwright.mjs';
 import { Recorder } from './recorder.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -41,6 +41,7 @@ export class Session {
   async start(user, password) {
     this.browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-accelerated-video-decode'] });
     this.context = await this.browser.newContext({ viewport: this.size });
+    await noPointerLock(this.context);
     await this.context.addInitScript({ path: `${here}clock.js` });
     await this.context.addInitScript({ path: `${here}hooks.js` });
     if (Object.keys(this.rename).length) await this.context.route('**/*.php*', (route) => this.page(route));

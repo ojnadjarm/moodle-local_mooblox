@@ -4,7 +4,7 @@
 // a local client build instead of the site's (before a deploy). Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const out = process.argv[2];
 const flag = (name, fallback) => {
@@ -89,6 +89,7 @@ async function rig(name) {
   };
   const shot = (page, label) => page.screenshot({ path: join(out, `${name}-${label}.png`) });
   const ctx = await browser.newContext({ ...RIGS[name], deviceScaleFactor: 1 });
+  await noPointerLock(ctx);
   if (dist) {
     await ctx.route('**/local/mooblox/client/dist/**', (route) => {
       const path = new URL(route.request().url()).pathname.split('/client/dist/')[1];
@@ -101,7 +102,8 @@ async function rig(name) {
   }
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
+  // The Moodle login page's own theme errors are the site's, not the game's.
+  page.on('console', (m) => m.type() === 'error' && !page.url().includes('/login/') && errors.push(`${m.text().slice(0, 300)} ${m.location().url}`.trim()));
   await page.goto(`${live}/login/index.php`);
   await page.fill('#username', user);
   await page.fill('#password', password);
@@ -143,15 +145,17 @@ async function rig(name) {
     const target = acts.find((a) => a.modname === 'page') ?? acts[0];
     if (!target) return { ok: false };
     const went = m.view.travel(m.view.layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === target.id));
-    await new Promise((r) => setTimeout(r, 1500));
+    // Another island's activity walks to the port and sails first (T2737).
+    for (let t = 0; t < 120 && m.interaction.nearId !== target.id; t++) await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 500));
     const near = m.interaction.nearId;
     void m.interaction.openCurrent();
     await new Promise((r) => setTimeout(r, 3000));
-    const backdrop = document.querySelector('.mooblox-panel-backdrop');
-    return { ok: went === true && near === target.id && backdrop && !backdrop.hidden, name: target.name, island: m.view.island, near };
+    const shown = [...document.querySelectorAll('.mooblox-panel-backdrop')].some((b) => !b.hidden);
+    return { ok: went === true && near === target.id && shown, name: target.name, island: m.view.island, near, went };
   });
   await shot(page, '2-activity');
-  check('an activity on an island opens', opened.ok, `${opened.name} on island ${opened.island}, near ${opened.near}`);
+  check('an activity on an island opens', opened.ok, `${opened.name} on island ${opened.island}, near ${opened.near}, went ${opened.went}`);
   await page.keyboard.press('Escape');
   await settle(page, 1500);
 

@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const dev = process.argv.includes('--dev');
 const out = process.argv.slice(2).find((a) => !a.startsWith('--'));
@@ -33,6 +33,7 @@ const browser = await (await loadChromium()).launch({ headless: true, args: ['--
 const numbers = {};
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await noPointerLock(page.context());
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   let userid = 0;
   if (server) {

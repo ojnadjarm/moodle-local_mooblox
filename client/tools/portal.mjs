@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const args = process.argv.slice(2);
 const out = args.shift();
@@ -50,7 +50,11 @@ async function open(ctx, path) {
 }
 const navigated = (page) => page.evaluate(() => document.getElementById('mooblox-root').dataset.navigated ?? '');
 const recorded = (name) => ({ recordVideo: { dir: join(out, `video-${name}`), size: { width: 1366, height: 768 } } });
-const context = (rec) => browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, ...(video && rec ? recorded(rec) : {}) });
+const context = async (rec) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, ...(video && rec ? recorded(rec) : {}) });
+  await noPointerLock(ctx);
+  return ctx;
+};
 
 /** Puts the kid `d` metres from the hub centre on the bearing of pad `i`, facing out towards its arch. */
 const facePad = (page, i, d) =>
@@ -123,7 +127,7 @@ try {
       check('the lift centre shows the floor number', (await page.evaluate(() => window.mooblox.liftNumber)) === '2');
       await page.waitForTimeout(1200);
       await page.screenshot({ path: join(out, `${prefix}-lift-floor2.png`) });
-      // The first key press took the pointer lock: hold Tab for the cursor, as a kid would.
+      // Hold Tab for the cursor, as a kid would.
       await page.keyboard.down('Tab');
       await page.click('.mooblox-hub-lift button');
       await page.keyboard.up('Tab');

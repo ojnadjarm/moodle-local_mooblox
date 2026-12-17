@@ -1,6 +1,6 @@
 // Collision e2e: node tools/bump.mjs [shape] -> walks the player 2.5 s into fountains, houses, stalls, tents; exit 0 when it never gets inside a footprint
 import { createServer } from 'vite';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const shape = process.argv[2] ?? '8x12';
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
@@ -9,6 +9,7 @@ const browser = await (await loadChromium()).launch({ headless: true, args: ['--
 let ok = false;
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await noPointerLock(page.context());
   await page.goto(`${server.resolvedUrls.local[0]}?shape=${shape}&course=811&quality=low&nokids`);
   await page.waitForFunction(() => window.mooblox?.probe?.ready && window.mooblox.player, null, { timeout: 120000 });
   const targets = await page.evaluate(() => {

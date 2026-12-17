@@ -160,6 +160,8 @@ export interface SeaView {
   openYard(open: boolean): void;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
+  /** The course's rewards are on or off: the HUD counter row, or only the finds so far. */
+  setRewards(on: boolean): void;
   setLook(look: string): void;
   fish(): void;
   /** Where the chart's treasures lie (dev and probes). */
@@ -412,7 +414,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Map', key: 'M', run: () => openMap() },
     { label: 'Boat', key: 'Y', run: () => yard.toggle() },
     { label: 'Logbook', key: 'J', run: () => openJournal() },
-  ]);
+  ], deps.course ? null : true, () => openJournal(true));
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
@@ -1250,6 +1252,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     openYard: (o) => yard.toggle(o),
     openMap: (o) => openMap(o),
     openJournal: (o) => openJournal(o),
+    setRewards: (on) => hud.setRewards(on),
     setLook: (l) => {
       boatLook = decodeBoat(l);
       boat.setLook(boatLook);

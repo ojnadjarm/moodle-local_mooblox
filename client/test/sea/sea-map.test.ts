@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SeaMap } from '../../src/sea/sea-map';
+import { legendLabels, SeaMap } from '../../src/sea/sea-map';
 
 /** Just enough DOM for the chart's constructor and toggle. */
 const fakeElement = (): Record<string, unknown> => ({
@@ -24,5 +24,14 @@ describe('sea chart frees the cursor (T2665)', () => {
     expect(chart.open).toBe(true);
     chart.toggle();
     expect(calls).toEqual([true, false]);
+  });
+});
+
+describe('chart legend', () => {
+  it('lists "Next port" only while a Next mark exists', () => {
+    expect(legendLabels(2)).toContain('Next port');
+    expect(legendLabels(0)).toContain('Next port');
+    expect(legendLabels(null)).not.toContain('Next port');
+    expect(legendLabels(null)).toHaveLength(5);
   });
 });

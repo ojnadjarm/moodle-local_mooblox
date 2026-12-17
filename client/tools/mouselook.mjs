@@ -42,8 +42,7 @@ async function open(name) {
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()));
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => window.mooblox?.guide && window.mooblox.probe?.ready, null, { timeout: 90000 });
-  await page.locator('.mooblox-bubble').waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForFunction(() => window.mooblox?.probe?.ready, null, { timeout: 90000 });
   await page.waitForTimeout(800);
   const stop = async () => {
     const video = page.video();
@@ -127,7 +126,7 @@ try {
       check('tips: locked, Tab, after Esc', Boolean(numbers.tipLocked && numbers.tipTab && numbers.tipEscaped), `${numbers.tipLocked} | ${numbers.tipEscaped}`);
     }
   }
-  // 2. Guide: Show me (Tab held on PC), then the trip to the next step.
+  // 2. Book: Go there on the Next row (Tab held on PC), then the trip to the next step.
   {
     const { page, stop } = await open('walk.webm');
     await page.mouse.click(size.width / 2, size.height / 2 + 120);
@@ -135,7 +134,8 @@ try {
     await page.keyboard.down('Tab');
     await page.waitForTimeout(300);
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
-    await page.locator('.mooblox-bubble-go').click();
+    await page.keyboard.press('KeyB');
+    await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
     await page.keyboard.up('Tab');
     const trip = await track(page, 14, from);
     const prompt = await page.locator('.mooblox-prompt').innerText().catch(() => '');
@@ -154,7 +154,7 @@ try {
     }
     await stop();
     if (!pre) {
-      check('Show me walks (never faster than 14 m/s; run is 10)', trip.jump < 14 && trip.metres > 5, `fastest ${trip.jump.toFixed(1)} m/s, ${trip.metres.toFixed(1)} m walked`);
+      check('Book Next walks (never faster than 14 m/s; run is 10)', trip.jump < 14 && trip.metres > 5, `fastest ${trip.jump.toFixed(1)} m/s, ${trip.metres.toFixed(1)} m walked`);
       check('the walk ends at the next step', prompt.includes('How volcanoes work'), numbers.walkPrompt);
       check('a panel frees the cursor and hides the tip', numbers.lockedAtArrival && !numbers.panelOpen.locked && numbers.panelOpen.tip === '');
       check('closing the panel locks again', numbers.panelClosed.locked, numbers.panelClosed.tip);
@@ -175,7 +175,8 @@ try {
   // 4. A movement key cancels the walk.
   if (!pre) {
     const { page, stop } = await open('cancel.webm');
-    await page.locator('.mooblox-bubble-go').click();
+    await page.keyboard.press('KeyB');
+    await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
     await page.waitForTimeout(1500);
     const walking = await page.evaluate(() => window.mooblox.player.guided.active);
     await page.keyboard.down('KeyS');

@@ -1,3 +1,4 @@
+import { nextActivity } from '../domain/next-step';
 import { CompletionTracking, isDone, type Activity, type WorldData } from '../domain/types';
 
 export type RowStatus = 'done' | 'todo' | 'locked' | 'untracked';
@@ -13,6 +14,14 @@ export interface BookRow {
   readonly lockedInfo: string;
   /** Each date as its Moodle label and epoch seconds. */
   readonly dates: readonly { readonly label: string; readonly timestamp: number }[];
+  /** The guide's next activity: the row shows the Next mark. */
+  readonly next: boolean;
+}
+
+/** The guide's next activity as the book marks it; `elsewhere` names its island when the kid stands on another one. */
+export interface BookNext {
+  readonly id: number;
+  readonly elsewhere: string | null;
 }
 
 export interface BookSection {
@@ -27,10 +36,16 @@ export interface BookModel {
   readonly done: number;
   readonly total: number;
   readonly sections: readonly BookSection[];
+  /** The Next mark, only with a guide. */
+  readonly next: BookNext | null;
 }
 
-/** The course as the book lists it: sections with activities, each with its status; progress over tracked ones. */
-export function bookModel(world: WorldData): BookModel {
+/** The course as the book lists it: sections with activities, each with its status; progress over tracked ones; the guide's next one marked, `here` the kid's section. */
+export function bookModel(world: WorldData, here: number | null = null): BookModel {
+  const n = nextActivity(world);
+  const nextSection = n ? world.sections.find((s) => s.id === n.sectionId) : undefined;
+  const next = n ? { id: n.id, elsewhere: here !== null && n.sectionId !== here ? (nextSection?.name ?? null) : null } : null;
+  const row = (a: Activity): BookRow => ({ ...rowOf(a), next: a.id === next?.id });
   const sections = world.sections
     .filter((s) => s.activities.length > 0 || !s.available)
     .map((s) => ({
@@ -44,10 +59,11 @@ export function bookModel(world: WorldData): BookModel {
     done: sections.flatMap((s) => s.rows).filter((r) => r.status === 'done').length,
     total: world.sections.flatMap((s) => s.activities).filter((a) => a.completion.tracking !== CompletionTracking.None).length,
     sections,
+    next,
   };
 }
 
-function row(a: Activity): BookRow {
+function rowOf(a: Activity): Omit<BookRow, 'next'> {
   return {
     id: a.id,
     name: a.name,

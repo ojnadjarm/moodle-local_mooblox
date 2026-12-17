@@ -209,7 +209,7 @@ export class SeaMap {
     };
     const roseBox = freeSpot(corners(rs, rs), discs, taken);
     if (roseBox) taken.push(roseBox);
-    const legendRows = 6;
+    const legendRows = legendLabels(s.next).length;
     const lw = 138 * u;
     const lh = legendRows * 21 * u + 14 * u;
     const roomy = w / dpr >= 560 && h / dpr >= 420;
@@ -350,7 +350,8 @@ export class SeaMap {
       ['Treasure', (x, y) => cross(ctx, x, y, 5 * u, u * 0.8)],
       ['Not visited yet', (x, y) => drawIsland(ctx, { x, y: y - 2 * u, r: 7 * u, seed: 3, awake: false, home: false, port: 0 }, u * 0.5)],
     ];
-    rows.forEach(([label, icon], k) => {
+    const shown = legendLabels(s.next);
+    rows.filter(([label]) => shown.includes(label)).forEach(([label, icon], k) => {
       const y = b.y + 7 * u + lh * (k + 0.5);
       icon(b.x + 19 * u, y);
       ctx.font = font(this.type.legend * this.dpr, 800);
@@ -486,4 +487,9 @@ export class SeaMap {
 function motion(el: HTMLElement, m: { ms: number; easing: string; frames: Keyframe[] }): Animation | null {
   if (typeof el.animate !== 'function' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return null;
   return el.animate(m.frames, { duration: m.ms, easing: m.easing, fill: 'both' });
+}
+
+/** The chart legend's rows top down; "Next port" only while a Next mark exists. */
+export function legendLabels(next: number | null): string[] {
+  return ['You', ...(next !== null ? ['Next port'] : []), 'Port', 'Lighthouse', 'Treasure', 'Not visited yet'];
 }

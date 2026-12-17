@@ -22,6 +22,7 @@ export class BookController {
     private readonly gate: FrameGate,
     private readonly world: () => WorldData,
     private readonly goTo: (activityId: number) => void,
+    private readonly here: () => number | null = () => null,
   ) {
     bookButton(host, () => this.toggle());
     window.addEventListener('keydown', (e) => {
@@ -54,10 +55,14 @@ export class BookController {
       id: 'course',
       label: this.courseLabel,
       render: () =>
-        renderBook(world, (id) => {
-          chosen = id;
-          this.panel.close();
-        }),
+        renderBook(
+          world,
+          (id) => {
+            chosen = id;
+            this.panel.close();
+          },
+          this.here(),
+        ),
     };
     const content = this.pages.length ? bookTabs([course, ...this.pages], pageId) : course.render();
     this.showing = true;

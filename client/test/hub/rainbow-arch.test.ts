@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plan, segmentDistance } from '../../src/hub/horizon-plan';
 import { RainbowArches, type ArchSource } from '../../src/hub/rainbow-arch';
-import { archGeometry, BANDS, CREST, NAME } from '../../src/hub/rainbow-arch-art';
+import { archGeometry, BANDS, cloudBankGeometry, CREST, NAME, nameGeometry } from '../../src/hub/rainbow-arch-art';
 import { ARCH, archCourses, archSpot, crossed, feet, FOOT_R, INNER_R, local, lookUp } from '../../src/hub/rainbow-arch-plan';
 import { WATER_Y } from '../../src/world/dressing';
 
@@ -146,6 +146,20 @@ describe('RainbowArches', () => {
     expect(CREST).toBeGreaterThan(INNER_R + 4);
     expect(NAME.y - NAME.h / 2).toBeGreaterThan(CREST);
     arches.dispose();
+  });
+
+  it('stands the name in front of the cloud bank, so a two-line name\'s lower line is never behind a cloud', () => {
+    const name = nameGeometry().getAttribute('position');
+    const cloud = cloudBankGeometry().getAttribute('position');
+    let low = Infinity;
+    let back = Infinity;
+    for (let i = 0; i < name.count; i++) {
+      low = Math.min(low, name.getY(i));
+      back = Math.min(back, name.getZ(i));
+    }
+    let cloudFront = -Infinity;
+    for (let i = 0; i < cloud.count; i++) if (cloud.getY(i) > low) cloudFront = Math.max(cloudFront, cloud.getZ(i));
+    expect(back).toBeGreaterThan(cloudFront);
   });
 
   it('holds six bands and two gold cups, the cups shown only on a finished course', () => {

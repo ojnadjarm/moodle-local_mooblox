@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.25 (Course rainbow arches)';
-$plugin->version = 2026121729;
+$plugin->version = 2026121730;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

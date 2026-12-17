@@ -18,7 +18,7 @@ const SEGMENTS = 22;
 export const CREST = ARCH.r - ARCH.sink;
 const CLOUD = { base: CREST - 3.0, top: CREST + 5.0 } as const;
 /** The name panel (m): width, height (the 4:1 cell), its middle over the water, how far it leans back to a viewer below. */
-export const NAME = { w: 36, h: 9, y: CREST + 6.0, lean: 0.12 } as const;
+export const NAME = { w: 36, h: 9, y: CREST + 6.0, z: 4.2, lean: 0.12 } as const;
 /** Gold cups of a finished course, sitting in the cloud either side of the name. */
 export const CUPS = 2;
 const CUP = { scale: 4.8, x: 7.2, y: CREST - 0.6, z: 2.6 } as const;
@@ -94,9 +94,9 @@ export function cloudBankGeometry(): BufferGeometry {
   return litCloud(puffs, { base: CLOUD.base, top: CLOUD.top, low, high: CAMPUS.sky.cloudLit });
 }
 
-/** The name panel over the clouds, facing +z and leant back a little to a viewer below. */
+/** The name panel over the clouds and stood in front of them (a second line never hides behind one), facing +z, leant to a viewer below. */
 export function nameGeometry(): BufferGeometry {
-  return new PlaneGeometry(NAME.w, NAME.h).rotateX(NAME.lean).translate(0, NAME.y, 0);
+  return new PlaneGeometry(NAME.w, NAME.h).rotateX(NAME.lean).translate(0, NAME.y, NAME.z);
 }
 
 /** Tints an instanced material towards the sky behind it by distance, up to `most` (horizon things stand past the clear bubble, unfogged). */

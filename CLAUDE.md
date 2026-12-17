@@ -950,12 +950,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `hub-island.test.ts`, `horizon-plan.test.ts` (placeholders 90 m past the coast); shots `node tools/hub-island.mjs <dir>
   dev:<n>|hub:<user>|course:<id>:<user> [--live <site> --password <pw>] [--widths ..] [--rigs ..]` (same aerial and top camera
   over island 0 for the hub and a course).
-- T2757, 2026-12-17, version 2026121729 (0.3.25), hub horizon: a rainbow arch per course replaces T2744's placeholders and
+- T2757, 2026-12-17, version 2026121730 (0.3.25), hub horizon: a rainbow arch per course replaces T2744's placeholders and
   cards (owner sketch: the boat sails under a rainbow, clouds on its crest, the course name over the clouds). Up to 10 courses
   an arch on every slot; over 10 one, at the pick (book Go there, bow hold, tap) or else Next (the hub has no Next data yet:
   `null`). `hub/rainbow-arch-plan.ts` (pure: `archCourses`, `archSpot` facing the harbour mouth, `feet` (boat rocks, up to 10),
   `crossed` front/back under the arch = the L5 entry hook, `lookUp` camera lift near an arch), `hub/rainbow-arch-art.ts` (six
-  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds; `NameAtlas` 1024 x 256 cells,
+  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds, 4.2 m in front of them; `NameAtlas` 1024 x 256 cells,
   chunky outlined name in the course colour, gold when done, grey + padlock when locked; 2 gold cups when done),
   `hub/rainbow-arch.ts` (`RainbowArches`: bands, clouds and names in 3 instanced, depth-tested, depth-writing meshes, so
   islands, the boat and nearer arches cover them and they never cover the HUD; rise from the sea on a pick, sink on a change;

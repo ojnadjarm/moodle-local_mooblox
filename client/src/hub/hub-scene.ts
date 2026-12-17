@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { alternate, box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
@@ -19,6 +19,9 @@ const PLAQUE = { w: 2.2, h: 1.1, y: 0.62 } as const;
 const STALL = { w: 3.2, d: 2.2, h: 2.5 } as const;
 const NAME = { w: 2.4, h: 1.2 } as const;
 const AWNING = THEMES.arts;
+/** The plaza's globe: pedestal, brass stand, the world (radius, tilt) and its course pins. */
+const GLOBE = { base: 0.95, plinth: 1.0, stand: 0.45, r: 1.35, tilt: 0.41 } as const;
+const BRASS = 0xd9a441;
 
 /** The hub's own fixtures: one merged mesh, the sign atlas they show, and the meshes the kid collides with. */
 export interface HubScene {
@@ -40,6 +43,7 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
   put(stallParts(p), spots.tailor);
   put(yardParts(p), spots.boatyard);
   put(logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo);
+  put(globeParts(p), spots.globe);
   const solid = merged('hub-fixtures', parts, plastic);
   solid.castShadow = true;
 
@@ -114,6 +118,44 @@ function yardParts(p: LookPalette): BufferGeometry[] {
   [0xe5484d, 0xf6c445, 0x2f7fe0].forEach((c, i) => out.push(prism(0.16, 0.14, 0.28, 8, c, -0.5 + i * 0.5, 0, 0.95)));
   out.push(box(0.14, 2.6, 0.14, p.woodDark, 1.45, 0, -0.55), box(0.14, 2.6, 0.14, p.woodDark, -1.45, 0, -0.55));
   return out;
+}
+
+/**
+ * The globe on the compass rose: an octagonal pedestal, a brass stand and meridian, a low-poly world of blue sea and green and
+ * sand lands tilted on its axis, three flag pins of the Mooblox colours stuck in it (courses out in the world).
+ */
+function globeParts(p: LookPalette): BufferGeometry[] {
+  const { base, plinth, stand, r, tilt } = GLOBE;
+  const out: BufferGeometry[] = [prism(base, base + 0.2, plinth, 8, p.trim), prism(base + 0.1, base + 0.1, 0.1, 8, p.trimShade, 0, plinth), prism(0.14, 0.24, stand, 8, BRASS, 0, plinth + 0.1)];
+  const y = plinth + 0.1 + stand + r;
+  const world = new IcosahedronGeometry(r, 2).toNonIndexed();
+  const pos = world.getAttribute('position');
+  const col = new Float32Array(pos.count * 3);
+  const c = new Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / (3 * r);
+    const h = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / (3 * r);
+    const z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / (3 * r);
+    const land = Math.sin(3.1 * x + 1.3) + Math.cos(2.6 * h - 0.4) * Math.sin(2.2 * z + 0.7);
+    c.set(Math.abs(h) > 0.9 ? 0xfbf6ec : land > 0.95 ? 0x5db761 : land > 0.75 ? 0xf2d58a : (i / 3) % 2 ? 0x2f7fe0 : 0x3b8ced);
+    for (let k = 0; k < 3; k++) col.set([c.r, c.g, c.b], (i + k) * 3);
+  }
+  world.setAttribute('color', new BufferAttribute(col, 3));
+  world.deleteAttribute('uv');
+  world.computeVertexNormals();
+  const pins: BufferGeometry[] = [];
+  for (const [a, b, colour] of [[0.5, 0.9, 0xe0844f], [2.3, 0.4, 0x2fa39a], [4.2, 1.1, 0xe5484d]] as const) {
+    const d = { x: Math.cos(a) * Math.sin(b), y: Math.cos(b), z: Math.sin(a) * Math.sin(b) };
+    const pin = [prism(0.03, 0.03, 0.55, 4, p.woodDark), box(0.28, 0.18, 0.03, colour, 0.14, 0.36, 0)].map((g) => g.translate(0, r - 0.05, 0).rotateZ(-Math.acos(d.y)).rotateY(-a));
+    pins.push(...pin);
+  }
+  const globe = [world, ...pins].map((g) => g.rotateZ(tilt).translate(0, y, 0));
+  // The meridian: a brass half ring round the world on the tilted axis, its foot on the stand.
+  for (let k = 0; k <= 12; k++) {
+    const a = Math.PI * (k / 12) - Math.PI / 2;
+    globe.push(box(0.1, 0.32, 0.12, BRASS, 0, 0, 0).rotateZ(-a).translate(Math.cos(a) * (r + 0.12), Math.sin(a) * (r + 0.12), 0).rotateY(Math.PI / 2).rotateZ(tilt).translate(0, y, 0));
+  }
+  return [...out, ...globe];
 }
 
 /** A sign quad w x h facing +z, mapped to atlas cell `cell`. */

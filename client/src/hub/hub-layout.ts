@@ -4,7 +4,7 @@ import type { Circle } from '../world/layout';
 
 /** Where everything stands on the hub island. Pure data shared by the scene, the prompts and the tests. */
 
-/** The hub island is the sea's home island alone: a course with no sections lays out one plaza island with its one port. */
+/** The hub island is the sea's home island alone: a course with no sections lays out one island (built by `hub-island.ts`) with its one port. */
 export const HUB_WORLD: WorldData = { courseId: 0, courseName: '', firstName: '', sections: [], nextChange: 0, guide: null };
 
 /** A point on the ground with the yaw its front (+z) faces. */
@@ -22,24 +22,28 @@ interface PortSpot {
   readonly clear: number;
 }
 
+/** The hub island's reach from its centre (m): the round plaza island of a course is 22; the horizon (LH) stands clear of it. */
+export const HUB_ISLAND_R = 36;
+
 /**
- * The harbour town on the lawns either side of the avenue behind the quay (`ports.ts` frame: quay u -1.2..3.5, v ±7.5; the
- * avenue runs inland along v 0 to the plaza at u -22). On the keeper's side (v > 0): the departure board by the quay, the
- * boatyard on the shore, the hall further in; across the avenue: the treasury's four plinths, the tailor's stall further in;
- * the logo gateway spans the avenue at the plaza end. Each fixture's ground is kept free of the designer's trees and props.
+ * The harbour town round its plaza (`ports.ts` frame: quay u -1.2..3.5, v ±7.5; the island's centre at u -HUB_ISLAND_R). The
+ * departure board on the promenade by the quay, the treasury's four plinths round the plaza's globe (`hub-island-plan.ts`
+ * PLAZA), the tailor's stall on the plaza's left, the boatyard on the shore by the breakwater, the hall closing the plaza's far
+ * side, the logo gateway on the hill at the head of the grand stair. Each fixture's ground is kept free of the town's dressing.
  */
 export const FIXTURES = {
-  board: { u: -3.8, v: 5.6, turn: -0.8, clear: 3.2 },
-  tailor: { u: -10.0, v: -6.6, turn: Math.PI / 2, clear: 2.8 },
+  board: { u: -4.4, v: 6.4, turn: -0.85, clear: 3.2 },
+  tailor: { u: -15.0, v: -13.5, turn: Math.PI / 2, clear: 2.8 },
   treasury: [
-    { u: -3.8, v: -4.6, turn: 0.8, clear: 1.3 },
-    { u: -3.8, v: -7.0, turn: 0.8, clear: 1.3 },
-    { u: -6.2, v: -4.6, turn: 0.8, clear: 1.3 },
-    { u: -6.2, v: -7.0, turn: 0.8, clear: 1.3 },
+    { u: -11.75, v: 3.25, turn: Math.PI / 4, clear: 1.3 },
+    { u: -11.75, v: -3.25, turn: -Math.PI / 4, clear: 1.3 },
+    { u: -18.25, v: 3.25, turn: (3 * Math.PI) / 4, clear: 1.3 },
+    { u: -18.25, v: -3.25, turn: (-3 * Math.PI) / 4, clear: 1.3 },
   ],
-  boatyard: { u: -4.8, v: 10.0, turn: -0.7, clear: 2.4 },
-  hall: { u: -11.0, v: 8.6, turn: -Math.PI / 2, clear: 4.2 },
-  logo: { u: -14.5, v: 0, turn: 0, clear: 1.2 },
+  boatyard: { u: -6.6, v: -13.6, turn: 1.2, clear: 2.4 },
+  hall: { u: -28.5, v: 0, turn: 0, clear: 4.2 },
+  logo: { u: -42.4, v: 0, turn: 0, clear: 1.2 },
+  globe: { u: -15, v: 0, turn: 0, clear: 1.6 },
 } as const satisfies Record<string, PortSpot | readonly PortSpot[]>;
 
 /** The hall's radius (its pedestal ring, `world/trophy-hall.ts`). */
@@ -56,6 +60,7 @@ export interface HubSpots {
   readonly boatyard: Spot;
   readonly hall: Spot;
   readonly logo: Spot;
+  readonly globe: Spot;
 }
 
 const place = (port: Pick<Harbour, 'x' | 'z' | 'yaw'>, s: PortSpot): Spot => ({ ...portPoint(port, s.u, s.v), yaw: port.yaw + s.turn });
@@ -63,7 +68,7 @@ const place = (port: Pick<Harbour, 'x' | 'z' | 'yaw'>, s: PortSpot): Spot => ({ 
 /** The fixture spots round `port`. */
 export function hubSpots(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): HubSpots {
   const at = (s: PortSpot): Spot => place(port, s);
-  return { board: at(FIXTURES.board), tailor: at(FIXTURES.tailor), treasury: FIXTURES.treasury.map(at), boatyard: at(FIXTURES.boatyard), hall: at(FIXTURES.hall), logo: at(FIXTURES.logo) };
+  return { board: at(FIXTURES.board), tailor: at(FIXTURES.tailor), treasury: FIXTURES.treasury.map(at), boatyard: at(FIXTURES.boatyard), hall: at(FIXTURES.hall), logo: at(FIXTURES.logo), globe: at(FIXTURES.globe) };
 }
 
 /** Ground the designer leaves free for the fixtures: one circle per fixture, two for the logo gateway's posts. */

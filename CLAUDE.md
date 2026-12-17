@@ -934,3 +934,19 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `test/sea/compass-mark.test.ts`; live check `node tools/ui-audit.mjs <dir> --live <site> --user agent-student --password
   <pw> [--course 90] --checks` (shots and HUD inventory per place, hub book courses only, Go there marks + sails, compass shows
   and clears on arrival). `tools/marks.mjs`'s book "Mark" and "Islands" steps are superseded by it.
+- T2752, 2026-12-17, hub island design (owner 12-17: "different from the Courses main island bigger and with another design"):
+  the hub's island 0 is built by its own plan, not the course designer. `SeaDeps.home` (`HomeIsland`: radius, `land(port)`,
+  `design(layout, port, palette)`) swaps island 0's ground (`IslandBuilder.build(.., home)`, `HomeLand`: shore discs for the
+  water, land parts) and dressing in `startSea`; course worlds pass none and are unchanged. `hub/hub-island-plan.ts` (pure,
+  port frame): coast radius by bearing (closed Catmull-Rom, 27.4-36 m, flat front at the quay, a sandy cove, a rocky inlet;
+  3431 m², 2.3x a course main island), compass-rose plaza (16 points to the world's north), promenade, streets, a two-terrace
+  hill at the back, houses, beach camp, park, market, garden. `hub-island-land.ts` (lawn, cove sand, grass lip, cliff skirt,
+  harbour-stone paving, the rose), `hub-island-hill.ts` (the course cliff wall bent onto the coast and the terraces, stairs,
+  the great lighthouse in the Mooblox colours: cream, teal bands, terracotta cap, 21 m over the town, plus a telescope),
+  `hub-island.ts` (`Town`: houses, lamps, benches, beach camp, playground park, market, vegetable garden, rocks, trees,
+  flowers, pennants, critters, walks). `hub-layout.ts` `HUB_ISLAND_R` = 36 (the horizon test reads it); the fixtures round the
+  plaza: treasury plinths round a globe (`hub-scene.ts` `globeParts`), the hall closing the plaza's far side, the logo gateway
+  on the hill's first terrace (fixture ground = the plan's terrace height). Tests `test/hub/hub-town.test.ts`,
+  `hub-island.test.ts`, `horizon-plan.test.ts` (placeholders 90 m past the coast); shots `node tools/hub-island.mjs <dir>
+  dev:<n>|hub:<user>|course:<id>:<user> [--live <site> --password <pw>] [--widths ..] [--rigs ..]` (same aerial and top camera
+  over island 0 for the hub and a course).

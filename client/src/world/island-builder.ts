@@ -36,6 +36,12 @@ const PAD_H = 0.3;
 /** Ground decals sit just under the 6 cm walks and every pad, plaza and building, so only open lawn shows them. */
 const DECAL_Y = 0.025;
 
+/** A home island's own ground (the hub's): the discs the water's shore follows, and its land parts in world space. */
+export interface HomeLand {
+  readonly shore: readonly Circle[];
+  land(p: LookPalette): readonly { readonly geometry: BufferGeometry; readonly surface: SurfaceId }[];
+}
+
 /** Static island scene: land, studded tops, water and clouds, a few merged meshes in total. */
 export class IslandBuilder {
   private land: BufferGeometry[] = [];
@@ -60,7 +66,8 @@ export class IslandBuilder {
     this.p = look.palette;
   }
 
-  build(world: WorldData, layout: WorldLayout): Group {
+  /** The islands of `layout`; with `home`, island 0 is that ground instead of a plaza island. */
+  build(world: WorldData, layout: WorldLayout, home?: HomeLand): Group {
     this.land = [];
     this.tops = [];
     this.clouds = [];
@@ -70,11 +77,18 @@ export class IslandBuilder {
 
     layout.hubs.forEach((hub, i) => {
       this.owner = i;
+      if (i === 0 && home) {
+        for (const part of home.land(this.p)) {
+          this.land.push(tag(part.geometry, part.surface));
+          this.landOwner.push(0);
+        }
+        return;
+      }
       this.island(hub);
       this.decals(hub, world.courseId * 31 + i, [{ x: 0, z: 0, r: PLAZA + 2 }, { x: hub.x, z: hub.z, r: Math.min(hub.radius * 0.45, 9) }]);
     });
     this.owner = 0;
-    this.plaza();
+    if (!home) this.plaza();
     layout.zones.forEach((zone, i) => {
       this.owner = layout.hubs.length + i;
       this.island(zone);
@@ -96,7 +110,7 @@ export class IslandBuilder {
     group.add(this.mesh('land', this.land, this.kit.plastic, false));
     // An island with no plots (the hub) has no studded tops.
     if (this.tops.length) group.add(this.mesh('tops', this.tops, this.kit.studs, true));
-    const circles = [...layout.hubs, ...layout.zones];
+    const circles = home ? [...home.shore, ...layout.hubs.slice(1), ...layout.zones] : [...layout.hubs, ...layout.zones];
     const water = this.low
       ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
       : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);

@@ -14,6 +14,7 @@ import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
 import type { SeaIsland } from '../sea/sea-life';
+import { toPort } from '../sea/harbour';
 import type { Harbour, Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
 import type { Place, PlaceContext } from '../shell/place';
@@ -29,6 +30,8 @@ import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
 import { HorizonCards, type ScreenBox } from './horizon-cards';
 import { ISLET_R, laneClear, plan, type Slot } from './horizon-plan';
+import { hubIsland } from './hub-island';
+import { groundY } from './hub-island-plan';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
@@ -93,6 +96,7 @@ export class HubPlace implements Place {
       greeting: s.hub_hint,
       yardButton: false,
       clear: clearGround,
+      home: hubIsland(),
       rocks: (home) => {
         mouth = home.mouth;
         slots = plan(hub.courses, mouth);
@@ -114,9 +118,10 @@ export class HubPlace implements Place {
     const port = sea.ports[0]!;
     const spots = hubSpots(port);
     const down = new Vector3(0, -1, 0);
+    // The paving under a fixture, or the hill terrace it stands on.
     const ground = (p: Spot): number => {
       const hit = view.collider.cast?.(new Vector3(p.x, 8, p.z), down, 16);
-      return hit ? Math.min(0.6, 8 - hit.distance) : 0;
+      return Math.max(groundY(toPort(port, p.x, p.z)), hit ? Math.min(0.6, 8 - hit.distance) : 0);
     };
     const scene = buildHubScene(CAMPUS.palette, spots, ground, view.kit.plastic);
     view.stage.add(scene.group);

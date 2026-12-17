@@ -32,17 +32,17 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { designWorld, WATER_Y } from '../world/dressing';
+import { designWorld, WATER_Y, type Dressing } from '../world/dressing';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
 import { Haze, installHaze } from '../world/haze';
-import { IslandBuilder } from '../world/island-builder';
+import { IslandBuilder, type HomeLand } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
 import type { Circle, WorldLayout } from '../world/layout';
 import { startLife } from '../world/life';
-import { CAMPUS } from '../world/look';
+import { CAMPUS, type LookPalette } from '../world/look';
 import { MaterialKit } from '../world/material-kit';
 import type { ModelLibrary } from '../world/model-library';
 import { createPropRegistry } from '../world/props/catalog';
@@ -147,6 +147,15 @@ export interface SeaDeps {
   readonly yardButton?: boolean;
   /** Rocks off the home port the boat sails round (the hub's course placeholders). */
   readonly rocks?: (home: Harbour) => readonly Circle[];
+  /** The home island built by its own plan instead of the course designer (the hub; a world of that one island). */
+  readonly home?: HomeIsland;
+}
+
+/** A home island of its own: its reach (the sea's circle round it), its ground and its dressing round its port. */
+export interface HomeIsland {
+  readonly radius: number;
+  land(port: Harbour): HomeLand;
+  design(layout: WorldLayout, port: Harbour, palette: LookPalette): Dressing;
 }
 
 /** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
@@ -261,13 +270,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const save = new SeaSave(world.courseId, progress, deps.fresh);
 
   // Islands: the course world's own builders over the sea layout, no bridges (designWorld's port mode), one port each.
-  const layout: WorldLayout = new SeaLayout(new IslandLayout(look.size)).layout(world);
+  const layout: WorldLayout = new SeaLayout(new IslandLayout(deps.home ? { ...look.size, hubRadius: deps.home.radius } : look.size)).layout(world);
   const circles: Circle[] = [...layout.hubs, ...layout.zones];
   const sites = portSites(layout);
   const ports = harbours(layout, sites);
-  const islandGroup = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]).build(world, layout);
+  const islandGroup = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]).build(world, layout, deps.home?.land(ports[0]!));
   const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-  const designed = designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
+  const designed = deps.home ? deps.home.design(layout, ports[0]!, look.palette) : designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
   const arts = ports.map((h) => portArt(h, look.palette));
   const dressing = clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
   const districts = dressing.districts;

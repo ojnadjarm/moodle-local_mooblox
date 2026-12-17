@@ -74,7 +74,12 @@ import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
 import { inAnyHarbour, seaDressing } from '../sea/sea-dressing';
-import { harbours, PORT, portSites, seaRoute, type Harbour } from '../sea/ports';
+import { harbours, keeperPoint, PORT, portSites, seaRoute, type Harbour } from '../sea/ports';
+import { Hop } from '../travel/hop';
+import { rows as keeperRows, type IslandEntry } from '../travel/teleport-model';
+import { Teleporter } from '../travel/teleporter';
+import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
+import { WhiteOut } from '../ui/white-out';
 import { SeaMap } from '../sea/sea-map';
 import { JournalView } from '../sea/journal-view';
 import { Logbook } from '../sea/logbook';
@@ -164,6 +169,8 @@ export interface SeaView {
   weather(kind: string): void;
   /** Starts a sea phenomenon ahead of the bow now (dev and shots). */
   phenomenon(kind: PhenomenonKind): boolean;
+  /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
+  readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
 }
@@ -273,7 +280,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     unload: () => b.unload(),
   }));
-  const streamer = new DistrictStreamer(units, { sliceMs: SLICE_MS[tier], keep: policy.keep, drop: policy.drop }, undefined, sea.metric, budget);
+  // A keeper's hop builds its destination island while the umbrella twirls, and keeps it until the kid lands.
+  let hop: Hop | null = null;
+  const metric = (u: unknown, i: number, x: number, z: number): number => (hop?.pinning && hop.to === i ? 0 : sea.metric(u, i, x, z));
+  const streamer = new DistrictStreamer(units, { sliceMs: SLICE_MS[tier], keep: policy.keep, drop: policy.drop }, undefined, metric, budget);
   const haze = new Haze(stage.scene.fog as Fog, HAZE_BAND);
   const signs = new CanvasSignPainter(() => undefined, true);
   const props = new PropsLayer(createPropRegistry(), { kit, signs }).build(world, layout);
@@ -443,6 +453,20 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const berthGuide = new BerthGuide(env);
   const harbourLife = new HarbourLife(env, ports, circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), (i) => landParts[i]!.visible);
   harbourLife.moor(startPort);
+  // The rainbow keepers: one on every quay, hopping the kid to any island of the course, the boat along.
+  const teleporter = await Teleporter.create(avatars, ports, kit.plastic, (k) => {
+    k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
+    stage.add(k.avatar.root);
+  });
+  const keeperStrings = { ...DEFAULT_TELEPORT_STRINGS, ...deps.strings };
+  const keeperMenu = new TeleportMenu(root, keeperStrings);
+  const whiteOut = new WhiteOut(root);
+  const keeperIslands = (): IslandEntry[] =>
+    circles.map((_, i) => {
+      const s = sectionOf(i);
+      const done = s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
+      return { island: i, name: nameOf(i), done, total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
+    });
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -929,6 +953,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         shows.splice(k, 1);
       }
     }
+    stepHop(dt);
+    teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
     offer(voyage ? skipOffer(voyage) : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     pointNext(focus);
@@ -992,8 +1018,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const actionNow = (): Action | null => {
     if (mode === 'walk') {
       const p = player.body.position;
+      if (hop && !hop.over) return null;
       const near = (h: Harbour): boolean => boardDistance(h, p.x, p.z) <= BOARD_REACH.near;
       const h = moored ? boarding.pick([moored], near, (x) => boardDistance(x, p.x, p.z) <= BOARD_REACH.near + BOARD_REACH.keepM) : null;
+      const keeper = teleporter.near(p.x, p.z);
+      if (keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { prompt: promptFor(keeperStrings.teleport_hop), name: keeperStrings.teleport_title, run: () => openKeeper() };
       if (!h) return null;
       const l = lights[h.island]!;
       if (lightReady(l)) return { prompt: promptFor('Light it'), name: `${nameOf(h.island)} is all done: light the lighthouse!`, run: () => lightUp(l) };
@@ -1032,6 +1061,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     fishing.close();
     guided.cancel();
+    hop?.cancel();
     goPlot = plot;
     if (mode === 'walk') {
       // The kid hops into the boat at this island's port.
@@ -1083,6 +1113,73 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     solids();
     first = true;
     wakeIsland(island);
+    root.dataset['arrived'] = '1';
+  };
+  /** The keeper's menu: the world holds still behind it; a hop row starts the cast. */
+  const openKeeper = (): void => {
+    if (mode !== 'walk' || keeperMenu.isOpen) return;
+    const guide = (world as { guide?: unknown }).guide ?? null;
+    paused.frozen = true;
+    mouse?.panel(true);
+    engine.play('open');
+    void keeperMenu.open(keeperRows({ islands: keeperIslands(), here: sea.current, mark: null, next, guide })).then((row) => {
+      paused.frozen = false;
+      mouse?.panel(false);
+      if (row) startHop(row.island);
+    });
+  };
+  /** The keeper by the kid twirls the umbrella; the destination island builds meanwhile. */
+  const startHop = (to: number): boolean => {
+    const p = player.body.position;
+    const k = teleporter.near(p.x, p.z)?.keeper ?? teleporter.at(sea.current) ?? null;
+    if (mode !== 'walk' || to === sea.current || to < 0 || to >= ports.length || (hop && !hop.over)) return false;
+    const shut = sectionOf(to);
+    if (shut && !shut.available) return false;
+    guided.cancel();
+    hop = new Hop(to, { x: p.x, z: p.z });
+    teleporter.casting = k;
+    engine.play('prompt');
+    hud.toast(keeperStrings.teleport_casting.replace('{island}', nameOf(to)));
+    return true;
+  };
+  /** One frame of the hop: cancel on walking away, white out once built, land the kid by the far keeper, clear. */
+  const stepHop = (dt: number): void => {
+    if (!hop) return;
+    const p = player.body.position;
+    if (hop.phase === 'cast' && mode !== 'walk') hop.cancel();
+    const was = hop.phase;
+    if (hop.phase === 'cast' && Math.random() < dt * 20) sparkles.kick(p.x + (Math.random() - 0.5) * 2, p.y + 1 + Math.random() * 2, p.z + (Math.random() - 0.5) * 2, 3, 0.5);
+    if (hop.step(dt, builds[hop.to]!.isBuilt, p.x, p.z) === 'land') landHop(hop.to);
+    if (was === 'cast' && hop.phase === 'white') engine.play('warp');
+    whiteOut.set(hop.white);
+    if (hop.phase === 'cancelled') hud.toast(keeperStrings.teleport_cancelled);
+    if (hop.over) {
+      teleporter.casting = null;
+      hop = null;
+    }
+  };
+  /** Lands the kid beside island `to`'s keeper, facing inland, the boat moored at its port. */
+  const landHop = (to: number): void => {
+    const h = ports[to]!;
+    const spot = keeperPoint(h).land;
+    if (riding) stand();
+    fishing.close();
+    guided.cancel();
+    moored = h;
+    port = h;
+    harbourLife.moor(h);
+    Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
+    leaving = null;
+    docks.clear();
+    spawn.set(spot.x, PORT.stageY + 0.3, spot.z);
+    player.teleport(spot.x, spot.z, spot.yaw);
+    sea.current = to;
+    streamer.finishWanted(spot.x, spot.z);
+    solids();
+    first = true;
+    teleporter.casting = teleporter.at(to) ?? null;
+    logbook.arrive(nameOf(to));
+    wakeIsland(to);
     root.dataset['arrived'] = '1';
   };
   gate.start();
@@ -1139,6 +1236,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     surprise: (name: string) => surprises.force(name),
     weather: (kind: string) => weather.force(kind, ctx),
     phenomenon: (kind: PhenomenonKind) => phenomena.force(kind, ctx),
+    keepers: {
+      count: teleporter.keepers.length,
+      get running() {
+        return hop ? { to: hop.to, phase: hop.phase } : null;
+      },
+      open: () => openKeeper(),
+      hop: (island: number) => startHop(island),
+    },
     get show() {
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
     },

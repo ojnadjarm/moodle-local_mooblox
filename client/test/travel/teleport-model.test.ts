@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
+
+const islands: IslandEntry[] = [
+  { island: 0, name: 'Home', done: 0, total: 2, locked: null },
+  { island: 1, name: 'Reading', done: 5, total: 5, locked: null },
+  { island: 2, name: 'Practice', done: 1, total: 4, locked: null },
+  { island: 3, name: 'Red team only', done: 0, total: 0, locked: 'Not available unless: You belong to <strong>Red team</strong>' },
+];
+const base = { islands, here: 0, mark: null, next: 2, guide: null };
+
+describe('keeper menu rows', () => {
+  it('lists every island of the course, the current one as here', () => {
+    const r = rows(base);
+    expect(r.map((x) => [x.kind, x.island, x.here])).toEqual([
+      ['island', 0, true],
+      ['island', 1, false],
+      ['island', 2, false],
+      ['island', 3, false],
+    ]);
+    expect(r[1]).toMatchObject({ done: 5, total: 5 });
+  });
+
+  it('keeps a locked island, greyed with Moodle\'s reason, and refuses the hop', () => {
+    const locked = rows(base).find((x) => x.island === 3)!;
+    expect(locked.locked).toContain('Red team');
+    expect(hops(locked)).toBe(false);
+    expect(hops(rows(base).find((x) => x.island === 0)!)).toBe(false);
+    expect(hops(rows(base).find((x) => x.island === 1)!)).toBe(true);
+  });
+
+  it('has no Next row without a guide', () => {
+    expect(rows(base).some((x) => x.kind === 'next')).toBe(false);
+  });
+
+  it('shows Next with a guide: a flow or the Guide to activities setting', () => {
+    for (const guide of [{ source: 'flow', next: 12 }, { source: 'sequence' }]) {
+      const r = rows({ ...base, guide });
+      expect(r.filter((x) => x.kind === 'next').map((x) => x.island)).toEqual([2]);
+      expect(r[0]!.kind).toBe('next');
+    }
+    expect(rows({ ...base, guide: { source: 'flow', next: null }, next: null }).some((x) => x.kind === 'next')).toBe(false);
+  });
+
+  it('puts the mark first, only when one is set', () => {
+    expect(rows({ ...base, mark: 1, guide: { source: 'sequence' } }).map((x) => x.kind)).toEqual(['mark', 'next', 'island', 'island', 'island', 'island']);
+    expect(rows({ ...base, mark: 1 })[0]).toMatchObject({ kind: 'mark', island: 1, name: 'Reading' });
+    expect(rows({ ...base, mark: 3 })[0]).toMatchObject({ kind: 'mark', locked: expect.stringContaining('Red team') });
+  });
+});

@@ -1,4 +1,4 @@
-// Book and world marking (L8) and the portal crossing (L5): node tools/marks.mjs <outdir> [--live <site> --user <u> --password <pw> [--course 90]]
+// Book and world marking (L8) and the portal crossing (L5): node tools/marks.mjs <outdir> [--live <site> --user <u> --password <pw> [--course id]]
 //   [--locked-user <u> --locked-password <pw>] [--rigs medium,low] [--widths 400,768,1366,1920,2560] [--full [--crossings 6]]
 // Hub, per rig: clearing empties the mark and the compass; the hub book (B or its button) lists one row per course, a locked one
 // with no Go there and its reason; Go there marks the course, closes the book, the compass names it, legFor says gate to it; a
@@ -24,7 +24,7 @@ const flag = (name, dflt) => {
 const live = flag('--live', '');
 const user = flag('--user', '');
 const password = flag('--password', process.env.MOOBLOX_PASSWORD ?? '');
-const course = Number(flag('--course', live ? '90' : '101'));
+let course = Number(flag('--course', live ? '0' : '101'));
 const crossings = Number(flag('--crossings', '6'));
 const lockedUser = flag('--locked-user', '');
 const lockedPassword = flag('--locked-password', password);
@@ -32,7 +32,7 @@ const rigs = flag('--rigs', 'medium,low').split(',').filter(Boolean);
 const widths = flag('--widths', '400,768,1366,1920,2560').split(',').filter(Boolean).map(Number);
 const full = args.includes('--full');
 if (!out || (live && !user)) {
-  console.error('usage: node tools/marks.mjs <outdir> [--live site --user u --password p [--course 90]] [--locked-user u] [--rigs ..] [--widths ..] [--full [--crossings 6]]');
+  console.error('usage: node tools/marks.mjs <outdir> [--live site --user u --password p [--course id]] [--locked-user u] [--rigs ..] [--widths ..] [--full [--crossings 6]]');
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -178,6 +178,8 @@ async function hub(rig) {
   const locked = rows.find((r) => r.locked);
   if (locked) check(`${t}: a locked course has no Go there and says why`, !locked.go && /\S/.test(locked.why), locked.why);
   else skip(`${t}: a locked course says why`, 'this student has no locked course (see --locked-user)');
+  // Live without --course: the student's first open course.
+  if (!course) course = rows.find((r) => r.go)?.id ?? 0;
   const row = rows.find((r) => r.id === course);
   check(`${t}: course ${course} is open with Go there`, !!row?.go, JSON.stringify(row ?? null));
   if (rig === 'medium') {
@@ -393,6 +395,13 @@ async function memoryPeak(rig, page) {
   results.memory[t] = peak;
   check(`${t}: ${crossings} crossings land, one runtime`, landed === crossings && (await page.evaluate(() => window.__runtime)) === 1, `${landed}/${crossings}`);
   check(`${t}: memory peak ≤ ${PEAK_MB} MB`, peak <= PEAK_MB, samples.join(', '));
+  if (!live) return;
+  // Back (the browser's) crosses to the place before, in the same runtime.
+  await page.goBack();
+  const back = await page
+    .waitForFunction(() => window.moobloxShell.travelling === 'idle' && window.mooblox?.place === 'hub' && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 60000 })
+    .then(() => true, () => false);
+  check(`${t}: Back crosses to the hub, one runtime`, back && (await page.evaluate(() => window.__runtime)) === 1, await page.evaluate(() => location.pathname + location.search));
 }
 
 for (const rig of rigs) {

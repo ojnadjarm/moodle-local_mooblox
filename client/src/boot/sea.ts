@@ -52,7 +52,7 @@ import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANC
 import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
 import type { PlayerRig, WorldView } from './app';
-import { bootTier, startMouseLook, walkToPlot } from './app';
+import { bootTier, startMouseLook, walkGridOf, walkToPlot } from './app';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -76,7 +76,7 @@ import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
 import { inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
-import { ashoreLead, onLand } from '../sea/ashore';
+import { ashoreLead, departureRoute, onLand } from '../sea/ashore';
 import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type IslandEntry } from '../travel/teleport-model';
@@ -160,6 +160,8 @@ export interface SeaView {
   openYard(open: boolean): void;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
+  /** The course's rewards are on or off: the HUD counter row, or only the finds so far. */
+  setRewards(on: boolean): void;
   setLook(look: string): void;
   fish(): void;
   /** Where the chart's treasures lie (dev and probes). */
@@ -412,7 +414,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Map', key: 'M', run: () => openMap() },
     { label: 'Boat', key: 'Y', run: () => yard.toggle() },
     { label: 'Logbook', key: 'J', run: () => openJournal() },
-  ]);
+  ], deps.course ? null : true, () => openJournal(true));
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open));
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
@@ -782,6 +784,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (mode === 'walk') {
       player.update(dt);
       rescueIfTrapped(dt);
+      if (departing && !guided.active) depart(departing);
     } else if (mode === 'board') {
       // A hop from the landing stage into the stern seat.
       tween += dt / HOP_S;
@@ -1020,7 +1023,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const tagAt = new Vector3();
   const pointNext = (focus: { x: number; z: number }): void => {
     const heading = mode === 'walk' ? camera.yaw + Math.PI : state.yaw;
-    const trip = voyage ? { island: voyage.to.island, plot: goPlot, activity: world.sections.flatMap((x) => x.activities).find((a) => a.id === goPlot?.activityId)?.name ?? null } : null;
+    const tripTo = voyage?.to.island ?? departing?.to;
+    const trip = tripTo !== undefined ? { island: tripTo, plot: goPlot, activity: world.sections.flatMap((x) => x.activities).find((a) => a.id === goPlot?.activityId)?.name ?? null } : null;
     const goal = markGoal({ walking: mode === 'walk', current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf, trip });
     if (goal === null) return mark.update(heading, null, null);
     const metres = Math.hypot(goal.x - focus.x, goal.z - focus.z);
@@ -1071,8 +1075,26 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };
     return null;
   };
-  /** Book and Guide: a plot on another island (or any plot while afloat) is a voyage there; same island walks as before. */
+  /** A walk to this island's port for a voyage to island `to`, under way. */
+  let departing: { readonly h: Harbour; readonly to: number } | null = null;
+  /** The walk to the port is over: on the step the kid boards and sails; a movement key or a keeper's hop took over; stuck or rescued, the old hop onto the deck. */
+  const depart = (d: { readonly h: Harbour; readonly to: number }): void => {
+    departing = null;
+    const p = player.body.position;
+    const own = input.read();
+    if (Math.hypot(p.x - d.h.step.x, p.z - d.h.step.z) > 1) {
+      if (own.x * own.x + own.z * own.z > 0.01 || hop) {
+        goPlot = null;
+        return;
+      }
+      player.teleport(d.h.step.x, d.h.step.z, wrap(d.h.yaw + Math.PI));
+    }
+    board(d.h);
+    voyage = planVoyage(d.h.mouth, ports[d.to]!, circles);
+  };
+  /** Book and Guide: a plot on another island (or any plot while afloat) is a voyage there, walking to this island's port first; same island walks as before. */
   const travel = (plot: Plot): boolean | undefined => {
+    departing = null;
     const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
     if (island < layout.hubs.length) return false;
     if (mode === 'walk' && island === sea.current) return undefined;
@@ -1086,12 +1108,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = plot;
     if (mode === 'walk') {
-      // The kid hops into the boat at this island's port.
+      // The kid runs to this island's port and hops into the boat there (straight in when no walk gets there).
       const h = ports[sea.current]!;
       if (moored !== h) {
         moored = h;
         harbourLife.moor(h);
         Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
+      }
+      const route = departureRoute(walkGridOf(view), h, player.body.position);
+      if (route) {
+        departing = { h, to: island };
+        guided.start(route);
+        hud.toast(`Off to ${nameOf(island)}!`);
+        return true;
       }
       player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
       board(h);
@@ -1250,6 +1279,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     openYard: (o) => yard.toggle(o),
     openMap: (o) => openMap(o),
     openJournal: (o) => openJournal(o),
+    setRewards: (on) => hud.setRewards(on),
     setLook: (l) => {
       boatLook = decodeBoat(l);
       boat.setLook(boatLook);

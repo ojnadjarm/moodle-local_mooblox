@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.15 (Next only from a guide: Path flow, or the "Guide to activities" setting)';
-$plugin->version = 2026121708;
+$plugin->release = '0.3.17 (a Book pick for another island walks the kid to the port, then boards)';
+$plugin->version = 2026121710;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

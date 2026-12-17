@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.16 (The rainbow keeper marks the next activity; the Guide NPC retired)';
-$plugin->version = 2026121709;
+$plugin->release = '0.3.18 (The rainbow keeper marks the next activity; the Guide NPC retired)';
+$plugin->version = 2026121711;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

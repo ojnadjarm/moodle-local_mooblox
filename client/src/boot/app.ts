@@ -838,6 +838,12 @@ export function goToPlot(view: WorldView, player: Player, activityId: number): b
 
 let walkGrid: { layout: WorldLayout; grid: WalkGrid } | null = null;
 
+/** The walk grid of the view's layout, built once per layout. */
+export function walkGridOf(view: WorldView): WalkGrid {
+  if (walkGrid?.layout !== view.layout) walkGrid = { layout: view.layout, grid: new WalkGrid(view.layout, view.dressing) };
+  return walkGrid.grid;
+}
+
 /**
  * Walks the player over paths and bridges to an open activity's prop (teleports when no walk gets there); refuses locked ones
  * and closed zones. A `lead` (up a port's stair) is walked before the grid walk.
@@ -850,8 +856,7 @@ export function walkToPlot(view: WorldView, player: PlayerRig, activityId: numbe
   }
   const travelled = view.travel?.(plot);
   if (travelled !== undefined) return travelled;
-  if (walkGrid?.layout !== view.layout) walkGrid = { layout: view.layout, grid: new WalkGrid(view.layout, view.dressing) };
-  const route = plotRoute(walkGrid.grid, player.body.position, plot, lead);
+  const route = plotRoute(walkGridOf(view), player.body.position, plot, lead);
   if (!route) return goToPlot(view, player, activityId);
   player.guided.start(route);
   return true;

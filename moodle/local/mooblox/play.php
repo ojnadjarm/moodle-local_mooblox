@@ -48,6 +48,7 @@ $config = [
     'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
     'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . $course->id, ''),
     'rev' => (int) $rev,
+    'mode' => 'play',
     'huburl' => (new moodle_url('/local/mooblox/index.php', ['from' => $course->id]))->out(false),
     'strings' => [
         'gate_open' => get_string('gate_open', 'local_mooblox'),

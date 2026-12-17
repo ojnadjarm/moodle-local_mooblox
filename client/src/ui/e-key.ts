@@ -45,3 +45,8 @@ let shared: EKey | null = null;
 export function eKey(): EKey {
   return (shared ??= new EKey(window));
 }
+
+/** Forgets the page's E key handler (a place left; its key listener went with it). */
+export function dropEKey(): void {
+  shared = null;
+}

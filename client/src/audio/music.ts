@@ -63,6 +63,13 @@ export class Music {
     else el.play().catch((e: unknown) => console.warn('mooblox: music blocked', e));
   }
 
+  /** Stops the loop for good (the place is left). */
+  stop(): void {
+    if (this.deck) this.drop(this.deck);
+    this.deck = null;
+    this.wanted = null;
+  }
+
   private drop(d: Deck): void {
     d.element.pause();
     d.element.removeAttribute('src');

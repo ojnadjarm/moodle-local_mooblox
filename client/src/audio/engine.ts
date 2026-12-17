@@ -93,6 +93,15 @@ export class AudioEngine {
     return true;
   }
 
+  /** Closes the context and its buses (the place is left); a later `unlock` starts a new one. */
+  close(): void {
+    const ctx = this.ctx;
+    this.ctx = this.master = this.sfx = this.musicBus = null;
+    this.buffers.clear();
+    this.loading.clear();
+    void ctx?.close().catch(() => undefined);
+  }
+
   /** Sets the levels from the player's choice and what is open. */
   setMix(m: MixState): void {
     this.mix = m;

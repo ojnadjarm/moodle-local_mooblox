@@ -3,6 +3,7 @@ import type { Avatar } from '../../player/avatar';
 import type { AvatarFactory } from '../../player/avatar-kit';
 import type { CharacterLook } from '../../player/character/look';
 import { CAMPUS } from '../../world/look';
+import { releaseGpu } from '../../shell/gpu-release';
 
 const SPIN = 0.6;
 const MAX_DPR = 1.5;
@@ -131,6 +132,22 @@ export class CreatorPreview {
     this.renderer?.setSize(1, 1);
     this.compiled = null;
     for (const resolve of this.waiting.splice(0)) resolve(null);
+  }
+
+  /** Stops for good: frees the avatar and the renderer's context (the place is left). */
+  dispose(): void {
+    this.stop();
+    this.ticket++;
+    this.avatar?.root.removeFromParent();
+    this.avatar?.dispose();
+    this.avatar = null;
+    const r = this.renderer;
+    this.renderer = null;
+    if (!r) return;
+    releaseGpu(this.scene, r);
+    r.dispose();
+    r.forceContextLoss();
+    r.domElement.remove();
   }
 
   /** Draw calls of the last frame (one per character). */

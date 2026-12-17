@@ -851,5 +851,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
 - T2733, 2026-12-17, no game change: the "hold S stalls headless Chrome ~78 s" was the test harness. The first key press takes
   pointer lock (T1402); a locked chromium headless shell (1247) sends the page phantom mousemoves (30-60/s idle, 155k in 7.6 s
   in a stalled trace) until the renderer crawls or dies; headed Chrome under Xvfb sends none. `tools/playwright.mjs`
-  `noPointerLock(context)` refuses the lock in a test context; key-holding headless tools call it (keeper-live.mjs walk-away is
-  a real W hold again). Tools that check the lock (entry, mouselook, flag-editor) do not.
+  `noPointerLock(context)` refuses the lock in a test context; the key-holding headless tools call it (T2738): keeper-live
+  (walk-away is a real W hold again), bump, hub, walk-to-port, portal, sea-live, sound and trailer/session.mjs (capture). Tools
+  that check the lock (entry, mouselook, flag-editor) do not. T2738 also brought two stale live checks up to the sea world:
+  sea-live's activity check waits for the T2737 walk-and-sail, hub.mjs `--live --video` skips the return portal the sea lacks.

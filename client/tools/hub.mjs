@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { loadChromium } from './playwright.mjs';
+import { loadChromium, noPointerLock } from './playwright.mjs';
 
 const args = process.argv.slice(2);
 const out = args.shift();
@@ -50,6 +50,7 @@ const check = (name, ok, detail = '') => {
 
 async function context(w, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: HEIGHT[w] ?? 900 }, deviceScaleFactor: 1, hasTouch: w < 800, isMobile: false, ...opts });
+  await noPointerLock(ctx);
   if (live) {
     const page = await ctx.newPage();
     await page.goto(`${live}/login/index.php`);
@@ -224,16 +225,19 @@ try {
       check('back in front of the pad', Math.hypot(pos.x, pos.z) > 8, JSON.stringify(pos));
       check('the arrival white-out clears', (await whiteOut(page)) === 0);
       await page.goto(want);
-      await page.waitForFunction(() => window.mooblox?.dressing, null, { timeout: 60000 });
+      await page.waitForFunction(() => window.mooblox?.player && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 60000 });
       await page.waitForTimeout(1500);
       check('no arrival on a direct entry', (await page.evaluate(() => window.mooblox.arrival?.t ?? -1)) === -1);
-      const site = await page.evaluate(() => window.mooblox.dressing.portal);
-      await page.evaluate((st) => window.mooblox.player.teleport(st.x + Math.sin(st.face) * 5, st.z + Math.cos(st.face) * 5, st.face + Math.PI), site);
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: join(out, `${prefix}-play-return-portal.png`) });
-      await page.keyboard.down('KeyW');
-      const home = await page.waitForURL(/local\/mooblox\/index\.php/, { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
-      check('the return portal warps back to the hub', home, page.url());
+      const site = await page.evaluate(() => window.mooblox.dressing?.portal ?? null);
+      // The sea course world (T2694) has no return portal: the Hub button above is its way back.
+      if (site) {
+        await page.evaluate((st) => window.mooblox.player.teleport(st.x + Math.sin(st.face) * 5, st.z + Math.cos(st.face) * 5, st.face + Math.PI), site);
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: join(out, `${prefix}-play-return-portal.png`) });
+        await page.keyboard.down('KeyW');
+        const home = await page.waitForURL(/local\/mooblox\/index\.php/, { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
+        check('the return portal warps back to the hub', home, page.url());
+      } else console.log('the course world is the sea: no return portal to walk through');
     } else {
       await page.evaluate((k) => window.mooblox.walkTo(k), i);
       await page.waitForFunction(() => document.getElementById('mooblox-root').dataset.navigated, null, { timeout: 20000 });

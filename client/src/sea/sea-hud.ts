@@ -21,6 +21,15 @@ const CSS = `
   .mooblox-sea-hud .counts { gap: 4px; }
   .mooblox-sea-hud .toast { top: calc(max(10px, env(safe-area-inset-top)) + 158px); }
 }
+.mooblox-sea-hud .counts[hidden], .mooblox-sea-hud .finds[hidden], .mooblox-sea-hud .finds span[hidden] { display: none; }
+.mooblox-sea-hud .finds { position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 62px); pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 3px 14px 3px 8px; border-radius: 999px; border: 4px solid #fff;
+  background: rgba(255, 252, 244, .94); color: #2b2f3a; font: 900 16px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3); }
+.mooblox-sea-hud .finds span { display: flex; align-items: center; gap: 4px; }
+.mooblox-sea-hud .finds svg { width: 26px; height: 26px; }
+.mooblox-sea-hud .finds.pop { animation: mooblox-finds-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes mooblox-finds-pop { 40% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .mooblox-sea-hud .finds.pop { animation: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .mooblox-at-sea .mooblox-sea-hud .tools { right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 136px); }
 .mooblox-at-sea .mooblox-sea-hud .counts { left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 178px); }
@@ -34,20 +43,42 @@ const CSS = `
 
 const ICONS = { star: 'star', gem: 'gem', chest: 'chest', fish: 'fish', spot: 'dolphin' } as const satisfies Record<string, SeaIcon>;
 export type CountId = keyof typeof ICONS;
+/** The counters the course rewards own (star, gem, chest): with rewards off only the sea's own finds count. */
+const FINDS: readonly CountId[] = ['fish', 'spot'];
+
+/**
+ * The counters to show: with rewards on the whole row, zeros included; with rewards off only the finds made so far (none before
+ * the first); none while the course's rewards are not known yet (`null`).
+ */
+export function shownCounts(values: Readonly<Partial<Record<CountId, number>>>, rewards: boolean | null): { readonly id: CountId; readonly n: number }[] {
+  if (rewards === null) return [];
+  const ids = rewards ? (Object.keys(ICONS) as CountId[]) : FINDS;
+  return ids.map((id) => ({ id, n: values[id] ?? 0 })).filter((c) => rewards || c.n > 0);
+}
 /** How long a toast shows, and the pause before the next one (ms); at most this many wait. */
 const TOAST = { show: 2800, gap: 450, queue: 3 } as const;
 
-/** The sea HUD: counters, Map / Boat / Logbook buttons, toasts one at a time, and the white flash. */
+/** The sea HUD: counters (a row, or with rewards off one finds pill under the Book), Map / Boat / Logbook buttons, toasts one at a time, and the white flash. */
 export class SeaHud {
   readonly element: HTMLElement;
   private readonly counts = new Map<CountId, HTMLElement>();
+  private readonly row: HTMLElement;
+  private readonly finds: HTMLButtonElement;
+  private readonly found = new Map<CountId, HTMLElement>();
+  private readonly values: Partial<Record<CountId, number>> = {};
   private readonly toastEl: HTMLElement;
   private readonly flashEl: HTMLElement;
   private toastTimer = 0;
   private showing: string | null = null;
   private readonly waiting: string[] = [];
 
-  constructor(host: HTMLElement, buttons: readonly { label: string; key: string; run: () => void }[]) {
+  /** `rewards`: whether the course's rewards are on, null until known (no counter shows); `logbook` opens the logbook from the finds pill. */
+  constructor(
+    host: HTMLElement,
+    buttons: readonly { label: string; key: string; run: () => void }[],
+    private rewards: boolean | null = true,
+    logbook: () => void = () => undefined,
+  ) {
     injectStyle('mooblox-sea-hud-style', CSS);
     const el = document.createElement('div');
     el.className = 'mooblox-sea-hud';
@@ -64,6 +95,23 @@ export class SeaHud {
       counts.append(c);
       this.counts.set(id, n);
     }
+    this.row = counts;
+    this.finds = document.createElement('button');
+    this.finds.type = 'button';
+    this.finds.className = 'finds';
+    this.finds.title = 'Logbook (J)';
+    for (const id of FINDS) {
+      const f = document.createElement('span');
+      f.dataset['id'] = id;
+      f.innerHTML = `${iconSvg(ICONS[id])}<b></b>`;
+      this.finds.append(f);
+      this.found.set(id, f);
+    }
+    this.finds.addEventListener('click', (e) => {
+      e.stopPropagation();
+      logbook();
+    });
+    this.finds.addEventListener('animationend', () => this.finds.classList.remove('pop'));
     const tools = div('tools');
     for (const b of buttons) {
       const btn = document.createElement('button');
@@ -78,12 +126,39 @@ export class SeaHud {
     this.toastEl = div('toast');
     this.toastEl.setAttribute('role', 'status');
     this.flashEl = div('flash');
-    el.append(this.flashEl, counts, tools, this.toastEl);
+    el.append(this.flashEl, counts, this.finds, tools, this.toastEl);
     host.append(el);
+    this.render();
   }
 
   count(id: CountId, n: number): void {
+    const more = n > (this.values[id] ?? 0);
+    this.values[id] = n;
     this.counts.get(id)!.textContent = String(n);
+    this.render();
+    if (more && this.rewards === false && FINDS.includes(id)) {
+      this.finds.classList.remove('pop');
+      void this.finds.offsetWidth;
+      this.finds.classList.add('pop');
+    }
+  }
+
+  /** The course's rewards turned on or off: the counter row, or the finds pill. */
+  setRewards(on: boolean): void {
+    this.rewards = on;
+    this.render();
+  }
+
+  private render(): void {
+    const shown = shownCounts(this.values, this.rewards);
+    this.row.hidden = this.rewards !== true;
+    this.finds.hidden = this.rewards !== false || shown.length === 0;
+    for (const [id, f] of this.found) {
+      const c = shown.find((s) => s.id === id);
+      f.hidden = !c;
+      f.querySelector('b')!.textContent = c ? String(c.n) : '';
+    }
+    this.finds.setAttribute('aria-label', `Logbook: ${shown.map((c) => `${c.n} ${c.id === 'spot' ? 'spotted' : c.id}`).join(', ')}`);
   }
 
   /** Shows `text` once the one on screen has had its time; repeats and overflow are dropped. */

@@ -57,7 +57,7 @@ final class mark_test extends \core_privacy\tests\provider_testcase {
             'island without section' => ['{"kind":"island","course":7}', ''],
             'unknown kind' => ['{"kind":"port","course":7}', ''],
             'unknown key' => ['{"kind":"course","course":7,"x":1}', ''],
-            'no kind' => ['{"kind":"course","course":7}', ''],
+            'no kind' => ['{"course":7}', ''],
             'string id' => ['{"kind":"course","course":"7"}', ''],
             'zero id' => ['{"kind":"course","course":0}', ''],
             'nested' => ['{"kind":"course","course":{"id":7}}', ''],

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, PlaneGeometry, SRGBColorSpace } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { UI_FONT } from '../ui/style';
-import { CREST } from './rainbow-arch-art';
+import { bankTop, CREST } from './rainbow-arch-art';
 
 /**
  * The course name over a rainbow arch's clouds as arched 3D letters: cream faces with an ink outline bent along arcs that
@@ -12,9 +12,11 @@ import { CREST } from './rainbow-arch-art';
 export type ArchState = 'open' | 'locked' | 'done';
 
 /** The name panel (m): width, height (the cell's shape), its middle over the water, its face's z, how far it leans back to a viewer below. */
-export const NAME = { w: 36, h: 11.25, y: CREST + 6.4, z: 5.9, lean: 0.12 } as const;
+export const NAME = { w: 36, h: 11.25, y: CREST + 9.2, z: 5.9, lean: 0.12 } as const;
 /** Pixels of one name cell (the panel's shape). */
-const CELL = { w: 1024, h: 320 } as const;
+export const CELL = { w: 1024, h: 320 } as const;
+/** Clearance (m) every letter keeps over the cloud bank and its cups, and the cell's inner margin (px). */
+const CLEAR = { gap: 0.35, pad: 6 } as const;
 /** The letters' depth (m) and the slices it is drawn as (each an alpha-tested copy of the face). */
 const DEPTH = { m: 1.1, slices: 12 } as const;
 
@@ -110,7 +112,7 @@ function fitName(c: CanvasRenderingContext2D, text: string, width: number, big: 
   };
   for (let s = big; s >= big * 0.7; s -= 4) if (wide(s, text) <= width) return { text: [text], size: s };
   const words = text.split(/\s+/).filter(Boolean);
-  for (let s = Math.round(big * 0.7); s >= big * 0.42; s -= 4) {
+  for (let s = Math.round(big * 0.7); s >= big * 0.32; s -= 4) {
     for (let k = words.length - 1; k > 0; k--) {
       const a = words.slice(0, k).join(' ');
       const b = words.slice(k).join(' ');
@@ -121,6 +123,42 @@ function fitName(c: CanvasRenderingContext2D, text: string, width: number, big: 
   let cut = text;
   while (cut.length > 1 && wide(small, `${cut}…`) > width) cut = cut.slice(0, -1);
   return { text: [`${cut}…`], size: small };
+}
+
+/** Where a name's lines go in its cell (px): font size, the top line's middle, line step and the top line's arc radius; `widths` measured at `size`. */
+export interface NameLayout {
+  readonly size: number;
+  readonly top: number;
+  readonly line: number;
+  readonly r0: number;
+}
+
+/**
+ * Lays out lines of `widths` (px at `size`, centred `shift` px right of the cell's middle) as low as they go with every letter
+ * over the cloud bank and cups and inside the cell: more lines stand taller; smaller only when the cell's top is reached.
+ */
+export function nameLayout(widths: readonly number[], size: number, shift = 0): NameLayout {
+  const px = NAME.h / CELL.h;
+  // The cell row (px) at height y (m) on the leant panel.
+  const row = (y: number): number => (NAME.h / 2 - (y - NAME.y) / Math.cos(NAME.lean)) / px;
+  for (let s = size; ; s -= 4) {
+    const w = widths.map((x) => (x * s) / size);
+    const line = s * 0.98;
+    const half = s * 0.58;
+    const block = (w.length - 1) * line;
+    // Every line bends on one circle's arcs (centre below), the top line's sized to the widest line: they nest like the bands.
+    const r0 = Math.max(Math.max(...w) * 1.15, 700 + block);
+    let top = Infinity;
+    w.forEach((wk, k) => {
+      const r = r0 - k * line;
+      for (let i = 0; i <= 32; i++) {
+        const u = (i / 32 - 0.5) * wk;
+        const low = k * line + r - Math.sqrt(r * r - u * u) + half;
+        top = Math.min(top, CELL.h - CLEAR.pad - low, row(bankTop((u + shift) * px) + CLEAR.gap) - low);
+      }
+    });
+    if (top - half >= CLEAR.pad || s <= 40) return { size: s, top, line, r0 };
+  }
 }
 
 /** Draws `text` centred on x along a circle of radius `r` (px) whose top is at y (a frown; r 0 straight), each glyph turned to it. */
@@ -152,19 +190,17 @@ function letters(c: CanvasRenderingContext2D, name: string, state: ArchState, na
   const width = (narrow ? CELL.w * 0.62 : CELL.w - 80) - lock;
   const fit = fitName(c, name, width, 168);
   c.font = `900 ${fit.size}px ${UI_FONT}`;
+  const { size, top, line, r0 } = nameLayout(fit.text.map((t) => c.measureText(t).width), fit.size, lock / 2);
+  c.font = `900 ${size}px ${UI_FONT}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
-  const line = fit.size * 0.98;
   const x = CELL.w / 2 + lock / 2;
   const block = (fit.text.length - 1) * line;
-  const top = CELL.h / 2 - block / 2 - fit.size * 0.08;
-  const outline = fit.size * 0.16;
-  const grad = c.createLinearGradient(0, top - fit.size / 2, 0, top + block + fit.size / 2);
+  const outline = size * 0.16;
+  const grad = c.createLinearGradient(0, top - size / 2, 0, top + block + size / 2);
   grad.addColorStop(0, FACE[state][0]);
   grad.addColorStop(1, FACE[state][1]);
-  // Every line bends on one circle's arcs (centre below), the top line's sized to the widest line: they nest like the bands.
-  const r0 = Math.max(Math.max(...fit.text.map((t) => c.measureText(t).width)) * 1.15, 700 + block);
   const lines = fit.text.map((t, k) => ({ t, y: top + k * line, r: r0 - k * line }));
   c.strokeStyle = INK;
   c.lineWidth = outline;

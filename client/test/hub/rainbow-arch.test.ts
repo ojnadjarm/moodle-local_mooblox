@@ -2,8 +2,8 @@ import { Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plan, segmentDistance } from '../../src/hub/horizon-plan';
 import { RainbowArches, type ArchSource } from '../../src/hub/rainbow-arch';
-import { NAME, nameGeometry } from '../../src/hub/arch-name';
-import { archGeometry, BANDS, cloudBankGeometry, CREST } from '../../src/hub/rainbow-arch-art';
+import { CELL, NAME, nameGeometry, nameLayout } from '../../src/hub/arch-name';
+import { archGeometry, BANDS, CLOUD_PUFFS, cloudBankGeometry, CREST, CUP } from '../../src/hub/rainbow-arch-art';
 import { ARCH, archCourses, archSpot, crossed, feet, FOOT_R, INNER_R, local, lookUp } from '../../src/hub/rainbow-arch-plan';
 import { WATER_Y } from '../../src/world/dressing';
 
@@ -212,6 +212,56 @@ describe('RainbowArches', () => {
     let cloudFront = -Infinity;
     for (let i = 0; i < cloud.count; i++) if (cloud.getY(i) > low) cloudFront = Math.max(cloudFront, cloud.getZ(i));
     expect(back).toBeGreaterThan(cloudFront);
+  });
+
+  // The cup model is 0.86 wide, 0.805 tall and 0.67 deep before scaling.
+  const cupTop = CUP.y + 0.805 * CUP.scale;
+  const inPuff = (x: number, y: number, z: number): boolean =>
+    CLOUD_PUFFS.some(([px, py, pz, r, sx = 1, sy = 1, sz = 1]) => ((x - px) / (r * sx)) ** 2 + ((y - py) / (r * sy)) ** 2 + ((z - pz) / (r * sz)) ** 2 < 1);
+  /** Highest cloud or cup point over x (m, arch frame), -Infinity where there is none. */
+  const cover = (x: number): number => {
+    let top = -Infinity;
+    for (const [px, py, , r, sx = 1, sy = 1] of CLOUD_PUFFS) {
+      const t = 1 - ((x - px) / (r * sx)) ** 2;
+      if (t > 0) top = Math.max(top, py + r * sy * Math.sqrt(t));
+    }
+    return Math.abs(Math.abs(x) - CUP.x) < 0.43 * CUP.scale ? Math.max(top, cupTop) : top;
+  };
+
+  for (const [label, widths, size] of [
+    ['a two-line name', [640, 720], 116],
+    ['a long one-line name', [930], 168],
+    ['a short name', [300], 168],
+  ] as const) {
+    it(`draws ${label} whole in its cell, every letter above the clouds and cups under it`, () => {
+      const l = nameLayout(widths, size);
+      const half = l.size * 0.58;
+      expect(l.top - half).toBeGreaterThanOrEqual(0);
+      widths.forEach((w0, k) => {
+        const w = (w0 * l.size) / size;
+        const y = l.top + k * l.line;
+        const r = l.r0 - k * l.line;
+        for (let i = 0; i <= 20; i++) {
+          const u = (i / 20 - 0.5) * w;
+          const bottom = y + r - Math.sqrt(r * r - u * u) + half;
+          expect(bottom).toBeLessThanOrEqual(CELL.h);
+          const world = NAME.y + (NAME.h / 2 - (bottom * NAME.h) / CELL.h) * Math.cos(NAME.lean);
+          expect(world).toBeGreaterThan(cover((u * NAME.w) / CELL.w));
+        }
+      });
+    });
+  }
+
+  it('sits the gold cups on the cloud bank, their front never inside a puff', () => {
+    const w = 0.43 * CUP.scale * 0.8;
+    for (const side of [-1, 1])
+      for (let i = 0; i <= 8; i++)
+        for (let j = 0; j <= 8; j++)
+          for (const dz of [0, 0.15 * CUP.scale, 0.3 * CUP.scale]) {
+            const x = side * CUP.x + (i / 8 - 0.5) * 2 * w;
+            const y = CUP.y + 0.12 * CUP.scale + (j / 8) * 0.69 * CUP.scale;
+            expect(inPuff(x, y, CUP.z + dz)).toBe(false);
+          }
   });
 
   it('holds six bands and two gold cups, the cups shown only on a finished course', () => {

@@ -15,9 +15,30 @@ const SEGMENTS = 22;
 /** Height of the crest over the water (m), and the cloud bank's floor and top round it. */
 export const CREST = ARCH.r - ARCH.sink;
 const CLOUD = { base: CREST - 3.0, top: CREST + 5.0 } as const;
-/** Gold cups of a finished course, sitting in the cloud either side of the name. */
+/** The cloud bank's puffs, resting on the crest, about 24 m wide, wrapping the arch's thickness. */
+export const CLOUD_PUFFS: readonly Puff[] = [
+  [0, CREST + 1.5, 0, 4.4, 1.25, 0.74, 0.9],
+  [-5.3, CREST + 0.5, 0.4, 3.5, 1.2, 0.72, 0.95],
+  [5.2, CREST + 0.6, -0.3, 3.6, 1.2, 0.72, 0.95],
+  [-9.2, CREST - 1.1, 0.1, 2.6, 1.25, 0.7, 0.95],
+  [9.3, CREST - 1.0, 0.2, 2.7, 1.25, 0.7, 0.95],
+  [2.1, CREST + 3.0, -0.7, 2.8, 1.15, 0.78, 0.9],
+  [-2.6, CREST + 2.6, 0.9, 2.6, 1.15, 0.78, 0.9],
+];
+/** Gold cups of a finished course, standing on the bank's end puffs either side, under the name; their model is 0.86 wide and 0.805 tall. */
 export const CUPS = 2;
-const CUP = { scale: 4.8, x: 7.2, y: CREST - 0.6, z: 2.6 } as const;
+export const CUP = { scale: 4.8, x: 10.5, y: CREST - 0.2, z: 2.2 } as const;
+const CUP_SIZE = { w: 0.86 * CUP.scale, h: 0.805 * CUP.scale } as const;
+
+/** Highest point of the cloud bank and its cups over x (m across the arch), -Infinity past them. */
+export function bankTop(x: number): number {
+  let top = Math.abs(Math.abs(x) - CUP.x) < CUP_SIZE.w / 2 ? CUP.y + CUP_SIZE.h : -Infinity;
+  for (const [px, py, , r, sx = 1, sy = 1] of CLOUD_PUFFS) {
+    const t = 1 - ((x - px) / (r * sx)) ** 2;
+    if (t > 0) top = Math.max(top, py + r * sy * Math.sqrt(t));
+  }
+  return top;
+}
 
 /** How see-through the arch is (alpha 0-1): the band faces, the thin rims that catch the light, and the soft halo either side. */
 export const GLASS = { face: 0.5, rim: 0.7, halo: 0.24, haloOut: 1.3, haloIn: 1.0 } as const;
@@ -115,19 +136,10 @@ export function glass(material: Material): void {
 /** The glsl closing a glass fragment (after the haze): premultiplied light; `part` is the cup flag (1 cup, 0 band). */
 export const glassTail = (part: string): string => `gl_FragColor.rgb *= gl_FragColor.a + (1.0 - ${part}) * ${GLASS_LIGHT.toFixed(2)};`;
 
-/** The cloud bank resting on the crest, about 24 m wide, wrapping the arch's thickness; lit once like the weather clouds. */
+/** The cloud bank on the crest, lit once like the weather clouds. */
 export function cloudBankGeometry(): BufferGeometry {
-  const puffs: Puff[] = [
-    [0, CREST + 1.5, 0, 4.4, 1.25, 0.74, 0.9],
-    [-5.3, CREST + 0.5, 0.4, 3.5, 1.2, 0.72, 0.95],
-    [5.2, CREST + 0.6, -0.3, 3.6, 1.2, 0.72, 0.95],
-    [-9.2, CREST - 1.1, 0.1, 2.6, 1.25, 0.7, 0.95],
-    [9.3, CREST - 1.0, 0.2, 2.7, 1.25, 0.7, 0.95],
-    [2.1, CREST + 3.0, -0.7, 2.8, 1.15, 0.78, 0.9],
-    [-2.6, CREST + 2.6, 0.9, 2.6, 1.15, 0.78, 0.9],
-  ];
   const low = new Color(CAMPUS.sky.cloudShade).lerp(new Color(CAMPUS.sky.cloudLit), 0.75).getHex();
-  return litCloud(puffs, { base: CLOUD.base, top: CLOUD.top, low, high: CAMPUS.sky.cloudLit });
+  return litCloud(CLOUD_PUFFS, { base: CLOUD.base, top: CLOUD.top, low, high: CAMPUS.sky.cloudLit });
 }
 
 /** Tints an instanced material towards the sky behind it by distance, up to `most` (horizon things stand past the clear bubble, unfogged). */

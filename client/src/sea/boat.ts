@@ -4,7 +4,7 @@ import { WATER_Y } from '../world/dressing';
 import { WATER_ORDER } from '../world/water';
 import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
 import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat } from './boat-model';
-import type { BoatState } from './boat-motion';
+import { Sail, type BoatState } from './boat-motion';
 import type { SeaSurface } from './swell';
 
 /** Float line: how far the hull sits above the water plane. */
@@ -72,9 +72,10 @@ export class Boat {
 
   /**
    * Places the boat for state `s` at time `t`: bob, lean into the turn, bow up with speed and on a hop; on a swell `surface`
-   * it rides the crest's height and pitches and rolls with its slope.
+   * it rides the crest's height and pitches and rolls with its slope; at full sail (`pace` > 1) the bow rides higher and the flag flies harder.
    */
-  update(s: BoatState, t: number, dt: number, surface?: SeaSurface): void {
+  update(s: BoatState, t: number, dt: number, surface?: SeaSurface, pace = 1): void {
+    const speed = Math.min(30, s.speed * pace);
     const k = 1 - Math.exp(-6 * dt);
     let lift = 0;
     let along = 0;
@@ -89,21 +90,21 @@ export class Boat {
       across = this.slope.x * Math.cos(s.yaw) - this.slope.z * Math.sin(s.yaw);
     }
     this.roll += (-s.turn * 0.16 * Math.min(1, s.speed / 6) + Math.atan(across) - this.roll) * k;
-    this.pitch += (-(s.speed / 15) * 0.06 - s.vy * 0.03 - Math.atan(along) - this.pitch) * k;
+    this.pitch += (-(speed / 15) * 0.06 - s.vy * 0.03 - Math.atan(along) - this.pitch) * k;
     const bob = Math.sin(t * 1.7) * 0.08 + Math.sin(t * 0.9 + 1) * 0.05;
     this.whirl = Math.max(0, this.whirl - dt);
     const u = 1 - this.whirl / this.whirlS;
     const spin = this.whirl > 0 ? u * u * (3 - 2 * u) * Math.PI * 2 : 0;
     this.group.position.set(s.x, WATER_Y + FLOAT + bob + lift + s.hop, s.z);
     this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw + spin, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
-    this.wave(t, s.speed);
+    this.wave(t, speed);
   }
 
   /** Flag cloth: a travelling wave, stronger away from the pole and with speed. */
   private wave(t: number, speed: number): void {
     const pos = this.flag.geometry.getAttribute('position') as BufferAttribute;
     const a = pos.array as Float32Array;
-    const amp = 0.06 + Math.min(1, speed / 12) * 0.1;
+    const amp = 0.06 + Math.min(1, speed / 12) * 0.1 + Math.max(0, speed - Sail.boost) * 0.004;
     for (let i = 0; i < pos.count; i++) {
       const along = BOAT.mastZ - 0.08 - this.rest[i * 3 + 2]!;
       a[i * 3] = Math.sin(t * 9 - along * 6) * amp * along;

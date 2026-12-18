@@ -106,6 +106,7 @@ import { Surprises } from '../sea/surprises';
 import { Weather } from '../sea/weather';
 import { Phenomena } from '../sea/phenomena';
 import { DEMO_FLAG, SeaDemo, type DemoPhase } from '../sea/sea-demo';
+import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
 
 /** What the sea needs from its host page. */
@@ -479,6 +480,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Logbook', key: 'J', run: () => openJournal() },
     ...(deps.tools ?? []),
   ], deps.course ? null : true);
+  // Full sail: a voyage runs faster at the kid's tap (F).
+  const fullSail = new FullSail();
+  hud.onFullSail = () => fullSail.toggle();
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open), deps.chart ?? null);
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
@@ -642,6 +646,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (e.code === 'KeyM') openMap();
     else if (e.code === YARD_KEY) yard.toggle();
     else if (e.code === 'KeyJ') openJournal();
+    else if (e.code === FULL_SAIL.key) fullSail.toggle();
   });
 
   // Boarding, casting off, sailing, docking, landing.
@@ -707,7 +712,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const behind = camera.behind;
   // Afloat the camera aims above and behind the boat: further back and higher than on foot, so the sail and sea show.
   const eyeAt = new Vector3();
-  const sailEye = (): Vector3 => eyeAt.set(state.x - Math.sin(state.yaw) * EYE_BACK, boat.group.position.y + EYE_UP, state.z - Math.cos(state.yaw) * EYE_BACK);
+  // Full sail eases the eye back (0..1), so the boat pulls away from the camera.
+  let rush = 0;
+  const sailEye = (): Vector3 => {
+    const back = EYE_BACK + rush * 2.5;
+    return eyeAt.set(state.x - Math.sin(state.yaw) * back, boat.group.position.y + EYE_UP, state.z - Math.cos(state.yaw) * back);
+  };
   // Afloat the kid stays in the scene and takes the seat's world pose each frame (pets, pick-ups and sound read world positions).
   let riding = false;
   const seatTurn = new Quaternion();
@@ -931,6 +941,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         }
       }
     }
+    fullSail.offer(mode === 'sail' && voyage !== null);
     if (mode === 'sail') {
       let wx = 0;
       let wz = 0;
@@ -959,20 +970,31 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (mode === 'sail') {
         boatSolids.length = fixedSolids;
         for (const r of rocks) boatSolids.push(r);
-        sail(state, wx, wz, boost, jump, dt * (voyage?.warp ?? 1), boatSolids, ev);
+        const step = paceSteps(dt, voyage?.warp ?? 1, fullSail.pace);
+        let hopped = false;
+        let landed = 0;
+        let bumped = false;
+        for (let k = 0; k < step.n; k++) {
+          sail(state, wx, wz, boost, jump && k === 0, step.dt, boatSolids, ev);
+          hopped ||= ev.hopped;
+          landed = Math.max(landed, ev.landed);
+          bumped ||= ev.bumped;
+        }
+        Object.assign(ev, { hopped, landed, bumped });
         if (ev.hopped) engine.play('jump');
         if (ev.landed > 2) {
           splashes.kick(state.x, WATER_Y, state.z, 10, Math.min(1, ev.landed / 8));
           engine.play('land');
         }
         if (ev.bumped) engine.play('bump');
-        if (state.speed > 6 && Math.random() < dt * 6) {
+        if (state.speed > 6 && Math.random() < dt * (fullSail.on ? 24 : 6)) {
           const side = Math.random() < 0.5 ? -1.4 : 1.4;
-          splashes.kick(state.x + Math.sin(state.yaw) * 2.4 + Math.cos(state.yaw) * side, WATER_Y, state.z + Math.cos(state.yaw) * 2.4 - Math.sin(state.yaw) * side, 1, 0.3);
+          splashes.kick(state.x + Math.sin(state.yaw) * 2.4 + Math.cos(state.yaw) * side, WATER_Y, state.z + Math.cos(state.yaw) * 2.4 - Math.sin(state.yaw) * side, fullSail.on ? 2 : 1, fullSail.on ? 0.7 : 0.3);
         }
+        rush += ((fullSail.on ? 1 : 0) - rush) * (1 - Math.exp(-2 * dt));
       }
     }
-    boat.update(state, ctx.time, dt, phenomena.swell);
+    boat.update(state, ctx.time, dt, phenomena.swell, fullSail.pace);
     if (riding) ride();
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
       player.avatar.update(dt);
@@ -984,6 +1006,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ctx.quiet = portNear < QUIET;
 
     // Streaming and the haze.
+    sea.ahead(state.x, state.z, state.yaw, afloat ? streamLead(policy.keep, policy.view, fullSail.pace) : 0);
     sea.update(focus.x, focus.z, afloat);
     let solid = streamer.pump(focus.x, focus.z);
     if (!afloat && !builds[sea.current]!.isBuilt) {
@@ -1064,6 +1087,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     offer(voyage ? skipOffer(voyage) : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     hud.setAfloat(afloat);
+    hud.setFullSail(fullSail.offered, fullSail.on);
     pointNext(focus);
     stepMarker(dt);
     if (afloat) trackPush(track, state.x, state.z);

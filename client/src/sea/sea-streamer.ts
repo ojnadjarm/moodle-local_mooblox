@@ -36,6 +36,8 @@ export class SeaStreamer {
   /** Island the kid stands on, or last stood on while afloat. */
   current = 0;
   afloat = false;
+  /** A point ahead of the boat that also wants islands built (full sail), or none. */
+  private lead: { x: number; z: number } | null = null;
   private readonly shown: Uint8Array;
 
   constructor(
@@ -69,9 +71,14 @@ export class SeaStreamer {
     return this.current !== before;
   }
 
-  /** Stream metric for `DistrictStreamer`: the landmark and the current island 0, others their rim distance from the focus. */
+  /** Islands also build round the point `metres` ahead of (x, z) along `yaw` (0: no lead). */
+  ahead(x: number, z: number, yaw: number, metres: number): void {
+    this.lead = metres > 0 ? { x: x + Math.sin(yaw) * metres, z: z + Math.cos(yaw) * metres } : null;
+  }
+
+  /** Stream metric for `DistrictStreamer`: the landmark and the current island 0, others their rim distance from the focus (or the lead, if nearer). */
   readonly metric = (_unit: unknown, i: number, x: number, z: number): number =>
-    i === this.landmark || (i === this.current && !this.afloat) ? 0 : Math.max(0, this.edge(i, x, z));
+    i === this.landmark || (i === this.current && !this.afloat) ? 0 : Math.max(0, Math.min(this.edge(i, x, z), this.lead ? this.edge(i, this.lead.x, this.lead.z) : Infinity));
 
   /** The haze bubble: the island underfoot ashore, a circle round the boat afloat. */
   hazeTarget(x: number, z: number): { x: number; z: number; r: number } {

@@ -105,6 +105,13 @@ export const SEA_ICONS = {
     { d: 'M6 12l5-2 6 1-5 3z', fill: '#7fd88a' },
     { d: 'M1 18h22l-3 3H4z', fill: '#f2dca0' },
   ],
+  sail: [
+    { d: 'M11 2h1.6v15H11z', fill: '#6b4a2e' },
+    { d: 'M12.6 3L21 15h-8.4z', fill: '#fffaf0' },
+    { d: 'M12.6 9L21 15h-8.4z', fill: '#e3dccb' },
+    { d: 'M11 5L4 15h7z', fill: '#f4efe2' },
+    { d: 'M2 17h20l-3 4H5z', fill: '#c8763a' },
+  ],
   pennant: [
     { d: 'M4 2h2v20H4z', fill: '#6b4a2e' },
     { d: 'M6 3l15 5-15 5z', fill: '#ff9a2e' },

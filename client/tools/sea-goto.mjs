@@ -1,7 +1,8 @@
 // Go there and the next step on a live course: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist <dir>]
 // Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
 // the Book's Go there to another island walks to the port, boards, sails and docks there, then walks to the activity (T2737); E skips a voyage;
-// during a trip the flag names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD.
+// during a trip the flag names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD;
+// Full sail (T2772: F, or a tap on the phone rig) shows only during a voyage, turns on, sails the trip in and is gone on arrival, off on the next trip.
 // Completing moves the next step on only under a guide (Path flow or "Guide to activities", T2729): a course without one skips that check. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -105,6 +106,12 @@ function tagClash() {
   return '';
 }
 
+/** In-page: the Full sail control, '' when hidden, else 'on' or 'off'. */
+function fullSail() {
+  const b = document.querySelector('.mooblox-sea-hud .full-sail');
+  return !b || b.hidden ? '' : b.getAttribute('aria-pressed') === 'true' ? 'on' : 'off';
+}
+
 /** Opens the Book (B) and presses the activity's Go there; returns whether the button was there. */
 async function goThere(page, id) {
   await page.keyboard.press('KeyB');
@@ -179,12 +186,18 @@ async function rig(name) {
   const t0 = Date.now();
   const pressed = far ? await goThere(page, far.id) : false;
   await settle(page, 1500);
-  const leaving = await page.evaluate(() => ({ mode: window.mooblox.mode, island: window.mooblox.view.island }));
+  const leaving = await page.evaluate((f) => ({ mode: window.mooblox.mode, island: window.mooblox.view.island, sail: new Function(`return (${f})()`)() }), fullSail.toString());
   const sailed = await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 60000 }).then(() => true, () => false);
   const sailS = (Date.now() - t0) / 1000;
   await settle(page, 2500);
   const sailing = await page.evaluate(flagName);
   check('the flag names the trip during the voyage', far && sailing === far.section, `sailing to ${far?.section}: flag "${sailing}"`);
+  const offered = await page.evaluate(fullSail);
+  if (RIGS[name].hasTouch) await page.tap('.mooblox-sea-hud .full-sail').catch(() => undefined);
+  else await page.keyboard.press('KeyF');
+  await settle(page, 1200);
+  const pressed1 = await page.evaluate(fullSail);
+  check('Full sail shows only on the voyage and turns on', (leaving.mode !== 'walk' || leaving.sail === '') && offered === 'off' && pressed1 === 'on', `${leaving.mode} "${leaving.sail}", voyage "${offered}", after ${RIGS[name].hasTouch ? 'a tap' : 'F'} "${pressed1}"`);
   await shot(page, '2-voyage');
   const clashes = [];
   for (let k = 0; k < 12; k++) {
@@ -200,6 +213,8 @@ async function rig(name) {
   const totalS = (Date.now() - t0) / 1000;
   await settle(page, 4000);
   await shot(page, '3-arrived');
+  const arrivedSail = await page.evaluate(fullSail);
+  check('Full sail is gone on arrival', arrivedSail === '', `"${arrivedSail}"`);
   check('Go there to another island walks to the port and sails there', pressed && sailed && leaving.island !== far.island && there.island === far.island && there.near === far.id, `${far?.name} on island ${far?.island}: left as ${leaving.mode}, sailing ${sailS.toFixed(1)} s, landed ${landedS.toFixed(1)} s, at the activity ${totalS.toFixed(1)} s`);
   await agree('after the trip arrives');
 
@@ -209,6 +224,8 @@ async function rig(name) {
   await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 60000 }).catch(() => undefined);
   await settle(page, 1500);
   const sailing2 = await page.evaluate(flagName);
+  const offered2 = await page.evaluate(fullSail);
+  check('the next voyage starts at normal pace', offered2 === 'off', `"${offered2}"`);
   check('the flag names the trip before a Skip', pressed2 && sailing2 === far2.section, `sailing to ${far2?.section}: flag "${sailing2}"`);
   await shot(page, '3b-voyage');
   await page.keyboard.press('KeyE');

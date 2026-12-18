@@ -1,5 +1,6 @@
 import { injectStyle, UI_FONT } from '../ui/style';
 import { iconSvg, type SeaIcon } from './sea-icons';
+import { FULL_SAIL } from './full-sail';
 
 const CSS = `
 .mooblox-sea-hud { position: absolute; inset: 0; pointer-events: none; z-index: 8; font: 800 15px ${UI_FONT}; color: #2b2f3a; }
@@ -28,6 +29,17 @@ const CSS = `
 .mooblox-at-sea .mooblox-sea-hud .tools { right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 136px); }
 .mooblox-at-sea .mooblox-sea-hud .counts { left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 178px); }
 .mooblox-at-sea .mooblox-sea-hud .toast { top: calc(max(12px, env(safe-area-inset-top)) + 150px); }
+/* Full sail: a round pill over the voyage prompt, the sea HUD's blue; gold while on. */
+.mooblox-sea-hud .full-sail { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 8px; border-radius: 999px; border: 3px solid #fff; background: #1e88e5; color: #fff;
+  font: 900 15px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.2), 0 4px 12px rgba(0,40,80,.25); }
+.mooblox-sea-hud .full-sail svg { width: 28px; height: 28px; }
+.mooblox-sea-hud .full-sail kbd { font: inherit; background: rgba(255,255,255,.25); border-radius: 6px; padding: 0 6px; }
+.mooblox-sea-hud .full-sail[aria-pressed="true"] { background: #ffc21a; color: #2b2f3a; }
+.mooblox-sea-hud .full-sail[aria-pressed="true"] kbd { background: rgba(0,0,0,.12); }
+.mooblox-sea-hud .full-sail[hidden] { display: none; }
+@media (pointer: coarse) { .mooblox-sea-hud .full-sail { bottom: calc(max(16px, env(safe-area-inset-bottom)) + clamp(110px, 26vmin, 180px) + 96px); }
+  .mooblox-sea-hud .full-sail kbd { display: none; } }
 @media (max-width: 980px) {
   .mooblox-at-sea .mooblox-sea-hud .tools, .mooblox-at-sea .mooblox-sea-hud .counts { top: calc(max(12px, env(safe-area-inset-top)) + 244px); }
   .mooblox-at-sea .mooblox-sea-hud .counts { max-width: calc(100% - 270px); }
@@ -62,6 +74,9 @@ export class SeaHud {
   private readonly values: Partial<Record<CountId, number>> = {};
   private readonly toastEl: HTMLElement;
   private readonly flashEl: HTMLElement;
+  private readonly sailBtn: HTMLButtonElement;
+  /** What a tap on Full sail does. */
+  onFullSail: (() => void) | null = null;
   private toastTimer = 0;
   private showing: string | null = null;
   private readonly waiting: string[] = [];
@@ -104,7 +119,17 @@ export class SeaHud {
     this.toastEl = div('toast');
     this.toastEl.setAttribute('role', 'status');
     this.flashEl = div('flash');
-    el.append(this.flashEl, counts, tools, this.toastEl);
+    this.sailBtn = document.createElement('button');
+    this.sailBtn.type = 'button';
+    this.sailBtn.className = 'full-sail';
+    this.sailBtn.hidden = true;
+    this.sailBtn.setAttribute('aria-pressed', 'false');
+    this.sailBtn.innerHTML = `${iconSvg('sail')}<span>Full sail</span><kbd>${FULL_SAIL.key.slice(3)}</kbd>`;
+    this.sailBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onFullSail?.();
+    });
+    el.append(this.flashEl, counts, tools, this.sailBtn, this.toastEl);
     host.append(el);
     this.render();
   }
@@ -120,6 +145,13 @@ export class SeaHud {
     if (on === this.afloat) return;
     this.afloat = on;
     for (const b of this.afloatOnly) b.hidden = !on;
+  }
+
+  /** Full sail shows while a voyage sails (`offered`), gold while `on`. */
+  setFullSail(offered: boolean, on: boolean): void {
+    if (this.sailBtn.hidden === !offered && (this.sailBtn.getAttribute('aria-pressed') === 'true') === on) return;
+    this.sailBtn.hidden = !offered;
+    this.sailBtn.setAttribute('aria-pressed', String(on));
   }
 
   /** The course's rewards turned on or off: the counter row shows or hides. */

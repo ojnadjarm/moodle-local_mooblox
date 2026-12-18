@@ -29,12 +29,14 @@ export function toDto(world: WorldData): WorldDto {
       modules: s.activities.map(toModuleDto),
     })),
     nextchange: world.nextChange,
-    guide: world.guide ? { source: world.guide.source, next: world.guide.source === 'flow' ? world.guide.next : null } : null,
+    guide: world.guide
+      ? { source: world.guide.source, next: world.guide.source === 'flow' ? world.guide.next : null, sections: world.guide.source === 'flow' ? [...(world.guide.sections ?? [])] : [] }
+      : null,
   };
 }
 
 function toGuide(dto: GuideDto | null | undefined): Guide | null {
-  if (dto?.source === 'flow') return { source: 'flow', next: dto.next ?? null };
+  if (dto?.source === 'flow') return { source: 'flow', next: dto.next ?? null, sections: dto.sections ?? [] };
   return dto?.source === 'sequence' ? { source: 'sequence' } : null;
 }
 

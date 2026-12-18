@@ -45,13 +45,14 @@ final class flow_source {
     }
 
     /**
-     * The next activity of a course's guided flow: the first open, completion-tracked, not-done activity step in flow order.
+     * A course's guided flow: the first open, completion-tracked, not-done activity step and the section steps, in flow order.
      *
      * @param int $courseid course id
      * @param int $userid user id
-     * @return array|null ['next' => cmid or null]; null when Path flow is absent, the course has no guided flow or it fails
+     * @return array|null ['next' => cmid or null, 'sections' => section ids]; null when Path flow is absent, the course has
+     *     no guided flow or it fails
      */
-    public function course_next(int $courseid, int $userid): ?array {
+    public function course_flow(int $courseid, int $userid): ?array {
         if (!$this->available()) {
             return null;
         }
@@ -65,16 +66,21 @@ final class flow_source {
             return null;
         }
         $cms = get_fast_modinfo($courseid, $userid)->get_cms();
+        $next = null;
+        $sections = [];
         foreach ($graph['steps'] ?? [] as $step) {
-            if (($step['kind'] ?? '') !== 'cm' || ($step['state'] ?? '') !== 'open') {
+            if (($step['kind'] ?? '') === 'section') {
+                $sections[] = (int) ($step['id'] ?? 0);
+            }
+            if ($next !== null || ($step['kind'] ?? '') !== 'cm' || ($step['state'] ?? '') !== 'open') {
                 continue;
             }
             $cm = $cms[(int) ($step['id'] ?? 0)] ?? null;
             if ($cm && $cm->uservisible && $cm->completion != COMPLETION_TRACKING_NONE) {
-                return ['next' => (int) $cm->id];
+                $next = (int) $cm->id;
             }
         }
-        return ['next' => null];
+        return ['next' => $next, 'sections' => $sections];
     }
 
     /**

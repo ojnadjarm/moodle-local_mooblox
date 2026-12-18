@@ -242,7 +242,8 @@ export function drawStop(ctx: CanvasRenderingContext2D, d: DrawnIsland, s: Pick<
   if (s.state === 'locked') padlock(ctx, x + r * 0.75, y - r * 0.05, Math.max(4 * u, r * 0.6), u);
 }
 
-function cup(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, u: number): void {
+/** A little gold cup at (x, y), `s` across. */
+export function cup(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, u: number): void {
   ctx.beginPath();
   ctx.moveTo(x - s / 2, y - s / 2);
   ctx.lineTo(x + s / 2, y - s / 2);
@@ -258,7 +259,8 @@ function cup(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, u: 
   ctx.stroke();
 }
 
-function padlock(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, u: number): void {
+/** A padlock at (x, y), `s` tall. */
+export function padlock(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, u: number): void {
   ctx.beginPath();
   ctx.arc(x, y - s * 0.2, s * 0.32, Math.PI, 0);
   ctx.strokeStyle = INK.ink;

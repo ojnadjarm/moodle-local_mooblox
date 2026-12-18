@@ -94,6 +94,7 @@ import { markGoal, ownTrip } from '../sea/next-goal';
 import type { Destination } from '../domain/destination';
 import { planVoyage, planVoyageTo, steerVoyage, type Voyage } from '../sea/voyage';
 import { chartRoute, trackPush } from '../sea/chart-plan';
+import { coursePath } from '../sea/course-path';
 import { SeaSave } from '../sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../sea/sea-streamer';
 import { Sights } from '../sea/sights';
@@ -1099,6 +1100,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           currents: [],
           treasures: treasures.map((t) => ({ x: t.x, z: t.z, claimed: save.has('hauled', t.sectionId) })),
           sights: sights.list,
+          path: coursePath(world, islandOfSection),
         },
         ctx.time,
       );

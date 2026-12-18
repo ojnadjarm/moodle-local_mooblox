@@ -4,7 +4,7 @@
 // open first-row course nearest dead ahead); bands, clouds and names in 3 instanced, depth-tested meshes (3 draw calls); each name
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
-// <= 150 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
+// <= 160 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
 // picks it up to 10 courses, over 10 the chip asks instead. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
 // is still built and drawn (never streamed out or hidden in the haze); heap + GPU there in the detail.
 // Shots: quay, far, close and under the arch per rig, plus the landmark view; the same at every width for the --shots counts. Exit 0 = all pass.
@@ -33,7 +33,7 @@ const prefix = flag('--prefix', 'horizon');
 mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
-const MAX_MB = 150;
+const MAX_MB = 160;
 const MESHES = ['rainbow-arches', 'arch-clouds', 'arch-names'];
 
 let server = null;

@@ -152,6 +152,7 @@
  "nextchange": 0,
  "guide": {
   "source": "sequence",
-  "next": null
+  "next": null,
+  "sections": []
  }
 }

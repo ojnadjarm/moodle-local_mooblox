@@ -128,6 +128,10 @@ class get_world extends external_api {
                     null,
                     NULL_ALLOWED
                 ),
+                'sections' => new external_multiple_structure(
+                    new external_value(PARAM_INT, 'Section id'),
+                    'The flow\'s section ids in flow order, empty for sequence'
+                ),
             ], 'What feeds the Next mark, null when nothing does', VALUE_REQUIRED, null, NULL_ALLOWED),
         ]);
     }

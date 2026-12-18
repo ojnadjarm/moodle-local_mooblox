@@ -32,13 +32,14 @@ final class guide {
      * @param int $courseid course id
      * @param int $userid user id
      * @param flow_source|null $flow Path flow reader
-     * @return array|null null without a guide, else source (flow or sequence) and next (the flow's cmid, null for sequence)
+     * @return array|null null without a guide, else source (flow or sequence), next (the flow's cmid, null for sequence) and
+     *     sections (the flow's section ids in flow order, [] for sequence)
      */
     public static function of(int $courseid, int $userid, ?flow_source $flow = null): ?array {
-        $step = ($flow ?? new flow_source())->course_next($courseid, $userid);
+        $step = ($flow ?? new flow_source())->course_flow($courseid, $userid);
         if ($step !== null) {
-            return ['source' => 'flow', 'next' => $step['next']];
+            return ['source' => 'flow', 'next' => $step['next'], 'sections' => $step['sections']];
         }
-        return course_settings::get($courseid)['guide'] ? ['source' => 'sequence', 'next' => null] : null;
+        return course_settings::get($courseid)['guide'] ? ['source' => 'sequence', 'next' => null, 'sections' => []] : null;
     }
 }

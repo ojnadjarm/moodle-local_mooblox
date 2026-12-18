@@ -54,4 +54,5 @@ export interface WorldDto {
 export interface GuideDto {
   source: string;
   next: number | null;
+  sections?: number[];
 }

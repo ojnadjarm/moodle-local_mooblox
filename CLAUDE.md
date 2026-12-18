@@ -1066,3 +1066,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `hazeKeep`); +4.5 MB heap + GPU at 500 m out (145.6 → 150.1, medium). Tests `test/sea/chart-unmark.test.ts`,
   `test/sea/hub-landmark.test.ts`; e2e `tools/chart.mjs` (compass has no clear, the card clears hub course and course
   activity marks), `tools/horizon.mjs` (landmark: the hub island drawn from 500 m out behind it, shot `-landmark`).
+- T2770, 2026-12-18, version 2026121809 (0.3.36), L7 chart path locks: the World chart already greys locked path
+  courses from `local_mooblox_get_hub`; the sandbox fixture path was on the `open` lock (steps `waiting`, enterable), now
+  `enrol`. The course chart draws a course's Path flow section path: `flow_source::course_flow` (was `course_next`) reads
+  next and the flow's section ids in one call, `get_world`'s `guide.sections`; `coursePath()` (`sea/course-path.ts`) gives
+  each flow section's island once, done (every tracked activity done), locked (section not available) or open, General
+  (section 0) included; `SeaMap.drawPath` dots port to port round the islands between (gold into finished, grey into
+  locked), a gold cup or padlock on the island, a locked island grey; legend rows Finished, Locked, Your path only with a
+  path; the tap card already says why a locked island can't be marked. `tools/horizon.mjs` medium cap 160 MB (was 150).
+  Tests `test/sea/course-path.test.ts`, PHPUnit `guide_test::test_flow_sections`.

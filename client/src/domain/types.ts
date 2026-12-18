@@ -72,8 +72,8 @@ export interface WorldData {
   readonly guide: Guide | null;
 }
 
-/** A course's guide: its Path flow guided flow (`next` named by the server), or Moodle's course order. */
-export type Guide = { readonly source: 'flow'; readonly next: number | null } | { readonly source: 'sequence' };
+/** A course's guide: its Path flow guided flow (`next` named by the server, its section ids in flow order), or Moodle's course order. */
+export type Guide = { readonly source: 'flow'; readonly next: number | null; readonly sections?: readonly number[] } | { readonly source: 'sequence' };
 
 /** Whether an activity counts as done for the book and the tutor. */
 export function isDone(c: Completion): boolean {

@@ -34,6 +34,7 @@ defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->libdir . '/completionlib.php');
+require_once($CFG->dirroot . '/course/lib.php');
 
 /**
  * Tests for the guide that feeds the Next mark.
@@ -96,7 +97,7 @@ final class guide_test extends \advanced_testcase {
         [$course, $student] = $this->course();
         $source = new flow_source(self::ABSENT);
         $this->assertFalse($source->available());
-        $this->assertNull($source->course_next($course->id, $student->id));
+        $this->assertNull($source->course_flow($course->id, $student->id));
         $this->assertNull(guide::of($course->id, $student->id, $source));
 
         $plugin = new \stdClass();
@@ -168,14 +169,39 @@ final class guide_test extends \advanced_testcase {
         [$course, $student, $cmids] = $this->course();
         $this->guided_flow($course->id);
         $source = new flow_source();
-        $this->assertSame(['next' => $cmids[0]], $source->course_next($course->id, $student->id));
+        $next = fn() => $source->course_flow($course->id, $student->id)['next'];
+        $this->assertSame($cmids[0], $next());
 
         $completion = new \completion_info($course);
         $completion->update_state(get_fast_modinfo($course)->get_cm($cmids[0]), COMPLETION_COMPLETE, $student->id);
-        $this->assertSame(['next' => $cmids[2]], $source->course_next($course->id, $student->id), 'the untracked page is skipped');
+        $this->assertSame($cmids[2], $next(), 'the untracked page is skipped');
 
         $completion->update_state(get_fast_modinfo($course)->get_cm($cmids[2]), COMPLETION_COMPLETE, $student->id);
-        $this->assertSame(['next' => null], $source->course_next($course->id, $student->id));
+        $this->assertNull($next());
+    }
+
+    /**
+     * The flow's sections come in flow order, a hidden one left out, and reach get_world's guide.
+     */
+    public function test_flow_sections(): void {
+        $this->resetAfterTest();
+        $this->require_flow();
+        $this->setAdminUser();
+        [$course, $student] = $this->course();
+        course_create_sections_if_missing($course, [1, 2, 3]);
+        set_section_visible($course->id, 2, 0);
+        $this->guided_flow($course->id);
+        $ids = [];
+        foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {
+            if ($section->section != 2) {
+                $ids[] = (int) $section->id;
+            }
+        }
+        $this->assertSame($ids, (new flow_source())->course_flow($course->id, $student->id)['sections']);
+
+        $this->setUser($student);
+        $world = external_api::clean_returnvalue(get_world::execute_returns(), get_world::execute($course->id));
+        $this->assertSame($ids, $world['guide']['sections']);
     }
 
     /**
@@ -188,6 +214,6 @@ final class guide_test extends \advanced_testcase {
         $world = fn() => external_api::clean_returnvalue(get_world::execute_returns(), get_world::execute($course->id));
         $this->assertNull($world()['guide']);
         course_settings::save($course->id, (object) ['enabled' => 0, 'weekdays' => 0, 'goal' => 0, 'guide' => 1]);
-        $this->assertSame(['source' => 'sequence', 'next' => null], $world()['guide']);
+        $this->assertSame(['source' => 'sequence', 'next' => null, 'sections' => []], $world()['guide']);
     }
 }

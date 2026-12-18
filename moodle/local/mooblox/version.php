@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.35 (L7 chart unmark, hub landmark)';
-$plugin->version = 2026121808;
+$plugin->release = '0.3.36 (L7 chart path locks)';
+$plugin->version = 2026121809;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

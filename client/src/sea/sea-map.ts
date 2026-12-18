@@ -5,7 +5,9 @@ import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, p
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
 import { chartLayout, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
-import { CHART_WORDS, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
+import { CHART_WORDS, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
+import type { PathStop } from './course-path';
+import { routeAround } from './currents';
 import { drawIcon } from './sea-icons';
 import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
 
@@ -93,6 +95,8 @@ export interface MapState {
   readonly currents: readonly (readonly { x: number; z: number }[])[];
   readonly treasures: readonly { readonly x: number; readonly z: number; readonly claimed: boolean }[];
   readonly sights: readonly { readonly x: number; readonly z: number; readonly name: string; readonly seen: boolean }[];
+  /** The course's section path in Path flow's order; [] without a guided flow. */
+  readonly path: readonly PathStop[];
 }
 
 /** An island as laid out on the canvas: its drawing, its port's rim point and axes, and the drawn port's parts. */
@@ -104,6 +108,8 @@ interface Shown {
   readonly port: DrawnPort;
 }
 
+/** The section path's dots by the state of the island they lead to. */
+const PATH_INK: Record<PathStop['state'], string> = { open: 'rgba(43, 47, 58, 0.7)', done: '#d9a21c', locked: 'rgba(130, 126, 116, 0.7)' };
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;
@@ -298,7 +304,7 @@ export class SeaMap {
     this.syncBar(cw);
     const key = cw
       ? `world|${w}x${h}|${dpr}|${cw.stops.map((x) => x.state[0]).join('')}|${cw.routes.length}|${[...this.found].join(',')}`
-      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}`;
+      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}|${s.path.map((p) => `${p.island}${p.state[0]}`).join(',')}`;
     if (key !== this.paperKey) {
       this.paperKey = key;
       this.dpr = dpr;
@@ -463,12 +469,13 @@ export class SeaMap {
   private layout(s: MapState, discs: ChartLayout['discs'], u: number): Shown[] {
     return s.islands.map((isl, i) => {
       const { x, y, r } = discs[i]!;
+      const locked = s.path.some((p) => p.island === i && p.state === 'locked');
       const b = Math.atan2(isl.port.z - isl.z, isl.port.x - isl.x);
       const rim = { x: x + Math.cos(b) * r, y: y + Math.sin(b) * r };
       const out = { x: Math.sin(isl.port.yaw), y: Math.cos(isl.port.yaw) };
       const right = { x: Math.cos(isl.port.yaw), y: -Math.sin(isl.port.yaw) };
       const g = Math.max(7 * u, Math.min(12 * u, r * 0.3));
-      return { isl: { x, y, r, seed: i, awake: isl.awake, home: i === 0, port: b }, rim, out, right, port: portParts(rim, out, right, g, u) };
+      return { isl: { x, y, r, seed: i, awake: isl.awake && !locked, home: i === 0, port: b }, rim, out, right, port: portParts(rim, out, right, g, u) };
     });
   }
 
@@ -548,7 +555,7 @@ export class SeaMap {
         ? [{ x: d.isl.x, y: d.isl.y, r: d.isl.r * 1.1, dest: { kind: 'island', course: here, section: isl.section } as const, name: isl.name, here: false, island: i }]
         : [];
     });
-    const labels = s.islands.map((isl, i) => islandLabel(ink, isl, s.next === i, t, dpr));
+    const labels = s.islands.map((isl, i) => islandLabel(ink, { ...isl, awake: shown[i]!.isl.awake }, s.next === i, t, dpr));
     const ports = [
       ...shown.flatMap((d) => [
         { x: d.port.badge.x, y: d.port.badge.y, r: d.port.badgeR + 2 * u },
@@ -571,7 +578,7 @@ export class SeaMap {
     const rs = rr * 2 + 26 * u;
     const roseBox = freeSpot(corners(sea, rs, rs, u), discs, taken);
     if (roseBox) taken.push(roseBox);
-    const legendRows = legendLabels(s.next).length;
+    const legendRows = legendLabels(s.next, s.path.length > 0).length;
     const lw = 138 * u;
     const lh = legendRows * 21 * u + 14 * u;
     const roomy = w / dpr >= 560 && h / dpr >= 420;
@@ -587,6 +594,7 @@ export class SeaMap {
       ),
     );
     drawNeatline(ctx, w, h, m, band, u);
+    this.drawPath(ctx, s, shown, f, u);
 
     // Islands back to front, then their ports.
     const order = shown.map((_, i) => i).sort((a, b) => shown[a]!.isl.y - shown[b]!.isl.y);
@@ -595,6 +603,12 @@ export class SeaMap {
       const d = shown[i]!;
       drawPort(ctx, d.rim, d.out, d.right, d.port.size, u, s.islands[i]!.lit, s.next === i);
     }
+    for (const p of s.path) {
+      const { x, y, r } = shown[p.island]!.isl;
+      const k = Math.max(10 * u, r * 0.34);
+      if (p.state === 'done') cup(ctx, x + r * 0.7, y - r * 0.55, k, u);
+      if (p.state === 'locked') padlock(ctx, x + r * 0.7, y - r * 0.55, k, u);
+    }
     if (roseBox) drawRose(ctx, rose.x, rose.y, rr, u, t.legend * dpr * 1.15);
     if (legendBox) this.drawLegend(ctx, legendBox, s);
 
@@ -602,6 +616,25 @@ export class SeaMap {
     ink.clearRect(0, 0, w, h);
     labels.forEach((l, i) => l.draw(boxes[i]!.x, boxes[i]!.y));
     drawRibbon(ink, w / 2, plan.titleY, s.title, t.title * dpr, sea.w - 120 * u, u);
+  }
+
+  /** The flow's section path: dotted port to port in flow order, round the islands between; gold into a finished island, grey into a locked one. */
+  private drawPath(ctx: CanvasRenderingContext2D, s: MapState, shown: readonly Shown[], f: ChartFrame, u: number): void {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.setLineDash([0.1, 6 * u]);
+    ctx.lineWidth = 3 * u;
+    for (let k = 1; k < s.path.length; k++) {
+      const a = s.path[k - 1]!.island;
+      const b = s.path[k]!;
+      const mid = routeAround(s.islands[a]!.port, s.islands[b.island]!.port, s.islands, [a, b.island]).slice(1, -1);
+      const pts = [shown[a]!.port.badge, ...mid.map((p) => ({ x: f.px(p.x), y: f.py(p.z) })), shown[b.island]!.port.badge];
+      ctx.strokeStyle = PATH_INK[b.state];
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** The key, drawn with the chart's own marks. */
@@ -623,9 +656,26 @@ export class SeaMap {
       ['Port', (x, y) => badge(x, y, false)],
       ['Lighthouse', (x, y) => lighthouse(ctx, x, y + 7 * u, 10 * u, u * 0.9, false)],
       ['Treasure', (x, y) => cross(ctx, x, y, 5 * u, u * 0.8)],
+      ['Finished', (x, y) => cup(ctx, x, y, 11 * u, u)],
+      ['Locked', (x, y) => padlock(ctx, x, y, 11 * u, u)],
+      [
+        'Your path',
+        (x, y) => {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.setLineDash([0.1, 6 * u]);
+          ctx.strokeStyle = PATH_INK.open;
+          ctx.lineWidth = 3 * u;
+          ctx.beginPath();
+          ctx.moveTo(x - 10 * u, y);
+          ctx.lineTo(x + 10 * u, y);
+          ctx.stroke();
+          ctx.restore();
+        },
+      ],
       ['Not visited yet', (x, y) => drawIsland(ctx, { x, y: y - 2 * u, r: 7 * u, seed: 3, awake: false, home: false, port: 0 }, u * 0.5)],
     ];
-    const shown = legendLabels(s.next);
+    const shown = legendLabels(s.next, s.path.length > 0);
     drawLegend(ctx, b, rows.filter(([label]) => shown.includes(label)), this.type, this.dpr);
   }
 
@@ -771,7 +821,7 @@ function way(ctx: CanvasRenderingContext2D, pts: readonly Pt[], colour: string, 
   ctx.restore();
 }
 
-/** The chart legend's rows top down; "Next port" only while a Next mark exists. */
-export function legendLabels(next: number | null): string[] {
-  return ['You', ...(next !== null ? ['Next port'] : []), 'Port', 'Lighthouse', 'Treasure', 'Not visited yet'];
+/** The chart legend's rows top down; "Next port" only while a Next mark exists, the path's rows only with a section path. */
+export function legendLabels(next: number | null, path = false): string[] {
+  return ['You', ...(next !== null ? ['Next port'] : []), 'Port', 'Lighthouse', 'Treasure', ...(path ? ['Finished', 'Locked', 'Your path'] : []), 'Not visited yet'];
 }

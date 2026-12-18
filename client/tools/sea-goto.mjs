@@ -3,7 +3,7 @@
 // the Book's Go there to another island walks to the port, boards, sails and docks there, then walks to the activity (T2737); E skips a voyage;
 // during a trip the flag names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD;
 // Full sail (T2772: F, or a tap on the phone rig) shows at sea, turns on, sails the trip in and is gone on arrival, off on the next trip;
-// a camera drag leaves a voyage sailing, a steer (W, or the stick on the phone rig) cancels it with full sail kept on and the boat free sailing (T2774).
+// a camera drag leaves a voyage sailing, a steer (W, or the stick on the phone rig) cancels it with full sail kept on, the boat free sailing and the Go there mark left on the compass (T2774).
 // Completing moves the next step on only under a guide (Path flow or "Guide to activities", T2729): a course without one skips that check. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -256,11 +256,14 @@ async function rig(name) {
     await page.mouse.move(r.x + r.width * 0.6, r.y + 2, { steps: 4 });
   } else await page.keyboard.down('KeyW');
   await settle(page, 2500);
-  const helm = await page.evaluate((f) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '' }), fullSail.toString());
+  const helm = await page.evaluate(([f, n]) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), flag: new Function(`return (${n})()`)(), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '' }), [fullSail.toString(), flagName.toString()]);
   await shot(page, '3d-free-full-sail');
   if (RIGS[name].hasTouch) await page.mouse.up();
   else await page.keyboard.up('KeyW');
   check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on' && /Autopilot off/.test(helm.toast), JSON.stringify(helm));
+  // The Book's Go there marked the activity: the mark stays as a plain mark; cleared so the next checks see the guide's Next alone.
+  check('the cancelled trip leaves its mark on the compass', helm.flag === far3?.section, `flag "${helm.flag}", trip to ${far3?.section}`);
+  await page.evaluate(() => window.mooblox.marks.marks.clear());
 
   // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.
   const before = start.act;

@@ -1,7 +1,8 @@
 import type { Destination } from '../domain/destination';
 import type { HubRow } from '../hub/courses';
-import { SEARCH_PAST } from '../hub/departure-board';
+import { continueRow, pathTag, SEARCH_PAST } from '../hub/departure-board';
 import type { HubStrings } from '../hub/hub-strings';
+import type { PathTag } from '../hub/path-order';
 import { injectStyle, UI_FONT } from '../ui/style';
 import { hubBookRows, type HubBookRow } from './global-book-model';
 
@@ -47,10 +48,11 @@ export const DEFAULT_GLOBAL_BOOK_STRINGS: GlobalBookStrings = {
   none: 'No course found.',
 };
 
-/** What the hub book needs: the mark, and Go there for a course. */
+/** What the hub book needs: the mark, Go there for a course, and the course paths' tags and Next courses (Continue rows). */
 export interface GlobalBookDeps {
   readonly mark: () => Destination | null;
   readonly go: (course: number) => void;
+  readonly path?: { readonly tags: ReadonlyMap<number, PathTag>; readonly next: readonly number[] };
 }
 
 /** The hub's book: the student's courses only, each open one with one "Go there"; a locked one says why. */
@@ -63,8 +65,8 @@ export function renderGlobalBook(courses: readonly HubRow[], hub: HubStrings, de
   root.appendChild(inner);
   const list = document.createElement('ul');
   const fill = (query: string): void => {
-    const rows = hubBookRows(courses, hub, deps.mark(), query);
-    list.replaceChildren(...rows.map((r) => courseItem(r, deps, words)));
+    const rows = hubBookRows(courses, hub, deps.mark(), query, deps.path?.tags);
+    list.replaceChildren(...rows.map((r) => courseItem(r, hub, deps, words)));
     if (!rows.length) list.appendChild(Object.assign(document.createElement('li'), { className: 'mooblox-gbook-empty', textContent: words.none }));
   };
   if (courses.length > SEARCH_PAST) {
@@ -78,12 +80,16 @@ export function renderGlobalBook(courses: readonly HubRow[], hub: HubStrings, de
     search.appendChild(input);
     inner.appendChild(search);
   }
+  for (const id of deps.path?.next ?? []) {
+    const c = courses.find((x) => x.id === id);
+    if (c) inner.appendChild(continueRow(hub, c, () => deps.go(id)));
+  }
   inner.appendChild(list);
   fill('');
   return root;
 }
 
-function courseItem(r: HubBookRow, deps: GlobalBookDeps, words: GlobalBookStrings): HTMLElement {
+function courseItem(r: HubBookRow, hub: HubStrings, deps: GlobalBookDeps, words: GlobalBookStrings): HTMLElement {
   const li = document.createElement('li');
   li.className = `mooblox-gbook-course${r.state === 'open' ? '' : ` ${r.state}`}${r.marked ? ' holds' : ''}`;
   li.dataset['course'] = String(r.id);
@@ -91,7 +97,9 @@ function courseItem(r: HubBookRow, deps: GlobalBookDeps, words: GlobalBookString
   head.className = 'mooblox-gbook-head';
   const main = document.createElement('div');
   main.className = 'mooblox-gbook-main';
-  main.appendChild(Object.assign(document.createElement('div'), { className: 'mooblox-gbook-name', textContent: r.name }));
+  const name = Object.assign(document.createElement('div'), { className: 'mooblox-gbook-name', textContent: r.name });
+  if (r.tag) name.appendChild(pathTag(hub, r.tag));
+  main.appendChild(name);
   if (r.meta) main.appendChild(Object.assign(document.createElement('div'), { className: 'mooblox-gbook-meta', textContent: r.meta }));
   const end = document.createElement('div');
   end.className = 'mooblox-gbook-end';

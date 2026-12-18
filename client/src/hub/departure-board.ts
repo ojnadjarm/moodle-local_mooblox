@@ -2,6 +2,7 @@ import { Panel } from '../ui/panel';
 import { injectStyle, UI_FONT } from '../ui/style';
 import type { HubRow } from './courses';
 import { fill, progressText, type HubStrings } from './hub-strings';
+import type { PathTag } from './path-order';
 
 /** Past this many courses the board gets a search box (D16: over 10 a pick starts from a list). */
 export const SEARCH_PAST = 10;
@@ -18,13 +19,15 @@ export interface BoardRow {
   readonly isNew: boolean;
   readonly state: HubRow['state'];
   readonly reason: string;
+  /** Next or Later on a course path, '' off a path. */
+  readonly tag: PathTag | '';
 }
 
 /** Folds case and accents so "ecole" finds "École". */
 const fold = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
-/** The board's rows in site order; with a query, only the courses whose name holds every word of it. */
-export function boardRows(courses: readonly HubRow[], s: HubStrings, query = ''): BoardRow[] {
+/** The board's rows in the hub's order; with a query, only the courses whose name holds every word of it; `tags` from the course paths. */
+export function boardRows(courses: readonly HubRow[], s: HubStrings, query = '', tags: ReadonlyMap<number, PathTag> = new Map()): BoardRow[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   return courses
     .filter((c) => words.every((w) => fold(c.fullname).includes(w)))
@@ -38,6 +41,7 @@ export function boardRows(courses: readonly HubRow[], s: HubStrings, query = '')
       isNew: c.lastaccess === 0 && c.state !== 'locked',
       state: c.state,
       reason: c.reason,
+      tag: tags.get(c.id) ?? '',
     }));
 }
 
@@ -72,6 +76,15 @@ const CSS = `
 .mooblox-board-row.picked .mooblox-board-go { background: #2fa39a; }
 .mooblox-board-go:disabled { background: #c9c8cc; color: #4a4950; box-shadow: none; cursor: default; }
 .mooblox-board-go:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-board-tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: 13px; vertical-align: 2px; }
+.mooblox-board-tag.next { background: #ff8a1e; color: #fff; }
+.mooblox-board-tag.later { background: #dfe7f1; color: #4a5568; }
+.mooblox-board-continue { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; border-radius: 18px;
+  border: 0; cursor: pointer; text-align: left; color: #fff; font: 800 18px/1.25 ${UI_FONT}; background: #ff8a1e; box-shadow: inset 0 -5px 0 #d4600a; }
+.mooblox-board-continue small { display: block; font-size: 14px; font-weight: 700; opacity: .9; }
+.mooblox-board-continue span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mooblox-board-continue b { font-size: 26px; }
+.mooblox-board-continue:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
 .mooblox-board-empty { margin: 24px 0; text-align: center; }
 .mooblox-board-empty h3 { margin: 0 0 8px; font: 800 22px ${UI_FONT}; color: #1e88e5; }
 `;
@@ -95,8 +108,11 @@ export class DepartureBoard {
     return this.panel.isOpen;
   }
 
-  /** Shows the board; `pick` runs for a tapped open row (the panel stays open showing the pick). Resolves on close. */
-  open(courses: readonly HubRow[], picked: () => number | null, pick: (id: number) => void): Promise<void> {
+  /**
+   * Shows the board; `pick` runs for a tapped open row (the panel stays open showing the pick). With a path, a Continue row on
+   * top for its Next course: `go` (the board closes). Resolves on close.
+   */
+  open(courses: readonly HubRow[], picked: () => number | null, pick: (id: number) => void, path?: { tags: ReadonlyMap<number, PathTag>; next: readonly number[]; go: (id: number) => void }): Promise<void> {
     const s = this.strings;
     const root = document.createElement('div');
     root.className = 'mooblox-board';
@@ -105,7 +121,7 @@ export class DepartureBoard {
     const list = document.createElement('ul');
     list.setAttribute('aria-label', s.hub_list);
     const render = (query: string): void => {
-      const rows = boardRows(courses, s, query);
+      const rows = boardRows(courses, s, query, path?.tags);
       list.replaceChildren(...rows.map((r) => this.row(r, r.id === picked(), () => {
         pick(r.id);
         render(query);
@@ -132,6 +148,10 @@ export class DepartureBoard {
       inner.appendChild(box);
     }
     render('');
+    for (const id of path?.next ?? []) {
+      const c = courses.find((x) => x.id === id);
+      if (c) inner.appendChild(continueRow(s, c, () => (this.close(), path!.go(id))));
+    }
     inner.appendChild(list);
     root.appendChild(inner);
     return this.panel.open(s.hub_board_title, root);
@@ -157,6 +177,7 @@ export class DepartureBoard {
       tag.textContent = s.hub_new;
       name.appendChild(tag);
     }
+    if (r.tag) name.appendChild(pathTag(s, r.tag));
     const bar = document.createElement('div');
     bar.className = 'mooblox-board-bar';
     bar.innerHTML = '<i></i><span></span>';
@@ -183,6 +204,29 @@ export class DepartureBoard {
     li.append(main, stats, go);
     return li;
   }
+}
+
+/** The Next or Later pill of a path course. */
+export function pathTag(s: HubStrings, tag: PathTag): HTMLElement {
+  injectStyle('mooblox-board-style', CSS);
+  const el = document.createElement('span');
+  el.className = `mooblox-board-tag ${tag}`;
+  el.textContent = tag === 'next' ? s.hub_next : s.hub_later;
+  return el;
+}
+
+/** The Continue row: one tap to the path's Next course. */
+export function continueRow(s: HubStrings, c: HubRow, go: () => void): HTMLElement {
+  injectStyle('mooblox-board-style', CSS);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'mooblox-board-continue';
+  b.dataset['course'] = String(c.id);
+  b.innerHTML = '<span><small></small></span><b aria-hidden="true">➜</b>';
+  b.querySelector('small')!.textContent = s.hub_continue;
+  b.querySelector('span')!.append(c.fullname);
+  b.addEventListener('click', go);
+  return b;
 }
 
 /** The count line on the board's title sign. */

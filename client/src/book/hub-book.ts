@@ -2,6 +2,7 @@ import { legFor, MarkStore, type Leg } from '../domain/destination';
 import type { WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import type { HubStrings } from '../hub/hub-strings';
+import type { PathOrder } from '../hub/path-order';
 import { courseTarget, markName } from '../marks/mark-target';
 import { Marks } from '../marks/marks';
 import { bookButton } from '../ui/book';
@@ -22,6 +23,8 @@ export interface HubBookDeps {
   readonly busy: () => boolean;
   /** Go there for a course: the book has closed and the course is the mark. */
   readonly go: (course: number) => void;
+  /** The course paths' tags and Next courses. */
+  readonly path?: Pick<PathOrder, 'tags' | 'next'>;
 }
 
 /** The hub's book (B or the Book button): the student's courses, each with "Go there" (it marks the course and sails out to it). */
@@ -68,6 +71,7 @@ export class HubBook {
         chosen = id;
         this.panel.close();
       },
+      ...(this.d.path ? { path: this.d.path } : {}),
     }, words);
     this.d.pause();
     try {

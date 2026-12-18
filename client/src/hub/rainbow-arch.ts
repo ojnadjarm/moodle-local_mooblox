@@ -1,7 +1,7 @@
 import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
-import { NameAtlas, nameColour, nameGeometry, type ArchState } from './arch-name';
+import { NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
 import { archGeometry, cloudBankGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
@@ -26,6 +26,8 @@ const PORTAL_SHEEN = 0.6;
 export interface ArchSource {
   name(course: number): string;
   state(course: number): ArchState;
+  /** The pill over the name: the path's Next course, a Later one, or none. */
+  tag?(course: number): ArchPill | null;
 }
 
 /** One drawn arch: its spot, how far up it is (0-1), its rise target, its name cell and its last crossing pulse. */
@@ -309,7 +311,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
 
   private paint(l: Live): void {
     const c = l.spot.course;
-    this.atlas.paint(l.cell, this.source.name(c), this.source.state(c));
+    this.atlas.paint(l.cell, this.source.name(c), this.source.state(c), this.source.tag?.(c) ?? null);
   }
 
   /** Every drawn arch on its spot, risen out of the sea by an ease with a little overshoot. */

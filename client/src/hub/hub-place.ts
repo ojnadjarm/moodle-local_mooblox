@@ -11,7 +11,7 @@ import { startSea, type SeaRig } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
 import { HubBook } from '../book/hub-book';
 import type { Marks } from '../marks/marks';
-import { reachable } from '../marks/mark-target';
+import { courseTarget, reachable } from '../marks/mark-target';
 import { hubChartLink } from '../sea/chart-link';
 import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
@@ -39,6 +39,7 @@ import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
 import { groundY, LIGHTHOUSE, TIERS } from './hub-island-plan';
 import { MarkBeam } from './mark-beam';
+import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
@@ -97,7 +98,10 @@ export class HubPlace implements Place {
     this.scope = scope;
     const s = hubStrings(config.strings);
     const preloaded = preloadAssets(assets, BOOT_MODELS);
-    const hub = await gateway.getHub();
+    // The course path orders the courses (path courses first, in path order); without one the site order stays.
+    const sent = await gateway.getHub();
+    const path = pathOrder(sent);
+    const hub = { ...sent, courses: path.courses };
     await preloaded;
     const models = await ctx.models();
     let mouth: Pose = { x: 0, z: 0, yaw: 0 };
@@ -164,7 +168,7 @@ export class HubPlace implements Place {
     scope.defer(() => showcase.dispose());
     for (const m of [...scene.solids, showcase.hall]) m.updateMatrixWorld(true);
     view.collider.addStatic({ collider: BvhCollider.fromMeshes([...scene.solids, showcase.hall]), bounds: new Box3().setFromObject(scene.group).union(new Box3().setFromObject(showcase.hall)) });
-    scene.signs.paint(signs(s, hub));
+    scene.signs.paint(signs(s, hub, path));
     let clock = 0;
     view.onFrame((dt) => showcase.update((clock += dt)));
 
@@ -177,6 +181,15 @@ export class HubPlace implements Place {
     const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });
     scope.defer(() => picker.preview.dispose());
     const busy = (): boolean => board.isOpen || picker.isOpen || book.isOpen;
+    const sailOut = (id: number): void => {
+      const slot = slots.find((p) => p.course === id);
+      if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, hub.courses.find((c) => c.id === id)?.fullname ?? '');
+    };
+    // A course that cannot be marked (its path's lock) says why on the mark chip; else it is the mark.
+    const offer = (id: number): boolean => {
+      const row = hub.courses.find((c) => c.id === id);
+      return !!row && book.marks.offer(courseTarget(row));
+    };
     const book = new HubBook({
       root,
       hub,
@@ -186,10 +199,8 @@ export class HubPlace implements Place {
       pause: () => view.gate.pause(),
       resume: () => view.gate.resume(),
       busy: () => board.isOpen || picker.isOpen,
-      go: (id) => {
-        const slot = slots.find((p) => p.course === id);
-        if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, hub.courses.find((c) => c.id === id)?.fullname ?? '');
-      },
+      go: sailOut,
+      path,
     });
     marking = book.marks;
     scope.defer(() => book.marks.dispose());
@@ -208,7 +219,8 @@ export class HubPlace implements Place {
     const openBoard = (): void => {
       if (busy()) return;
       view.gate.pause();
-      void board.open(hub.courses, picked, (id) => marks.set({ kind: 'course', course: id })).then(() => view.gate.resume());
+      const go = (id: number): void => void (offer(id) && sailOut(id));
+      void board.open(hub.courses, picked, (id) => marks.set({ kind: 'course', course: id }), { tags: path.tags, next: path.next, go }).then(() => view.gate.resume());
     };
     const fixtures: { spot: Spot; name: string; label: string; run: () => void }[] = [
       { spot: spots.board, name: s.hub_board, label: s.hub_open, run: openBoard },
@@ -231,7 +243,7 @@ export class HubPlace implements Place {
       });
     }
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
-    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine });
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer });
     scope.defer(horizon.dispose);
     // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
@@ -273,7 +285,8 @@ export class HubPlace implements Place {
             return picked();
           },
           openBoard,
-          rows: (q = '') => boardRows(hub.courses, s, q),
+          rows: (q = '') => boardRows(hub.courses, s, q, path.tags),
+          path: { next: path.next, tags: Object.fromEntries(path.tags) },
           horizon: horizon.probe,
           unlocks: () => unlock.probe,
         },
@@ -319,7 +332,7 @@ function startHorizon(
   picked: () => number | null,
   s: HubStrings,
   openBoard: () => void,
-  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine },
+  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void },
 ) {
   const { view, sea, player } = rig;
   const { rocks, loader, travel, engine } = ways;
@@ -328,6 +341,10 @@ function startHorizon(
   const arches = new RainbowArches(slots, mouth, {
     name: (c) => rowOf.get(c)?.name ?? '',
     state: (c) => byId.get(c)?.state ?? 'open',
+    tag: (c) => {
+      const t = ways.path.tags.get(c);
+      return t ? { text: t === 'next' ? s.hub_next : s.hub_later, next: t === 'next' } : null;
+    },
   });
   view.stage.add(arches.group);
   // The great lighthouse lights the way to the marked course's arch.
@@ -341,7 +358,7 @@ function startHorizon(
   });
   const open = (course: number): boolean => pickable(byId.get(course)?.state ?? 'locked');
   const pick = (course: number): void => {
-    if (!open(course)) return;
+    if (!open(course)) return ways.refuse(course);
     marks.set({ kind: 'course', course });
     view.gate.invalidate();
   };
@@ -436,7 +453,7 @@ function startHorizon(
     }
     if (rules.hint !== hintShown) chip.show((hintShown = rules.hint) ? { name: s.hub_pickhint, locked: null, openable: true } : null);
     if (keep !== null && back && Math.hypot(boat.x - back.x, boat.z - back.z) > KEEP_R) keep = null;
-    if (arches.update(dt, picked(), null, afloat ? boat : null, keep)) view.gate.invalidate();
+    if (arches.update(dt, picked(), ways.path.next[0] ?? null, afloat ? boat : null, keep)) view.gate.invalidate();
     if (slots.length > ALL_ARCHES) {
       rocks.length = 0;
       for (const a of arches.standing) if ((arches.state(a.course)?.rise ?? 0) > 0.5) rocks.push(...feet(a));
@@ -517,10 +534,11 @@ function startHorizon(
 }
 
 /** The atlas: the board's first course cards and title, the treasury's four plaques, the tailor's and boatyard's names. */
-function signs(s: HubStrings, hub: HubData): SignEntry[] {
+function signs(s: HubStrings, hub: HubData, path: PathOrder): SignEntry[] {
   const out: SignEntry[] = Array.from({ length: CELL.boatyard + 1 }, () => ({ kind: 'blank' }) as const);
-  boardRows(hub.courses, s).slice(0, BOARD_CARDS).forEach((r, i) => {
-    out[CELL.cards + i] = { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: r.isNew ? s.hub_new : '', gems: r.gems, trophies: r.trophies };
+  boardRows(hub.courses, s, '', path.tags).slice(0, BOARD_CARDS).forEach((r, i) => {
+    const tag = r.tag === 'next' ? s.hub_next : r.isNew ? s.hub_new : '';
+    out[CELL.cards + i] = { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: tag, gems: r.gems, trophies: r.trophies };
   });
   out[CELL.title] = { kind: 'display', title: s.hub_board_title, value: boardCount(s, hub.courses.length), sub: '' };
   const t = hubTotals(hub.courses);

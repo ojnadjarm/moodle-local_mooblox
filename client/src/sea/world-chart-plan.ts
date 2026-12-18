@@ -7,6 +7,8 @@ import type { Pose } from './ports';
 export interface ChartPathStep {
   readonly course: number;
   readonly order: number;
+  /** Path flow's state: done, upnext, open or waiting ('' when not sent). */
+  readonly state: string;
 }
 
 /** A course path the student takes: its steps and the links between them. */
@@ -54,7 +56,7 @@ export function readPaths(raw: readonly unknown[]): ChartPath[] {
     const o = p as Record<string, unknown>;
     const steps = (Array.isArray(o['steps']) ? o['steps'] : []).flatMap((s: unknown) => {
       const r = s as Record<string, unknown> | null;
-      return r && Number.isInteger(r['courseid']) && Number.isInteger(r['order']) ? [{ course: r['courseid'] as number, order: r['order'] as number }] : [];
+      return r && Number.isInteger(r['courseid']) && Number.isInteger(r['order']) ? [{ course: r['courseid'] as number, order: r['order'] as number, state: typeof r['state'] === 'string' ? r['state'] : '' }] : [];
     });
     const links = (Array.isArray(o['links']) ? o['links'] : []).flatMap((l: unknown) => {
       const r = l as Record<string, unknown> | null;

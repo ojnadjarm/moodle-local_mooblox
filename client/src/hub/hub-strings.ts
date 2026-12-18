@@ -26,6 +26,9 @@ export interface HubStrings {
   readonly hub_picked: string;
   readonly hub_pickhint: string;
   readonly hub_locked: string;
+  readonly hub_next: string;
+  readonly hub_later: string;
+  readonly hub_continue: string;
   readonly hub_tailor: string;
   readonly hub_tailor_sub: string;
   readonly hub_boatyard: string;
@@ -59,6 +62,9 @@ export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_picked: 'Your pick',
   hub_pickhint: 'Pick a course to raise its rainbow',
   hub_locked: 'Locked',
+  hub_next: 'Next',
+  hub_later: 'Later',
+  hub_continue: 'Continue your path',
   hub_tailor: 'Tailor',
   hub_tailor_sub: 'Your look',
   hub_boatyard: 'Boatyard',

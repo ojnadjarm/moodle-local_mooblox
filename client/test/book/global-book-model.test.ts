@@ -15,7 +15,7 @@ describe('the hub book lists courses only (T2751)', () => {
   it('one row per course, nothing else: no islands, no activities', () => {
     const rows = hubBookRows(courses, s, null);
     expect(rows.map((r) => r.id)).toEqual([1, 2, 3]);
-    expect(rows.every((r) => Object.keys(r).sort().join() === 'id,marked,meta,name,state')).toBe(true);
+    expect(rows.every((r) => Object.keys(r).sort().join() === 'id,marked,meta,name,state,tag')).toBe(true);
   });
 
   it('open and done courses can be gone to; a locked one keeps Path flow’s reason', () => {

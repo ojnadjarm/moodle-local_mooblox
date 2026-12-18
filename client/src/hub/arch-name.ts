@@ -11,6 +11,12 @@ import { bankTop, CREST } from './rainbow-arch-art';
 /** What a name shows: open, finished (the gold cups on the crest are its mark) or locked by a path (grey, padlock). */
 export type ArchState = 'open' | 'locked' | 'done';
 
+/** The pill over a name: its words, and whether it marks the path's Next course (orange) or a later one (pale). */
+export interface ArchPill {
+  readonly text: string;
+  readonly next: boolean;
+}
+
 /** The name panel (m): width, height (the cell's shape), its middle over the water, its face's z, how far it leans back to a viewer below. */
 export const NAME = { w: 36, h: 11.25, y: CREST + 9.2, z: 5.9, lean: 0.12 } as const;
 /** Pixels of one name cell (the panel's shape). */
@@ -22,6 +28,9 @@ const DEPTH = { m: 1.1, slices: 12 } as const;
 
 /** The glint crossing a name's cream faces: seconds between glints, seconds to cross, its width (share of the name) and strength. */
 const GLINT = { every: 7, cross: 1.4, width: 0.07, strength: 0.75 } as const;
+
+/** The Next / Later pill over a name (px): its height, the gap under it, its font size. */
+const PILL = { h: 78, gap: 10, size: 56 } as const;
 
 /** One colour family: the cream face, the ink outline and the ink depth (near, far); a locked name greyed. */
 const INK = '#26305a';
@@ -82,13 +91,13 @@ export class NameAtlas {
     return [x, 1 - y - 1 / this.rows, x + 1 / this.cols, 1 - y];
   }
 
-  /** Paints `name` into cell i, a locked one grey behind a padlock. */
-  paint(i: number, name: string, state: ArchState): void {
+  /** Paints `name` into cell i, a locked one grey behind a padlock, `pill` (Next, Later) over it when given. */
+  paint(i: number, name: string, state: ArchState, pill: ArchPill | null = null): void {
     const c = this.ctx;
     c.save();
     c.translate((i % this.cols) * CELL.w, Math.floor(i / this.cols) * CELL.h);
     c.clearRect(0, 0, CELL.w, CELL.h);
-    letters(c, name, state, this.narrow);
+    letters(c, name, state, this.narrow, pill);
     c.restore();
     this.texture.needsUpdate = true;
   }
@@ -137,7 +146,7 @@ export interface NameLayout {
  * Lays out lines of `widths` (px at `size`, centred `shift` px right of the cell's middle) as low as they go with every letter
  * over the cloud bank and cups and inside the cell: more lines stand taller; smaller only when the cell's top is reached.
  */
-export function nameLayout(widths: readonly number[], size: number, shift = 0): NameLayout {
+export function nameLayout(widths: readonly number[], size: number, shift = 0, reserve = 0): NameLayout {
   const px = NAME.h / CELL.h;
   // The cell row (px) at height y (m) on the leant panel.
   const row = (y: number): number => (NAME.h / 2 - (y - NAME.y) / Math.cos(NAME.lean)) / px;
@@ -157,7 +166,7 @@ export function nameLayout(widths: readonly number[], size: number, shift = 0): 
         top = Math.min(top, CELL.h - CLEAR.pad - low, row(bankTop((u + shift) * px) + CLEAR.gap) - low);
       }
     });
-    if (top - half >= CLEAR.pad || s <= 40) return { size: s, top, line, r0 };
+    if (top - half >= CLEAR.pad + reserve || s <= 40) return { size: s, top, line, r0 };
   }
 }
 
@@ -185,12 +194,12 @@ function arcText(c: CanvasRenderingContext2D, text: string, x: number, y: number
 }
 
 /** Arched letters: cream faces with a thin ink outline, each line bent along an arc echoing the rainbow under it. */
-function letters(c: CanvasRenderingContext2D, name: string, state: ArchState, narrow: boolean): void {
+function letters(c: CanvasRenderingContext2D, name: string, state: ArchState, narrow: boolean, pill: ArchPill | null): void {
   const lock = state === 'locked' ? 120 : 0;
   const width = (narrow ? CELL.w * 0.62 : CELL.w - 80) - lock;
   const fit = fitName(c, name, width, 168);
   c.font = `900 ${fit.size}px ${UI_FONT}`;
-  const { size, top, line, r0 } = nameLayout(fit.text.map((t) => c.measureText(t).width), fit.size, lock / 2);
+  const { size, top, line, r0 } = nameLayout(fit.text.map((t) => c.measureText(t).width), fit.size, lock / 2, pill ? PILL.h + PILL.gap : 0);
   c.font = `900 ${size}px ${UI_FONT}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -211,6 +220,23 @@ function letters(c: CanvasRenderingContext2D, name: string, state: ArchState, na
     const a = -(c.measureText(fit.text[0]!).width / 2 + outline / 2 + 64) / r0;
     padlock(c, x + Math.sin(a) * r0, top + r0 - Math.cos(a) * r0, 46);
   }
+  if (pill) badge(c, pill, x, Math.max(CLEAR.pad + PILL.h / 2, top - size * 0.58 - PILL.gap - PILL.h / 2));
+}
+
+/** A rounded pill with `text` centred on (x, y): orange for the path's Next course, pale for a later one. */
+function badge(c: CanvasRenderingContext2D, { text, next }: ArchPill, x: number, y: number): void {
+  c.font = `900 ${PILL.size}px ${UI_FONT}`;
+  const w = c.measureText(text).width + PILL.h * 0.9;
+  c.fillStyle = INK;
+  c.beginPath();
+  c.roundRect(x - w / 2 - 6, y - PILL.h / 2 - 6, w + 12, PILL.h + 12, PILL.h / 2 + 6);
+  c.fill();
+  c.fillStyle = next ? '#ff8a1e' : '#dfe7f1';
+  c.beginPath();
+  c.roundRect(x - w / 2, y - PILL.h / 2, w, PILL.h, PILL.h / 2);
+  c.fill();
+  c.fillStyle = next ? '#ffffff' : INK;
+  c.fillText(text, x, y + 2);
 }
 
 /** A chunky padlock centred on (x, y), `r` half its body width. */

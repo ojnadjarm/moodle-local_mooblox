@@ -1,3 +1,5 @@
+import type { PathStop } from './path-voyage';
+
 /** One island of this course as the keeper's menu sees it. */
 export interface IslandEntry {
   readonly island: number;
@@ -65,6 +67,8 @@ export interface AwayRow {
   readonly total: number;
   /** Why it cannot be reached now (Moodle's or Path flow's reason), else null. */
   readonly locked: string | null;
+  /** The path's Next course from the course the kid is in (plan LP). */
+  readonly next?: boolean;
 }
 
 /** A course as the keeper lists it (the hub payload's row). */
@@ -76,11 +80,15 @@ export interface AwayCourse {
   readonly reason: string;
 }
 
-/** The menu's rows beyond this sea: the hub (unless the kid is there, `here` 0), then every other course in site order. */
-export function awayRows(courses: readonly AwayCourse[], here: number, hubName: string): AwayRow[] {
+/**
+ * The menu's rows beyond this sea: the hub (unless the kid is there, `here` 0), the path's Next course(s) (grey with Path
+ * flow's reason while Moodle keeps the kid out), then every other course in site order.
+ */
+export function awayRows(courses: readonly AwayCourse[], here: number, hubName: string, next: readonly PathStop[] = []): AwayRow[] {
   const hub: AwayRow[] = here === 0 ? [] : [{ kind: 'hub', course: 0, section: 0, name: hubName, percent: -1, done: 0, total: 0, locked: null }];
   return [
     ...hub,
+    ...next.map((n): AwayRow => ({ kind: 'course', course: n.course, section: 0, name: n.name, percent: courses.find((c) => c.id === n.course)?.progress ?? -1, done: 0, total: 0, locked: n.enter ? null : n.reason || 'Locked', next: true })),
     ...courses
       .filter((c) => c.id !== here)
       .map((c): AwayRow => ({ kind: 'course', course: c.id, section: 0, name: c.fullname, percent: c.progress, done: 0, total: 0, locked: c.state === 'locked' ? c.reason || 'Locked' : null })),

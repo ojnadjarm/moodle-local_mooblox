@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.46 (path order in the hub)';
-$plugin->version = 2026121819;
+$plugin->release = '0.3.47 (path voyage)';
+$plugin->version = 2026121820;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

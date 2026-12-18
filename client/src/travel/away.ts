@@ -1,6 +1,7 @@
 import type { HubData } from '../hub/courses';
 import type { TravelTo } from '../shell/place';
 import type { PlaceLoader } from '../shell/place-loader';
+import { nextCourses } from './path-voyage';
 import { awayRows, type AwayRow } from './teleport-model';
 
 /** A keeper's hop beyond this sea: loading, then `go` crosses there; `abort` drops the load. */
@@ -31,7 +32,10 @@ export interface AwayDeps {
 /** The keeper's hops from this place: the hub is ready at once (it builds under the white-out), a course once `enter_course` answered. */
 export function awayHops(d: AwayDeps): AwayHops {
   return {
-    rows: async () => awayRows((await d.hub()).courses, d.here, d.hubName),
+    rows: async () => {
+      const h = await d.hub();
+      return awayRows(h.courses, d.here, d.hubName, nextCourses(h.paths, d.here));
+    },
     start: (row) => {
       if (row.kind === 'hub') return { ready: true, failed: false, go: () => d.travel({ kind: 'hub', foot: true }), abort: () => undefined };
       const load = d.loader.load(row.course, row.section);

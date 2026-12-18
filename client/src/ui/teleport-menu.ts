@@ -26,6 +26,7 @@ export interface TeleportStrings {
   readonly teleport_marked: string;
   readonly teleport_arrived: string;
   readonly teleport_courses: string;
+  readonly hub_nextcourse: string;
 }
 
 export const DEFAULT_TELEPORT_STRINGS: TeleportStrings = {
@@ -46,6 +47,7 @@ export const DEFAULT_TELEPORT_STRINGS: TeleportStrings = {
   teleport_marked: 'Follow the orange light to {activity}!',
   teleport_arrived: 'You made it!',
   teleport_courses: 'Other courses',
+  hub_nextcourse: 'Next course',
 };
 
 /** What a tap in the menu picked: a hop in this sea (or marking Next on this island), or a hop beyond it. */
@@ -84,6 +86,7 @@ const CSS = `
 .mooblox-keeper-row.next { border-color: #ff8a00; background: #fff4e5; }
 .mooblox-keeper-chip svg { width: 26px; height: 26px; }
 .mooblox-keeper-row.next .mooblox-next-pill { margin-bottom: 3px; }
+.mooblox-keeper-row.locked .mooblox-next-pill { background: #8d8c92; box-shadow: none; }
 `;
 
 const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
@@ -168,11 +171,11 @@ export class TeleportMenu {
           say.textContent = htmlToText(r.locked);
         }
       };
-      const hub = away.filter((r) => r.kind === 'hub');
-      const courses = away.filter((r) => r.kind === 'course');
-      if (hub.length) {
+      const top = [...away.filter((r) => r.kind === 'hub'), ...away.filter((r) => r.next)];
+      const courses = away.filter((r) => r.kind === 'course' && !r.next);
+      if (top.length) {
         const ul = document.createElement('ul');
-        ul.appendChild(this.awayRow(hub[0]!, pick));
+        for (const r of top) ul.appendChild(this.awayRow(r, pick));
         inner.appendChild(ul);
       }
       if (courses.length) {
@@ -204,8 +207,9 @@ export class TeleportMenu {
   private awayRow(r: AwayRow, tap: (r: AwayRow) => void): HTMLElement {
     const s = this.strings;
     const li = document.createElement('li');
-    li.className = `mooblox-keeper-row ${r.locked !== null ? 'locked' : r.kind === 'course' && r.percent >= 100 ? 'done' : ''}`.trim();
+    li.className = `mooblox-keeper-row ${r.locked !== null ? 'locked' : r.next ? 'next' : r.kind === 'course' && r.percent >= 100 ? 'done' : ''}`.trim();
     li.dataset['away'] = r.kind;
+    if (r.next) li.dataset['next'] = '1';
     li.dataset['course'] = String(r.course);
     li.dataset['section'] = String(r.section);
     const chip = document.createElement('span');
@@ -220,7 +224,7 @@ export class TeleportMenu {
     const meta = document.createElement('div');
     meta.className = 'mooblox-keeper-meta';
     meta.textContent = r.locked !== null ? htmlToText(r.locked) : r.kind === 'course' && r.percent >= 0 ? `${r.percent}%` : '';
-    main.append(name, ...(meta.textContent ? [meta] : []));
+    main.append(...(r.next ? [nextPill(s.hub_nextcourse)] : []), name, ...(meta.textContent ? [meta] : []));
     const end = document.createElement('div');
     end.className = 'mooblox-keeper-end';
     const b = document.createElement('button');

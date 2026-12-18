@@ -10,7 +10,9 @@ import type { PlaceLoader } from '../shell/place-loader';
 import type { BookController } from '../ui/book-controller';
 import type { Circle } from '../world/layout';
 import type { HubData } from './courses';
+import { nextCourses } from '../travel/path-voyage';
 import { pickable } from './course-pick';
+import { nextCourseRow } from './departure-board';
 import { gateSpot, gateTo } from './course-gate-plan';
 import type { HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
@@ -146,7 +148,8 @@ export class CourseGate {
       if (way !== 1 || this.crossed || c !== this.key) return;
       this.crossed = true;
       this.d.engine()?.play('warp');
-      this.d.travel(this.to === 'hub' ? { kind: 'hub', from: this.d.course } : { kind: 'course', course: c, entry: this.d.loader.take(c) });
+      // The hub by boat lands on its quay, the boat moored at the berth (plan LP).
+      this.d.travel(this.to === 'hub' ? { kind: 'hub' } : { kind: 'course', course: c, entry: this.d.loader.take(c) });
     };
     this.d.view.stage.add(arches.group);
     this.arches = arches;
@@ -171,17 +174,18 @@ export class CourseGate {
     this.d.view.gate.invalidate();
   }
 
-  /** The book's other courses, each with Go there: the course is the pick, the boat takes the student out to its arch. */
+  /** The book's other courses, each with Go there: the course is the pick, the boat takes the student out to its arch; a path's Next course on top. */
   private coursesPage(): HTMLElement {
     const courses = (this.hubData?.courses ?? []).filter((c) => c.id !== this.d.course);
     const words = { ...DEFAULT_GLOBAL_BOOK_STRINGS, search: this.d.strings.hub_search, none: this.d.strings.hub_search_none };
-    return renderGlobalBook(courses, this.d.strings, {
-      mark: () => this.store.mark,
-      go: (id) => {
-        const row = courses.find((c) => c.id === id);
-        this.d.book.toggle();
-        if (row && this.d.marks.offer(courseTarget(row))) this.sail();
-      },
-    }, words);
+    const go = (id: number): void => {
+      const row = courses.find((c) => c.id === id);
+      this.d.book.toggle();
+      if (row && this.d.marks.offer(courseTarget(row))) this.sail();
+    };
+    const page = renderGlobalBook(courses, this.d.strings, { mark: () => this.store.mark, go }, words);
+    const next = nextCourses(this.hubData?.paths ?? [], this.d.course).map((stop) => nextCourseRow(this.d.strings, stop, () => go(stop.course)));
+    page.querySelector('.mooblox-gbook-inner')?.prepend(...next);
+    return page;
   }
 }

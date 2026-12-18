@@ -81,6 +81,14 @@ describe('awayRows', () => {
     const hops = awayHops({ hub: async () => ({ courses }) as never, here: 7, hubName: 'Hub', loader: {} as never, travel: () => undefined });
     expect('islands' in hops).toBe(false);
   });
+
+  it("puts the path's Next course under the hub row, grey with Path flow's reason while locked (plan LP)", () => {
+    const next = [{ course: 9, name: 'Art', order: 1, state: 'waiting', reason: 'After Maths is finished', enter: false }];
+    const r = awayRows(courses, 7, 'Hub', next);
+    expect(r.map((x) => [x.course, !!x.next])).toEqual([[0, false], [9, true], [4, false], [9, false]]);
+    expect(r[1]!.locked).toBe('After Maths is finished');
+    expect(awayRows(courses, 7, 'Hub', [{ ...next[0]!, enter: true, reason: '' }])[1]!.locked).toBeNull();
+  });
 });
 
 describe('keeper menu tabs (T2764)', () => {

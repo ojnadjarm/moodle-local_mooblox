@@ -40,9 +40,13 @@ const CSS = `
 const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M22 14V7.5a6 6 0 0 0-12 0" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
   + '<rect x="6" y="14" width="20" height="15" rx="3.5" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.6"/><circle cx="16" cy="20.5" r="2.2" fill="#2b2f3a"/><path d="M16 21v4" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
+const SAIL = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v18" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 6 26 21h-8.5z" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/>'
+  + '<path d="M14.5 9 8 21h6.5z" fill="#2fa39a" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 24h22l-3.5 4.5h-15z" fill="#e5484d" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+
 export interface UnlockCardStrings {
   readonly unlock_island: string;
   readonly unlock_course: string;
+  readonly unlock_sail: string;
   readonly unlock_go: string;
   readonly unlock_map: string;
   readonly unlock_close: string;
@@ -51,15 +55,16 @@ export interface UnlockCardStrings {
 export const DEFAULT_UNLOCK_STRINGS: UnlockCardStrings = {
   unlock_island: 'New island unlocked!',
   unlock_course: 'New voyage unlocked!',
+  unlock_sail: 'Course finished! Sail on to',
   unlock_go: 'Go there',
   unlock_map: 'Map',
   unlock_close: 'Close',
 };
 
-/** One unlock to tell: an island (section) or a voyage (course), what Go there and Map do, and what plays as it shows. */
+/** One notice to tell: an island (section) or a voyage (course) unlocked, or the path's next course to sail on to; what Go there and Map do, and what plays as it shows. */
 export interface UnlockNotice {
   readonly key: string;
-  readonly kind: 'island' | 'course';
+  readonly kind: 'island' | 'course' | 'sail';
   readonly name: string;
   go?(): void;
   map?(): void;
@@ -90,6 +95,7 @@ export class UnlockCard {
   private readonly go = document.createElement('button');
   private readonly map = document.createElement('button');
   private readonly more = document.createElement('span');
+  private readonly badge = document.createElement('i');
   private timer = 0;
   private readonly told: string[] = [];
 
@@ -104,9 +110,8 @@ export class UnlockCard {
     el.hidden = true;
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    const badge = document.createElement('i');
+    const badge = this.badge;
     badge.className = 'badge';
-    badge.innerHTML = LOCK;
     this.kicker.className = 'kicker';
     this.name.className = 'name';
     const x = document.createElement('button');
@@ -155,7 +160,8 @@ export class UnlockCard {
     const n = this.queue.current;
     if (!n) return;
     this.told.push(n.name);
-    this.kicker.textContent = n.kind === 'island' ? this.s.unlock_island : this.s.unlock_course;
+    this.kicker.textContent = n.kind === 'island' ? this.s.unlock_island : n.kind === 'sail' ? this.s.unlock_sail : this.s.unlock_course;
+    this.badge.innerHTML = n.kind === 'sail' ? SAIL : LOCK;
     this.name.textContent = n.name;
     this.go.hidden = !n.go;
     this.map.hidden = !n.map;

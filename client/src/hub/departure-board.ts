@@ -85,6 +85,9 @@ const CSS = `
 .mooblox-board-continue span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mooblox-board-continue b { font-size: 26px; }
 .mooblox-board-continue:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
+.mooblox-board-continue.locked { cursor: default; color: #4a4950; background: #e4e3e8; box-shadow: inset 0 -5px 0 #c9c8cc; }
+.mooblox-board-continue em { display: block; font-style: normal; font-size: 14px; font-weight: 700; color: #8a3b12; }
+.mooblox-board-continue b svg { width: 26px; height: 26px; vertical-align: middle; }
 .mooblox-board-empty { margin: 24px 0; text-align: center; }
 .mooblox-board-empty h3 { margin: 0 0 8px; font: 800 22px ${UI_FONT}; color: #1e88e5; }
 `;
@@ -226,6 +229,28 @@ export function continueRow(s: HubStrings, c: HubRow, go: () => void): HTMLEleme
   b.querySelector('small')!.textContent = s.hub_continue;
   b.querySelector('span')!.append(c.fullname);
   b.addEventListener('click', go);
+  return b;
+}
+
+const PADLOCK = '<svg viewBox="0 0 32 32"><path d="M22 14V9.5a6 6 0 0 0-12 0V14" fill="none" stroke="currentColor" stroke-width="3.4"/><rect x="6" y="14" width="20" height="15" rx="3.5" fill="currentColor"/></svg>';
+
+/** A path's Next course row in a course (plan LP): one tap sails on; grey with Path flow's reason while Moodle keeps the student out. */
+export function nextCourseRow(s: HubStrings, stop: { readonly course: number; readonly name: string; readonly enter: boolean; readonly reason: string }, go: () => void): HTMLElement {
+  injectStyle('mooblox-board-style', CSS);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `mooblox-board-continue${stop.enter ? '' : ' locked'}`;
+  b.dataset['course'] = String(stop.course);
+  b.dataset['next'] = '1';
+  b.innerHTML = `<span><small></small></span><b aria-hidden="true">${stop.enter ? '➜' : PADLOCK}</b>`;
+  b.querySelector('small')!.textContent = s.hub_nextcourse;
+  const span = b.querySelector('span')!;
+  span.append(stop.name);
+  if (stop.enter) b.addEventListener('click', go);
+  else {
+    b.disabled = true;
+    span.appendChild(Object.assign(document.createElement('em'), { textContent: stop.reason }));
+  }
   return b;
 }
 

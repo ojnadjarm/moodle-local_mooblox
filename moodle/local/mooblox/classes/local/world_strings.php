@@ -42,7 +42,7 @@ final class world_strings {
             'look_ctrl' => get_string('look_ctrl', 'local_mooblox', '{ctrl}'),
             'look_release' => get_string('look_release', 'local_mooblox', '{ctrl}'),
         ];
-        foreach (['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label'] as $key) {
+        foreach (['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label', 'hub_nextcourse'] as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
         foreach (['title', 'hair', 'face', 'skin', 'clothes', 'random', 'undo', 'save', 'cancel'] as $key) {
@@ -107,6 +107,7 @@ final class world_strings {
             'unlock_go' => null,
             'unlock_island' => null,
             'unlock_map' => null,
+            'unlock_sail' => null,
             'wardrobe_bylevel' => null,
             'wardrobe_byquest' => '{quest}',
             'wardrobe_hat' => null,

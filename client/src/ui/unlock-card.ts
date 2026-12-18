@@ -13,9 +13,8 @@ const CSS = `
 .mooblox-unlock .badge { grid-row: 1 / 3; width: 52px; height: 52px; border-radius: 50%; background: #ffc21a; display: grid; place-items: center;
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
 .mooblox-unlock .badge svg { width: 32px; height: 32px; overflow: visible; }
-.mooblox-unlock .shackle { transform-origin: 22px 15px; transform: translateY(-3px) rotate(-38deg); }
 .mooblox-unlock.is-on .shackle { animation: mooblox-unlock-shackle .5s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes mooblox-unlock-shackle { from { transform: none; } }
+@keyframes mooblox-unlock-shackle { from { transform: translateY(4px); } }
 .mooblox-unlock.is-on .badge { animation: mooblox-unlock-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes mooblox-unlock-pop { 0% { transform: scale(.4); } 100% { transform: none; } }
 .mooblox-unlock .kicker { font: 900 12px ${UI_FONT}; letter-spacing: .06em; text-transform: uppercase; color: #c77a00; align-self: end; }
@@ -33,12 +32,12 @@ const CSS = `
 .mooblox-unlock .time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #ffc21a; transform-origin: left; }
 .mooblox-unlock.is-on .time { animation: mooblox-unlock-time linear both; }
 @keyframes mooblox-unlock-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.mooblox-unlock .more { position: absolute; right: 12px; bottom: 8px; font: 900 11px ${UI_FONT}; color: #8a8478; }
+.mooblox-unlock .more { position: absolute; right: 50px; top: 16px; font: 900 11px ${UI_FONT}; color: #8a8478; }
 @media (max-width: 480px) { .mooblox-unlock { width: calc(100% - 88px); } }
 @media (prefers-reduced-motion: reduce) { .mooblox-unlock, .mooblox-unlock.is-on .badge, .mooblox-unlock.is-on .shackle { transition: opacity .2s; animation: none; } }
 `;
 
-const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
+const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M22 15V9a6 6 0 0 0-12 0v1.5" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
   + '<rect x="6" y="14" width="20" height="15" rx="3.5" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.6"/><circle cx="16" cy="20.5" r="2.2" fill="#2b2f3a"/><path d="M16 21v4" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 export interface UnlockCardStrings {

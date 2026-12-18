@@ -112,12 +112,18 @@ async function inWorld(rig) {
   check(`${tag}: the page is ticked in the world`, await tick(page, 'Finish voyage 1'));
   let p = await told(page, 1);
   check(`${tag}: the island is told first`, p.shown === 'Treasure cove' && p.kind === 'island', `${p.kind} ${p.shown}`);
-  p = await told(page, 1, 8000);
+  for (let k = 0; k < 20 && p.waiting < 1; k++) p = await settle(page, 400).then(() => probe(page));
   check(`${tag}: the voyage waits behind it (queued, not stacked)`, p.waiting === 1 && (await page.locator('.mooblox-unlock').count()) === 1, `waiting ${p.waiting}`);
   check(`${tag}: the chart holds the island's reveal`, (await page.evaluate(() => window.mooblox.chart.revealing)) >= 1);
   await settle(page, 1200);
   await shot(page, 'section-unlock', rig);
-  await page.evaluate(() => window.mooblox.unlocks().close());
+  // Map: the course chart plays the island's reveal (the padlock flies off, the path draws in).
+  await page.evaluate(() => window.mooblox.unlocks().map());
+  await settle(page, 1000);
+  const ci = await page.evaluate(() => ({ level: window.mooblox.chart.probe.level, open: !window.mooblox.chart.element.hidden, revealing: window.mooblox.chart.revealing }));
+  check(`${tag}: Map opens the course chart playing the island`, ci.open && ci.level === 'course' && ci.revealing >= 1, JSON.stringify(ci));
+  await shot(page, 'section-unlock-chart', rig);
+  await page.evaluate(() => window.mooblox.openMap(false));
   p = await told(page, 2, 5000);
   check(`${tag}: then the voyage`, p.shown === 'Voyage 2' && p.kind === 'course', `${p.kind} ${p.shown}`);
   await settle(page, 1000);
@@ -131,9 +137,8 @@ async function inWorld(rig) {
   await shot(page, 'course-unlock-chart', rig);
   const stop = await page.evaluate((id) => window.mooblox.chart.probe.hits.find((h) => h.dest.kind === 'course' && h.dest.course === id)?.name ?? null, next);
   check(`${tag}: the voyage is open on the chart`, stop === 'Voyage 2', String(stop));
-  // The voyage's reveal plays on the World and ends; the island's waits for the course level.
-  await page.waitForFunction(() => window.mooblox.chart.revealing === 1, null, { timeout: 8000 }).catch(() => undefined);
-  check(`${tag}: the World reveal plays once and ends`, (await page.evaluate(() => window.mooblox.chart.revealing)) === 1);
+  await page.waitForFunction(() => window.mooblox.chart.revealing === 0, null, { timeout: 8000 }).catch(() => undefined);
+  check(`${tag}: the reveals play once and end`, (await page.evaluate(() => window.mooblox.chart.revealing)) === 0);
   await page.evaluate(() => window.mooblox.openMap(false));
   await page.reload();
   await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 180000 });

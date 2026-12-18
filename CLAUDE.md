@@ -1075,3 +1075,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   locked), a gold cup or padlock on the island, a locked island grey; legend rows Finished, Locked, Your path only with a
   path; the tap card already says why a locked island can't be marked. `tools/horizon.mjs` medium cap 160 MB (was 150).
   Tests `test/sea/course-path.test.ts`, PHPUnit `guide_test::test_flow_sections`.
+- T2775, 2026-12-18, version 2026121815 (0.3.42), M12 unlock moment (owner: "a notification ingame when you unlock
+  another sections or course"): `ui/unlocks.ts` `UnlockWatch` diffs the ids seen locked (islands: `!section.available`;
+  voyages: Path flow `get_hub` state) against user pref `local_mooblox_locked_<scope>` (0 = World, else courseid;
+  `classes/local/seen_locks.php`, privacy provider), so an unlock fires once, in-world or since the last visit; a first
+  look is silent. `UnlockQueue` queues several; `ui/unlock-card.ts` (top-left under Book, `cardTop` clears HUD boxes, 9 s
+  bar, "+N" waiting, Go there / Map M / ✕, fanfare) plus fireworks on the island or arch and `SeaMap.reveal` (padlock flies
+  off, gold path draws to the stop). Course place re-checks after `CourseSync` (`restarting` skips a page that reloads);
+  the hub checks voyages. Fixture: Voyage 1 "Treasure cove" opens on "Finish voyage 1"; re-lock `sandbox-fixtures
+  --reset-path`. Tests `test/ui/unlocks.test.ts`, PHPUnit `seen_locks_test`, e2e `tools/unlock.mjs`.

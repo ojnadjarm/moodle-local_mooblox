@@ -1,34 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import e2e from '../fixtures/get_world_e2e90.json';
-import { toWorld } from '../../src/domain/mapper';
-import { globalIslands, isMark, markIn } from '../../src/book/global-book-model';
-import { bookModel } from '../../src/ui/book-model';
+import type { HubRow } from '../../src/hub/courses';
+import { DEFAULT_HUB_STRINGS as s } from '../../src/hub/hub-strings';
+import { hubBookRows, isMark, markIn } from '../../src/book/global-book-model';
 
-const world = toWorld(e2e);
+const base: HubRow = {
+  id: 3, fullname: 'Volcanoes', summary: '', image: '', progress: 50, completed: false, lastaccess: 10, url: 'https://m/local/mooblox/play.php?id=3',
+  xp: 80, level: 1, gems: 2, gemstotal: 5, crystals: 1, stars: 0, trophies: [], state: 'open', reason: '',
+};
+const row = (id: number, more: Partial<HubRow> = {}): HubRow => ({ ...base, id, fullname: `Course ${id}`, ...more });
 
-describe('the hub book’s islands', () => {
-  it('lists the course book’s islands in order, each activity with its mark target', () => {
-    const islands = globalIslands(world, null);
-    expect(islands.map((i) => i.target.name)).toEqual(bookModel(world).sections.map((s) => s.name));
-    const reading = islands.find((i) => i.target.name === 'Reading')!;
-    expect(reading.target.dest).toEqual({ kind: 'island', course: 90, section: 420 });
-    expect(reading.rows.map((r) => r.target.dest)).toEqual([915, 916, 917, 918, 919].map((activity) => ({ kind: 'activity', course: 90, section: 420, activity })));
-    expect(reading.total).toBe(5);
+describe('the hub book lists courses only (T2751)', () => {
+  const courses = [row(1), row(2, { state: 'done', completed: true }), row(3, { state: 'locked', reason: 'Finish Course 1 first' })];
+
+  it('one row per course, nothing else: no islands, no activities', () => {
+    const rows = hubBookRows(courses, s, null);
+    expect(rows.map((r) => r.id)).toEqual([1, 2, 3]);
+    expect(rows.every((r) => Object.keys(r).sort().join() === 'id,marked,meta,name,state')).toBe(true);
   });
 
-  it('keeps a closed island and a restricted activity, each locked with its reason', () => {
-    const islands = globalIslands(world, null);
-    expect(islands.find((i) => i.target.name === 'Red team only')!.target.locked).toBe('Not open for you yet');
-    const essay = islands.flatMap((i) => i.rows).find((r) => r.target.name === 'Rock essay')!;
-    expect(essay.status).toBe('locked');
-    expect(essay.target.locked).toMatch(/^Not available unless/);
+  it('open and done courses can be gone to; a locked one keeps Path flow’s reason', () => {
+    const rows = hubBookRows(courses, s, null);
+    expect(rows.map((r) => r.state)).toEqual(['open', 'done', 'locked']);
+    expect(rows[0]!.meta).toBe('50% done');
+    expect(rows[2]!.meta).toBe('Finish Course 1 first');
   });
 
-  it('flags the one row that is the mark', () => {
-    const mark = { kind: 'activity', course: 90, section: 420, activity: 916 } as const;
-    const rows = globalIslands(world, mark).flatMap((i) => i.rows);
-    expect(rows.filter((r) => r.marked).map((r) => r.target.name)).toEqual(['Rock page']);
-    expect(globalIslands(world, { kind: 'island', course: 90, section: 421 }).filter((i) => i.marked).map((i) => i.target.name)).toEqual(['Practice']);
+  it('the row of the marked course holds the mark (a mark inside it counts too)', () => {
+    expect(hubBookRows(courses, s, { kind: 'course', course: 2 }).map((r) => r.marked)).toEqual([false, true, false]);
+    expect(hubBookRows(courses, s, { kind: 'activity', course: 1, section: 4, activity: 9 }).map((r) => r.marked)).toEqual([true, false, false]);
+  });
+
+  it('the search filters rows past ten courses', () => {
+    expect(hubBookRows([row(1, { fullname: 'Ocean' }), row(2, { fullname: 'Volcanoes' })], s, null, 'volc').map((r) => r.id)).toEqual([2]);
   });
 
   it('tells a mark exactly and a mark inside a course', () => {

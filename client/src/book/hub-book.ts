@@ -2,7 +2,7 @@ import { legFor, MarkStore, type Leg } from '../domain/destination';
 import type { WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import type { HubStrings } from '../hub/hub-strings';
-import { markName } from '../marks/mark-target';
+import { courseTarget, markName } from '../marks/mark-target';
 import { Marks } from '../marks/marks';
 import { bookButton } from '../ui/book';
 import { Panel } from '../ui/panel';
@@ -20,9 +20,11 @@ export interface HubBookDeps {
   readonly resume: () => void;
   /** Whether another panel holds the screen. */
   readonly busy: () => boolean;
+  /** Go there for a course: the book has closed and the course is the mark. */
+  readonly go: (course: number) => void;
 }
 
-/** The hub's book (B or the Book button): every course, its islands and activities, each with "Mark"; the chip shows and clears the mark. */
+/** The hub's book (B or the Book button): the student's courses, each with "Go there" (it marks the course and sails out to it). */
 export class HubBook {
   readonly marks: Marks;
   private readonly panel: Panel;
@@ -59,10 +61,13 @@ export class HubBook {
   /** Opens the book; a mark closes it. */
   async open(): Promise<void> {
     const words = { ...DEFAULT_GLOBAL_BOOK_STRINGS, search: this.d.strings.hub_search, none: this.d.strings.hub_search_none };
+    let chosen: number | null = null;
     const content = renderGlobalBook(this.d.hub.courses, this.d.strings, {
       mark: () => this.d.store.mark,
-      offer: (t) => this.marks.offer(t) && (this.panel.close(), true),
-      world: (id) => this.world(id),
+      go: (id) => {
+        chosen = id;
+        this.panel.close();
+      },
     }, words);
     this.d.pause();
     try {
@@ -70,6 +75,8 @@ export class HubBook {
     } finally {
       this.d.resume();
     }
+    const course = this.d.hub.courses.find((c) => c.id === chosen);
+    if (course && this.marks.offer(courseTarget(course))) this.d.go(course.id);
   }
 
   /** A course's world, fetched once. */

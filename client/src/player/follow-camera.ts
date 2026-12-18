@@ -115,6 +115,15 @@ export class FollowCamera {
     );
   }
 
+  /** Camera height per metre of distance (how far it looks down), kept inside its range. */
+  get tilt(): number {
+    return this.pitch;
+  }
+
+  set tilt(v: number) {
+    this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, v));
+  }
+
   /** Turns and tilts by locked mouse travel (px). */
   turn(dx: number, dy: number): void {
     this.yaw -= dx * LOOK_SPEED;

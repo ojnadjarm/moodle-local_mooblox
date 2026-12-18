@@ -25,6 +25,7 @@ async function boot(): Promise<void> {
     dismissLoading();
   }
   shell.keep(brandMark(root));
+  shell.markEntry();
 }
 
 boot().catch((e: unknown) => console.error('mooblox: boot failed', e));

@@ -1,12 +1,15 @@
-// Book and world marking (L8): node tools/marks.mjs <outdir> [--live <site> --user <u> --password <pw> [--course 90] [--activity <cmid>]]
-//   [--locked-user <u> --locked-password <pw>] [--rigs medium,low] [--widths 400,768,1366,1920,2560] [--full]
-// Hub, per rig: the chip's clear empties the mark (also after a reload); the book (B or its button) lists every course; a locked course,
-// island and activity refuse "Mark" with their reason and leave the mark alone; marking an activity of a course from the hub book
-// closes it and sets local_mooblox_mark, the chip names it, legFor says gate to that course; a reload keeps it. Book shots at 5 widths.
-// Course (live), per rig: the mark arrives with the page; legFor gives port, then (Go there sails and walks) pad, then arrived;
-// the course book's Mark, hold E (long press on touch) at a pad, the spyglass from the boat (Q or its button) on an island each replace the mark.
-// --full: hub → gate at its placeholder → island → pad by boat in one runtime (L5); skipped with its reason until the gate exists.
-// Without --live the hub runs on the dev page (hub.html, ?locked=1). Writes results.json; exit 0 = every check passed.
+// Book and world marking (L8) and the portal crossing (L5): node tools/marks.mjs <outdir> [--live <site> --user <u> --password <pw> [--course id]]
+//   [--locked-user <u> --locked-password <pw>] [--rigs medium,low] [--widths 400,768,1366,1920,2560] [--full [--crossings 6]]
+// Hub, per rig: clearing empties the mark and the compass; the hub book (B or its button) lists one row per course, a locked one
+// with no Go there and its reason; Go there marks the course, closes the book, the compass names it, legFor says gate to it; a
+// reload keeps it. Book shots at 5 widths.
+// --full, per rig, in one runtime: one arch stands at the marked course; its portal lights as the boat sails at it; under it the
+// crossing runs swallow → tunnel → emerge under a light veil (never black) and lands at the course's port with an arch behind the
+// boat, no page load (live: play.php?id= in the address bar); then the course book's Go there to an open activity on another
+// island: legs port → pad → arrived; holding E (long press on touch) at the pad marks it; the spyglass from the boat marks an island;
+// the compass's clear empties the mark. Then --crossings hub ↔ course crossings and their memory peak (MB, ≤ 800).
+// Without --live the hub runs on the dev page (hub.html, ?locked=1) and crosses into the dev courses. Writes results.json; exit 0 =
+// every check passed.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -21,15 +24,15 @@ const flag = (name, dflt) => {
 const live = flag('--live', '');
 const user = flag('--user', '');
 const password = flag('--password', process.env.MOOBLOX_PASSWORD ?? '');
-const course = Number(flag('--course', live ? '90' : '101'));
-const wanted = Number(flag('--activity', '0'));
+let course = Number(flag('--course', live ? '0' : '101'));
+const crossings = Number(flag('--crossings', '6'));
 const lockedUser = flag('--locked-user', '');
 const lockedPassword = flag('--locked-password', password);
 const rigs = flag('--rigs', 'medium,low').split(',').filter(Boolean);
 const widths = flag('--widths', '400,768,1366,1920,2560').split(',').filter(Boolean).map(Number);
 const full = args.includes('--full');
 if (!out || (live && !user)) {
-  console.error('usage: node tools/marks.mjs <outdir> [--live site --user u --password p [--course 90] [--activity cmid]] [--locked-user u] [--rigs ..] [--widths ..] [--full]');
+  console.error('usage: node tools/marks.mjs <outdir> [--live site --user u --password p [--course id]] [--locked-user u] [--rigs ..] [--widths ..] [--full [--crossings 6]]');
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -57,7 +60,8 @@ const skip = (name, why) => {
 };
 const settle = (page, ms) => page.waitForTimeout(ms);
 const hubUrl = live ? `${live}/local/mooblox/index.php` : `${base}/hub.html?n=6&locked=1`;
-const playUrl = `${live}/local/mooblox/play.php?id=${course}`;
+/** The memory budget over the crossings (MB, heap and GPU estimate). */
+const PEAK_MB = 800;
 
 async function context(rig, who = user, pw = password) {
   const ctx = await browser.newContext({ deviceScaleFactor: 1, ...RIGS[rig] });
@@ -73,21 +77,31 @@ async function context(rig, who = user, pw = password) {
   return ctx;
 }
 
+const ready = () => window.mooblox?.marks && document.querySelector('#mooblox-root')?.dataset['ready'] === '1';
+
 async function open(ctx, url, errors) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text().slice(0, 300)));
   await page.goto(url);
-  await page.waitForFunction(() => window.mooblox?.marks && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 });
+  await page.waitForFunction(ready, null, { timeout: 120000 });
   await settle(page, 1500);
   return page;
 }
 
-/** In-page: the mark, the leg to it, and what the chip says. */
+/** In-page: the mark, the leg to it, and what the compass's flag says (null when the compass is away). */
 function state() {
   const m = window.mooblox.marks;
-  const chip = document.querySelector('.mooblox-mark');
-  return { mark: m.mark, leg: m.leg(), chip: chip && !chip.hidden ? chip.textContent.trim() : null, refused: chip?.dataset['refused'] ?? null };
+  const next = document.querySelector('.mooblox-next');
+  const f = next?.querySelector('.flag');
+  return { mark: m.mark, leg: m.leg(), flag: next && !next.hidden && f && !f.hidden ? f.textContent.trim() : null };
+}
+
+/** In-page: empties the mark with the compass's clear, or through the store when the compass is away. */
+function clearMark() {
+  const button = document.querySelector('.mooblox-next:not([hidden]) .clear:not([hidden])');
+  if (button) button.click();
+  else (window.mooblox.marks.marks ?? window.mooblox.marks.book?.marks)?.clear();
 }
 
 /** In-page: heap and the GPU estimate, as tools/hub.mjs. */
@@ -112,23 +126,40 @@ function memory() {
   return +((performance.memory.usedJSHeapSize + bytes) / 1048576).toFixed(1);
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Opens the hub book (B on a keyboard, its button on touch). */
-async function openBook(page, rig) {
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
-  else await page.keyboard.press('KeyB');
-  return page.waitForSelector('.mooblox-gbook', { timeout: 5000 }).then(() => true, () => false);
+/** In-page: logs every crossing step with its time, and the least veil and light-behind-the-glass cover seen in the tunnel, once per frame. */
+function watchCrossing() {
+  const w = (window.__crossing = { steps: [], veilMin: 1, skyMin: 1, tunnelLight: null });
+  let last = '';
+  const tick = () => {
+    const phase = window.moobloxShell.travelling;
+    if (phase !== last) w.steps.push([Math.round(performance.now()), (last = phase)]);
+    const veil = document.querySelector('.mooblox-veil');
+    if (phase === 'tunnel' && veil) {
+      w.veilMin = Math.min(w.veilMin, +getComputedStyle(veil).opacity);
+      const sky = veil.querySelector('.mooblox-veil-sky');
+      w.skyMin = Math.min(w.skyMin, sky ? +getComputedStyle(sky).opacity : 0);
+      if (w.tunnelLight === null) {
+        const c = veil.querySelector('canvas');
+        const d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        // The see-through facets as seen: over the light behind them (its darkest stop, #e6f6ff).
+        const back = sky ? ((0.2126 * 230 + 0.7152 * 246 + 0.0722 * 255) / 255) * +getComputedStyle(sky).opacity : 0;
+        let sum = 0;
+        if (d) for (let i = 0; i < d.length; i += 4 * 97) { const a = d[i + 3] / 255; sum += (a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])) / 255 + (1 - a) * back; }
+        w.tunnelLight = d ? +(sum / (d.length / (4 * 97))).toFixed(2) : 0;
+      }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
-/** Clicks "Mark" in `sel` and reads the refusal shown in its row and the mark after. */
-async function refusal(page, sel) {
-  const button = await page.$(`${sel} .mooblox-gbook-mark`);
-  if (!button) return null;
-  await button.scrollIntoViewIfNeeded();
-  await button.click();
-  await settle(page, 300);
-  return page.evaluate((s) => ({ text: document.querySelector(`${s} .mooblox-gbook-refused`)?.textContent ?? '', mark: window.mooblox.marks.mark, open: !!document.querySelector('.mooblox-gbook') }), sel);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Opens the book (B on a keyboard, its button on touch). */
+async function openBook(page, rig, sel = '.mooblox-gbook') {
+  if (rig === 'low') await page.tap('.mooblox-hud-book');
+  else await page.keyboard.press('KeyB');
+  return page.waitForSelector(sel, { timeout: 5000 }).then(() => true, () => false);
 }
 
 async function hub(rig) {
@@ -136,42 +167,25 @@ async function hub(rig) {
   const ctx = await context(rig);
   let page = await open(ctx, hubUrl, errors);
   const t = `hub ${rig}`;
-  // Start clean: the chip's clear empties the mark, and a reload keeps it empty.
   if ((await page.evaluate(state)).mark) {
-    await page.click('.mooblox-mark-clear');
+    await page.evaluate(clearMark);
     await settle(page, 600);
   }
   let s = await page.evaluate(state);
-  check(`${t}: no mark, no chip`, s.mark === null && s.chip === null, JSON.stringify(s));
+  check(`${t}: no mark, no compass`, s.mark === null && s.flag === null, JSON.stringify(s));
   check(`${t}: the book opens`, await openBook(page, rig));
-  const rows = await page.$$eval('.mooblox-gbook-course', (els) => els.map((e) => ({ id: Number(e.dataset['course']), locked: e.classList.contains('locked') })));
+  const rows = await page.$$eval('.mooblox-gbook-course', (els) =>
+    els.map((e) => ({ id: Number(e.dataset['course']), locked: e.classList.contains('locked'), go: !!e.querySelector('.mooblox-gbook-go:not(:disabled)'), why: e.querySelector('.mooblox-gbook-meta')?.textContent.trim() ?? '' })),
+  );
   const hubCourses = await page.evaluate(() => window.mooblox.hub.data.courses.length);
   check(`${t}: one book row per course`, rows.length === hubCourses && hubCourses > 0, `${rows.length} rows, ${hubCourses} courses`);
-  const lockedCourse = rows.find((r) => r.locked);
-  if (lockedCourse) {
-    const r = await refusal(page, `.mooblox-gbook-course[data-course="${lockedCourse.id}"] > .mooblox-gbook-head`);
-    check(`${t}: a locked course refuses with its reason`, r && r.mark === null && r.open && /:\s*\S/.test(r.text), r?.text);
-  } else skip(`${t}: a locked course refuses`, 'this student has no locked course (see --locked-user)');
-  // The course's islands, loaded on open.
-  await page.click(`.mooblox-gbook-course[data-course="${course}"] .mooblox-gbook-open`);
-  const loaded = await page.waitForSelector(`.mooblox-gbook-course[data-course="${course}"] .mooblox-gbook-island`, { timeout: 30000 }).then(() => true, () => false);
-  check(`${t}: the course's islands load on open`, loaded);
-  const lockedIsland = await page.$eval(`[data-course="${course}"]`, (c) => [...c.querySelectorAll('.mooblox-gbook-island')].find((i) => i.querySelector(':scope > .mooblox-gbook-head .mooblox-gbook-mark.locked'))?.dataset['section'] ?? null);
-  if (lockedIsland) {
-    const r = await refusal(page, `[data-course="${course}"] .mooblox-gbook-island[data-section="${lockedIsland}"] > .mooblox-gbook-head`);
-    check(`${t}: a locked island refuses with its reason`, r && r.mark === null && r.open && /:\s*\S/.test(r.text), r?.text);
-  } else skip(`${t}: a locked island refuses`, 'no locked island in this course');
-  const lockedRow = await page.$eval(`[data-course="${course}"]`, (c) => c.querySelector('.mooblox-gbook-row.locked')?.dataset['cmid'] ?? null);
-  if (lockedRow) {
-    const r = await refusal(page, `[data-course="${course}"] .mooblox-gbook-row[data-cmid="${lockedRow}"]`);
-    check(`${t}: a locked activity refuses with its reason`, r && r.mark === null && r.open && /:\s*\S/.test(r.text), r?.text);
-  } else skip(`${t}: a locked activity refuses`, 'no locked activity in this course');
-  // The activity to mark: --activity, else the first open one on the course's second island.
-  const pick = await page.$eval(`[data-course="${course}"]`, (c, want) => {
-    const rows = [...c.querySelectorAll('.mooblox-gbook-island')].slice(1).flatMap((i) => [...i.querySelectorAll('.mooblox-gbook-row:not(.locked)')]);
-    const row = want ? c.querySelector(`.mooblox-gbook-row[data-cmid="${want}"]`) : rows[0];
-    return row ? { cmid: Number(row.dataset['cmid']), name: row.querySelector('.mooblox-gbook-name').textContent, dest: JSON.parse(row.querySelector('.mooblox-gbook-mark').dataset['mark']) } : null;
-  }, wanted);
+  const locked = rows.find((r) => r.locked);
+  if (locked) check(`${t}: a locked course has no Go there and says why`, !locked.go && /\S/.test(locked.why), locked.why);
+  else skip(`${t}: a locked course says why`, 'this student has no locked course (see --locked-user)');
+  // Live without --course: the student's first open course.
+  if (!course) course = rows.find((r) => r.go)?.id ?? 0;
+  const row = rows.find((r) => r.id === course);
+  check(`${t}: course ${course} is open with Go there`, !!row?.go, JSON.stringify(row ?? null));
   if (rig === 'medium') {
     for (const w of widths) {
       await page.setViewportSize({ width: w, height: HEIGHT[w] ?? 900 });
@@ -182,66 +196,117 @@ async function hub(rig) {
     }
     await page.setViewportSize(RIGS.medium.viewport);
   }
-  check(`${t}: an open activity to mark`, !!pick, pick ? `${pick.name} (${pick.cmid})` : '');
-  if (!pick) return { ctx, page, errors, pick };
-  await page.click(`.mooblox-gbook-row[data-cmid="${pick.cmid}"] .mooblox-gbook-mark`);
-  await settle(page, 800);
+  if (!row?.go) return { ctx, page, errors, marked: false };
+  await page.click(`.mooblox-gbook-course[data-course="${course}"] .mooblox-gbook-go`);
+  await settle(page, 1200);
   s = await page.evaluate(state);
   const closed = await page.evaluate(() => !document.querySelector('.mooblox-gbook'));
-  check(`${t}: Mark sets the mark and closes the book`, same(s.mark, pick.dest) && closed, JSON.stringify(s.mark));
-  check(`${t}: the chip names it`, s.chip?.includes(pick.name), s.chip);
+  const dest = { kind: 'course', course };
+  check(`${t}: Go there marks the course and closes the book`, s.mark?.kind === 'course' && s.mark.course === course && closed, JSON.stringify(s.mark));
+  check(`${t}: the compass names it`, !!s.flag, s.flag);
   check(`${t}: legFor from the hub = gate to the course`, same(s.leg, { kind: 'gate', to: course }), JSON.stringify(s.leg));
-  if (rig === 'medium') await page.screenshot({ path: join(out, 'chip-hub-1366.png') });
-  if (rig === 'low') await page.screenshot({ path: join(out, 'chip-hub-400.png') });
+  await page.screenshot({ path: join(out, `compass-hub-${rig}.png`) });
   // A reload keeps it.
+  const mark = s.mark;
   await page.close();
   page = await open(ctx, hubUrl, errors);
-  await page.waitForFunction((n) => document.querySelector('.mooblox-mark')?.textContent.includes(n), pick.name, { timeout: 15000 }).catch(() => undefined);
   s = await page.evaluate(state);
-  check(`${t}: a reload keeps the mark and its name`, same(s.mark, pick.dest) && s.chip?.includes(pick.name), `${JSON.stringify(s.mark)} · ${s.chip}`);
+  check(`${t}: a reload keeps the mark`, same(s.mark, mark) && s.mark?.course === dest.course, JSON.stringify(s.mark));
   results.memory[t] = await page.evaluate(memory);
-  return { ctx, page, errors, pick };
+  return { ctx, page, errors, marked: true };
 }
 
-/** Course: legs on the way to the hub's mark, then the course's own ways to mark. */
-async function inCourse(rig, ctx, pick, errors) {
+/** Hub → arch → portal → island → pad in one runtime, then the course's own ways to mark and the crossings' memory peak. */
+async function voyage(rig, page) {
+  const t = `voyage ${rig}`;
+  await page.evaluate(() => (window.__runtime = 1));
+  await page.evaluate(watchCrossing);
+  const g = await page.evaluate(() => ({ raised: window.mooblox.gate?.raised, course: window.mooblox.gate?.course }));
+  check(`${t}: one arch stands at the marked course`, g.raised === 1 && g.course === course, JSON.stringify(g));
+  check(`${t}: the autopilot heads under it`, await page.evaluate(() => window.mooblox.gate.autopilot()));
+  let glow = 0;
+  const shot = { before: false, inside: false };
+  const until = Date.now() + 240000;
+  while (Date.now() < until) {
+    const p = await page.evaluate(() => {
+      const v = window.mooblox;
+      if (!v?.boat) return { phase: window.moobloxShell.travelling, place: null, glow: 0, d: null };
+      const a = v.hub?.horizon?.arches?.spot?.(v.gate?.course);
+      return { phase: window.moobloxShell.travelling, place: v.place, glow: v.gate && v.gate.portal.course === v.gate.course ? v.gate.portal.glow : 0, d: a ? Math.hypot(v.boat.x - a.x, v.boat.z - a.z) : null };
+    });
+    if (p.place === 'hub') glow = Math.max(glow, p.glow);
+    if (!shot.before && p.place === 'hub' && p.d !== null && p.d < 26 && p.glow > 0.5) shot.before = !!(await page.screenshot({ path: join(out, `voyage-${rig}-1-before.png`) }));
+    if (!shot.inside && p.phase === 'tunnel') shot.inside = !!(await page.screenshot({ path: join(out, `voyage-${rig}-2-inside.png`) }));
+    if (p.phase === 'idle' && String(p.place).startsWith('course')) break;
+    await settle(page, 60);
+  }
+  await page.waitForFunction(ready, null, { timeout: 30000 }).catch(() => undefined);
+  await settle(page, 300);
+  await page.screenshot({ path: join(out, `voyage-${rig}-3-arrival.png`) });
+  const w = await page.evaluate(() => ({
+    ...window.__crossing,
+    runtime: window.__runtime,
+    place: window.mooblox.place,
+    url: location.pathname + location.search,
+    gate: window.mooblox.arrivalGate?.() ?? null,
+    mode: window.mooblox.mode,
+    speed: window.mooblox.boat.speed,
+  }));
+  const steps = w.steps.map((s) => s[1]);
+  const from = w.steps.find((s) => s[1] === 'swallow')?.[0];
+  const to = w.steps.findLast((s) => s[1] === 'idle')?.[0];
+  const seconds = from !== undefined && to !== undefined ? +((to - from) / 1000).toFixed(2) : null;
+  check(`${t}: the portal lights as the boat sails at it`, glow > 0.8, `glow ${glow.toFixed(2)}`);
+  check(`${t}: crossing steps swallow → tunnel → emerge, in one runtime`, same(steps.slice(-4), ['swallow', 'tunnel', 'emerge', 'idle']) && w.runtime === 1, `${steps.join(' → ')}, runtime ${w.runtime}`);
+  check(`${t}: the crossing takes about a second and a half`, seconds !== null && seconds <= 2, `${seconds} s`);
+  check(`${t}: never black: the veil and the light behind its glass cover the swap, its tunnel light`, w.veilMin >= 0.99 && w.skyMin >= 0.99 && w.tunnelLight > 0.6, `cover ${w.veilMin}, light behind ${w.skyMin}, light ${w.tunnelLight}`);
+  check(`${t}: lands in course ${course}`, w.place === `course:${course}` && (!live || w.url.endsWith(`play.php?id=${course}`)), `${w.place} ${w.url}`);
+  check(`${t}: sails out of the course's portal arch`, !!w.gate && w.mode === 'sail' && w.speed > 4, `${JSON.stringify(w.gate)} ${w.mode} ${w.speed?.toFixed(1)}`);
+  await settle(page, 2500);
+  await inCourse(rig, page);
+  await memoryPeak(rig, page);
+}
+
+/** Course, in the runtime the crossing landed in: Go there's legs, holding E at the pad, the spyglass, the compass's clear. */
+async function inCourse(rig, page) {
   const t = `course ${rig}`;
-  const page = await open(ctx, playUrl, errors);
-  let s = await page.evaluate(state);
-  check(`${t}: the mark arrives with the page`, same(s.mark, pick.dest), JSON.stringify(s.mark));
-  check(`${t}: legFor on the home island = port of the mark's island`, same(s.leg, { kind: 'port', section: pick.dest.section }), JSON.stringify(s.leg));
-  // Go there (Book) sails and walks to it: sample the legs on the way.
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
-  else await page.keyboard.press('KeyB');
-  await page.waitForSelector(`.mooblox-book-row[data-cmid="${pick.cmid}"] .mooblox-book-go`, { timeout: 5000 });
+  await openBook(page, rig, '.mooblox-book');
+  const pick = await page.evaluate(() => {
+    const here = window.mooblox.marks.where().section;
+    const row = [...document.querySelectorAll('.mooblox-book-section')].filter((s) => Number(s.dataset['section']) !== here).flatMap((s) => [...s.querySelectorAll('.mooblox-book-row:not(.locked)')])[0];
+    return row ? { cmid: Number(row.dataset['cmid']), name: row.querySelector('.mooblox-book-name').textContent } : null;
+  });
+  check(`${t}: an open activity on another island`, !!pick, JSON.stringify(pick));
+  if (!pick) return;
   await page.$eval(`.mooblox-book-row[data-cmid="${pick.cmid}"] .mooblox-book-go`, (b) => b.scrollIntoView());
   await page.click(`.mooblox-book-row[data-cmid="${pick.cmid}"] .mooblox-book-go`);
+  await settle(page, 1200);
+  let s = await page.evaluate(state);
+  check(`${t}: Go there marks the activity and the compass shows it`, s.mark?.kind === 'activity' && s.mark.activity === pick.cmid && !!s.flag, JSON.stringify(s));
   const seen = [];
   const t0 = Date.now();
   while (Date.now() - t0 < 150000) {
-    const leg = (await page.evaluate(state)).leg;
-    const kind = leg?.kind ?? 'none';
+    s = await page.evaluate(state);
+    const kind = s.mark === null ? 'cleared' : (s.leg?.kind ?? 'none');
     if (seen.at(-1) !== kind) seen.push(kind);
-    if (kind === 'arrived') break;
+    if (kind === 'arrived' || kind === 'cleared') break;
     await settle(page, 400);
   }
-  check(`${t}: legs on the way: port → pad → arrived`, seen.includes('port') && seen.includes('pad') && seen.at(-1) === 'arrived' && seen.indexOf('port') < seen.indexOf('pad'), seen.join(' → '));
-  s = await page.evaluate(state);
-  check(`${t}: arriving leaves the mark for the guide (L9 clears it)`, same(s.mark, pick.dest), JSON.stringify(s.mark));
-  // Hold E (long press on touch) at the pad marks it: first mark something else from the course book.
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
-  else await page.keyboard.press('KeyB');
-  await page.waitForSelector('.mooblox-book', { timeout: 5000 });
-  const other = await page.$eval('.mooblox-book', (b, cmid) => {
-    const row = [...b.querySelectorAll('.mooblox-book-row:not(.locked)')].find((r) => Number(r.dataset['cmid']) !== cmid);
-    return row ? Number(row.dataset['cmid']) : null;
-  }, pick.cmid);
-  await page.$eval(`.mooblox-book-row[data-cmid="${other}"] .mooblox-gbook-mark`, (b) => b.scrollIntoView());
-  await page.click(`.mooblox-book-row[data-cmid="${other}"] .mooblox-gbook-mark`);
-  await settle(page, 700);
-  s = await page.evaluate(state);
-  check(`${t}: the course book's Mark replaces the mark and closes the book`, s.mark?.activity === other && !(await page.$('.mooblox-book')), JSON.stringify(s.mark));
+  check(`${t}: legs on the way: port → pad → arrived`, seen.includes('port') && seen.includes('pad') && seen.indexOf('port') < seen.indexOf('pad') && ['arrived', 'cleared'].includes(seen.at(-1)), seen.join(' → '));
+  // Holding E (long press on touch) at the pad marks it, nothing opens (standing there, arriving clears it again at once).
+  await page.evaluate(clearMark);
+  await settle(page, 600);
   const near = await page.evaluate(() => window.mooblox.interaction.nearId);
+  await page.evaluate(() => {
+    const w = (window.__held = { mark: null });
+    const i = window.mooblox.interaction;
+    const mark = i.markHold;
+    i.markHold = (a) => {
+      mark?.(a);
+      w.mark = window.mooblox.marks.mark;
+    };
+    i.refreshPrompt();
+  });
   if (rig === 'low') {
     const go = await page.$('.mooblox-prompt:not([hidden]) .mooblox-prompt-go');
     if (go) {
@@ -256,9 +321,9 @@ async function inCourse(rig, ctx, pick, errors) {
     await page.keyboard.up('KeyE');
   }
   await settle(page, 500);
-  s = await page.evaluate(state);
+  const held = await page.evaluate(() => window.__held.mark);
   const panel = await page.evaluate(() => !!document.querySelector('.mooblox-panel-backdrop:not([hidden]), .mooblox-panel:not([hidden]) iframe'));
-  check(`${t}: holding ${rig === 'low' ? 'the prompt' : 'E'} at the pad marks it, nothing opens`, near === pick.cmid && s.mark?.activity === pick.cmid && !panel, `near ${near}, ${JSON.stringify(s.mark)}`);
+  check(`${t}: holding ${rig === 'low' ? 'the prompt' : 'E'} at the pad marks it, nothing opens`, near === pick.cmid && held?.activity === pick.cmid && !panel, `near ${near}, ${JSON.stringify(held)}`);
   // The spyglass: Q (or its sea HUD button). Ashore it only says to sail out; afloat it zooms and marks the island in its lens.
   const raise = () => (rig === 'low' ? page.evaluate(() => [...document.querySelectorAll('.mooblox-sea-hud .tools button')].find((b) => b.textContent.startsWith('Spyglass'))?.click()) : page.keyboard.press('KeyQ'));
   const spyState = () => page.evaluate(() => ({ open: !document.querySelector('.mooblox-spy').hidden, ashore: document.querySelector('.mooblox-spy').classList.contains('ashore'), fov: window.mooblox.view.stage.camera.fov, target: window.mooblox.marks.spyglass.target }));
@@ -268,10 +333,17 @@ async function inCourse(rig, ctx, pick, errors) {
   let spy = await spyState();
   check(`${t}: ashore the spyglass says to sail out and does not zoom`, spy.open && spy.ashore && spy.fov === fov0, JSON.stringify(spy));
   await settle(page, 2600);
-  // Go there to the other activity (another island) and raise the spyglass once afloat: the island ahead comes into the lens.
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
-  else await page.keyboard.press('KeyB');
-  await page.waitForSelector(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`, { timeout: 5000 });
+  // Go there to an activity on another island and raise the spyglass once afloat: the island ahead comes into the lens.
+  await openBook(page, rig, '.mooblox-book');
+  const other = await page.evaluate(() => {
+    const here = window.mooblox.marks.where().section;
+    const row = [...document.querySelectorAll('.mooblox-book-section')].filter((s) => Number(s.dataset['section']) !== here).flatMap((s) => [...s.querySelectorAll('.mooblox-book-row:not(.locked)')])[0];
+    return row ? Number(row.dataset['cmid']) : null;
+  });
+  if (other === null) {
+    skip(`${t}: the spyglass marks an island`, 'no open activity on another island');
+    return;
+  }
   await page.$eval(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`, (b) => b.scrollIntoView());
   await page.click(`.mooblox-book-row[data-cmid="${other}"] .mooblox-book-go`);
   const sailing = await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 90000 }).then(() => true, () => false);
@@ -289,7 +361,6 @@ async function inCourse(rig, ctx, pick, errors) {
     await page.screenshot({ path: join(out, `spyglass-${rig}.png`) });
   } else check(`${t}: Go there puts the boat on the water`, false);
   if (target && !target.locked) {
-    // The boat sails on: the mark is whatever island the lens names at the tap.
     await page.waitForFunction(() => window.mooblox.marks.spyglass.target, null, { timeout: 10000 }).catch(() => undefined);
     const named = await page.evaluate(() => {
       const t = window.mooblox.marks.spyglass.target;
@@ -301,63 +372,62 @@ async function inCourse(rig, ctx, pick, errors) {
     spy = await spyState();
     check(`${t}: the spyglass marks the island in its lens and lowers`, !!named && same(s.mark, named.dest) && s.mark.kind === 'island' && !spy.open && spy.fov === fov0, `${named?.name}: ${JSON.stringify(s.mark)}`);
   } else if (target) skip(`${t}: the spyglass marks an island`, `the island in the lens is locked (${target.name})`);
-  await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 120000 }).catch(() => undefined);
   results.memory[t] = await page.evaluate(memory);
-  // Leave the student with no mark.
-  await page.click('.mooblox-mark-clear').catch(() => undefined);
+  const before = await page.evaluate(state);
+  await page.evaluate(clearMark);
   await settle(page, 800);
   s = await page.evaluate(state);
-  check(`${t}: the chip's clear empties the mark`, s.mark === null && s.chip === null, JSON.stringify(s));
-  await page.close();
+  check(`${t}: the compass's clear empties the mark (the course's Next may show)`, before.mark !== null && s.mark === null, `${JSON.stringify(before.mark)} → ${JSON.stringify(s)}`);
 }
 
-/** Hub → gate → island → pad in one runtime: needs L5's gate; skipped until the hub raises one. */
-async function fullVoyage(rig, ctx, pick, errors) {
-  const t = `voyage ${rig}`;
-  const page = await open(ctx, hubUrl, errors);
-  const gate = await page.evaluate(() => !!window.mooblox.gate);
-  if (!gate) {
-    skip(`${t}: hub → gate → island → pad`, 'gates and crossings come in L5 (window.mooblox.gate absent); turn on with --full once L5 is on hub');
-    await page.close();
-    return;
+/** Hub ↔ course crossings in the one runtime (the arch's and the return portal's way), the memory after each, its peak. */
+async function memoryPeak(rig, page) {
+  const t = `crossings ${rig}`;
+  const samples = [];
+  let landed = 0;
+  for (let i = 0; i < crossings; i++) {
+    const toHub = i % 2 === 0;
+    await page.evaluate(({ c, hub }) => void window.moobloxShell.travel(hub ? { kind: 'hub', from: c } : { kind: 'course', course: c }), { c: course, hub: toHub });
+    const ok = await page
+      .waitForFunction((want) => window.moobloxShell.travelling === 'idle' && window.mooblox?.place === want && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', toHub ? 'hub' : `course:${course}`, { timeout: 60000 })
+      .then(() => true, () => false);
+    if (ok) landed++;
+    await settle(page, 1500);
+    samples.push(await page.evaluate(memory));
   }
-  const nav = await page.evaluate(() => performance.getEntriesByType('navigation').length);
-  check(`${t}: one gate stands at the marked course's placeholder`, await page.evaluate((c) => window.mooblox.gate.raised === 1 && window.mooblox.gate.course === c, pick.dest.course));
-  await page.evaluate(() => window.mooblox.gate.autopilot());
-  const seen = [];
-  const t0 = Date.now();
-  while (Date.now() - t0 < 240000) {
-    const leg = (await page.evaluate(state)).leg;
-    const kind = leg?.kind ?? 'none';
-    if (seen.at(-1) !== kind) seen.push(kind);
-    if (kind === 'port' && seen.length > 1) break;
-    await settle(page, 500);
-  }
-  check(`${t}: gate → port in one runtime`, seen[0] === 'gate' && seen.at(-1) === 'port' && (await page.evaluate(() => performance.getEntriesByType('navigation').length)) === nav, seen.join(' → '));
-  await page.close();
+  const peak = Math.max(...samples);
+  results.memory[t] = peak;
+  check(`${t}: ${crossings} crossings land, one runtime`, landed === crossings && (await page.evaluate(() => window.__runtime)) === 1, `${landed}/${crossings}`);
+  check(`${t}: memory peak ≤ ${PEAK_MB} MB`, peak <= PEAK_MB, samples.join(', '));
+  if (!live) return;
+  // Back (the browser's) crosses to the place before, in the same runtime.
+  await page.goBack();
+  const back = await page
+    .waitForFunction(() => window.moobloxShell.travelling === 'idle' && window.mooblox?.place === 'hub' && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 60000 })
+    .then(() => true, () => false);
+  check(`${t}: Back crosses to the hub, one runtime`, back && (await page.evaluate(() => window.__runtime)) === 1, await page.evaluate(() => location.pathname + location.search));
 }
 
 for (const rig of rigs) {
-  const { ctx, page, errors, pick } = await hub(rig);
+  const { ctx, page, errors, marked } = await hub(rig);
+  if (full && marked) await voyage(rig, page);
+  else skip(`voyage ${rig}: hub → arch → island → pad`, full ? 'the course could not be marked' : 'run with --full');
   await page.close();
-  if (live && pick) await inCourse(rig, ctx, pick, errors);
-  else if (!live) skip(`course ${rig}`, 'the course legs run on a live site (--live)');
-  if (full && pick) await fullVoyage(rig, ctx, pick, errors);
-  else skip(`voyage ${rig}: hub → gate → island → pad`, 'gates and crossings come in L5; run with --full once L5 is on hub');
   check(`${rig}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
-// A course locked by a path refuses Mark with Path flow's reason.
+// A course locked by a path says Path flow's reason and offers no Go there.
 if (live && lockedUser) {
   const ctx = await context('medium', lockedUser, lockedPassword);
   const errors = [];
   const page = await open(ctx, hubUrl, errors);
   await openBook(page, 'medium');
-  const locked = await page.$eval('.mooblox-gbook', (b) => b.querySelector('.mooblox-gbook-course.locked')?.dataset['course'] ?? null);
-  const before = await page.evaluate(() => window.mooblox.marks.mark);
-  const r = locked ? await refusal(page, `.mooblox-gbook-course[data-course="${locked}"] > .mooblox-gbook-head`) : null;
-  check(`path student: a locked course refuses with Path flow's reason`, r && same(r.mark, before) && /finished/.test(r.text), r?.text ?? 'no locked course');
+  const r = await page.$eval('.mooblox-gbook', (b) => {
+    const row = b.querySelector('.mooblox-gbook-course.locked');
+    return row ? { go: !!row.querySelector('.mooblox-gbook-go:not(:disabled)'), why: row.querySelector('.mooblox-gbook-meta')?.textContent ?? '' } : null;
+  });
+  check(`path student: a locked course says Path flow's reason, no Go there`, r && !r.go && /finished/.test(r.why), r?.why ?? 'no locked course');
   await page.screenshot({ path: join(out, 'book-locked-course-1366.png') });
   await ctx.close();
 }

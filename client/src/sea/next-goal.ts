@@ -1,3 +1,4 @@
+import type { Destination } from '../domain/destination';
 import type { Plot } from '../world/layout';
 import type { Harbour } from './ports';
 
@@ -37,4 +38,20 @@ export function markGoal(state: MarkState): MarkGoal | null {
   if (s.walking && s.current === island && s.plot && s.activity !== null) return { x: s.plot.x, z: s.plot.z, name: s.activity, island };
   if (s.walking && s.moored && s.moored.island !== island) return { ...s.moored.step, name: `Boat to ${s.name(island)}`, island };
   return { x: s.ports[island]!.mouth.x, z: s.ports[island]!.mouth.z, name: s.name(island), island };
+}
+
+/** The student's mark as a trip in course `course`: its island and, for an activity, its plot and name; null when it lies outside this course's sea. */
+export function ownTrip(
+  dest: Destination | null,
+  course: number,
+  islandOf: (section: number) => number,
+  plotOf: (activity: number) => Plot | null,
+  activityName: (activity: number) => string | null,
+): Trip | null {
+  if (!dest || (dest.kind !== 'island' && dest.kind !== 'activity') || dest.course !== course) return null;
+  const island = islandOf(dest.section);
+  if (island < 0) return null;
+  if (dest.kind === 'island') return { island, plot: null, activity: null };
+  const plot = plotOf(dest.activity);
+  return { island, plot, activity: plot ? activityName(dest.activity) : null };
 }

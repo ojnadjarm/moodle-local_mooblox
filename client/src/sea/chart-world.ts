@@ -1,11 +1,15 @@
 import type { Destination } from '../domain/destination';
-import { flagColour } from '../hub/placeholders';
+import { THEMES, type ThemeId } from '../world/landmarks/themes';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { islandLabel, INK, type ChartType } from './chart-ink';
 import { drawBoat, drawPort, drawRibbon, drawRose, portParts, ribbonBox } from './chart-marks';
 import { chartFrame, freeSpot, placeLabels, type Box, type ChartFrame, type Pt } from './chart-plan';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import type { ChartWorld, WorldStop } from './world-chart-plan';
+
+const THEME_ORDER: readonly ThemeId[] = ['library', 'science', 'sports', 'arts', 'harbour'];
+/** The flag colour of the course at site-order position i (the pad colours, in the same order). */
+export const flagColour = (i: number): number => THEMES[THEME_ORDER[i % THEME_ORDER.length]!].accent;
 
 /** The chart's words; the host's lang strings override them. */
 export const CHART_WORDS = {

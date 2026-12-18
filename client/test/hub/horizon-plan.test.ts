@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ARC, ISLET_R, laneClear, plan, segmentDistance } from '../../src/hub/horizon-plan';
+import { HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
+import { harbours, portSites } from '../../src/sea/ports';
+import { SeaLayout } from '../../src/sea/sea-layout';
+import { IslandLayout } from '../../src/world/island-layout';
+import { CAMPUS } from '../../src/world/look';
 
 const mouth = { x: 12, z: -40, yaw: 0.7 };
 const courses = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 900 + i * 3 }));
@@ -75,5 +80,12 @@ describe('horizon-plan', () => {
     expect(laneClear(slots, -1, mouth)).toEqual([]);
     const front = slots.find((s) => s.row === 0)!;
     expect(laneClear(slots, front.course, mouth).length).toBeLessThan(4);
+  });
+
+  it("stands every placeholder in open water past the hub island's coast", () => {
+    const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: HUB_ISLAND_R })).layout(HUB_WORLD);
+    const home = harbours(layout, portSites(layout))[0]!;
+    const island = layout.hubs[0]!;
+    for (const n of COUNTS) for (const s of plan(courses(n), home.mouth)) expect(Math.hypot(s.x - island.x, s.z - island.z) - ISLET_R).toBeGreaterThan(HUB_ISLAND_R + 90);
   });
 });

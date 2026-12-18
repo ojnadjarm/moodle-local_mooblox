@@ -223,6 +223,7 @@ $string['teleport_arrived'] = 'You made it!';
 $string['teleport_cancelled'] = 'Hop cancelled.';
 $string['teleport_casting'] = 'Hold on tight! Off to {$a}…';
 $string['teleport_course'] = 'This course';
+$string['teleport_courses'] = 'Other courses';
 $string['teleport_hello'] = 'Where to? I can hop you to any island, boat and all!';
 $string['teleport_here'] = 'You are here';
 $string['teleport_hop'] = 'Hop';

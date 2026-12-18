@@ -14,18 +14,21 @@ import { startSea, type SeaRig } from '../boot/sea';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_HUB_BUTTON_STRINGS, hubButton } from '../ui/hub-button';
-import { WhiteOut } from '../ui/white-out';
 import { dropEKey } from '../ui/e-key';
-import { entersCourse, startArrival } from '../boot/arrival';
-import { startReturnPortal } from '../boot/return-portal';
 import { MARK_PREFERENCE } from '../domain/destination';
+import type { HubData } from '../hub/courses';
+import { CourseGate } from '../hub/course-gate';
+import { hubStrings } from '../hub/hub-strings';
+import { awayHops } from '../travel/away';
+import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
+import type { Circle } from '../world/layout';
 import { CourseMarking } from '../marks/course-marking';
 import { courseChartLink } from '../sea/chart-link';
-import type { HubData } from '../hub/courses';
-import { hubStrings } from '../hub/hub-strings';
 import type { Place, PlaceContext } from './place';
+import { PlaceLoader, type CourseEntry } from './place-loader';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
+import { PortalGate, portalArrival } from '../hub/portal-gate';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
@@ -36,8 +39,20 @@ export class CoursePlace implements Place {
   private rig: SeaRig | null = null;
   private scope: PlaceScope | null = null;
 
-  constructor(readonly courseid: number) {
+  /**
+   * `entry`: the course already fetched (a crossing); `portal`: the student sails out of a portal off the central port;
+   * `foot`: a keeper's hop, landing beside the keeper of the entry's island.
+   */
+  constructor(
+    readonly courseid: number,
+    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean; readonly foot?: boolean } = {},
+  ) {
     this.id = `course:${courseid}`;
+  }
+
+  /** The course world's address (the history entry a crossing adds). */
+  get playUrl(): string {
+    return this.via.entry?.urls.play ?? `play.php?id=${this.courseid}`;
   }
 
   get islands(): readonly SeaIsland[] {
@@ -50,20 +65,20 @@ export class CoursePlace implements Place {
 
   /** Builds the course on its central island (island 0), or on the island a restart left the kid on. */
   async enter(ctx: PlaceContext): Promise<void> {
-    const { root, config, assets, gateway, scope } = ctx;
+    const { root, config, assets, scope } = ctx;
     this.scope = scope;
     const courseid = this.courseid;
+    const { entry, portal: viaPortal = false, foot = false } = this.via;
+    const gateway = entry ? firstRewards(ctx.gateway, entry) : ctx.gateway;
     const preloaded = preloadAssets(assets, BOOT_MODELS);
     const fallback = (): HTMLElement => showFallback(root, courseUrl(config.wwwroot, courseid), fallbackStrings(config.strings));
-    const arriving = entersCourse();
-    const whiteOut = new WhiteOut(root, arriving ? 1 : 0);
     const store = new CourseStore();
-    store.set(await gateway.getWorld(courseid));
+    store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
     const xhigh = bootTier() === 'xhigh';
     await preloaded;
     const models = await ctx.models();
-    const progress = ctx.progress(courseid);
+    const progress = ctx.progress(courseid, entry?.sea);
     const resumeKey = `${RESUME_KEY}${courseid}`;
     const resume = takeResume(resumeKey);
     // The sea is laid out once: when the course changes shape (or the GPU drops the scene) the page starts again on the same island.
@@ -74,8 +89,11 @@ export class CoursePlace implements Place {
     };
     let sound: SoundRuntime | null = null;
     let marking: CourseMarking | null = null;
+    const s = hubStrings(config.strings);
     let hubData: Promise<HubData> | null = null;
-    const hub = (): Promise<HubData> => (hubData ??= gateway.getHub());
+    const hub = (): Promise<HubData> => (hubData ??= ctx.gateway.getHub().catch((e: unknown) => ((hubData = null), Promise.reject(e))));
+    const loader = new PlaceLoader(ctx.gateway);
+    const rocks: Circle[] = [];
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -90,9 +108,13 @@ export class CoursePlace implements Place {
       restructured: restart,
       course: true,
       markIsland: (island) => marking?.island(island),
-      tools: [{ label: 'Spyglass', key: 'Q', run: () => marking?.spyglass.toggle() }],
-      chart: courseChartLink({ course: courseid, hubName: hubStrings(config.strings).hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null }),
+      tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
+      chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null }),
       ...(resume !== null ? { resume } : {}),
+      ...(viaPortal ? { greeting: store.world!.courseName } : {}),
+      ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
+      rocks: () => rocks,
+      away: awayHops({ hub, here: courseid, hubName: s.hub_port, loader, travel: ctx.travel }),
     });
     this.rig = rig;
     const { view, player, sea, avatars, outfitter: dressed } = rig;
@@ -121,20 +143,30 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    if (config.huburl) hubButton(root, config.huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();
       audio.engine.close();
     });
-    const portal = config.huburl ? startReturnPortal(view, player, { huburl: config.huburl, navigate: (url) => window.open(url, '_top'), whiteOut, engine: () => audio.engine }) : null;
-    const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;
+    let gate: PortalGate | null = null;
+    if (viaPortal) {
+      gate = portalArrival(sea, sea.ports[0]!);
+      view.stage.add(gate.group);
+      scope.defer(() => gate?.dispose());
+      audio.arrive();
+      view.onFrame((dt) => {
+        if (gate && !gate.update(dt)) {
+          gate.dispose();
+          gate = null;
+        }
+      });
+    }
     const marks = (marking = new CourseMarking({
       root,
       course: courseid,
-      stored: config.mark,
-      save: (v) => gateway.savePreference(MARK_PREFERENCE, v),
+      stored: ctx.mark.value ?? config.mark,
+      save: (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)),
       world: () => store.world!,
       islands: () => sea.islands,
       drawn: (i) => sea.drawn(i),
@@ -147,11 +179,21 @@ export class CoursePlace implements Place {
       interaction,
       book: interaction.book,
       hub,
+      aim: (a) => sea.setAim(a),
     }));
     scope.defer(() => marks.dispose());
+    // The way out by boat: a pick of the hub or another course raises its arch off the port; the Hub button picks the hub.
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks });
+    scope.defer(() => out.dispose());
+    view.onFrame((dt) => out.step(dt));
+    hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     window.addEventListener('keydown', (e) => marks.key(e));
-    view.onFrame(() => marks.spyglass.step());
-    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival, marks }) });
+    view.onFrame((dt) => {
+      marks.spyglass.step();
+      marks.step(dt);
+    });
+    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, marks }) });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe });
     scope.defer(() => {
       progress.flush();
       dropEKey();
@@ -167,6 +209,14 @@ export class CoursePlace implements Place {
     this.scope = null;
     this.rig = null;
   }
+}
+
+/** `gateway` with the entry's rewards served once, for the first read of them. */
+function firstRewards(gateway: PlaceContext['gateway'], entry: CourseEntry): PlaceContext['gateway'] {
+  let first = true;
+  return Object.assign(Object.create(gateway) as PlaceContext['gateway'], {
+    getRewards: (id: number) => (first && id === entry.world.courseId ? ((first = false), Promise.resolve(entry.rewards)) : gateway.getRewards(id)),
+  });
 }
 
 /** The section a restart left the kid on (read once), or null. */

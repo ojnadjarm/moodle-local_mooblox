@@ -3,6 +3,7 @@ import { legFor, MarkStore, type Destination, type Leg, type Where } from '../do
 import type { Activity, WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import type { SeaIsland } from '../sea/sea-life';
+import type { OwnAim } from '../boot/sea';
 import type { BookController } from '../ui/book-controller';
 import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';
@@ -30,13 +31,19 @@ export interface CourseMarkingDeps {
   readonly book: BookController;
   /** The hub payload, to name a mark in another course. */
   readonly hub: () => Promise<HubData>;
+  /** Hands the mark to the compass (null lets go). */
+  readonly aim: (aim: OwnAim | null) => void;
 }
 
-/** Marking in a course world: book rows, hold E at pads and ports, the spyglass, the chip with its clear button. */
+/** How often (s) arrival at the mark is checked. */
+const ARRIVAL_EVERY = 0.25;
+
+/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the compass shows the mark, arriving clears it. */
 export class CourseMarking {
   readonly marks: Marks;
   readonly spyglass: Spyglass;
   private courseNames: Map<number, string> | null = null;
+  private since = 0;
 
   constructor(private readonly d: CourseMarkingDeps) {
     const store = new MarkStore(d.stored, d.save);
@@ -45,6 +52,21 @@ export class CourseMarking {
     d.interaction.markHold = (a) => offer(activityTarget(d.world(), a.id));
     d.book.marking = { mark: () => store.mark, offer };
     this.spyglass = new Spyglass(d.root, d.camera, () => spyTargets(d.world(), d.islands(), d.drawn), offer, d.redraw, () => !d.walking());
+    d.aim({
+      mark: () => {
+        const m = store.mark;
+        return m ? { dest: m, name: this.marks.name() ?? '' } : null;
+      },
+      clear: () => store.clear(),
+    });
+  }
+
+  /** Every frame: getting to the mark clears it (D25). */
+  step(dt: number): void {
+    this.since += dt;
+    if (this.since < ARRIVAL_EVERY || !this.marks.mark) return;
+    this.since = 0;
+    this.marks.store.leg(this.where());
   }
 
   get mark(): Destination | null {
@@ -78,6 +100,7 @@ export class CourseMarking {
   }
 
   dispose(): void {
+    this.d.aim(null);
     this.d.interaction.markHold = null;
     this.d.book.marking = null;
     this.spyglass.dispose();

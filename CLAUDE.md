@@ -918,3 +918,125 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   probes only (`window.mooblox.marks.leg()`); arrival clearing, flags and trails are L9's. Tests `test/marks/`, `test/book/`,
   `test/ui/spyglass-aim.test.ts`, `e-key.test.ts`; check `node tools/marks.mjs <dir> [--live <site> --user agent-student
   --password <pw> [--course 90]] [--locked-user agent-fx-path] [--full]` (`--full`: hub → gate → island → pad, skipped until L5).
+- T2751, 2026-12-17, UI coherence (one owner for the screen; audit `~/drop/T2751/AUDIT.md`). The book has one action per row:
+  **Go there** is the mark (`ui/book-controller.ts` `goThere`: offers the activity's `MarkTarget`, a locked one refused, then
+  the trip); no "Mark" buttons in any book. The hub book (`book/global-book.ts`, `hubBookRows`) lists the student's courses
+  only (open, done, locked with Path flow's reason), each with Go there: the course is marked and `SeaView.sailTo` walks the
+  kid to the hub port, boards and sails (`sea/voyage.ts` `planVoyageTo`, `Voyage.to` null) to 30 m short of its placeholder,
+  then hands the helm back (E skips). The compass (`sea/next-mark.ts`) shows the student's mark: `SeaView.setAim(OwnAim)`
+  from `CourseMarking` / the hub; in the course `next-goal.ts` `ownTrip` turns an island or activity mark into the trip
+  (port, boat, then the pad), a hub course mark points at its placeholder, a mark beyond the sea shows its name only; teal
+  pennant with a ✕ that clears it, green "here!" near (T2736 smoothing); the guide's orange Next only with no own mark; on
+  foot the compass hides with nothing to point at. Arriving clears the mark (`CourseMarking.step`: `MarkStore.leg` 4 Hz), so
+  the compass lets go. `MarkChip` now only says why a mark was refused. Sea HUD: no Boat button on the hub (its boatyard
+  stands on the quay, `SeaDeps.yardButton`), Spyglass only afloat (`SeaTool.afloat`), the finds pill sits on the Logbook
+  button (`SeaTool.finds`). Tests `test/book/global-book-model.test.ts`, `test/ui/book-go-there.test.ts`,
+  `test/sea/compass-mark.test.ts`; live check `node tools/ui-audit.mjs <dir> --live <site> --user agent-student --password
+  <pw> [--course 90] --checks` (shots and HUD inventory per place, hub book courses only, Go there marks + sails, compass shows
+  and clears on arrival). `tools/marks.mjs`'s book "Mark" and "Islands" steps are superseded by it.
+- T2752, 2026-12-17, hub island design (owner 12-17: "different from the Courses main island bigger and with another design"):
+  the hub's island 0 is built by its own plan, not the course designer. `SeaDeps.home` (`HomeIsland`: radius, `land(port)`,
+  `design(layout, port, palette)`) swaps island 0's ground (`IslandBuilder.build(.., home)`, `HomeLand`: shore discs for the
+  water, land parts) and dressing in `startSea`; course worlds pass none and are unchanged. `hub/hub-island-plan.ts` (pure,
+  port frame): coast radius by bearing (closed Catmull-Rom, 27.4-36 m, flat front at the quay, a sandy cove, a rocky inlet;
+  3431 m², 2.3x a course main island), compass-rose plaza (16 points to the world's north), promenade, streets, a two-terrace
+  hill at the back, houses, beach camp, park, market, garden. `hub-island-land.ts` (lawn, cove sand, grass lip, cliff skirt,
+  harbour-stone paving, the rose), `hub-island-hill.ts` (the course cliff wall bent onto the coast and the terraces, stairs,
+  the great lighthouse in the Mooblox colours: cream, teal bands, terracotta cap, 21 m over the town, plus a telescope),
+  `hub-island.ts` (`Town`: houses, lamps, benches, beach camp, playground park, market, vegetable garden, rocks, trees,
+  flowers, pennants, critters, walks). `hub-layout.ts` `HUB_ISLAND_R` = 36 (the horizon test reads it); the fixtures round the
+  plaza: treasury plinths round a globe (`hub-scene.ts` `globeParts`), the hall closing the plaza's far side, the logo gateway
+  on the hill's first terrace (fixture ground = the plan's terrace height). Tests `test/hub/hub-town.test.ts`,
+  `hub-island.test.ts`, `horizon-plan.test.ts` (placeholders 90 m past the coast); shots `node tools/hub-island.mjs <dir>
+  dev:<n>|hub:<user>|course:<id>:<user> [--live <site> --password <pw>] [--widths ..] [--rigs ..]` (same aerial and top camera
+  over island 0 for the hub and a course).
+- T2757, 2026-12-17, version 2026121730 (0.3.25), hub horizon: a rainbow arch per course replaces T2744's placeholders and
+  cards (owner sketch: the boat sails under a rainbow, clouds on its crest, the course name over the clouds). Up to 10 courses
+  an arch on every slot; over 10 one, at the pick (book Go there, bow hold, tap) or else Next (the hub has no Next data yet:
+  `null`). `hub/rainbow-arch-plan.ts` (pure: `archCourses`, `archSpot` facing the harbour mouth, `feet` (boat rocks, up to 10),
+  `crossed` front/back under the arch = the L5 entry hook, `lookUp` camera lift near an arch), `hub/rainbow-arch-art.ts` (six
+  flat bands r 17 m, 9.5 m inner, rims; 7-puff cloud bank; name panel 36 x 9 m over the clouds, 4.2 m in front of them;
+  `NameAtlas` 1024 x 256 cells, chunky outlined name in the course colour, gold when done, grey + padlock when locked; 2 gold cups when done),
+  `hub/rainbow-arch.ts` (`RainbowArches`: bands, clouds and names in 3 instanced, depth-tested, depth-writing meshes, so
+  islands, the boat and nearer arches cover them and they never cover the HUD; rise from the sea on a pick, sink on a change;
+  white sweep on the picked arch, orange on Next; pulse and `onCross(course, way)` when the boat passes under). Picking: tap,
+  E alongside, bow hold (up to 10). Camera: `FollowCamera.tilt`; `QUAY_TILT` 44 so the quay start shows the arches whole; afloat
+  near an arch the camera looks up (`LOOK_UP_TILT`, eased). Gone: `placeholders.ts`, `horizon-cards.ts`. Tests
+  `test/hub/rainbow-arch.test.ts`; check `node tools/horizon.mjs <dir> [--n 3,10,12,40,100] [--shots 3,10,100] | --live <site>
+  --users a,b --password <pw>` (arch count, 3 draw calls, names = `get_courses`, gold + cups, draw order by pixel compare:
+  behind the hub island and a nearer arch hidden, in the clear shown; bow hold / chip; <= 150 MB; quay, far, close and under
+  shots per rig and at 5 widths). Memory medium: 100 courses 144 MB (arches 2.9), 10 courses 163 MB (arches 13.6; the hub
+  before arches measured 151.6).
+- T2759, 2026-12-17, version 2026121731 (0.3.26), hub plan L5: the arch is a portal and sailing under it crosses into the
+  course in one runtime (owner 12-17 20:51: "portal animation and that you cross", "no colors on the names"). Names plain: one
+  cream fill with the dark ink outline (locked grey), gold cups still mark a finished course. `hub/portal.ts` (`ArchPortal`: a
+  faceted swirl of the band colours filling the opening plus 22 motes, lit by `portalLight` as the boat sails at an open arch
+  within 85 m, only the arch you sail at; seen from the front only, it thins out as a camera passes through). The crossing:
+  `shell/crossing.ts` (`Crossing`: swallow 0.25 s → tunnel, the place swap, at least 0.3 s → emerge 0.4 s; one at a time; a
+  failed swap still emerges, on the hub), `shell/crossing-veil.ts` (`CrossingVeil`: DOM veil animated on the compositor
+  (WAAPI transform/opacity) so it keeps turning while the next place builds: a canvas rainbow tunnel with twinkles and a
+  cream core; reduced motion: a short light fade), `shell/place-loader.ts` (`PlaceLoader`: fetches the picked course's
+  `local_mooblox_enter_course` while the boat sails at it, dropped on a new or cleared pick). `WorldShell.travel(to, push)`
+  swaps HubPlace/CoursePlace under the veil (no shared scene, no origin rebase: each place keeps its own origin),
+  `pushState` (`{mooblox: {kind, course}}`, play.php?id= / index.php), popstate crosses back; `markEntry()` at boot.
+  Arrival: `hub/portal-gate.ts` (`PortalGate`: an arch with its portal 1 m behind the boat at the course's central port, it
+  shines then sinks; the boat starts at cruise speed); `CoursePlace(courseid, {entry, portal})` builds from the entry. Return
+  hook (L6): the in-course return portal travels to the hub, where the boat sails out of that course's arch (kept standing over
+  10 courses until 110 m away). Over 10 courses the standing arch's feet are boat rocks (re-read every frame by the sea).
+  Phone (portrait): the compass steps aside within 175 m of the marked arch ahead and the look-up stops higher
+  (`LOOK_UP_TILT_TALL` 0.25), so the name shows clear at 45-170 m. Tests `test/shell/crossing.test.ts`,
+  `test/shell/place-loader.test.ts`, `test/hub/portal.test.ts`, `test/hub/rainbow-arch.test.ts`; e2e `node tools/marks.mjs
+  <dir> --full [--crossings 6] [--live <site> --user u --password p --course id]` (hub book Go there, arch, portal lights,
+  swallow → tunnel → emerge in one runtime, veil never black, arrival arch, course legs port → pad → arrived, hold E, spyglass,
+  6 crossings' memory peak <= 800 MB). Dev: `hub.html` boots through `WorldShell` with a fake `enterCourse` (`?slow=` ms).
+- T2760, 2026-12-18, version 2026121800 (0.3.27): the arch is light, not a solid (owner 12-18: "Rainbow and portal should be
+  more translucent", "Course name design is kind of lazy"). Glass: the arch bands are see-through (`GLASS` face 0.5, rims 0.7,
+  a soft white halo ribbon on both edges, per-vertex alpha), premultiplied light blending (`glass()`, `glassTail()` in
+  `hub/rainbow-arch-art.ts`), depth-writing, drawn first among see-through things (`GLASS_ORDER` -1) and far to near per
+  frame (`RainbowArches.farFirst`), so islands and the boat still cover them and a nearer arch shows the one behind dimmer;
+  the arrival arch (`hub/portal-gate.ts`) is the same glass. Portal swirl (`hub/portal.ts` `VEIL`): see-through arms, gaps,
+  core and rim; the crossing tunnel (`shell/crossing-veil.ts`) is see-through facets over a light backdrop
+  (`.mooblox-veil-sky`) that fades in late in the swallow, covers the swap and is gone early in the emerge. Names
+  (`hub/arch-name.ts`): arched 3D letters over the gate (the theme-park entrance title), cream face with a dark ink outline,
+  one or two concentric arcs, 1.1 m of ink-navy depth from 13 alpha-tested slices, a glint sweeping the face; locked grey
+  with the padlock on the arc; gold cups still mark a finished course. Portrait folds the names narrower (two lines sooner),
+  so the name is whole at 45 m on the phone. Two other name directions (ribbon banner, cloud letters) are stills only
+  (`~/drop/T2760`). Checks: `tools/horizon.mjs` draw order expects glass (behind the island hides it, probed from the quay;
+  behind a nearer arch shows it dimmer); `tools/marks.mjs --full` expects the light behind the veil to cover the swap.
+  Memory medium 10 courses: arches 16.9 MB (cell 1024x320).
+- T2762 (arch names clear of the clouds): `nameLayout` (hub/arch-name.ts) sets each name's lines as low as they go with every
+  letter 0.35 m over the cloud bank and cups (`bankTop`, hub/rainbow-arch-art.ts) and inside its 1024x320 cell (a 2-line
+  arched name used to overflow the cell's bottom and look cut by the clouds); more lines stand taller, smaller only at the
+  cell's top. Panel 2.8 m higher (`NAME.y` CREST + 9.2). Cups stand on the bank's end puffs (x ±10.5), their front clear of
+  every puff. Two-line names go down to 32 % of the big size before the ellipsis, so a long name reads whole folded on a phone.
+- T2763, 2026-12-18, version 2026121802 (0.3.29), hub plan L6: course → course direct, the Hub button and the keeper's hops
+  between places, all in one runtime (no page load). In a course, `hub/course-gate.ts` (`CourseGate`) follows the student's
+  mark: a pick of the hub or another course (the book's new "Departures" page: Go there per course; the HUD Hub button, now a
+  button that picks the hub) raises that one arch, name over the clouds, 160-220 m off the current island's port mouth (off
+  the bow afloat), clear of every island (`hub/course-gate-plan.ts`, pure: `gateTo(mark, here)`, `gateSpot(from, islands)`);
+  its feet are boat rocks; the picked course loads meanwhile (`PlaceLoader`), clearing the mark sinks the arch and drops the
+  load; sailing under crosses (to a course: portal arrival; to the hub: out of that course's arch). Probe
+  `window.mooblox.out()` {raised, to, loading, crossed, spot, autopilot}. The keeper (`travel/away.ts` `awayHops`,
+  `teleport-model.ts` `awayRows`/`islandRows`, `ui/teleport-menu.ts`): below this course's islands a Hub row (not in the
+  hub) and "Other courses", each with ▸ opening its islands (`local_mooblox_get_course_islands`); a tap casts while
+  `enter_course(course, sectionid)` loads (it logs `course_viewed`); walking away cancels and drops the load; then
+  `WorldShell.travel({.., foot: true})` swaps the place under a white-out and the student stands beside the destination
+  island's keeper, boat moored (`SeaDeps.keeper`: a section id, 0 = central island; `HubPlace(from, foot)`). The hub's keeper
+  lists the courses only. The shell keeps the page's last saved mark (`PlaceContext.mark`) for the next place. Gone: the
+  course return portal and the page-load warp arrival (`boot/return-portal.ts`, `boot/arrival.ts`, `hub/warp.ts`,
+  `warp-beam.ts`, `portal-arch.ts`, `portal-fluid.ts`, `tools/portal.mjs`); `config.huburl` only names the hub's address
+  for `pushState`. The greeting toast (the hub's board hint) leaves once afloat (`SeaHud.untoast`). Tests
+  `test/hub/course-gate-plan.test.ts`, `test/travel/teleport-model.test.ts`; e2e `node tools/course-hops.mjs <dir>
+  [--live <site> --user u --password p] [--rigs medium,low] [--db <db container>]` (hub keeper → A, A: 0/1/0 arches and
+  load, A → B by boat, Hub button → hub by boat, hub keeper ▸ → B's island, walk-away cancel, B keeper → hub; 0 page loads,
+  no loading screen, `course_viewed` for B).
+- T2764, 2026-12-18, version 2026121803 (0.3.30), L6 polish: the keeper's menu in a course has two tabs (`bookTabs`):
+  "This course" (islands in course order, an island glyph instead of a number, `chipLabel`) and "Other courses" (Mooblox
+  Harbour, then the courses); one list alone (the hub) shows no tab bar (`menuTabs`, teleport-model.ts). A course row only
+  hops to its central island: no ▸, `AwayHops.islands` and `islandRows` gone (strings `teleport_islands`/`teleport_loading`
+  removed; `local_mooblox_get_course_islands` and `gateway.courseIslands` are left unused). The sea HUD shows no finds pill
+  on the Logbook button with rewards off (`shownCounts` → none). Hub departure board on the promenade beside the quay, in
+  the start view and turned to it (`FIXTURES.board`); its blue face no longer shares the frame's back plane (z-fight
+  stripes). The arch portal's swirl stands 0.1 m in front of the arch's middle plane, where the inner halo writes depth
+  (its outer ring z-fought the halo: white hatching). Tests `test/sea/sea-hud.test.ts`, `test/travel/teleport-model.test.ts`,
+  `test/hub/hub-town.test.ts`, `test/hub/portal.test.ts`; e2e `tools/course-hops.mjs` step 3 checks the tabs.

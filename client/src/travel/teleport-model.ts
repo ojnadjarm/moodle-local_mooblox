@@ -52,3 +52,42 @@ export function act(r: Row): 'hop' | 'show' | null {
   if (r.kind === 'next') return r.here ? 'show' : 'hop';
   return r.here ? null : 'hop';
 }
+
+/** A row beyond this sea: the hub (course 0) or another course (its central island, section 0). */
+export interface AwayRow {
+  readonly kind: 'hub' | 'course';
+  readonly course: number;
+  readonly section: number;
+  readonly name: string;
+  /** Progress: a course's percent (-1 untracked). */
+  readonly percent: number;
+  readonly done: number;
+  readonly total: number;
+  /** Why it cannot be reached now (Moodle's or Path flow's reason), else null. */
+  readonly locked: string | null;
+}
+
+/** A course as the keeper lists it (the hub payload's row). */
+export interface AwayCourse {
+  readonly id: number;
+  readonly fullname: string;
+  readonly progress: number;
+  readonly state: 'open' | 'locked' | 'done';
+  readonly reason: string;
+}
+
+/** The menu's rows beyond this sea: the hub (unless the kid is there, `here` 0), then every other course in site order. */
+export function awayRows(courses: readonly AwayCourse[], here: number, hubName: string): AwayRow[] {
+  const hub: AwayRow[] = here === 0 ? [] : [{ kind: 'hub', course: 0, section: 0, name: hubName, percent: -1, done: 0, total: 0, locked: null }];
+  return [
+    ...hub,
+    ...courses
+      .filter((c) => c.id !== here)
+      .map((c): AwayRow => ({ kind: 'course', course: c.id, section: 0, name: c.fullname, percent: c.progress, done: 0, total: 0, locked: c.state === 'locked' ? c.reason || 'Locked' : null })),
+  ];
+}
+
+/** The keeper menu's tabs: this course's islands first, then the harbour and other courses; a single tab shows no tab bar. */
+export function menuTabs(local: readonly Row[], away: readonly AwayRow[]): ('course' | 'away')[] {
+  return [...(local.length ? ['course' as const] : []), ...(away.length ? ['away' as const] : [])];
+}

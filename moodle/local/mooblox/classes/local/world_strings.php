@@ -89,6 +89,7 @@ final class world_strings {
             'teleport_cancelled' => null,
             'teleport_casting' => '{island}',
             'teleport_course' => null,
+            'teleport_courses' => null,
             'teleport_hello' => null,
             'teleport_here' => null,
             'teleport_hop' => null,

@@ -1828,7 +1828,7 @@ interface ModelOptions {
 type Part = readonly [BufferGeometry, number, number, number, number];
 
 /** Blocky playground kit built here: 0 swing, 1 slide, 2 seesaw. Parts are (geometry, colour, x, y, z) in local space. */
-function playground(kind: number, main: number, second: number, wood: number): { r: number; parts: Part[] } {
+export function playground(kind: number, main: number, second: number, wood: number): { r: number; parts: Part[] } {
   if (kind === 0) {
     const parts: Part[] = [];
     for (const x of [-1.3, 1.3]) for (const z of [-0.5, 0.5]) parts.push([new BoxGeometry(0.14, 2.3, 0.14).rotateX(z > 0 ? -0.2 : 0.2), main, x, 1.1, z * 0.8]);

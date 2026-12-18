@@ -4,10 +4,9 @@ import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, p
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
 import { chartLayout, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
-import { CHART_WORDS, drawWorldPaper, markFlag, MARK_TEAL, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
+import { CHART_WORDS, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import { drawIcon } from './sea-icons';
 import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
-import { flagColour as flagColourOf } from '../hub/placeholders';
 
 const CSS = `
 .mooblox-sea-map { position: absolute; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%);

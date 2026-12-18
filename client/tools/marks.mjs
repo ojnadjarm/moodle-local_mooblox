@@ -141,8 +141,10 @@ function watchCrossing() {
       if (w.tunnelLight === null) {
         const c = veil.querySelector('canvas');
         const d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        // The see-through facets as seen: over the light behind them (its darkest stop, #e6f6ff).
+        const back = sky ? ((0.2126 * 230 + 0.7152 * 246 + 0.0722 * 255) / 255) * +getComputedStyle(sky).opacity : 0;
         let sum = 0;
-        if (d) for (let i = 0; i < d.length; i += 4 * 97) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        if (d) for (let i = 0; i < d.length; i += 4 * 97) { const a = d[i + 3] / 255; sum += (a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])) / 255 + (1 - a) * back; }
         w.tunnelLight = d ? +(sum / (d.length / (4 * 97))).toFixed(2) : 0;
       }
     }

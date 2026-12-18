@@ -1004,3 +1004,8 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   (`~/drop/T2760`). Checks: `tools/horizon.mjs` draw order expects glass (behind the island hides it, probed from the quay;
   behind a nearer arch shows it dimmer); `tools/marks.mjs --full` expects the light behind the veil to cover the swap.
   Memory medium 10 courses: arches 16.9 MB (cell 1024x320).
+- T2762 (arch names clear of the clouds): `nameLayout` (hub/arch-name.ts) sets each name's lines as low as they go with every
+  letter 0.35 m over the cloud bank and cups (`bankTop`, hub/rainbow-arch-art.ts) and inside its 1024x320 cell (a 2-line
+  arched name used to overflow the cell's bottom and look cut by the clouds); more lines stand taller, smaller only at the
+  cell's top. Panel 2.8 m higher (`NAME.y` CREST + 9.2). Cups stand on the bank's end puffs (x ±10.5), their front clear of
+  every puff. Two-line names go down to 32 % of the big size before the ellipsis, so a long name reads whole folded on a phone.

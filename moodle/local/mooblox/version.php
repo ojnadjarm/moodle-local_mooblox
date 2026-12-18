@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.27 (Glass rainbow, arched names)';
-$plugin->version = 2026121800;
+$plugin->release = '0.3.28 (Arch names clear of the clouds)';
+$plugin->version = 2026121801;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

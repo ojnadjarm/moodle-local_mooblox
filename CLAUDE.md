@@ -1055,11 +1055,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `test/marks/spy-targets.test.ts`; e2e `node tools/chart.mjs <out> [--n 3,10,100] [--rigs medium,low] [--widths ..]`
   (world level, bearing, tap marks course/island/activity/hub, locked refuses, arch at the chart's bearing, search, reload
   and keeper-hop crossing keep the mark).
-- T2769, 2026-12-18, version 2026121807 (0.3.34), L7 unmark on the chart and the hub landmark: the compass strip has no clear
+- T2769, 2026-12-18, version 2026121808 (0.3.35), L7 unmark on the chart and the hub landmark: the compass strip has no clear
   button (`NextMark` takes no clear; `OwnAim` lost `clear`). On the chart a tap on the marked glyph says "Your mark" and its
   card (also right after marking, and an island's card for a marked activity) has Clear mark (`ChartLink.clear`, the same
   `MarkStore`); activity rows show the marked one pressed. The chart draws the way to the mark in teal (`way()` in
-  `sea/sea-map.ts`): on the world level from you (the boat at the hub, out by the mouth; a course's stop) to the marked stop;
+  `sea/sea-map.ts`): on the world level from you (at the hub out by the mouth from inside it, straight past it; a course's stop) to the marked stop;
   on the course level the route goes to the marked island's port (`MapState.routeTo`), else to Next in orange. The hub
   island is the World's landmark: `SeaStreamer`'s `landmark` (island 0 when `deps.home`) is never freed or hidden, its
   district never culled, and the haze skips its circle above the water (`keepClear` in `world/haze.ts`, uniform

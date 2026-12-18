@@ -513,9 +513,10 @@ export class SeaMap {
     const here = this.link!.here;
     const stop = here === 'hub' ? null : (d.stops.get(here) ?? null);
     const you = here === 'hub' ? { x: d.frame.px(s.boat.x), y: d.frame.py(s.boat.z) } : stop;
-    // The way from you to the mark: out through the harbour mouth from the hub, straight across from a course.
+    // The way from you to the mark: out through the harbour mouth from inside it at the hub, straight across past it or from a course.
     if (at && you && !(mark!.kind === 'hub' && here === 'hub')) {
-      const pts = here === 'hub' ? [you, d.mouth, at] : mark!.kind === 'hub' ? [you, d.mouth] : [you, at];
+      const inside = here === 'hub' && Math.hypot(you.x - d.hub.x, you.y - d.hub.y) < Math.hypot(d.mouth.x - d.hub.x, d.mouth.y - d.hub.y);
+      const pts = here === 'hub' ? (inside ? [you, d.mouth, at] : [you, at]) : mark!.kind === 'hub' ? [you, d.mouth] : [you, at];
       way(ctx, pts, MARK_TEAL, u, t);
     }
     if (at) markFlag(ctx, at.x - at.r * 0.2, at.y - at.r * 0.4, u);

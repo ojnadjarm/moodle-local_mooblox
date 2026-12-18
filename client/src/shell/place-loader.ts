@@ -39,13 +39,18 @@ export interface Load {
  * pick drops the last, clearing the pick drops it. A dropped load's answer is let go (the request itself is not stopped).
  */
 export class PlaceLoader {
-  private current: (Load & { dropped: boolean }) | null = null;
+  private current: (Load & { dropped: boolean; done: boolean }) | null = null;
 
   constructor(private readonly gateway: EntryGateway) {}
 
   /** The course loading or loaded, null when none. */
   get course(): number | null {
     return this.current?.course ?? null;
+  }
+
+  /** Whether the load of `course` is in and kept. */
+  ready(course: number): boolean {
+    return this.current?.course === course && this.current.done;
   }
 
   /** Loads `course` (keeping a load of it already running), or drops the load when null. */
@@ -62,10 +67,11 @@ export class PlaceLoader {
   }
 
   /** Starts loading `course`, to land on island `section` (0: the central island). */
-  load(course: number, section = 0): Load & { dropped: boolean } {
+  load(course: number, section = 0): Load & { dropped: boolean; done: boolean } {
     const load = {
       course,
       dropped: false,
+      done: false,
       ready: section ? this.gateway.enterCourse(course, section) : this.gateway.enterCourse(course),
       abort: () => {
         load.dropped = true;
@@ -73,7 +79,7 @@ export class PlaceLoader {
       },
     };
     // A dropped or failed load is nobody's error until someone takes it.
-    load.ready.catch(() => undefined);
+    load.ready.then(() => (load.done = true), () => undefined);
     return load;
   }
 }

@@ -21,6 +21,14 @@ const CSS = `
 .mooblox-unlock .name { grid-column: 2; font: 900 18px ${UI_FONT}; line-height: 1.15; align-self: start; overflow-wrap: anywhere; }
 .mooblox-unlock .x { grid-column: 3; grid-row: 1; align-self: start; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(43,47,58,.08);
   color: #2b2f3a; font: 900 16px ${UI_FONT}; cursor: pointer; padding: 0; }
+.mooblox-unlock .detail { grid-column: 2 / 4; font: 800 13px ${UI_FONT}; color: #5a5f6e; display: grid; gap: 4px; }
+.mooblox-unlock .detail[hidden] { display: none; }
+.mooblox-unlock .bar { height: 8px; border-radius: 4px; background: rgba(43,47,58,.12); overflow: hidden; }
+.mooblox-unlock .bar i { display: block; height: 100%; border-radius: 4px; background: #2fa39a; transform-origin: left; }
+.mooblox-unlock.is-on .bar i { animation: mooblox-unlock-fill .9s .3s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes mooblox-unlock-fill { from { transform: scaleX(0); } }
+.mooblox-unlock .next { color: #c25e00; }
+.mooblox-unlock.arrive .badge { background: #8fd6f0; }
 .mooblox-unlock .acts { grid-column: 1 / 4; display: flex; gap: 8px; margin-top: 8px; }
 .mooblox-unlock .acts button { flex: 1; min-height: 40px; border-radius: 14px; border: 3px solid #fff; font: 900 15px ${UI_FONT}; cursor: pointer;
   box-shadow: 0 3px 0 rgba(0,0,0,.2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -43,7 +51,12 @@ const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" 
 const SAIL = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v18" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 6 26 21h-8.5z" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/>'
   + '<path d="M14.5 9 8 21h6.5z" fill="#2fa39a" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 24h22l-3.5 4.5h-15z" fill="#e5484d" stroke="#2b2f3a" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 
+const PORT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5v20" stroke="#2b2f3a" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="6.5" r="2.6" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.2"/>'
+  + '<path d="M10 11h12" stroke="#2b2f3a" stroke-width="2.6" stroke-linecap="round"/><path d="M6 18c1 6 5 8.5 10 8.5S25 24 26 18" fill="none" stroke="#2b2f3a" stroke-width="2.6" stroke-linecap="round"/>'
+  + '<path d="M4 19.5 6 16.5 8.5 19M23.5 19 26 16.5 28 19.5" fill="none" stroke="#2b2f3a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 export interface UnlockCardStrings {
+  readonly arrive_welcome: string;
   readonly unlock_island: string;
   readonly unlock_course: string;
   readonly unlock_sail: string;
@@ -53,6 +66,7 @@ export interface UnlockCardStrings {
 }
 
 export const DEFAULT_UNLOCK_STRINGS: UnlockCardStrings = {
+  arrive_welcome: 'Welcome to',
   unlock_island: 'New island unlocked!',
   unlock_course: 'New voyage unlocked!',
   unlock_sail: 'Course done! Sail on to',
@@ -61,11 +75,17 @@ export const DEFAULT_UNLOCK_STRINGS: UnlockCardStrings = {
   unlock_close: 'Close',
 };
 
-/** One notice to tell: an island (section) or a voyage (course) unlocked, or the path's next course to sail on to; what Go there and Map do, and what plays as it shows. */
+/**
+ * One notice to tell: an island (section) or a voyage (course) unlocked, the path's next course to sail on to, or a course
+ * arrived at by boat (its progress, and Next only with a guide); what Go there and Map do, and what plays as it shows.
+ */
 export interface UnlockNotice {
   readonly key: string;
-  readonly kind: 'island' | 'course' | 'sail';
+  readonly kind: 'island' | 'course' | 'sail' | 'arrive';
   readonly name: string;
+  /** An arrival's progress: its words and its share done (0..1), and the guide's Next line. */
+  readonly progress?: { readonly text: string; readonly share: number };
+  readonly next?: string;
   go?(): void;
   map?(): void;
   shown?(): void;
@@ -96,13 +116,14 @@ export class UnlockCard {
   private readonly map = document.createElement('button');
   private readonly more = document.createElement('span');
   private readonly badge = document.createElement('i');
+  private readonly detail = document.createElement('div');
   private timer = 0;
   private readonly told: string[] = [];
 
   constructor(
     host: HTMLElement,
     private readonly s: UnlockCardStrings = DEFAULT_UNLOCK_STRINGS,
-    private readonly sound: () => void = () => undefined,
+    private readonly sound: (kind: UnlockNotice['kind']) => void = () => undefined,
   ) {
     injectStyle('mooblox-unlock-style', CSS);
     const el = (this.element = document.createElement('div'));
@@ -134,7 +155,8 @@ export class UnlockCard {
     time.className = 'time';
     time.style.animationDuration = `${TIME.show}ms`;
     this.more.className = 'more';
-    el.append(badge, this.kicker, x, this.name, acts, time, this.more);
+    this.detail.className = 'detail';
+    el.append(badge, this.kicker, x, this.name, this.detail, acts, time, this.more);
     for (const b of [x, this.go, this.map]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
     host.append(el);
   }
@@ -160,8 +182,27 @@ export class UnlockCard {
     const n = this.queue.current;
     if (!n) return;
     this.told.push(n.name);
-    this.kicker.textContent = n.kind === 'island' ? this.s.unlock_island : n.kind === 'sail' ? this.s.unlock_sail : this.s.unlock_course;
-    this.badge.innerHTML = n.kind === 'sail' ? SAIL : LOCK;
+    this.kicker.textContent = n.kind === 'island' ? this.s.unlock_island : n.kind === 'sail' ? this.s.unlock_sail : n.kind === 'arrive' ? this.s.arrive_welcome : this.s.unlock_course;
+    this.badge.innerHTML = n.kind === 'sail' ? SAIL : n.kind === 'arrive' ? PORT : LOCK;
+    this.element.classList.toggle('arrive', n.kind === 'arrive');
+    this.detail.replaceChildren();
+    if (n.progress) {
+      const bar = document.createElement('span');
+      bar.className = 'bar';
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.round(Math.max(0, Math.min(1, n.progress.share)) * 100)}%`;
+      bar.append(fill);
+      const words = document.createElement('span');
+      words.textContent = n.progress.text;
+      this.detail.append(words, bar);
+    }
+    if (n.next) {
+      const next = document.createElement('span');
+      next.className = 'next';
+      next.textContent = n.next;
+      this.detail.append(next);
+    }
+    this.detail.hidden = !this.detail.childElementCount;
     this.name.textContent = n.name;
     this.go.hidden = !n.go;
     this.map.hidden = !n.map;
@@ -170,7 +211,7 @@ export class UnlockCard {
     el.hidden = false;
     this.place();
     el.classList.add('is-on');
-    this.sound();
+    this.sound(n.kind);
     n.shown?.();
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.close(), TIME.show);

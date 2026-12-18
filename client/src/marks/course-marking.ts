@@ -9,6 +9,7 @@ import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';
 import { activityTarget, islandTarget, markName, reachable, whereInCourse } from './mark-target';
 import { Marks } from './marks';
+import { flagBeside } from '../travel/voyage-moments';
 
 /** What marking needs from the running course. */
 export interface CourseMarkingDeps {
@@ -36,7 +37,7 @@ export interface CourseMarkingDeps {
   /** The student got to the mark (the "You made it" moment). */
   readonly arrived: (dest: Destination) => void;
   /** Where the arch to the marked course or the hub stands, while it does. */
-  readonly gateAt?: () => { readonly x: number; readonly z: number } | null;
+  readonly gateAt?: () => { readonly x: number; readonly z: number; readonly yaw: number } | null;
 }
 
 /** How often (s) arrival at the mark is checked. */
@@ -63,7 +64,7 @@ export class CourseMarking {
       mark: () => {
         const m = store.mark;
         const at = m ? (d.gateAt?.() ?? null) : null;
-        return m ? { dest: m, name: this.marks.name() ?? '', ...(at ? { at: { ...at, near: 12 } } : {}) } : null;
+        return m ? { dest: m, name: this.marks.name() ?? '', ...(at ? { at: { x: at.x, z: at.z, near: 12, flag: flagBeside(at) } } : {}) } : null;
       },
     });
   }

@@ -53,6 +53,10 @@ import { Showcase } from './showcase';
 import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
 import { courseArc, type Sector } from '../sea/far-isles-plan';
+import type { GateSkip } from '../boot/sea';
+import { FarBeam, farBeamSpot } from '../travel/far-beam';
+import { ARCH_CLEAR, arrivalTint, flagBeside, tintFor } from '../travel/voyage-moments';
+import type { VoyageBeats } from '../travel/voyage-beats';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const SAVE_DELAY_MS = 800;
@@ -184,9 +188,9 @@ export class HubPlace implements Place {
     const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });
     scope.defer(() => picker.preview.dispose());
     const busy = (): boolean => board.isOpen || picker.isOpen || book.isOpen;
-    const sailOut = (id: number): void => {
+    const sailOut = (id: number): boolean => {
       const slot = slots.find((p) => p.course === id);
-      if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, hub.courses.find((c) => c.id === id)?.fullname ?? '');
+      return !!slot && sea.sailTo(slot.x, slot.z, GO_STOP, hub.courses.find((c) => c.id === id)?.fullname ?? '', horizon.skip(id));
     };
     // A course that cannot be marked (its path's lock) says why on the mark chip; else it is the mark.
     const offer = (id: number): boolean => {
@@ -216,7 +220,7 @@ export class HubPlace implements Place {
         const m = marks.mark;
         if (!m) return null;
         const slot = m.kind === 'hub' ? undefined : slots.find((p) => p.course === m.course);
-        return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH } } : {}) };
+        return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH, flag: flagBeside(archSpot(slot, mouth)) } } : {}) };
       },
     });
     const openBoard = (): void => {
@@ -246,8 +250,26 @@ export class HubPlace implements Place {
       });
     }
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
-    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer });
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats });
     scope.defer(horizon.dispose);
+    // The voyage demo (`?hubdemo=1`) sails to the path's Next course, else the first open one.
+    ctx.demo({
+      start: () => {
+        const c = path.next[0] ?? hub.courses.find((x) => pickable(x.state))?.id;
+        if (c === undefined) return false;
+        // A pick already standing there is picked again, so its reveal plays.
+        if (picked() === c) marks.clear();
+        marks.set({ kind: 'course', course: c });
+        return sailOut(c);
+      },
+      skip: () => {
+        const c = picked();
+        const k = c === null ? null : horizon.skip(c);
+        if (!k?.ready()) return false;
+        k.run();
+        return true;
+      },
+    });
     // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
     scope.defer(() => unlock.dispose());
@@ -264,7 +286,7 @@ export class HubPlace implements Place {
           },
           go: () => {
             marks.set({ kind: 'course', course: o.id });
-            if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, o.name);
+            sailOut(o.id);
           },
           map: () => {
             sea.chart.setLevel('world');
@@ -335,10 +357,10 @@ function startHorizon(
   picked: () => number | null,
   s: HubStrings,
   openBoard: () => void,
-  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void },
+  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void; beats: VoyageBeats },
 ) {
   const { view, sea, player } = rig;
-  const { rocks, loader, travel, engine } = ways;
+  const { rocks, loader, travel, engine, beats } = ways;
   const byId = new Map(courses.map((c) => [c.id, c]));
   const rowOf = new Map(rows.map((r) => [r.id, r]));
   const arches = new RainbowArches(slots, mouth, {
@@ -354,6 +376,9 @@ function startHorizon(
   const lamp = portPoint(sea.ports[0]!, LIGHTHOUSE.u, LIGHTHOUSE.v);
   const beam = new MarkBeam({ x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
   view.stage.add(beam.group);
+  // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
+  const far = new FarBeam();
+  view.stage.add(far.group);
   // The names are painted at once in the fallback font and again once the page's font is in.
   void document.fonts?.ready.then(() => {
     arches.repaint();
@@ -365,20 +390,38 @@ function startHorizon(
     marks.set({ kind: 'course', course });
     view.gate.invalidate();
   };
-  // The picked course loads while the student sails to its arch; clearing the pick drops the load.
+  // The picked course loads while the student sails to its arch; clearing the pick drops the load. A pick is a voyage: its reveal is told.
+  const voyage = (quiet: boolean): void => {
+    const c = picked();
+    far.show(null);
+    if (c === null || !open(c)) return beats.end();
+    beats.begin(`course:${c}`, quiet);
+    beats.request('reveal', () => {
+      sea.hoist();
+      beam.swing();
+    });
+  };
   loader.want(open(picked() ?? -1) ? picked() : null);
+  // Back by boat: the sky turns as the student sails in.
+  if (beats.arriving('hub')) beats.request('tint', () => tintFor(sea, arrivalTint(0)));
+  else voyage(true);
   const offMark = marks.onChange(() => {
     loader.want(open(picked() ?? -1) ? picked() : null);
+    voyage(false);
     view.gate.invalidate();
   });
-  // Sailing out under an open course's arch crosses into that course (heading for it picked it, up to 10 courses).
+  // Sailing out under an open course's arch crosses into that course (heading for it picked it, up to 10 courses); so does Skip.
   let crossing = false;
-  arches.onCross = (course, way) => {
-    if (way !== 1 || crossing || !open(course)) return;
+  const cross = (course: number): void => {
+    if (crossing || !open(course)) return;
     crossing = true;
     if (picked() !== course) pick(course);
     engine.play('warp');
+    beats.cross();
     travel({ kind: 'course', course, entry: loader.take(course) });
+  };
+  arches.onCross = (course, way) => {
+    if (way === 1) cross(course);
   };
   // Back from a course: the boat sails out of that course's arch, its portal still shining.
   let keep = ways.from;
@@ -471,10 +514,22 @@ function startHorizon(
       afloat && mark !== null && view.stage.camera.aspect < 1 && Math.hypot(mark.x - boat.x, mark.z - boat.z) < NAME_AHEAD && lookUp(view.stage.camera.position, boat.yaw, [mark]) > 0.05;
     if (ahead !== nameAhead) root.classList.toggle('mooblox-arch-ahead', (nameAhead = ahead));
     beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
+    // The voyage's beats: the course's lighthouse once it is ready, Skip on an autopilot to its arch; none at the arch itself.
+    const c = picked();
+    if (mark && c !== null && beats.leg === 'out' && loader.ready(c)) {
+      beats.request('beam', () => far.show(farBeamSpot(mark)));
+      if (sea.autopilot) beats.request('skip', () => undefined);
+    }
+    beats.step(dt, !mark || Math.hypot(boat.x - mark.x, boat.z - mark.z) > ARCH_CLEAR);
     beam.update(dt);
+    far.update(dt);
   });
 
   return {
+    /** Skip for a Go there to `course`'s arch: offered once its beat is told, it crosses at once. */
+    skip: (course: number): GateSkip => ({ ready: () => beats.has('skip') && beats.to === `course:${course}`, run: () => cross(course) }),
+    /** The far lighthouse's light (probes). */
+    far,
     gate: {
       /** Arches standing for the marked course (0 or 1), and that course. */
       get raised() {
@@ -532,6 +587,7 @@ function startHorizon(
       root.classList.remove('mooblox-arch-ahead');
       arches.dispose();
       beam.dispose();
+      far.dispose();
     },
   };
 }

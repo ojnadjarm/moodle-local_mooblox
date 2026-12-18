@@ -185,7 +185,7 @@ export interface SeaRig {
 
 /** The student's mark as the compass reads it each frame. */
 export interface OwnAim {
-  mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number } } | null;
+  mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number; readonly flag?: { readonly x: number; readonly z: number } } } | null;
 }
 
 /** The running sea, exposed on `window.mooblox` for the headless checks. */
@@ -213,16 +213,20 @@ export interface SeaView {
   place(x: number, z: number, yaw: number, speed?: number): void;
   /** The student's own mark for the compass: its destination, name and, beyond this sea, the spot standing for it. */
   setAim(aim: OwnAim | null): void;
-  /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z). */
-  sailTo(x: number, z: number, stop: number, name: string): boolean;
+  /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z); `skip` replaces Skip (offered once ready). */
+  sailTo(x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean;
   /** Go there to island `index`: the voyage docks at its port and lands the kid (false when already there or not free to sail). */
   sailToIsland(index: number): boolean;
   /** Fireworks over (x, z) (an unlock). */
   celebrate(x: number, z: number): void;
   /** The student got to their mark: sparkles round them and "You made it!". */
   arrived(): void;
+  /** Runs the student's own flag up its pole (a pick's reveal). */
+  hoist(): void;
+  /** Holds sky tint `index`, or lets go of it with null. */
+  tint(index: number | null): void;
   /** The student's own flag and trail in the world (probes). */
-  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly trail: boolean };
+  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean; readonly up: number } | null; readonly trail: boolean };
   openYard(open: boolean): void;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
@@ -250,6 +254,15 @@ export interface SeaView {
   readonly chart: SeaMap;
   /** The far isles, null under `?farisles=0` (probes). */
   readonly far: FarIsles | null;
+}
+
+/** How much bigger the flag beside an arch stands than one on a quay: it reads at the arch's own scale from the harbour. */
+const ARCH_FLAG_SCALE = 2.6;
+
+/** A Go there to an arch: Skip is offered once `ready`, and runs `run` (the crossing) instead of setting the boat down. */
+export interface GateSkip {
+  ready(): boolean;
+  run(): void;
 }
 
 /** localStorage key of the kid's weather choice (`lots` or `calm`). */
@@ -787,6 +800,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let voyage: Voyage | null = null;
   /** What a voyage to open water heads for (its toasts). */
   let voyageName = '';
+  /** The Skip of a voyage to an arch. */
+  const gateSkips = new WeakMap<Voyage, GateSkip>();
   let goPlot: Plot | null = null;
   if (deps.start) {
     const target = Math.min(circles.length - 1, Math.max(layout.hubs.length, deps.start.to));
@@ -1119,7 +1134,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       greeting = null;
     }
     teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
-    offer(voyage ? skipOffer(voyage) : actionNow());
+    const gateSkip = voyage ? gateSkips.get(voyage) : undefined;
+    offer(voyage && !gateSkip ? skipOffer(voyage) : voyage && gateSkip?.ready() ? { prompt: promptFor('Skip'), name: `Sailing to ${voyageName}`, run: () => gateSkip.run() } : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     hud.setAfloat(afloat);
     hud.setFullSail(fullSail.offered, fullSail.on);
@@ -1285,7 +1301,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const key = `${ownSpot.x.toFixed(2)},${ownSpot.z.toFixed(2)}`;
       if (ownY.key !== key) ownY = { key, y: groundOr(ownSpot.x, ownSpot.z, WATER_Y + 1) };
       ownFlag.place({ x: ownSpot.x, y: ownY.y, z: ownSpot.z });
-    } else ownFlag.place(null);
+    } else {
+      // A mark beyond this sea: the flag stands in the water beside the arch that leads there.
+      const beside = aimed ? aim?.mark()?.at?.flag : undefined;
+      ownFlag.place(beside ? { x: beside.x, y: WATER_Y - 0.2, z: beside.z } : null, ARCH_FLAG_SCALE, true);
+    }
     ownFlag.update(dt, stage.camera.position.x, stage.camera.position.z);
     trailSince += dt;
     if (!aimed || !ownGoal) {
@@ -1373,7 +1393,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
-  const sailTo = (x: number, z: number, stop: number, name: string): boolean => {
+  const sailTo = (x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean => {
     if (mode !== 'walk' && mode !== 'sail') return false;
     departing = null;
     fishing.close();
@@ -1381,7 +1401,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = null;
     voyageName = name;
-    const plan = (from: Pose): Voyage => planVoyageTo(from, { x, z }, stop, circles);
+    const plan = (from: Pose): Voyage => {
+      const v = planVoyageTo(from, { x, z }, stop, circles);
+      if (skip) gateSkips.set(v, skip);
+      return v;
+    };
     if (mode === 'sail') {
       voyage = plan({ x: state.x, z: state.z, yaw: state.yaw });
       hud.toast(`Off to ${name}!`);
@@ -1622,7 +1646,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       aim = a;
       gate.invalidate();
     },
-    sailTo: (x, z, stop, name) => sailTo(x, z, stop, name),
+    sailTo: (x, z, stop, name, skip) => sailTo(x, z, stop, name, skip),
     sailToIsland: (island) => !!ports[island] && (mode !== 'walk' || island !== sea.current) && (departing = null, sailToIsland(island, null)),
     celebrate: (x, z) => {
       fireworks(x, z);
@@ -1634,8 +1658,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       hud.toast(keeperStrings.teleport_arrived);
       gate.invalidate();
     },
+    hoist: () => ownFlag.hoist(),
+    tint: (index) => weather.hold(index),
     get own() {
-      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, trail: trail.shown };
+      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false, up: ownFlag.up } : null, trail: trail.shown };
     },
     openYard: (o) => yard.toggle(o),
     openMap: (o) => openMap(o),

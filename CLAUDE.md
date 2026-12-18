@@ -1127,3 +1127,17 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   arc; course: the `CourseGate` arch); `?farisles=0` leaves them out; `SeaView.far`; chart probe `stops`. Tests
   `test/sea/far-isles-plan.test.ts`; e2e `node tools/far-isles.mjs <out> [--rigs ..] [--widths ..]` (dev pages: mesh facts,
   arc at 3 and 100, tap/E/bow, lists, memory with/without, by boat into a course, 3 min stepped sail, gate approach, shots).
+- T2783, 2026-12-18, version 2026121825 (0.3.49), L11 voyage beats: a crossing reads as setting off and arriving.
+  `travel/voyage-beats.ts` (pure `VoyageBeats`, one per `WorldShell`, shared by places through `PlaceContext.beats`): legs
+  idle/out/in; out beats reveal, beam, skip; in beats tint, card, port; each at most once a crossing, in that order, ≥ 1.2 s
+  apart, only while the boat is clear (> 30 m from the arch; arrival portal gone): nothing on the arch or at the crossing (D23).
+  Reveal on a pick: the student's flag hoists beside the arch (`OwnFlag.hoist`, ×2.6, unfogged), the hub/port lighthouse beam
+  swings onto it (`MarkBeam.swing`). Beam: once the course is prefetched (`PlaceLoader.ready`), `travel/far-beam.ts` lights the
+  destination's lighthouse beyond the arch through the haze. Skip: on autopilot to the gate, the gate's Skip once the course is
+  ready (lands on the central port, D24); steering cancels autopilot, Full sail untouched. Tint: `Weather.hold` for 9 s on
+  arrival. Card: `UnlockCard` kind `arrive` (course, "n of m activities done" bar, "Next: ..." only with a guide), queued behind
+  T2775 cards. Port: `travel/growing-port.ts` bunting (≤ 18 pennants) and lanterns (≤ 6 lit) on the central port scaled to
+  progress, grown on arrival, updated on completion. `?hubdemo=1` (`travel/voyage-demo.ts`) sails a crossing and captions each
+  beat (N: again). Tests `test/travel/voyage-beats.test.ts`, `voyage-moments.test.ts`; e2e `node tools/voyage-beats.mjs <out>
+  [--live <sandbox> --user u --password p] [--rigs ..] [--crossings n] [--widths ..]` (each beat once a crossing, none at the
+  arch, Skip/Full sail/steer, memory after n crossings ≤ first + 10 %).

@@ -36,6 +36,8 @@ export function ownFlagSpot(
 const POLE = { h: 6.4, r: 0.09, bands: 3 } as const;
 const CLOTH = { w: 2.3, h: 1.7, cols: 10, rows: 5 } as const;
 const LIGHT = { h: 46, r: 0.4 } as const;
+/** Seconds the cloth takes to run up the pole when hoisted, and how far below the top it starts (m). */
+const HOIST = { s: 1.4, drop: POLE.h - CLOTH.h - 0.7 } as const;
 
 /** The cloth: a grid flying along +x off the pole top, uv over the student's drawing (left edge at the pole). */
 function clothGeometry(): BufferGeometry {
@@ -81,9 +83,13 @@ export class OwnFlag {
   readonly group = new Group();
   private readonly cloth: Mesh;
   private readonly ring: Mesh;
+  private readonly light: Mesh;
+  private readonly solid: (MeshBasicMaterial | MeshLambertMaterial)[];
+  private clear = false;
   private readonly rest: Float32Array;
   private readonly owned: (BufferGeometry | MeshBasicMaterial | MeshLambertMaterial)[] = [];
   private t = 0;
+  private hoisted: number = HOIST.s;
 
   constructor(drawing: Texture) {
     this.group.name = 'own-flag';
@@ -110,16 +116,35 @@ export class OwnFlag {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.07;
     const lightMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: AdditiveBlending });
-    const light = new Mesh(lightGeometry(new Color(0x5ed8d2)), lightMat);
+    const light = (this.light = new Mesh(lightGeometry(new Color(0x5ed8d2)), lightMat));
     for (const m of [this.ring, light]) m.renderOrder = 2;
     this.group.add(...parts, this.cloth, this.ring, light);
+    this.solid = [cream, teal, clothMat, ringMat];
     this.owned.push(pole, knob, cream, teal, clothMat, this.cloth.geometry, ringMat, this.ring.geometry, lightMat, light.geometry);
   }
 
-  /** Stands the flag at (x, y, z), or takes it down with null. */
-  place(at: { readonly x: number; readonly y: number; readonly z: number } | null): void {
+  /** Stands the flag at (x, y, z) `scale` times its size (its light column keeps its own), or takes it down with null; `clear`: seen through the sea haze. */
+  place(at: { readonly x: number; readonly y: number; readonly z: number } | null, scale = 1, clear = false): void {
     this.group.visible = at !== null;
     if (at) this.group.position.set(at.x, at.y, at.z);
+    this.group.scale.setScalar(scale);
+    this.light.scale.setScalar(1 / scale);
+    if (clear === this.clear) return;
+    this.clear = clear;
+    for (const m of this.solid) {
+      m.fog = !clear;
+      m.needsUpdate = true;
+    }
+  }
+
+  /** Runs the cloth up the pole from near its foot (a pick's flag going up). */
+  hoist(): void {
+    this.hoisted = 0;
+  }
+
+  /** How far the cloth is up its pole (0..1) (probes). */
+  get up(): number {
+    return Math.min(1, this.hoisted / HOIST.s);
   }
 
   /** The cloth flies in the wind turned broadside to the camera at (`eyeX`, `eyeZ`), the ring breathes; call once per frame. */
@@ -134,6 +159,9 @@ export class OwnFlag {
       a[i * 3 + 2] = Math.sin(this.t * 5 - along * 2.6) * 0.16 * along;
     }
     pos.needsUpdate = true;
+    this.hoisted += dt;
+    const k = this.up;
+    this.cloth.position.y = -HOIST.drop * (1 - k) ** 3;
     const s = 1 + 0.1 * Math.sin(this.t * 3);
     this.ring.scale.set(s, s, 1);
   }

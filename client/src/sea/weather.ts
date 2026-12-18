@@ -102,6 +102,11 @@ export class Weather implements SeaSystem {
     return this.spot?.kind ?? null;
   }
 
+  /** Holds sky tint `index` (eased in), or lets go of a held tint with null; the running mood is left alone. */
+  hold(index: number | null): void {
+    this.held = index ?? -1;
+  }
+
   /** How dark a storm makes the sky this frame (0..1); the biggest ask wins. */
   darken(w: number): void {
     this.storm = Math.max(this.storm, w);

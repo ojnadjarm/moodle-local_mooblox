@@ -24,6 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['arrive_next'] = 'Next: {$a}';
+$string['arrive_progress'] = '{$a->done} of {$a->total} activities done';
+$string['arrive_welcome'] = 'Welcome to';
 $string['avatar'] = 'My avatar';
 $string['badge_earned'] = 'You earned {$a}!';
 $string['book_earned'] = 'Earned {$a}';

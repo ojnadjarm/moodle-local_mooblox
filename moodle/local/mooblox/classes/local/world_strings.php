@@ -53,6 +53,9 @@ final class world_strings {
         }
 
         $placeholders = [
+            'arrive_next' => '{activity}',
+            'arrive_progress' => (object) ['done' => '{done}', 'total' => '{total}'],
+            'arrive_welcome' => null,
             'badge_earned' => '{badge}',
             'book_earned' => '{date}',
             'book_found' => (object) ['found' => '{found}', 'total' => '{total}'],

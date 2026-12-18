@@ -30,9 +30,15 @@ import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
 import { PortalGate, portalArrival } from '../hub/portal-gate';
 import { islandTarget } from '../marks/mark-target';
-import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
+import { DEFAULT_UNLOCK_STRINGS, UnlockCard, type UnlockNotice } from '../ui/unlock-card';
 import { courseLockables, islandLockables, unlockWatch } from '../ui/unlocks';
 import { nextCourses, pathDone } from '../travel/path-voyage';
+import { courseProgress, courseShare, GrowingPort } from '../travel/growing-port';
+import { arrivalTint, tintFor } from '../travel/voyage-moments';
+import { nextActivity } from '../domain/next-step';
+import type { WorldData } from '../domain/types';
+import { fill } from '../hub/hub-strings';
+import { pickable } from '../hub/course-pick';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
@@ -103,7 +109,7 @@ export class CoursePlace implements Place {
     const hub = (): Promise<HubData> => (hubData ??= ctx.gateway.getHub().catch((e: unknown) => ((hubData = null), Promise.reject(e))));
     const loader = new PlaceLoader(ctx.gateway);
     const rocks: Circle[] = [];
-    let gateAt = (): { x: number; z: number } | null => null;
+    let gateAt = (): { x: number; z: number; yaw: number } | null => null;
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -196,15 +202,47 @@ export class CoursePlace implements Place {
     }));
     scope.defer(() => marks.dispose());
     // The way out by boat: a pick of the hub or another course raises its arch off the port; the Hub button picks the hub.
-    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks });
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
     gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));
     hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     window.addEventListener('keydown', (e) => marks.key(e));
     // Unlocks: an island or a voyage that opened since the last look (this visit or the last) is told once, played on the chart.
-    const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...strings }, () => audio.engine.play('fanfare'));
+    const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...strings }, (kind) => kind !== 'arrive' && audio.engine.play('fanfare'));
     scope.defer(() => unlock.dispose());
+    // The growing port: pennants and lit lanterns on the central port, as many as the student has done of the course.
+    const dress = new GrowingPort(sea.ports[0]!, courseShare(store.world!));
+    view.stage.add(dress.group);
+    scope.defer(() => dress.dispose());
+    scope.defer(store.subscribe((w) => dress.set(courseShare(w))));
+    // Arrived by boat (plan L11): the sky turns, the arrival card (queued with the unlock cards), the port grows; never at the arch.
+    const beats = ctx.beats;
+    if (viaPortal && beats.arriving(this.id)) {
+      beats.request('tint', () => tintFor(sea, arrivalTint(courseid)));
+      beats.request('card', () => unlock.add(arrivalNotice(store.world!, strings)));
+      beats.request('port', () => dress.grow());
+    }
+    view.onFrame((dt) => {
+      if (dress.update(dt)) view.gate.invalidate();
+      beats.step(dt, gate === null && out.clear);
+    });
+    // The voyage demo (`?hubdemo=1`) sails on to another course (the path's next first), else to the hub.
+    ctx.demo({
+      start: () => {
+        const h = latest;
+        const next = h ? (nextCourses(h.paths, courseid).find((n) => n.enter)?.course ?? h.courses.find((c) => c.id !== courseid && pickable(c.state))?.id) : undefined;
+        if (next !== undefined) out.go(next);
+        else out.goHub();
+        return sea.autopilot || sea.mode === 'walk';
+      },
+      skip: () => {
+        const k = out.skip;
+        if (!k.ready()) return false;
+        k.run();
+        return true;
+      },
+    });
     const islandOf = (section: number): number => sea.islands.findIndex((i) => i.section?.id === section);
     const islands = unlockWatch(ctx.gateway, courseid, (opened) => {
       for (const o of opened) {
@@ -296,7 +334,7 @@ export class CoursePlace implements Place {
       marks.step(dt);
     });
     Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, marks }) });
-    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe, unlocks: () => unlock.probe });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe, port: () => dress.probe, far: () => out.farLit, unlocks: () => unlock.probe });
     scope.defer(() => {
       progress.flush();
       dropEKey();
@@ -312,6 +350,19 @@ export class CoursePlace implements Place {
     this.scope = null;
     this.rig = null;
   }
+}
+
+/** The arrival card of `world`: the course, how far the student got, and Next only with a guide. */
+export function arrivalNotice(world: WorldData, strings: Readonly<Record<string, string>>): UnlockNotice {
+  const { done, total } = courseProgress(world);
+  const next = nextActivity(world);
+  return {
+    key: `arrive:${world.courseId}`,
+    kind: 'arrive',
+    name: world.courseName,
+    ...(total ? { progress: { text: fill(strings['arrive_progress'] ?? '{done} of {total} activities done', { done, total }), share: done / total } } : {}),
+    ...(next ? { next: fill(strings['arrive_next'] ?? 'Next: {activity}', { activity: next.name }) } : {}),
+  };
 }
 
 /** `gateway` with the entry's rewards served once, for the first read of them. */

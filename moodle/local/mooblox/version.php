@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.49 (voyage beats)';
-$plugin->version = 2026121825;
+$plugin->version = 2026121826;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -28,7 +28,9 @@ const CSS = `
 .mooblox-voyage-demo .n { opacity: .7; font-weight: 700; white-space: nowrap; }
 .mooblox-voyage-demo button { font: inherit; border: 0; border-radius: 9px; padding: 6px 12px; background: #ffd65a; color: #2b2f3a; cursor: pointer; white-space: nowrap; }
 .mooblox-voyage-demo kbd { font: inherit; opacity: .6; margin-left: 4px; }
-#mooblox-root:has(.mooblox-prompt:not([hidden])) .mooblox-voyage-demo { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); }
+@media not (pointer: coarse) {
+  #mooblox-root:has(.mooblox-prompt:not([hidden])) .mooblox-voyage-demo { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); }
+  #mooblox-root:has(.mooblox-sea-hud .full-sail:not([hidden])) .mooblox-voyage-demo { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 140px); } }
 @media (pointer: coarse) {
   .mooblox-voyage-demo { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 150px); font-size: 13px; padding: 6px 8px; }
   .mooblox-voyage-demo kbd { display: none; } }

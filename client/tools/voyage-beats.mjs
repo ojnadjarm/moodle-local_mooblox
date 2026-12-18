@@ -172,6 +172,10 @@ async function rig(name) {
     );
     check(`${kind} ${i + 1}: the demo captions each beat`, told.every((t, k) => t.caption.includes(`${k + 1}/6`)), told.map((t) => t.caption.slice(0, 18)).join(' | '));
     check(`${kind} ${i + 1}: the port is dressed to the course done`, here.port && here.port.pennants === here.port.want.pennants && here.port.lanterns === here.port.want.lanterns, JSON.stringify(here.port));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.detach();
     mem.push(await page.evaluate(memory));
   }
   results.memory[name] = mem;
@@ -189,9 +193,9 @@ async function controls(page, check) {
   await settle(page, 800);
   // A Go there to another course: wait for the autopilot, then Full sail and a steer.
   await page.evaluate(() => void window.mooblox.interaction.book.open('courses'));
-  await page.waitForSelector('.mooblox-gbook-course .mooblox-gbook-go', { timeout: 10000 });
+  await page.waitForSelector('.mooblox-gbook-course .mooblox-gbook-go:not([disabled])', { timeout: 10000 });
   console.log('controls: Go there');
-  await page.click('.mooblox-gbook-course .mooblox-gbook-go', { timeout: 10000 });
+  await page.click('.mooblox-gbook-course .mooblox-gbook-go:not([disabled])', { timeout: 10000 });
   await page.waitForFunction(() => window.mooblox.autopilot && window.mooblox.mode === 'sail', null, { timeout: 60000 });
   await settle(page, 600);
   const before = await page.evaluate(() => document.querySelector('.mooblox-sea-hud .full-sail')?.getAttribute('aria-pressed') ?? null);

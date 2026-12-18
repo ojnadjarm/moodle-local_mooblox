@@ -52,7 +52,7 @@ function line(h: Harbour, side: number, t: number): Vector3 {
 /** A pennant: a flat triangle hanging from its top edge (at y = 0), pointing down. */
 function pennant(): BufferGeometry {
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array([-0.24, 0, 0, 0.24, 0, 0, 0, -0.62, 0]), 3));
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-0.4, 0, 0, 0.4, 0, 0, 0, -1.0, 0]), 3));
   g.computeVertexNormals();
   return g;
 }
@@ -106,8 +106,8 @@ export class GrowingPort {
         const u = PORT.stageEnd + 1.0 + k * 2.1;
         const p = portPoint(h, u, side * (PORT.finger + 0.5));
         posts.push(new CylinderGeometry(0.07, 0.09, 1.7, 5).translate(p.x, PORT.stageY + 0.85, p.z));
-        posts.push(new BoxGeometry(0.34, 0.08, 0.34).translate(p.x, PORT.stageY + 1.95, p.z));
-        this.lampAt.push(new Vector3(p.x, PORT.stageY + 1.78, p.z));
+        posts.push(new BoxGeometry(0.5, 0.08, 0.5).translate(p.x, PORT.stageY + 1.95, p.z));
+        this.lampAt.push(new Vector3(p.x, PORT.stageY + 1.7, p.z));
       }
     }
     const ropeMesh = new Mesh(mergeParts(ropeParts), rope);
@@ -117,7 +117,7 @@ export class GrowingPort {
     this.flags = new InstancedMesh(flagGeo, flagMat, this.spots.length);
     this.flags.name = 'port-pennants';
     const lampMat = new MeshBasicMaterial();
-    const lampGeo = new SphereGeometry(0.16, 8, 6);
+    const lampGeo = new SphereGeometry(0.26, 8, 6);
     this.lamps = new InstancedMesh(lampGeo, lampMat, this.lampAt.length);
     this.lamps.name = 'port-lanterns';
     this.spots.forEach((_, i) => this.flags.setColorAt(i, new Color(COLOURS[i % COLOURS.length]!)));

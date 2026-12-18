@@ -1127,7 +1127,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   arc; course: the `CourseGate` arch); `?farisles=0` leaves them out; `SeaView.far`; chart probe `stops`. Tests
   `test/sea/far-isles-plan.test.ts`; e2e `node tools/far-isles.mjs <out> [--rigs ..] [--widths ..]` (dev pages: mesh facts,
   arc at 3 and 100, tap/E/bow, lists, memory with/without, by boat into a course, 3 min stepped sail, gate approach, shots).
-- T2783, 2026-12-18, version 2026121825 (0.3.49), L11 voyage beats: a crossing reads as setting off and arriving.
+- T2783, 2026-12-18, version 2026121826 (0.3.49), L11 voyage beats: a crossing reads as setting off and arriving.
   `travel/voyage-beats.ts` (pure `VoyageBeats`, one per `WorldShell`, shared by places through `PlaceContext.beats`): legs
   idle/out/in; out beats reveal, beam, skip; in beats tint, card, port; each at most once a crossing, in that order, ≥ 1.2 s
   apart, only while the boat is clear (> 30 m from the arch; arrival portal gone): nothing on the arch or at the crossing (D23).

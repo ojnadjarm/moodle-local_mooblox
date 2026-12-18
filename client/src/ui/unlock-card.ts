@@ -1,0 +1,179 @@
+import { injectStyle, UI_FONT } from './style';
+import { UnlockQueue } from './unlocks';
+
+const CSS = `
+.mooblox-unlock { position: absolute; z-index: 12; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+  width: min(330px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 12px 12px 10px; border-radius: 22px; border: 4px solid #fff;
+  background: rgba(255, 252, 244, .97); color: #2b2f3a; font: 800 15px ${UI_FONT}; box-shadow: 0 6px 18px rgba(0, 40, 80, .32);
+  display: grid; grid-template-columns: 52px 1fr 30px; gap: 2px 10px; align-items: center; overflow: hidden;
+  opacity: 0; transform: translateX(-24px) scale(.96); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
+.mooblox-unlock.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.mooblox-unlock[hidden] { display: none; }
+.mooblox-unlock .badge { grid-row: 1 / 3; width: 52px; height: 52px; border-radius: 50%; background: #ffc21a; display: grid; place-items: center;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+.mooblox-unlock .badge svg { width: 32px; height: 32px; overflow: visible; }
+.mooblox-unlock .shackle { transform-origin: 21px 13px; }
+.mooblox-unlock.is-on .shackle { animation: mooblox-unlock-shackle .5s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes mooblox-unlock-shackle { from { transform: none; } to { transform: translateY(-3px) rotate(-38deg); } }
+.mooblox-unlock.is-on .badge { animation: mooblox-unlock-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes mooblox-unlock-pop { 0% { transform: scale(.4); } 100% { transform: none; } }
+.mooblox-unlock .kicker { font: 900 12px ${UI_FONT}; letter-spacing: .06em; text-transform: uppercase; color: #c77a00; align-self: end; }
+.mooblox-unlock .name { grid-column: 2; font: 900 18px ${UI_FONT}; line-height: 1.15; align-self: start; overflow-wrap: anywhere; }
+.mooblox-unlock .x { grid-column: 3; grid-row: 1; align-self: start; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(43,47,58,.08);
+  color: #2b2f3a; font: 900 16px ${UI_FONT}; cursor: pointer; padding: 0; }
+.mooblox-unlock .acts { grid-column: 1 / 4; display: flex; gap: 8px; margin-top: 8px; }
+.mooblox-unlock .acts button { flex: 1; min-height: 40px; border-radius: 14px; border: 3px solid #fff; font: 900 15px ${UI_FONT}; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0,0,0,.2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mooblox-unlock .go { background: #2fa39a; color: #fff; }
+.mooblox-unlock .map { background: #1e88e5; color: #fff; }
+.mooblox-unlock .acts button[hidden] { display: none; }
+.mooblox-unlock kbd { font: inherit; background: rgba(255,255,255,.25); border-radius: 6px; padding: 0 6px; }
+@media (pointer: coarse) { .mooblox-unlock kbd { display: none; } }
+.mooblox-unlock .time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #ffc21a; transform-origin: left; }
+.mooblox-unlock.is-on .time { animation: mooblox-unlock-time linear both; }
+@keyframes mooblox-unlock-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mooblox-unlock .more { position: absolute; right: 12px; bottom: 8px; font: 900 11px ${UI_FONT}; color: #8a8478; }
+@media (prefers-reduced-motion: reduce) { .mooblox-unlock, .mooblox-unlock.is-on .badge, .mooblox-unlock.is-on .shackle { transition: opacity .2s; animation: none; }
+  .mooblox-unlock.is-on .shackle { transform: translateY(-3px) rotate(-38deg); } }
+`;
+
+const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
+  + '<rect x="6" y="14" width="20" height="15" rx="3.5" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.6"/><circle cx="16" cy="20.5" r="2.2" fill="#2b2f3a"/><path d="M16 21v4" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+export interface UnlockCardStrings {
+  readonly unlock_island: string;
+  readonly unlock_course: string;
+  readonly unlock_go: string;
+  readonly unlock_map: string;
+  readonly unlock_close: string;
+}
+
+export const DEFAULT_UNLOCK_STRINGS: UnlockCardStrings = {
+  unlock_island: 'New island unlocked!',
+  unlock_course: 'New voyage unlocked!',
+  unlock_go: 'Go there',
+  unlock_map: 'Map',
+  unlock_close: 'Close',
+};
+
+/** One unlock to tell: an island (section) or a voyage (course), what Go there and Map do, and what plays as it shows. */
+export interface UnlockNotice {
+  readonly key: string;
+  readonly kind: 'island' | 'course';
+  readonly name: string;
+  go?(): void;
+  map?(): void;
+  shown?(): void;
+}
+
+/** How long a notice stays (ms) unless closed, and the pause before the next. */
+const TIME = { show: 9000, out: 300, gap: 350 } as const;
+
+/** The unlock notice: a card under the Book button, one at a time (more wait), with Go there and Map; it never takes the keys or the stick. */
+export class UnlockCard {
+  readonly element: HTMLElement;
+  private readonly queue = new UnlockQueue<UnlockNotice>();
+  private readonly kicker = document.createElement('span');
+  private readonly name = document.createElement('span');
+  private readonly go = document.createElement('button');
+  private readonly map = document.createElement('button');
+  private readonly more = document.createElement('span');
+  private timer = 0;
+  private readonly told: string[] = [];
+
+  constructor(
+    host: HTMLElement,
+    private readonly s: UnlockCardStrings = DEFAULT_UNLOCK_STRINGS,
+    private readonly sound: () => void = () => undefined,
+  ) {
+    injectStyle('mooblox-unlock-style', CSS);
+    const el = (this.element = document.createElement('div'));
+    el.className = 'mooblox-unlock';
+    el.hidden = true;
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    const badge = document.createElement('i');
+    badge.className = 'badge';
+    badge.innerHTML = LOCK;
+    this.kicker.className = 'kicker';
+    this.name.className = 'name';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'x';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', s.unlock_close);
+    x.addEventListener('click', () => this.close());
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    this.go.type = this.map.type = 'button';
+    this.go.className = 'go';
+    this.map.className = 'map';
+    this.go.textContent = s.unlock_go;
+    this.map.innerHTML = `${s.unlock_map} <kbd>M</kbd>`;
+    this.go.addEventListener('click', () => this.act('go'));
+    this.map.addEventListener('click', () => this.act('map'));
+    acts.append(this.go, this.map);
+    const time = document.createElement('i');
+    time.className = 'time';
+    time.style.animationDuration = `${TIME.show}ms`;
+    this.more.className = 'more';
+    el.append(badge, this.kicker, x, this.name, acts, time, this.more);
+    for (const b of [x, this.go, this.map]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    host.append(el);
+  }
+
+  /** Queues `n`; it shows now when nothing else is on the card. */
+  add(n: UnlockNotice): void {
+    if (this.queue.add(n)) this.show();
+    else this.more.textContent = `+${this.queue.waiting}`;
+  }
+
+  /** The card now: the one shown, how many wait, and those told so far (probes). */
+  get probe(): { readonly shown: string | null; readonly kind: string | null; readonly waiting: number; readonly told: readonly string[]; go(): void; map(): void; close(): void } {
+    const c = this.queue.current;
+    return { shown: c?.name ?? null, kind: c?.kind ?? null, waiting: this.queue.waiting, told: this.told, go: () => this.act('go'), map: () => this.act('map'), close: () => this.close() };
+  }
+
+  dispose(): void {
+    window.clearTimeout(this.timer);
+    this.element.remove();
+  }
+
+  private show(): void {
+    const n = this.queue.current;
+    if (!n) return;
+    this.told.push(n.name);
+    this.kicker.textContent = n.kind === 'island' ? this.s.unlock_island : this.s.unlock_course;
+    this.name.textContent = n.name;
+    this.go.hidden = !n.go;
+    this.map.hidden = !n.map;
+    this.more.textContent = this.queue.waiting ? `+${this.queue.waiting}` : '';
+    const el = this.element;
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('is-on');
+    this.sound();
+    n.shown?.();
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.close(), TIME.show);
+  }
+
+  private act(what: 'go' | 'map'): void {
+    const n = this.queue.current;
+    this.close();
+    n?.[what]?.();
+  }
+
+  /** Takes the card away; the next waiting one follows. */
+  private close(): void {
+    if (!this.queue.current) return;
+    window.clearTimeout(this.timer);
+    this.element.classList.remove('is-on');
+    this.timer = window.setTimeout(() => {
+      this.element.hidden = true;
+      this.timer = window.setTimeout(() => {
+        if (this.queue.done()) this.show();
+      }, TIME.gap);
+    }, TIME.out);
+  }
+}

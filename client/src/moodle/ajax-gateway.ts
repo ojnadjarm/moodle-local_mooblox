@@ -39,6 +39,12 @@ export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway
     await this.call('core_user_update_user_preferences', { preferences: [{ type: name, value }] });
   }
 
+  /** The user's preference `name`, null when unset. */
+  async getPreference(name: string): Promise<string | null> {
+    const r = await this.call<{ preferences: { name: string; value: string | null }[] }>('core_user_get_user_preferences', { name });
+    return r.preferences.find((p) => p.name === name)?.value ?? null;
+  }
+
   async touchSession(): Promise<void> {
     await this.call('core_session_touch', {});
   }

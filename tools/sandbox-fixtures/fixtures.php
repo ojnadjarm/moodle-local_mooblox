@@ -165,6 +165,19 @@ $pathcourses = [];
 for ($i = 1; $i <= 6; $i++) {
     $pathcourses[] = mbx_fx_course('mbx-fx-path-' . $i, 'Voyage ' . $i, $category, ['Finish voyage ' . $i]);
 }
+// Voyage 1's second island opens once its first page is done: a section unlock beside the course unlock (T2775).
+$first = $pathcourses[0];
+if (!$DB->record_exists('course_sections', ['course' => $first->id, 'name' => 'Treasure cove'])) {
+    $gate = array_values(get_fast_modinfo($first->id)->get_instances_of('page'))[0];
+    $cove = course_create_section($first->id);
+    course_update_section($first->id, $cove, ['name' => 'Treasure cove', 'availability' => json_encode(
+        \core_availability\tree::get_root_json([\availability_completion\condition::get_json($gate->id, COMPLETION_COMPLETE)])
+    )]);
+    create_module((object) ['modulename' => 'page', 'course' => $first->id, 'section' => $cove->section, 'visible' => 1,
+        'name' => 'Treasure map', 'introeditor' => ['text' => '', 'format' => FORMAT_HTML, 'itemid' => 0],
+        'content' => '<p>Treasure map</p>', 'contentformat' => FORMAT_HTML, 'display' => 5, 'printintro' => 0,
+        'printlastmodified' => 0, 'completion' => COMPLETION_TRACKING_MANUAL]);
+}
 $learner = mbx_fx_user('agent-fx-path', 'Voyager');
 $cohortid = $DB->get_field('cohort', 'id', ['idnumber' => 'mbx-fx-path']);
 if (!$cohortid) {

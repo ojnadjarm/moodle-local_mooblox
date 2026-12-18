@@ -209,6 +209,10 @@ export interface SeaView {
   setAim(aim: OwnAim | null): void;
   /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z). */
   sailTo(x: number, z: number, stop: number, name: string): boolean;
+  /** Go there to island `index`: the voyage docks at its port and lands the kid (false when already there or not free to sail). */
+  sailToIsland(index: number): boolean;
+  /** Fireworks over (x, z) (an unlock). */
+  celebrate(x: number, z: number): void;
   openYard(open: boolean): void;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
@@ -1266,8 +1270,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
     if (island < layout.hubs.length) return false;
     if (mode === 'walk' && island === sea.current) return undefined;
+    return sailToIsland(island, plot);
+  };
+  /** A voyage to island `island`'s port, walking to this island's port first; `plot`: the activity to walk to on landing. */
+  const sailToIsland = (island: number, plot: Plot | null): boolean => {
     // Coming in to a port already: straight there.
     if (mode === 'dock' || mode === 'land') {
+      if (!plot) return false;
       arrive(island, plot);
       return true;
     }
@@ -1548,6 +1557,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       gate.invalidate();
     },
     sailTo: (x, z, stop, name) => sailTo(x, z, stop, name),
+    sailToIsland: (island) => !!ports[island] && (mode !== 'walk' || island !== sea.current) && (departing = null, sailToIsland(island, null)),
+    celebrate: (x, z) => {
+      fireworks(x, z);
+      gate.invalidate();
+    },
     openYard: (o) => yard.toggle(o),
     openMap: (o) => openMap(o),
     openJournal: (o) => openJournal(o),

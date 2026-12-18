@@ -19,6 +19,9 @@ students with 0, 1, 3, 10, 12, 40 and 100 courses and a 6-course Path flow path 
 | hidden | only Voyage 1 (courses and path steps) | refused |
 
 5. `--finish=1`: Voyage 1 done, Voyage 2 `upnext` and enterable under every lock.
+6. Unlock moment (T2775): Voyage 1 has a second island, "Treasure cove", open once "Finish voyage 1" is done. With the
+   `enrol` lock, one completion opens an island and a voyage: `--reset-path` re-locks both; open Voyage 1's world once
+   (the locks are seen), then tick "Finish voyage 1" there (or `--finish=1`): "Treasure cove", then "Voyage 2" are told.
 
 Misleading: the path student reaches Voyage 1 through the path's cohort, not a manual enrolment; Path flow syncs the lock
 enrolments on each completion, so `--finish` and the world's own completion behave the same.

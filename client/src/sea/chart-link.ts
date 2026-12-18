@@ -52,15 +52,17 @@ export function hubChartLink(o: { readonly hub: HubData; readonly hubName: strin
 export function courseChartLink(o: { readonly course: number; readonly hubName: string; readonly hub: () => Promise<HubData>; readonly world: () => WorldData; readonly marks: () => Marks | null; readonly where?: () => Where | null }): ChartLink {
   let data: HubData | null = null;
   let chart: ChartWorld | null = null;
-  let asked = false;
+  let asked: Promise<HubData> | null = null;
   return {
     start: 'course',
     here: o.course,
     hubName: o.hubName,
     world: () => {
-      if (!asked) {
-        asked = true;
-        o.hub().then(
+      // A fresh hub load (a course opened) plans the world again.
+      const p = asked ? o.hub() : null;
+      if (!asked || p !== asked) {
+        const load = (asked = p ?? o.hub());
+        load.then(
           (h) => {
             const f = hubFrame();
             data = h;

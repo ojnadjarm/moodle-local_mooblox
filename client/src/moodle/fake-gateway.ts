@@ -51,6 +51,10 @@ export class FakeGateway implements MoodleGateway {
     this.preferences.set(name, value);
   }
 
+  async getPreference(name: string): Promise<string | null> {
+    return this.preferences.get(name) ?? null;
+  }
+
   async touchSession(): Promise<void> {}
 
   async getRewards(courseId: number): Promise<Rewards> {

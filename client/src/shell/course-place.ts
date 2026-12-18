@@ -29,6 +29,9 @@ import { PlaceLoader, type CourseEntry } from './place-loader';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
 import { PortalGate, portalArrival } from '../hub/portal-gate';
+import { islandTarget } from '../marks/mark-target';
+import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
+import { courseLockables, islandLockables, unlockWatch } from '../ui/unlocks';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
@@ -188,12 +191,71 @@ export class CoursePlace implements Place {
     view.onFrame((dt) => out.step(dt));
     hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     window.addEventListener('keydown', (e) => marks.key(e));
+    // Unlocks: an island or a voyage that opened since the last look (this visit or the last) is told once, played on the chart.
+    const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...strings }, () => audio.engine.play('fanfare'));
+    scope.defer(() => unlock.dispose());
+    const islandOf = (section: number): number => sea.islands.findIndex((i) => i.section?.id === section);
+    const islands = unlockWatch(ctx.gateway, courseid, (opened) => {
+      for (const o of opened) {
+        const i = islandOf(o.id);
+        if (i < 0) continue;
+        unlock.add({
+          key: `island:${o.id}`,
+          kind: 'island',
+          name: o.name,
+          shown: () => {
+            sea.celebrate(sea.islands[i]!.x, sea.islands[i]!.z);
+            sea.chart.reveal({ kind: 'island', island: i });
+          },
+          go: () => {
+            const t = islandTarget(store.world!, o.id);
+            if (t) marks.marks.offer(t);
+            sea.sailToIsland(i);
+          },
+          map: () => {
+            sea.chart.setLevel('course');
+            sea.openMap(true);
+          },
+        });
+      }
+    });
+    const voyages = unlockWatch(ctx.gateway, 0, (opened) => {
+      for (const o of opened) {
+        unlock.add({
+          key: `course:${o.id}`,
+          kind: 'course',
+          name: o.name,
+          shown: () => sea.chart.reveal({ kind: 'course', course: o.id }),
+          go: () => out.go(o.id),
+          map: () => {
+            sea.chart.setLevel('world');
+            sea.openMap(true);
+          },
+        });
+      }
+    });
+    void islands.check(islandLockables(store.world!));
+    hub().then((h) => voyages.check(courseLockables(h.courses)), () => undefined);
+    // A change in the course (an activity done here or on its page) may open an island here or another course.
+    scope.defer(
+      store.subscribe((w) => {
+        void islands.check(islandLockables(w));
+        hubData = null;
+        hub().then(
+          (h) => {
+            out.refresh(h);
+            return voyages.check(courseLockables(h.courses));
+          },
+          () => undefined,
+        );
+      }),
+    );
     view.onFrame((dt) => {
       marks.spyglass.step();
       marks.step(dt);
     });
     Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, marks }) });
-    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe, unlocks: () => unlock.probe });
     scope.defer(() => {
       progress.flush();
       dropEKey();

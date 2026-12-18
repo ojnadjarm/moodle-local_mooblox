@@ -77,6 +77,19 @@ export class CourseGate {
     this.sail();
   }
 
+  /** An unlock's Go there: the course is the pick, and the boat takes the student out to its arch. */
+  go(course: number): void {
+    this.store.set({ kind: 'course', course });
+    this.sail();
+  }
+
+  /** Fresh hub data (a course opened): the pick follows it, the arch repaints. */
+  refresh(hub: HubData): void {
+    this.hubData = hub;
+    this.arches?.repaint();
+    this.sync();
+  }
+
   /** One frame: the arch's portal and crossing for the boat, its feet as rocks. */
   step(dt: number): void {
     const a = this.arches;

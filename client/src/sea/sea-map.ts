@@ -114,6 +114,11 @@ const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;
 
+/** An unlock the chart plays once its level is drawn: an island of this course or a course on the World. */
+export type ChartReveal = { readonly kind: 'island'; readonly island: number } | { readonly kind: 'course'; readonly course: number };
+/** The reveal's beats (s): the padlock flies off, the gold path draws in after it, the glow fades out. */
+const REVEAL = { lock: 0.8, start: 0.35, path: 1.4, end: 3 } as const;
+
 /** Whether `dest` is the mark (the same place, however it was built). */
 const isMark = (mark: Destination | null, dest: Destination): boolean => !!mark && encodeMark(mark) === encodeMark(decodeMark(encodeMark(dest)));
 
@@ -138,6 +143,7 @@ export class SeaMap {
   private query = '';
   private found = new Set<number>();
   private focus: ChartHit | null = null;
+  private reveals: { readonly r: ChartReveal; t0: number | null }[] = [];
   private hover: ChartHit | null = null;
   private last: MapState | null = null;
   private readonly bar: HTMLElement;
@@ -253,6 +259,16 @@ export class SeaMap {
     return this.level === 'world' && this.link?.world() ? 'world' : 'course';
   }
 
+  /** Plays an unlock the next time its level shows (at once when it shows now): the padlock flies off and the path draws to it in gold. */
+  reveal(r: ChartReveal): void {
+    this.reveals.push({ r, t0: null });
+  }
+
+  /** Reveals waiting or playing (probes). */
+  get revealing(): number {
+    return this.reveals.length;
+  }
+
   setLevel(level: 'course' | 'world'): void {
     if (!this.link) return;
     this.level = level;
@@ -318,6 +334,7 @@ export class SeaMap {
     ctx.drawImage(this.paper, 0, 0);
     if (this.world) this.drawWorldLive(ctx, s, this.world, t);
     else this.drawLive(ctx, s, this.frame!, t);
+    if (this.reveals.length) this.drawReveals(ctx, s, t);
   }
 
   /** The controls under the chart: the level toggle with a link, the course search on a world of over 10. */
@@ -618,6 +635,85 @@ export class SeaMap {
     drawRibbon(ink, w / 2, plan.titleY, s.title, t.title * dpr, sea.w - 120 * u, u);
   }
 
+  /** Each reveal of the level drawn: the padlock lifting off and fading, the gold path drawing in to the stop, a glow pulsing round it. */
+  private drawReveals(ctx: CanvasRenderingContext2D, s: MapState, t: number): void {
+    const u = this.type.unit * this.dpr;
+    this.reveals = this.reveals.filter((v) => {
+      if ((v.r.kind === 'course') !== !!this.world) return true;
+      const at = this.revealAt(v.r, s);
+      if (!at) return false;
+      v.t0 ??= t;
+      const a = t - v.t0;
+      const fade = Math.min(1, (REVEAL.end - a) / 0.6);
+      const q = Math.max(0, Math.min(1, (a - REVEAL.start) / REVEAL.path));
+      if (at.path.length > 1 && q > 0) {
+        const head = along(at.path, 1 - (1 - q) ** 3);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255, 194, 26, 0.45)';
+        ctx.lineWidth = 9 * u;
+        ctx.beginPath();
+        head.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.setLineDash([0.1, 6 * u]);
+        ctx.strokeStyle = PATH_INK.done;
+        ctx.lineWidth = 4 * u;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(head.end.x, head.end.y, 4 * u, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (a < REVEAL.end) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fade);
+        ring(ctx, at.x, at.y, at.r * 1.5, u, '#ffc21a', (a * 1.2) % 1);
+        ctx.restore();
+      }
+      if (a < REVEAL.lock) {
+        const k = a / REVEAL.lock;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.translate(at.lock.x + k * 6 * u, at.lock.y - (1 - (1 - k) ** 2) * 22 * u);
+        ctx.rotate(k * 0.9);
+        ctx.scale(1 + k * 0.8, 1 + k * 0.8);
+        padlock(ctx, 0, 0, at.lock.s, u);
+        ctx.restore();
+      }
+      return a < REVEAL.end;
+    });
+  }
+
+  /** Where a reveal plays on the drawn chart: the stop, its padlock and the path leg leading into it ([] without one). */
+  private revealAt(r: ChartReveal, s: MapState): { x: number; y: number; r: number; lock: { x: number; y: number; s: number }; path: Pt[] } | null {
+    const u = this.type.unit * this.dpr;
+    if (r.kind === 'course') {
+      const w = this.world;
+      const p = w?.drawn.stops.get(r.course);
+      const stop = w?.cw.stops.find((x) => x.course === r.course);
+      if (!w || !p || !stop) return null;
+      const leg = w.cw.routes.find((x) => x[x.length - 1]!.x === stop.x && x[x.length - 1]!.z === stop.z);
+      const f = w.drawn.frame;
+      const path = (leg ?? []).map((q, i) => (i === 0 && q.x === w.cw.mouth.x && q.z === w.cw.mouth.z ? { x: w.drawn.mouth.x, y: w.drawn.mouth.y } : { x: f.px(q.x), y: f.py(q.z) }));
+      return { x: p.x, y: p.y, r: p.r, lock: { x: p.x + p.r * 0.75, y: p.y - p.r * 0.05, s: Math.max(4 * u, p.r * 0.6) }, path };
+    }
+    const d = this.shown[r.island];
+    const f = this.frame;
+    if (!d || !f) return null;
+    const { x, y, r: rad } = d.isl;
+    const k = s.path.findIndex((p) => p.island === r.island);
+    let path: Pt[] = [];
+    if (k > 0) {
+      const a = s.path[k - 1]!.island;
+      const mid = routeAround(s.islands[a]!.port, s.islands[r.island]!.port, s.islands, [a, r.island]).slice(1, -1);
+      path = [this.shown[a]!.port.badge, ...mid.map((p) => ({ x: f.px(p.x), y: f.py(p.z) })), d.port.badge];
+    }
+    return { x, y, r: rad, lock: { x: x + rad * 0.7, y: y - rad * 0.55, s: Math.max(10 * u, rad * 0.34) }, path };
+  }
+
   /** The flow's section path: dotted port to port in flow order, round the islands between; gold into a finished island, grey into a locked one. */
   private drawPath(ctx: CanvasRenderingContext2D, s: MapState, shown: readonly Shown[], f: ChartFrame, u: number): void {
     ctx.save();
@@ -793,6 +889,26 @@ export class SeaMap {
 }
 
 /** Plays a keyframe set on `el`, unless the browser cannot or the player asked for less motion. */
+/** The first `q` (0-1) of a polyline by length, and where it ends. */
+function along(pts: readonly Pt[], q: number): { pts: Pt[]; end: Pt } {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i]!.x, p.y - pts[i]!.y));
+  let left = seg.reduce((a, b) => a + b, 0) * q;
+  const out: Pt[] = [pts[0]!];
+  for (let i = 0; i < seg.length; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    if (left >= seg[i]!) {
+      out.push(b);
+      left -= seg[i]!;
+      continue;
+    }
+    const k = seg[i]! ? left / seg[i]! : 0;
+    out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    break;
+  }
+  return { pts: out, end: out[out.length - 1]! };
+}
+
 function motion(el: HTMLElement, m: { ms: number; easing: string; frames: Keyframe[] }): Animation | null {
   if (typeof el.animate !== 'function' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return null;
   return el.animate(m.frames, { duration: m.ms, easing: m.easing, fill: 'both' });

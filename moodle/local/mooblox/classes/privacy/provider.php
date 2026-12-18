@@ -111,11 +111,12 @@ class provider implements
         $collection->add_user_preference(\local_mooblox\sea::BOAT, 'privacy:metadata:preference:boat');
         $collection->add_user_preference(\local_mooblox\sea::PROGRESS, 'privacy:metadata:preference:sea');
         $collection->add_user_preference(\local_mooblox\local\mark::NAME, 'privacy:metadata:preference:mark');
+        $collection->add_user_preference(\local_mooblox\local\seen_locks::PREFIX, 'privacy:metadata:preference:locked');
         return $collection;
     }
 
     /**
-     * Exports the avatar, look, sound, boat, mark and sea progress preferences of a user.
+     * Exports the avatar, look, sound, boat, mark, sea progress and seen-locks preferences of a user.
      *
      * @param int $userid user id
      */
@@ -124,6 +125,9 @@ class provider implements
             \local_mooblox\local\mark::NAME => 'mark'];
         foreach (\local_mooblox\sea::progress_names($userid) as $name) {
             $names[$name] = 'sea';
+        }
+        foreach (\local_mooblox\local\seen_locks::names($userid) as $name) {
+            $names[$name] = 'locked';
         }
         foreach ($names as $name => $key) {
             $value = get_user_preferences($name, null, $userid);
@@ -291,7 +295,8 @@ class provider implements
             || get_user_preferences(self::SOUND, null, $userid) !== null
             || get_user_preferences(\local_mooblox\sea::BOAT, null, $userid) !== null
             || get_user_preferences(\local_mooblox\local\mark::NAME, null, $userid) !== null
-            || \local_mooblox\sea::progress_names($userid) !== [];
+            || \local_mooblox\sea::progress_names($userid) !== []
+            || \local_mooblox\local\seen_locks::names($userid) !== [];
     }
 
     /**
@@ -307,7 +312,7 @@ class provider implements
         unset_user_preference(self::SOUND, $userid);
         unset_user_preference(\local_mooblox\sea::BOAT, $userid);
         unset_user_preference(\local_mooblox\local\mark::NAME, $userid);
-        foreach (\local_mooblox\sea::progress_names($userid) as $name) {
+        foreach ([...\local_mooblox\sea::progress_names($userid), ...\local_mooblox\local\seen_locks::names($userid)] as $name) {
             unset_user_preference($name, $userid);
         }
     }

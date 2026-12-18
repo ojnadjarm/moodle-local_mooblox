@@ -47,6 +47,8 @@ import { ARRIVE } from './portal-gate';
 import { awayHops } from '../travel/away';
 import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
 import { Showcase } from './showcase';
+import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
+import { courseLockables, unlockWatch } from '../ui/unlocks';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const SAVE_DELAY_MS = 800;
@@ -226,6 +228,31 @@ export class HubPlace implements Place {
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
     const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine });
     scope.defer(horizon.dispose);
+    // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
+    const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
+    scope.defer(() => unlock.dispose());
+    void unlockWatch(gateway, 0, (opened) => {
+      for (const o of opened) {
+        const slot = slots.find((p) => p.course === o.id);
+        unlock.add({
+          key: `course:${o.id}`,
+          kind: 'course',
+          name: o.name,
+          shown: () => {
+            if (slot) sea.celebrate(slot.x, slot.z);
+            sea.chart.reveal({ kind: 'course', course: o.id });
+          },
+          go: () => {
+            marks.set({ kind: 'course', course: o.id });
+            if (slot) sea.sailTo(slot.x, slot.z, GO_STOP, o.name);
+          },
+          map: () => {
+            sea.chart.setLevel('world');
+            sea.openMap(true);
+          },
+        });
+      }
+    }).check(courseLockables(hub.courses));
 
     Object.assign(window, {
       mooblox: Object.assign(Object.create(sea) as object, {
@@ -243,6 +270,7 @@ export class HubPlace implements Place {
           openBoard,
           rows: (q = '') => boardRows(hub.courses, s, q),
           horizon: horizon.probe,
+          unlocks: () => unlock.probe,
         },
         gate: horizon.gate,
         marks: {

@@ -3,7 +3,7 @@
 // Per student and rig: up to 10 courses an arch per course, over 10 none until a pick and then exactly 1 (the pick is the
 // open first-row course nearest dead ahead); bands, clouds and names in 3 instanced, depth-tested meshes (3 draw calls); each name
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
-// island and a nearer arch cover an arch behind them (pixel compare with that arch hidden), a clear line shows it; heap + GPU
+// island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
 // <= 150 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
 // picks it up to 10 courses, over 10 the chip asks instead.
 // Shots: quay, far, close and under the arch per rig; the same at every width for the --shots counts. Exit 0 = all pass.
@@ -118,13 +118,13 @@ function facts(names) {
   h.arches.group.visible = true;
   const states = h.arches.bands.geometry.getAttribute('state');
   const standing = h.arches.standing.map((a, k) => ({ id: a.course, name: h.name(a.course), state: ['open', 'locked', 'done'][states.getX(k)] }));
-  const depth = meshes.every((x) => x.material.depthTest && x.material.depthWrite && !x.material.transparent && x.renderOrder === 0 && x.isInstancedMesh);
+  const depth = meshes.every((x) => x.material.depthTest && x.material.depthWrite && x.material.transparent === (x === h.arches.bands) && x.renderOrder === (x === h.arches.bands ? -1 : 0) && x.isInstancedMesh);
   return { courses: m.hub.data.courses.length, meshes: meshes.length, counts: meshes.map((x) => x.count), drawCalls: withMesh - without, standing, depth, mark: m.hub.picked, shown: [...h.courses] };
 }
 
 /**
  * In-page: the canvas's centre pixel seen from `eye` at `target`, with `course`'s arch shown and with it scaled to nothing;
- * `control` renders the same with the cover gone (`island`: everything but the arches; a course: that arch too).
+ * `control` renders the same with the cover gone (`island`: everything but the arches, the other arches hidden; a course: that arch too).
  */
 function pixelPair([course, eye, target, cover]) {
   const m = window.mooblox;
@@ -139,6 +139,10 @@ function pixelPair([course, eye, target, cover]) {
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   const meshes = [h.arches.bands, h.arches.clouds, h.arches.names];
+  // The glass arches are drawn far to near: sorted once for this eye, then held while probing (a sort would undo the hiding).
+  const sort = h.arches.bands.onBeforeRender;
+  sort.call(h.arches.bands, r, scene, cam);
+  h.arches.bands.onBeforeRender = () => undefined;
   const index = (c) => h.arches.standing.findIndex((x) => x.course === c);
   const px = (hide) => {
     const saved = hide.map((k) => meshes.map((x) => { const s = x.matrix.clone(); x.getMatrixAt(k, s); return s; }));
@@ -159,14 +163,17 @@ function pixelPair([course, eye, target, cover]) {
     const hidden = px([...also, index(course)]);
     return { shown, hidden, differs: shown.some((v, i) => Math.abs(v - hidden[i]) > 6) };
   };
-  const seen = pair([]);
+  // Behind the island only the island may cover it: the other (glass) arches are gone.
+  const others = cover === 'island' ? h.arches.standing.map((_, k) => k).filter((k) => k !== index(course)) : [];
+  const seen = pair(others);
   let control = null;
   if (cover === 'island') {
     const off = scene.children.filter((o) => o !== h.arches.group && o.visible);
     for (const o of off) o.visible = false;
-    control = pair([]);
+    control = pair(others);
     for (const o of off) o.visible = true;
   } else if (cover !== null) control = pair([index(cover)]);
+  h.arches.bands.onBeforeRender = sort;
   return { ...seen, control };
 }
 
@@ -177,7 +184,7 @@ function orderCases() {
   const isle = m.islands[0];
   const arches = h.arches.standing;
   const legY = -3 + 9;
-  const nameY = -3 + 21.8;
+  const crestY = -3 + 14.5;
   const cases = [];
   const a = arches[Math.floor(arches.length / 2)];
   if (a) {
@@ -186,7 +193,7 @@ function orderCases() {
     // Low on the far side of the island, over its town at the arch's band.
     cases.push({ label: 'behind the hub island', course: a.course, eye: { x: isle.x - (dx / l) * back, y: 2, z: isle.z - (dz / l) * back }, target: { x: a.x, y: legY + 3, z: a.z }, cover: 'island' });
     const ax = Math.sin(a.yaw), az = Math.cos(a.yaw);
-    cases.push({ label: 'in the clear', course: a.course, eye: { x: a.x + ax * 90, y: 6, z: a.z + az * 90 }, target: { x: a.x, y: nameY, z: a.z }, cover: null });
+    cases.push({ label: 'in the clear', course: a.course, eye: { x: a.x + ax * 90, y: 6, z: a.z + az * 90 }, target: { x: a.x, y: crestY, z: a.z }, cover: null });
   }
   if (arches.length >= 2) {
     // Two neighbours in line: from beyond the nearer one, along the line through both, at leg height.
@@ -195,6 +202,19 @@ function orderCases() {
     cases.push({ label: 'behind a nearer arch', course: q.course, eye: { x: p.x - (dx / l) * 60, y: legY, z: p.z - (dz / l) * 60 }, target: { x: q.x, y: legY, z: q.z }, cover: p.course });
   }
   return cases;
+}
+
+/** The draw-order cases that `keep` selects, each a pixel compare. */
+async function order(page, tag, keep) {
+  for (const k of (await page.evaluate(orderCases)).filter(keep)) {
+    const p = await page.evaluate(pixelPair, [k.course, k.eye, k.target, k.cover]);
+    // An island hides an arch; a nearer arch is glass: the one behind shows through it, dimmer than with it gone.
+    const delta = (q) => q.shown.slice(0, 3).reduce((a, v, i) => a + Math.abs(v - q.hidden[i]), 0);
+    const glass = k.cover !== null && k.cover !== 'island';
+    const ok = k.cover === null ? p.differs : glass ? p.differs && delta(p) < delta(p.control) : !p.differs && p.control.differs;
+    const px = (q) => `${q.shown.slice(0, 3).join('.')} vs ${q.hidden.slice(0, 3).join('.')}`;
+    check(`${tag} draw order: ${k.label} ${k.cover === null ? 'shows it' : glass ? 'shows it through the glass, dimmer' : 'hides it'}`, ok, `arch on/off ${px(p)}${p.control ? `; cover gone ${px(p.control)}` : ''}`);
+  }
 }
 
 /** In-page: heap and the GPU estimate (geometry, textures, canvas, shadow map), as tools/hub.mjs. */
@@ -278,6 +298,8 @@ try {
       const mem = await page.evaluate(memory);
       const few = c <= 10;
       check(`${tag} ${few ? 'an arch per course' : 'no arch before a pick'}`, few ? f.standing.length === c : f.standing.length === 0, `${f.standing.length} arches, ${c} courses, mark ${f.mark ?? 'none'}`);
+      // Behind the island while on the quay: out at sea the hub island is no longer on that line.
+      if (few) await order(page, tag, (k) => k.cover === 'island');
       if (!live && c > 0) {
         const s = await page.evaluate(async (few) => {
           const m = window.mooblox;
@@ -309,13 +331,7 @@ try {
         const goldOk = f.standing.every((s) => (s.state === 'done') === !!byId.get(s.id)?.completed);
         check(`${tag} finished = gold name + 2 cups, the rest not`, goldOk, `${f.standing.filter((s) => s.state === 'done').length} gold of ${f.standing.length}`);
       }
-      const cases = await page.evaluate(orderCases);
-      for (const k of cases) {
-        const p = await page.evaluate(pixelPair, [k.course, k.eye, k.target, k.cover]);
-        const ok = k.cover === null ? p.differs : !p.differs && p.control.differs;
-        const px = (q) => `${q.shown.slice(0, 3).join('.')} vs ${q.hidden.slice(0, 3).join('.')}`;
-        check(`${tag} draw order: ${k.label} ${k.cover === null ? 'shows it' : 'hides it'}`, ok, `arch on/off ${px(p)}${p.control ? `; cover gone ${px(p.control)}` : ''}`);
-      }
+      await order(page, tag, (k) => !few || k.cover !== 'island');
       await views(page, tag);
       const sail = await page.evaluate(memory);
       check(`${tag} heap + GPU <= ${MAX_MB} MB`, sail.heapMb + sail.gpuMb <= MAX_MB, `settled under the arch: heap ${sail.heapMb} + GPU ${sail.gpuMb} = ${(sail.heapMb + sail.gpuMb).toFixed(1)} MB (arches ${sail.archMb}); at load on the quay ${(mem.heapMb + mem.gpuMb).toFixed(1)} MB`);

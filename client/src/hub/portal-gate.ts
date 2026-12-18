@@ -4,7 +4,7 @@ import { Sail } from '../sea/boat-motion';
 import type { Harbour } from '../sea/ports';
 import { WATER_Y } from '../world/dressing';
 import { ArchPortal } from './portal';
-import { archGeometry, glass, glassTail } from './rainbow-arch-art';
+import { archGeometry, glass, GLASS_ORDER, glassTail } from './rainbow-arch-art';
 import { archSpot, type ArchSpot } from './rainbow-arch-plan';
 
 /** Seconds the portal shines after the crossing, when the arch starts to sink, and how long it takes to go under. */
@@ -36,6 +36,7 @@ export class PortalGate {
     glass(material);
     this.bands = new Mesh(archGeometry(false), material);
     this.bands.name = 'portal-gate';
+    this.bands.renderOrder = GLASS_ORDER;
     this.bands.position.set(spot.x, WATER_Y, spot.z);
     this.bands.rotation.y = spot.yaw;
     this.portal.set(spot, ARRIVE.glow);

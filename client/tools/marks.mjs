@@ -126,9 +126,9 @@ function memory() {
   return +((performance.memory.usedJSHeapSize + bytes) / 1048576).toFixed(1);
 }
 
-/** In-page: logs every crossing step with its time, and the least veil cover seen in the tunnel, once per frame. */
+/** In-page: logs every crossing step with its time, and the least veil and light-behind-the-glass cover seen in the tunnel, once per frame. */
 function watchCrossing() {
-  const w = (window.__crossing = { steps: [], veilMin: 1, tunnelLight: null });
+  const w = (window.__crossing = { steps: [], veilMin: 1, skyMin: 1, tunnelLight: null });
   let last = '';
   const tick = () => {
     const phase = window.moobloxShell.travelling;
@@ -136,6 +136,8 @@ function watchCrossing() {
     const veil = document.querySelector('.mooblox-veil');
     if (phase === 'tunnel' && veil) {
       w.veilMin = Math.min(w.veilMin, +getComputedStyle(veil).opacity);
+      const sky = veil.querySelector('.mooblox-veil-sky');
+      w.skyMin = Math.min(w.skyMin, sky ? +getComputedStyle(sky).opacity : 0);
       if (w.tunnelLight === null) {
         const c = veil.querySelector('canvas');
         const d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -255,7 +257,7 @@ async function voyage(rig, page) {
   check(`${t}: the portal lights as the boat sails at it`, glow > 0.8, `glow ${glow.toFixed(2)}`);
   check(`${t}: crossing steps swallow → tunnel → emerge, in one runtime`, same(steps.slice(-4), ['swallow', 'tunnel', 'emerge', 'idle']) && w.runtime === 1, `${steps.join(' → ')}, runtime ${w.runtime}`);
   check(`${t}: the crossing takes about a second and a half`, seconds !== null && seconds <= 2, `${seconds} s`);
-  check(`${t}: never black: the veil covers the swap, its tunnel light`, w.veilMin >= 0.99 && w.tunnelLight > 0.6, `cover ${w.veilMin}, light ${w.tunnelLight}`);
+  check(`${t}: never black: the veil and the light behind its glass cover the swap, its tunnel light`, w.veilMin >= 0.99 && w.skyMin >= 0.99 && w.tunnelLight > 0.6, `cover ${w.veilMin}, light behind ${w.skyMin}, light ${w.tunnelLight}`);
   check(`${t}: lands in course ${course}`, w.place === `course:${course}` && (!live || w.url.endsWith(`play.php?id=${course}`)), `${w.place} ${w.url}`);
   check(`${t}: sails out of the course's portal arch`, !!w.gate && w.mode === 'sail' && w.speed > 4, `${JSON.stringify(w.gate)} ${w.mode} ${w.speed?.toFixed(1)}`);
   await settle(page, 2500);

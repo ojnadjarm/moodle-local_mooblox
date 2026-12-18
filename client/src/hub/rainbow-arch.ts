@@ -1,8 +1,8 @@
 import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
-import { NameAtlas, nameColour, nameDesign, nameGeometry, type ArchState } from './arch-name';
-import { archGeometry, cloudBankGeometry, glass, glassTail, skyTint } from './rainbow-arch-art';
+import { NameAtlas, nameColour, nameGeometry, type ArchState } from './arch-name';
+import { archGeometry, cloudBankGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
 
@@ -41,8 +41,8 @@ interface Live {
  * The hub's course arches: a rainbow arch standing in open water on each course's slot, a cloud bank on its crest, the
  * course name over the clouds in plain letters (two gold cups beside it when finished, grey with a padlock when locked). Up to 10 courses
  * every arch stands; over 10 only the picked (else Next) course's, rising out of the sea when the pick moves. Bands, clouds
- * and names are 3 instanced, depth-tested meshes (3 draw calls): islands, the boat and nearer arches cover them; the bands
- * are see-through light, drawn far to near. The marked
+ * and names are 3 instanced, depth-tested meshes (3 draw calls): islands and the boat cover them; the bands are see-through
+ * light, drawn far to near before any other see-through thing. The marked
  * arch shimmers; the open arch a boat heads for lights up as a portal; sailing under an arch sweeps it bright and calls
  * `onCross` (the crossing into the course).
  */
@@ -81,7 +81,7 @@ export class RainbowArches {
     for (const s of slots) this.spots.set(s.course, archSpot(s, mouth));
     const all = slots.length <= ALL_ARCHES;
     const n = all ? Math.max(1, slots.length) : FEW;
-    this.atlas = new NameAtlas(n, nameDesign());
+    this.atlas = new NameAtlas(n);
     this.freeCells = Array.from({ length: n }, (_, i) => n - 1 - i);
 
     const arch = archGeometry();
@@ -117,7 +117,9 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     };
     glass(bandMaterial);
     this.bands = this.mesh(arch, bandMaterial, n, 'rainbow-arches');
-    // See-through bands blend over what is behind them: the arches are drawn far to near from the camera of each frame.
+    // See-through bands blend over what is behind them: drawn first of the see-through things (the horizon is behind the
+    // hub's smoke, beams and sparks), the arches far to near from the camera of each frame.
+    this.bands.renderOrder = GLASS_ORDER;
     this.bands.onBeforeRender = (_r, _s, camera) => {
       this.farFirst(camera.position);
       this.fold(camera);
@@ -127,8 +129,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     cloudMaterial.onBeforeCompile = (shader) => skyTint(shader, HAZE);
     this.clouds = this.mesh(cloudBankGeometry(), cloudMaterial, n, 'arch-clouds');
 
-    const design = nameDesign();
-    const name = nameGeometry(design);
+    const name = nameGeometry();
     this.cellUv = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
     name.setAttribute('cell', this.cellUv);
     // Depth-tested and depth-writing: alpha-tested letters, so nearer arches and islands cover them and they cover nothing on the HUD.
@@ -143,7 +144,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
         .replace('#include <common>', '#include <common>\nuniform float archTime;\nvarying vec4 vCell;\nvarying float vLayer;\nvarying vec2 vLocal;')
         .replace(
           '#include <map_fragment>',
-          `vec2 nameUv = gl_FrontFacing ? vMapUv : vec2(vCell.x + vCell.z - vMapUv.x, vMapUv.y);\nvec4 tex = texture2D(map, nameUv);\n${nameColour(design)}`,
+          `vec2 nameUv = gl_FrontFacing ? vMapUv : vec2(vCell.x + vCell.z - vMapUv.x, vMapUv.y);\nvec4 tex = texture2D(map, nameUv);\n${nameColour()}`,
         );
       skyTint(shader, NAME_HAZE);
     };

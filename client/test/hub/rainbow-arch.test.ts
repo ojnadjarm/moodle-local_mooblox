@@ -96,12 +96,12 @@ describe('RainbowArches', () => {
     for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, null, boat);
   };
 
-  it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world, only the bands see-through', () => {
+  it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world, only the bands see-through, drawn first of the see-through', () => {
     const arches = new RainbowArches(plan(courses(3), mouth), mouth, source());
     expect(arches.group.children).toEqual([arches.bands, arches.clouds, arches.names, arches.portal.group]);
     for (const m of [arches.bands, arches.clouds, arches.names]) {
       expect(m.isInstancedMesh).toBe(true);
-      expect(m.renderOrder).toBe(0);
+      expect(m.renderOrder).toBe(m === arches.bands ? -1 : 0);
       const mat = m.material as { depthTest: boolean; depthWrite: boolean; transparent: boolean };
       expect(mat.depthTest).toBe(true);
       expect(mat.depthWrite).toBe(true);

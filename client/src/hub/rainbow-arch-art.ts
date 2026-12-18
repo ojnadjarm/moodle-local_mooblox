@@ -23,6 +23,8 @@ const CUP = { scale: 4.8, x: 7.2, y: CREST - 0.6, z: 2.6 } as const;
 export const GLASS = { face: 0.5, rim: 0.7, halo: 0.24, haloOut: 1.3, haloIn: 1.0 } as const;
 /** Light each band adds over what shows through it (premultiplied): a rainbow is light, it brightens the sky behind it. */
 export const GLASS_LIGHT = 0.16;
+/** Render order of glass bands: first of the see-through things (they stand far out, behind smoke, beams and sparks), never over opaque ones. */
+export const GLASS_ORDER = -1;
 
 /** Tags every vertex of `g` with `part` (0 band, 1 cup), keeping only position, normal and an rgba colour (a cup opaque). */
 function tag(g: BufferGeometry, part: number): BufferGeometry {

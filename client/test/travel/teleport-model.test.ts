@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
+import { awayRows, islandRows, act, hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
 
 const islands: IslandEntry[] = [
   { island: 0, name: 'Home', done: 0, total: 2, locked: null },
@@ -54,5 +54,32 @@ describe('keeper menu rows', () => {
     expect(rows({ ...base, mark: 1, guide: { source: 'sequence' } }).map((x) => x.kind)).toEqual(['mark', 'next', 'island', 'island', 'island', 'island']);
     expect(rows({ ...base, mark: 1 })[0]).toMatchObject({ kind: 'mark', island: 1, name: 'Reading' });
     expect(rows({ ...base, mark: 3 })[0]).toMatchObject({ kind: 'mark', locked: expect.stringContaining('Red team') });
+  });
+});
+
+describe('awayRows', () => {
+  const courses = [
+    { id: 4, fullname: 'Maths', progress: 50, state: 'open' as const, reason: '' },
+    { id: 7, fullname: 'Space camp', progress: -1, state: 'open' as const, reason: '' },
+    { id: 9, fullname: 'Art', progress: 0, state: 'locked' as const, reason: 'After Maths is finished' },
+  ];
+
+  it('offers the hub, then every other course, from a course', () => {
+    const r = awayRows(courses, 7, 'Mooblox Harbour');
+    expect(r.map((x) => [x.kind, x.course])).toEqual([['hub', 0], ['course', 4], ['course', 9]]);
+    expect(r[2]!.locked).toBe('After Maths is finished');
+  });
+
+  it('offers every course and no hub row in the hub', () => {
+    expect(awayRows(courses, 0, 'Hub').map((x) => x.course)).toEqual([4, 7, 9]);
+  });
+
+  it("lists a course's other islands, closed ones with the reason", () => {
+    const r = islandRows(4, [
+      { id: 10, number: 0, name: 'General', done: 0, total: 0, available: true, reason: '' },
+      { id: 11, number: 1, name: 'Shapes', done: 1, total: 3, available: true, reason: '' },
+      { id: 12, number: 2, name: 'Sums', done: 0, total: 2, available: false, reason: 'Not yet' },
+    ]);
+    expect(r.map((x) => [x.section, x.locked])).toEqual([[11, null], [12, 'Not yet']]);
   });
 });

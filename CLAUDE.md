@@ -1009,3 +1009,24 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   arched name used to overflow the cell's bottom and look cut by the clouds); more lines stand taller, smaller only at the
   cell's top. Panel 2.8 m higher (`NAME.y` CREST + 9.2). Cups stand on the bank's end puffs (x ±10.5), their front clear of
   every puff. Two-line names go down to 32 % of the big size before the ellipsis, so a long name reads whole folded on a phone.
+- T2763, 2026-12-18, version 2026121802 (0.3.29), hub plan L6: course → course direct, the Hub button and the keeper's hops
+  between places, all in one runtime (no page load). In a course, `hub/course-gate.ts` (`CourseGate`) follows the student's
+  mark: a pick of the hub or another course (the book's new "Departures" page: Go there per course; the HUD Hub button, now a
+  button that picks the hub) raises that one arch, name over the clouds, 160-220 m off the current island's port mouth (off
+  the bow afloat), clear of every island (`hub/course-gate-plan.ts`, pure: `gateTo(mark, here)`, `gateSpot(from, islands)`);
+  its feet are boat rocks; the picked course loads meanwhile (`PlaceLoader`), clearing the mark sinks the arch and drops the
+  load; sailing under crosses (to a course: portal arrival; to the hub: out of that course's arch). Probe
+  `window.mooblox.out()` {raised, to, loading, crossed, spot, autopilot}. The keeper (`travel/away.ts` `awayHops`,
+  `teleport-model.ts` `awayRows`/`islandRows`, `ui/teleport-menu.ts`): below this course's islands a Hub row (not in the
+  hub) and "Other courses", each with ▸ opening its islands (`local_mooblox_get_course_islands`); a tap casts while
+  `enter_course(course, sectionid)` loads (it logs `course_viewed`); walking away cancels and drops the load; then
+  `WorldShell.travel({.., foot: true})` swaps the place under a white-out and the student stands beside the destination
+  island's keeper, boat moored (`SeaDeps.keeper`: a section id, 0 = central island; `HubPlace(from, foot)`). The hub's keeper
+  lists the courses only. The shell keeps the page's last saved mark (`PlaceContext.mark`) for the next place. Gone: the
+  course return portal and the page-load warp arrival (`boot/return-portal.ts`, `boot/arrival.ts`, `hub/warp.ts`,
+  `warp-beam.ts`, `portal-arch.ts`, `portal-fluid.ts`, `tools/portal.mjs`); `config.huburl` only names the hub's address
+  for `pushState`. The greeting toast (the hub's board hint) leaves once afloat (`SeaHud.untoast`). Tests
+  `test/hub/course-gate-plan.test.ts`, `test/travel/teleport-model.test.ts`; e2e `node tools/course-hops.mjs <dir>
+  [--live <site> --user u --password p] [--rigs medium,low] [--db <db container>]` (hub keeper → A, A: 0/1/0 arches and
+  load, A → B by boat, Hub button → hub by boat, hub keeper ▸ → B's island, walk-away cancel, B keeper → hub; 0 page loads,
+  no loading screen, `course_viewed` for B).

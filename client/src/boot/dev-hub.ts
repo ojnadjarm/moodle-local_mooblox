@@ -62,10 +62,12 @@ const slow = Number(params.get('slow') ?? 0);
 const gateway = Object.assign(fake, {
   getHub: async () => hub,
   getWorld: world,
-  enterCourse: async (id: number) => {
+  enterCourse: async (id: number, section = 0) => {
     await new Promise((done) => setTimeout(done, slow));
-    return { world: await world(id), rewards: await fake.getRewards(fixture.courseid), sea: '', sectionid: 0, urls: { play: `hub.html?course=${id}`, course: '' } };
+    return { world: await world(id), rewards: await fake.getRewards(fixture.courseid), sea: '', sectionid: section, urls: { play: `hub.html?course=${id}`, course: '' } };
   },
+  courseIslands: async (id: number) =>
+    (await world(id)).sections.map((s) => ({ id: s.id, number: s.number, name: s.name, done: 0, total: s.activities.length, available: s.available, reason: s.availableInfo })),
   savePreference: async (name: string, value: string) => void (name === 'local_mooblox_mark' && localStorage.setItem(MARK, value)),
 });
 const root = document.getElementById('mooblox-root')!;

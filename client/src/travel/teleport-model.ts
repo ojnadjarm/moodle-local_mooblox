@@ -52,3 +52,44 @@ export function act(r: Row): 'hop' | 'show' | null {
   if (r.kind === 'next') return r.here ? 'show' : 'hop';
   return r.here ? null : 'hop';
 }
+
+/** A row beyond this sea: the hub (course 0), another course (its central island, section 0), or one island of another course. */
+export interface AwayRow {
+  readonly kind: 'hub' | 'course' | 'island';
+  readonly course: number;
+  readonly section: number;
+  readonly name: string;
+  /** Progress: a course's percent (-1 untracked); an island's done of total. */
+  readonly percent: number;
+  readonly done: number;
+  readonly total: number;
+  /** Why it cannot be reached now (Moodle's or Path flow's reason), else null. */
+  readonly locked: string | null;
+}
+
+/** A course as the keeper lists it (the hub payload's row). */
+export interface AwayCourse {
+  readonly id: number;
+  readonly fullname: string;
+  readonly progress: number;
+  readonly state: 'open' | 'locked' | 'done';
+  readonly reason: string;
+}
+
+/** The menu's rows beyond this sea: the hub (unless the kid is there, `here` 0), then every other course in site order. */
+export function awayRows(courses: readonly AwayCourse[], here: number, hubName: string): AwayRow[] {
+  const hub: AwayRow[] = here === 0 ? [] : [{ kind: 'hub', course: 0, section: 0, name: hubName, percent: -1, done: 0, total: 0, locked: null }];
+  return [
+    ...hub,
+    ...courses
+      .filter((c) => c.id !== here)
+      .map((c): AwayRow => ({ kind: 'course', course: c.id, section: 0, name: c.fullname, percent: c.progress, done: 0, total: 0, locked: c.state === 'locked' ? c.reason || 'Locked' : null })),
+  ];
+}
+
+/** Course `course`'s other islands (its central island is the course's own row), closed ones with Moodle's reason. */
+export function islandRows(course: number, sections: readonly { id: number; number: number; name: string; done: number; total: number; available: boolean; reason: string }[]): AwayRow[] {
+  return sections
+    .filter((s) => s.number > 0)
+    .map((s) => ({ kind: 'island', course, section: s.id, name: s.name, percent: -1, done: s.done, total: s.total, locked: s.available ? null : s.reason || 'Locked' }));
+}

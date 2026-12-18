@@ -14,14 +14,17 @@ import { startSea, type SeaRig } from '../boot/sea';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_HUB_BUTTON_STRINGS, hubButton } from '../ui/hub-button';
-import { WhiteOut } from '../ui/white-out';
 import { dropEKey } from '../ui/e-key';
-import { entersCourse, startArrival } from '../boot/arrival';
-import { startReturnPortal } from '../boot/return-portal';
 import { MARK_PREFERENCE } from '../domain/destination';
+import type { HubData } from '../hub/courses';
+import { CourseGate } from '../hub/course-gate';
+import { hubStrings } from '../hub/hub-strings';
+import { awayHops } from '../travel/away';
+import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
+import type { Circle } from '../world/layout';
 import { CourseMarking } from '../marks/course-marking';
 import type { Place, PlaceContext } from './place';
-import type { CourseEntry } from './place-loader';
+import { PlaceLoader, type CourseEntry } from './place-loader';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
 import { PortalGate, portalArrival } from '../hub/portal-gate';
@@ -35,10 +38,13 @@ export class CoursePlace implements Place {
   private rig: SeaRig | null = null;
   private scope: PlaceScope | null = null;
 
-  /** `entry`: the course already fetched (a crossing); `portal`: the student sails out of a portal off the central port. */
+  /**
+   * `entry`: the course already fetched (a crossing); `portal`: the student sails out of a portal off the central port;
+   * `foot`: a keeper's hop, landing beside the keeper of the entry's island.
+   */
   constructor(
     readonly courseid: number,
-    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean } = {},
+    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean; readonly foot?: boolean } = {},
   ) {
     this.id = `course:${courseid}`;
   }
@@ -61,12 +67,10 @@ export class CoursePlace implements Place {
     const { root, config, assets, scope } = ctx;
     this.scope = scope;
     const courseid = this.courseid;
-    const { entry, portal: viaPortal = false } = this.via;
+    const { entry, portal: viaPortal = false, foot = false } = this.via;
     const gateway = entry ? firstRewards(ctx.gateway, entry) : ctx.gateway;
     const preloaded = preloadAssets(assets, BOOT_MODELS);
     const fallback = (): HTMLElement => showFallback(root, courseUrl(config.wwwroot, courseid), fallbackStrings(config.strings));
-    const arriving = !viaPortal && entersCourse();
-    const whiteOut = new WhiteOut(root, arriving ? 1 : 0);
     const store = new CourseStore();
     store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
@@ -84,6 +88,11 @@ export class CoursePlace implements Place {
     };
     let sound: SoundRuntime | null = null;
     let marking: CourseMarking | null = null;
+    const s = hubStrings(config.strings);
+    let hubData: Promise<HubData> | null = null;
+    const hub = (): Promise<HubData> => (hubData ??= ctx.gateway.getHub().catch((e: unknown) => ((hubData = null), Promise.reject(e))));
+    const loader = new PlaceLoader(ctx.gateway);
+    const rocks: Circle[] = [];
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -101,6 +110,9 @@ export class CoursePlace implements Place {
       tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
       ...(resume !== null ? { resume } : {}),
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
+      ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
+      rocks: () => rocks,
+      away: awayHops({ hub, here: courseid, hubName: s.hub_port, islands: (c) => ctx.gateway.courseIslands(c), loader, travel: ctx.travel }),
     });
     this.rig = rig;
     const { view, player, sea, avatars, outfitter: dressed } = rig;
@@ -129,21 +141,12 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    const huburl = config.huburl || (viaPortal ? ctx.hubUrl : '');
-    if (huburl) hubButton(root, huburl, { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();
       audio.engine.close();
     });
-    // Back to the hub crosses through the portal in this page; the return portal's warp ends in that crossing.
-    const portal = huburl ? startReturnPortal(view, player, { huburl, navigate: () => ctx.travel({ kind: 'hub', from: courseid }), whiteOut, engine: () => audio.engine }) : null;
-    scope.defer(() => {
-      delete root.dataset['navigated'];
-      delete root.dataset['warping'];
-    });
-    const arrival = arriving ? startArrival(view, player, whiteOut, audio.arrive) : null;
     let gate: PortalGate | null = null;
     if (viaPortal) {
       gate = portalArrival(sea, sea.ports[0]!);
@@ -160,8 +163,8 @@ export class CoursePlace implements Place {
     const marks = (marking = new CourseMarking({
       root,
       course: courseid,
-      stored: config.mark,
-      save: (v) => gateway.savePreference(MARK_PREFERENCE, v),
+      stored: ctx.mark.value ?? config.mark,
+      save: (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)),
       world: () => store.world!,
       islands: () => sea.islands,
       camera: view.stage.camera,
@@ -172,17 +175,22 @@ export class CoursePlace implements Place {
       at: () => interaction.nearId,
       interaction,
       book: interaction.book,
-      hub: () => gateway.getHub(),
+      hub,
       aim: (a) => sea.setAim(a),
     }));
     scope.defer(() => marks.dispose());
+    // The way out by boat: a pick of the hub or another course raises its arch off the port; the Hub button picks the hub.
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks });
+    scope.defer(() => out.dispose());
+    view.onFrame((dt) => out.step(dt));
+    hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
     window.addEventListener('keydown', (e) => marks.key(e));
     view.onFrame((dt) => {
       marks.spyglass.step();
       marks.step(dt);
     });
-    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, portal, arrival, marks }) });
-    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null });
+    Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, marks }) });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe });
     scope.defer(() => {
       progress.flush();
       dropEKey();

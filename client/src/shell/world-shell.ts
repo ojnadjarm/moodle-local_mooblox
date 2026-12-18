@@ -11,6 +11,8 @@ import { CALM_TIMES, Crossing, TIMES } from './crossing';
 import { CrossingVeil } from './crossing-veil';
 import type { Place, PlaceContext, TravelTo } from './place';
 import { PlaceScope } from './place-scope';
+import { HOP } from '../travel/hop';
+import { WhiteOut } from '../ui/white-out';
 
 const SESSION_TOUCH_MS = 5 * 60 * 1000;
 
@@ -22,6 +24,9 @@ export class WorldShell {
   private readonly stores = new Map<number, ProgressStore>();
   private crossing: Crossing | null = null;
   private veil: CrossingVeil | null = null;
+  private hopping: Crossing | null = null;
+  private white: WhiteOut | null = null;
+  private readonly mark: { value: string | null };
 
   constructor(
     private readonly root: HTMLElement,
@@ -29,6 +34,7 @@ export class WorldShell {
     private readonly assets: string,
     readonly gateway: AjaxGateway = new AjaxGateway(config),
   ) {
+    this.mark = { value: config.mode === 'hub' ? null : config.mark };
     keepSessionAlive(this.gateway, SESSION_TOUCH_MS, (e) => console.error('mooblox: session touch failed', e));
     window.addEventListener('pagehide', () => {
       for (const s of this.stores.values()) s.flush();
@@ -69,15 +75,56 @@ export class WorldShell {
 
   /** The crossing running now, if any (probes). */
   get travelling(): string {
-    return this.crossing?.phase ?? 'idle';
+    const p = this.crossing?.phase ?? 'idle';
+    return p !== 'idle' ? p : (this.hopping?.phase ?? 'idle');
   }
 
   /**
-   * Crosses to `to` through the portal: the veil swallows the view, the place is swapped under it (a course waits there for
-   * its entry), the veil opens onto the new place, which starts at its portal; `push` adds the history entry. A failed swap
+   * Crosses to `to` through the portal (or, `foot`, by a keeper's hop under a white-out): the veil swallows the view, the place
+   * is swapped under it (a course waits there for its entry), the veil opens onto the new place, which starts at its portal
+   * (or beside its keeper); `push` adds the history entry. A failed swap
    * emerges where the student was when nothing was left yet, else on the hub. False when a crossing already runs.
    */
   async travel(to: TravelTo, push = true): Promise<boolean> {
+    if (this.travelling !== 'idle') return false;
+    const swap = async (): Promise<void> => {
+      const place = to.kind === 'hub' ? new HubPlace(to.from, to.foot) : new CoursePlace(to.course, { entry: await (to.entry ?? this.gateway.enterCourse(to.course)), ...(to.foot ? { foot: true } : { portal: true }) });
+      try {
+        await this.enter(place);
+      } catch (e) {
+        if (to.kind === 'course') await this.enter(new HubPlace(to.foot ? undefined : to.course, to.foot));
+        throw e;
+      }
+      if (push && location.pathname.includes('/local/mooblox/')) {
+        const url = place instanceof CoursePlace ? place.playUrl : this.hubUrl;
+        history.pushState({ mooblox: to.kind === 'hub' ? { kind: 'hub' } : { kind: 'course', course: to.course } }, '', url);
+      }
+    };
+    return to.foot ? this.hopRun(swap) : this.portalRun(swap);
+  }
+
+  /** A keeper's hop: the place's own white-out is full when it starts; the shell's white holds over the swap and clears on the new place. */
+  private hopRun(swap: () => Promise<void>): Promise<boolean> {
+    if (!this.white) {
+      this.white = new WhiteOut(this.root);
+      this.keep(this.white.element);
+    }
+    const white = this.white;
+    this.hopping ??= new Crossing(
+      {
+        close: async () => white.set(1),
+        open: (s) => fade(white, s),
+        painted: () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        now: () => performance.now(),
+        wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+      },
+      { swallow: 0, tunnel: 0, emerge: HOP.whiteOut },
+    );
+    return this.hopping.run(swap);
+  }
+
+  /** A crossing through a portal under the rainbow veil. */
+  private portalRun(swap: () => Promise<void>): Promise<boolean> {
     if (!this.veil) {
       this.veil = new CrossingVeil(this.root, reducedMotion());
       this.keep(this.veil.element);
@@ -93,19 +140,7 @@ export class WorldShell {
       },
       veil.calm ? CALM_TIMES : TIMES,
     );
-    return this.crossing.run(async () => {
-      const place = to.kind === 'hub' ? new HubPlace(to.from) : new CoursePlace(to.course, { entry: await (to.entry ?? this.gateway.enterCourse(to.course)), portal: true });
-      try {
-        await this.enter(place);
-      } catch (e) {
-        if (to.kind === 'course') await this.enter(new HubPlace(to.course));
-        throw e;
-      }
-      if (push && location.pathname.includes('/local/mooblox/')) {
-        const url = place instanceof CoursePlace ? place.playUrl : this.hubUrl;
-        history.pushState({ mooblox: to.kind === 'hub' ? { kind: 'hub' } : { kind: 'course', course: to.course } }, '', url);
-      }
-    });
+    return this.crossing.run(swap);
   }
 
   /** Marks the page's own history entry as the place it boots into, so Back from a crossing returns there. */
@@ -140,7 +175,7 @@ export class WorldShell {
       assets: this.assets,
       gateway: this.gateway,
       scope,
-      hubUrl: this.hubUrl,
+      mark: this.mark,
       travel: (to) => void this.travel(to).catch((e: unknown) => console.error('mooblox: crossing failed', e)),
       models: () =>
         (this.models ??= ModelLibrary.load(this.assets, modelIds()).catch((e: unknown) => {
@@ -160,4 +195,18 @@ export class WorldShell {
     }
     return store;
   }
+}
+
+/** Clears `white` over `seconds`, on animation frames. */
+function fade(white: WhiteOut, seconds: number): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((done) => {
+    const step = (): void => {
+      const k = Math.min(1, (performance.now() - t0) / (seconds * 1000));
+      white.set(1 - k);
+      if (k < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+  });
 }

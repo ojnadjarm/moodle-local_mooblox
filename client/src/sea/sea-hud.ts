@@ -195,6 +195,20 @@ export class SeaHud {
     }, TOAST.show);
   }
 
+  /** Takes `text` off the screen now (or out of the queue). */
+  untoast(text: string): void {
+    const i = this.waiting.indexOf(text);
+    if (i >= 0) this.waiting.splice(i, 1);
+    if (this.showing !== text) return;
+    window.clearTimeout(this.toastTimer);
+    this.toastEl.classList.remove('on');
+    this.toastTimer = window.setTimeout(() => {
+      this.showing = null;
+      const next = this.waiting.shift();
+      if (next) this.toast(next);
+    }, TOAST.gap);
+  }
+
   flash(a: number): void {
     this.flashEl.style.opacity = String(a);
   }

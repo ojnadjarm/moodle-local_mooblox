@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.28 (Arch names clear of the clouds)';
-$plugin->version = 2026121801;
+$plugin->release = '0.3.29 (Course hops)';
+$plugin->version = 2026121802;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

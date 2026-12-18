@@ -42,6 +42,8 @@ import { fill, hubStrings, type HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
 import { ALL_ARCHES, archSpot, feet, LOOK_UP_TILT, LOOK_UP_TILT_TALL, lookUp } from './rainbow-arch-plan';
 import { ARRIVE } from './portal-gate';
+import { awayHops } from '../travel/away';
+import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
 import { Showcase } from './showcase';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
@@ -68,8 +70,11 @@ export class HubPlace implements Place {
   private rig: SeaRig | null = null;
   private scope: PlaceScope | null = null;
 
-  /** `from`: the course the student comes back from: the boat sails out of that course's arch. */
-  constructor(readonly from?: number) {}
+  /** `from`: the course the student comes back from: the boat sails out of that course's arch; `foot`: a keeper's hop, landing beside the hub's keeper. */
+  constructor(
+    readonly from?: number,
+    private readonly foot = false,
+  ) {}
 
   get islands(): readonly SeaIsland[] {
     return this.rig?.sea.islands ?? [];
@@ -112,6 +117,8 @@ export class HubPlace implements Place {
       yardButton: false,
       clear: clearGround,
       home: hubIsland(),
+      ...(this.foot ? { keeper: 0, greeting: config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived } : {}),
+      away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, islands: (c) => ctx.gateway.courseIslands(c), loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
       rocks: (home) => {
         mouth = home.mouth;
         slots = plan(hub.courses, mouth);
@@ -154,7 +161,7 @@ export class HubPlace implements Place {
     view.onFrame((dt) => showcase.update((clock += dt)));
 
     // The mark: a board pick is the student's one mark (D15); the gate it raises comes with the horizon.
-    const marks = new MarkStore(hub.mark, (v) => gateway.savePreference(MARK_PREFERENCE, v));
+    const marks = new MarkStore(ctx.mark.value ?? hub.mark, (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)));
     const picked = (): number | null => (marks.mark?.kind === 'course' ? marks.mark.course : null);
     const board = new DepartureBoard(root, s);
     const look = decodeLook(config.avatar, rig.avatars.bodies.map((b) => b.id));

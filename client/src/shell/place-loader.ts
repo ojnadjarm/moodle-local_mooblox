@@ -12,8 +12,19 @@ export interface CourseEntry {
   readonly urls: { readonly play: string; readonly course: string };
 }
 
+/** One island (section) of a course as `local_mooblox_get_course_islands` lists it. */
+export interface CourseIsland {
+  readonly id: number;
+  readonly number: number;
+  readonly name: string;
+  readonly done: number;
+  readonly total: number;
+  readonly available: boolean;
+  readonly reason: string;
+}
+
 export interface EntryGateway {
-  enterCourse(courseid: number): Promise<CourseEntry>;
+  enterCourse(courseid: number, sectionid?: number): Promise<CourseEntry>;
 }
 
 /** One load: its result, and dropping it. */
@@ -50,12 +61,12 @@ export class PlaceLoader {
     return this.current!.ready;
   }
 
-  /** Starts loading `course`. */
-  load(course: number): Load & { dropped: boolean } {
+  /** Starts loading `course`, to land on island `section` (0: the central island). */
+  load(course: number, section = 0): Load & { dropped: boolean } {
     const load = {
       course,
       dropped: false,
-      ready: this.gateway.enterCourse(course),
+      ready: section ? this.gateway.enterCourse(course, section) : this.gateway.enterCourse(course),
       abort: () => {
         load.dropped = true;
         if (this.current === load) this.current = null;

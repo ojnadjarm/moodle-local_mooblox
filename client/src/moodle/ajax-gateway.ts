@@ -5,7 +5,7 @@ import { assertRewardsDto, toLook, toLookDto, toRewards } from '../domain/reward
 import { toWorld } from '../domain/mapper';
 import type { WorldData } from '../domain/types';
 import { toHubCourses, toHubData, type CourseListGateway, type HubCourse, type HubData, type HubGateway } from '../hub/courses';
-import type { CourseEntry, EntryGateway } from '../shell/place-loader';
+import type { CourseEntry, CourseIsland, EntryGateway } from '../shell/place-loader';
 import type { MoodleGateway } from './gateway';
 import { MoodleError } from './moodle-error';
 
@@ -79,14 +79,20 @@ export class AjaxGateway implements MoodleGateway, CourseListGateway, HubGateway
     }
   }
 
-  async enterCourse(courseId: number): Promise<CourseEntry> {
-    const dto = await this.call<{ world: WorldDto; rewards: unknown; sea: string; sectionid: number; urls: { play: string; course: string } }>('local_mooblox_enter_course', { courseid: courseId });
+  /** Enters a course (Moodle logs `course_viewed`), on island `sectionId` when it is open, else on its central island. */
+  async enterCourse(courseId: number, sectionId = 0): Promise<CourseEntry> {
+    const dto = await this.call<{ world: WorldDto; rewards: unknown; sea: string; sectionid: number; urls: { play: string; course: string } }>('local_mooblox_enter_course', { courseid: courseId, sectionid: sectionId });
     try {
       assertRewardsDto(dto.rewards);
     } catch (e) {
       throw new MoodleError('protocol', `local_mooblox_enter_course: ${e instanceof Error ? e.message : String(e)}`);
     }
     return { world: toWorld(dto.world), rewards: toRewards(dto.rewards), sea: dto.sea, sectionid: dto.sectionid, urls: dto.urls };
+  }
+
+  /** One course's islands (sections) for the keeper's menu. */
+  async courseIslands(courseId: number): Promise<CourseIsland[]> {
+    return this.call<CourseIsland[]>('local_mooblox_get_course_islands', { courseid: courseId });
   }
 
   private async call<T>(methodname: string, args: Record<string, unknown>): Promise<T> {

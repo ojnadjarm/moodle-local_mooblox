@@ -164,9 +164,10 @@ async function inCourse(rig) {
     const w = v.store.world;
     const isl = (sec) => v.islands.findIndex((i) => i.section?.id === sec);
     const open = w.sections.filter((s) => s.available && s.id !== here && isl(s.id) >= 0);
-    const withAct = open.filter((s) => s.activities.some((a) => a.available));
-    const a = withAct[0];
-    const act = a?.activities.find((x) => x.available);
+    // Not the guide's Next: the arrival shot shows the student's own mark gone, not the guide's.
+    const own = (x) => x.available && x.id !== w.guide?.next;
+    const a = open.find((s) => s.activities.some(own));
+    const act = a?.activities.find(own);
     const b = open.find((s) => s.id !== a?.id) ?? null;
     return a && act ? { course: w.courseId, act: { id: act.id, name: act.name, section: a.id, island: isl(a.id) }, island: b ? { id: b.id, name: b.name, island: isl(b.id) } : null, guide: w.guide ?? null, here } : null;
   });
@@ -205,10 +206,13 @@ async function inCourse(rig) {
   await page.evaluate(() => (window.__toasts.length = 0));
   await page.evaluate((p) => window.mooblox.player.teleport(p.x + Math.sin(p.facing) * 1.4, p.z + Math.cos(p.facing) * 1.4, p.facing + Math.PI), pad);
   s = await until(page, (x) => x.mark === null);
-  await settle(page, 700);
-  if (shots) await shot(page, 'arrived', rig);
   // "You made it!" waits its turn behind a toast already up (one toast slot).
   await until(page, (x) => /You made it/.test(x.toast), 10000);
+  if (shots) {
+    await page.waitForFunction(() => /You made it/.test(document.querySelector('.mooblox-sea-hud .toast.on')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => undefined);
+    await settle(page, 350);
+    await shot(page, 'arrived', rig);
+  }
   const after = await pref(page);
   s = await page.evaluate(signs);
   check(`${t}: arriving clears flag, trail, compass and the preference, with "You made it!"`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '' && /You made it/.test(s.toast), `${JSON.stringify(s)} pref '${after}'`);
@@ -270,10 +274,12 @@ async function sideBySide(page, plan, pad) {
     const dx = g.o.x - g.n.x;
     const dz = g.o.z - g.n.z;
     const len = Math.hypot(dx, dz) || 1;
-    // Perpendicular to the line between them, on the side nearer the island's port.
-    const px = -dz / len;
-    const pz = dx / len;
-    const back = Math.max(11, len * 1.1);
+    // Perpendicular to the line between them, on the side away from the island's port (its arch and keeper).
+    const port = window.mooblox.ports[g.island];
+    const back = Math.max(10, len * 1.05);
+    let px = -dz / len;
+    let pz = dx / len;
+    if (Math.hypot(mx + px * back - port.x, mz + pz * back - port.z) < Math.hypot(mx - px * back - port.x, mz - pz * back - port.z)) [px, pz] = [-px, -pz];
     const x = mx + px * back;
     const z = mz + pz * back;
     window.mooblox.player.teleport(x, z, Math.atan2(mx - x, mz - z));

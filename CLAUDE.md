@@ -1084,3 +1084,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   off, gold path draws to the stop). Course place re-checks after `CourseSync` (`restarting` skips a page that reloads);
   the hub checks voyages. Fixture: Voyage 1 "Treasure cove" opens on "Finish voyage 1"; re-lock `sandbox-fixtures
   --reset-path`. Tests `test/ui/unlocks.test.ts`, PHPUnit `seen_locks_test`, e2e `tools/unlock.mjs`.
+- T2777, 2026-12-18, version 2026121816 (0.3.43), L9 your mark: one mark in pref `local_mooblox_mark` (`MarkStore`);
+  marking anything (activity, island, another course, the hub) replaces it everywhere. A locked row refuses with its
+  reason (`offerMark`, `Marks.offer`, `chart-link` `offerTo`); a course or the hub you stand in refuses with `HERE`.
+  Arrival clears it on the edge (`MarkStore.leg`, `armed`): hub = in the hub place, course = in that course place,
+  island = walking on it, activity = at its pad; a mark set where you stand clears only after leaving and returning
+  (replaces the hold-E clear). `onArrive` plays "You made it!" (`SeaView.arrived`). `reachable`/`prune` drop a mark
+  gone or locked. Own flag (`sea/own-flag.ts`, teal `OWN_TEAL`, the kid's boatyard flag cloth, ring, light column) on
+  the activity or the island's quay, `sea/mark-trail.ts` sparkle trail along the route; hub: any mark in a course
+  raises its arch, `hub/mark-beam.ts` lighthouse beam to it. The orange beam/gem stays the guide's. Tests
+  `test/marks/your-mark.test.ts`, e2e `tools/your-mark.mjs` (`--live --steps course,hub`).

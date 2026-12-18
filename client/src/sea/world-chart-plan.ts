@@ -73,7 +73,7 @@ export function bearingFrom(mouth: Pose, p: { readonly x: number; readonly z: nu
   const fz = Math.cos(mouth.yaw);
   const dx = p.x - mouth.x;
   const dz = p.z - mouth.z;
-  return Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz);
+  return Math.atan2(dz * fx - dx * fz, dx * fx + dz * fz);
 }
 
 /**

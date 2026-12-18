@@ -30,6 +30,7 @@ const CSS = `
 .mooblox-gbook-go { background: #1e88e5; color: #fff; }
 .mooblox-gbook-go:disabled { background: #c9c8cc; color: #4a4950; cursor: not-allowed; }
 .mooblox-gbook-empty { margin: 24px 0; text-align: center; }
+.mooblox-gbook .mooblox-board-continue { min-height: 64px; padding: 10px 16px; border-radius: 18px; white-space: normal; font: 800 18px/1.25 ${UI_FONT}; }
 @media (max-width: 480px) { .mooblox-gbook button { padding: 0 12px; font-size: 15px; } .mooblox-gbook-end { flex-basis: 100%; justify-content: flex-end; } }
 `;
 

@@ -63,10 +63,10 @@ export function plan(courses: readonly { readonly id: number }[], mouth: Pose): 
     for (const k of row) {
       const bearing = k * pitch;
       const index = out.length;
-      // Right of the bow is (cos yaw, -sin yaw), as `portPoint`'s v.
+      // Right of the bow on screen is (-cos yaw, sin yaw): three.js looking along +x has +z on its right.
       const along = Math.cos(bearing) * distance;
       const across = Math.sin(bearing) * distance;
-      out.push({ course: courses[index]!.id, index, row: r, bearing, distance, x: mouth.x + fx * along + fz * across, z: mouth.z + fz * along - fx * across, pitch });
+      out.push({ course: courses[index]!.id, index, row: r, bearing, distance, x: mouth.x + fx * along - fz * across, z: mouth.z + fz * along + fx * across, pitch });
     }
   });
   return out;

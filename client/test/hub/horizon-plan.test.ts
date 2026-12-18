@@ -49,9 +49,9 @@ describe('horizon-plan', () => {
     }
   });
 
-  it('puts the first course on the left (right of the bow is +bearing)', () => {
+  it('puts the first course on the left (right of the bow on screen is +bearing)', () => {
     const slots = plan(courses(2), mouth);
-    const right = { x: Math.cos(mouth.yaw), z: -Math.sin(mouth.yaw) };
+    const right = { x: -Math.cos(mouth.yaw), z: Math.sin(mouth.yaw) };
     const side = (s: { x: number; z: number }) => (s.x - mouth.x) * right.x + (s.z - mouth.z) * right.z;
     expect(side(slots[0]!)).toBeLessThan(0);
     expect(side(slots[1]!)).toBeGreaterThan(0);

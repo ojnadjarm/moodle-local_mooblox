@@ -13,6 +13,7 @@ import type { HubData } from './courses';
 import { nextCourses } from '../travel/path-voyage';
 import { pickable } from './course-pick';
 import { nextCourseRow } from './departure-board';
+import { pathOrder } from './path-order';
 import { gateSpot, gateTo } from './course-gate-plan';
 import type { HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
@@ -174,9 +175,9 @@ export class CourseGate {
     this.d.view.gate.invalidate();
   }
 
-  /** The book's other courses, each with Go there: the course is the pick, the boat takes the student out to its arch; a path's Next course on top. */
+  /** The book's other courses (a path's in path order), each with Go there: the course is the pick, the boat takes the student out to its arch; a path's Next course on top. */
   private coursesPage(): HTMLElement {
-    const courses = (this.hubData?.courses ?? []).filter((c) => c.id !== this.d.course);
+    const courses = (this.hubData ? pathOrder(this.hubData).courses : []).filter((c) => c.id !== this.d.course);
     const words = { ...DEFAULT_GLOBAL_BOOK_STRINGS, search: this.d.strings.hub_search, none: this.d.strings.hub_search_none };
     const go = (id: number): void => {
       const row = courses.find((c) => c.id === id);

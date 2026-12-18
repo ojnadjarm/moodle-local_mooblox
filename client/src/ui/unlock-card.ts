@@ -55,7 +55,7 @@ export interface UnlockCardStrings {
 export const DEFAULT_UNLOCK_STRINGS: UnlockCardStrings = {
   unlock_island: 'New island unlocked!',
   unlock_course: 'New voyage unlocked!',
-  unlock_sail: 'Course finished! Sail on to',
+  unlock_sail: 'Course done! Sail on to',
   unlock_go: 'Go there',
   unlock_map: 'Map',
   unlock_close: 'Close',

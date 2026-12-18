@@ -1102,3 +1102,19 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   pill, no Continue row. Horizon fix: +bearing was screen-left (three.js along +x has +z on its right), so placeholders ran
   right to left; `plan` and `bearingFrom` mirrored, a path now reads from the left. Tests `test/hub/path-order.test.ts`; e2e
   `node tools/path-order.mjs <out> --live <sandbox> --password <pw>` (each lock, both rigs, finish moves Next, no-path student).
+- T2781, 2026-12-18, version 2026121822 (0.3.47), LP path voyage: `travel/path-voyage.ts` (pure: `nextCourses(paths, here)` =
+  the path's links out of this course in path order, a fork's branches up to 3, the next step when a path has no links; none
+  on the last course, off a path, or for a step the server left out under the Hidden lock; `pathDone`). In a course on a path:
+  a "Next course" row on top of the book's Departures page (`departure-board.ts` `nextCourseRow`; that page now lists a path's
+  courses in path order) and under the keeper's Harbour row (`awayRows(.., next)`, `AwayRow.next`); grey with Path flow's
+  reason and inert while Moodle keeps the student out (Not enrolled), absent under Hidden. The World chart's route leg was
+  already L7's. Sail on card (`UnlockCard` kind `sail`, "Course done! Sail on to", sail badge): once the path counts this
+  course done (on entry or after a completion refresh), once a page per course, one per sailable next course; Go there =
+  `CourseGate.go`; a next course whose voyage unlock fires in the same refresh is told by this card (with the chart reveal),
+  not twice. The hub by boat (`CourseGate` crossing) lands on the hub quay with the boat at the berth (was: out of the course's
+  arch on the hub horizon); popstate and a failed course swap still use `from`. Chart probe `leg(a, b)`. Tests
+  `test/travel/path-voyage.test.ts`, `teleport-model.test.ts`; e2e `node tools/path-voyage.mjs <out> --live <sandbox>
+  --password <pw> [--locks ..] [--rigs ..] [--steps next,finish,hub,nopath]` (per lock: rows, grey refusal, chart leg, forged
+  `enter_course` refused, open: cross to Voyage 2 with `course_viewed`; finish in the world: card, row lit, crosses; hub from
+  each of the 6 courses on the quay and mid-lane; a student on no path). Misleading: on the fixture, finishing Voyage 1 also
+  opens "Treasure cove", so the world restarts the page (T2775) before the card shows.

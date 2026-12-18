@@ -1,6 +1,6 @@
 // Path voyage (plan LP, T2781), live on the sandbox: node tools/path-voyage.mjs <outdir> --live <site> --password <pw>
 //   [--user agent-fx-path] [--nopath agent-fx-c3] [--locks open,enrol,hidden] [--rigs medium,low] [--steps next,finish,hub,nopath]
-//   [--db moodle52sandbox-db-1] [--fixtures <sandbox-fixtures>]
+//   [--db moodle52sandbox-db-1] [--hubfrom 1-6] [--fixtures <sandbox-fixtures>]
 // next, per lock (fixture switched, path reset) and rig, in Voyage 1 unfinished: the Next course row in the book's Departures page
 // and under the keeper's Harbour row (open: lit; enrol: grey with Path flow's reason, a tap raises 0 gates; hidden: none), the
 // World chart's route leg Voyage 1 → 2 (none under hidden), a forged enter_course on Voyage 2 refused (enrol, hidden); open: the
@@ -29,6 +29,7 @@ const locks = flag('--locks', 'open,enrol,hidden').split(',').filter(Boolean);
 const rigs = flag('--rigs', 'medium,low').split(',').filter(Boolean);
 const steps = flag('--steps', 'next,finish,hub,nopath').split(',').filter(Boolean);
 const db = flag('--db', 'moodle52sandbox-db-1');
+const hubFrom = Number(flag('--hubfrom', 1)) - 1;
 const fixtures = flag('--fixtures', join(dirname(fileURLToPath(import.meta.url)), '../../tools/sandbox-fixtures/sandbox-fixtures'));
 if (!out || !live || !password) {
   console.error('usage: node tools/path-voyage.mjs <outdir> --live site --password p [--user u] [--nopath u] [--locks ..] [--rigs ..] [--steps ..] [--db c]');
@@ -96,7 +97,13 @@ async function course(page, id) {
 
 /** Waits for `place`, then where the kid and the boat are. */
 async function arrive(page, place, timeout = 120000) {
-  await page.waitForFunction(ready, place, { timeout });
+  try {
+    await page.waitForFunction(ready, place, { timeout });
+  } catch (e) {
+    const st = await page.evaluate(() => ({ place: window.mooblox?.place, mode: window.mooblox?.mode, autopilot: window.mooblox?.autopilot, boat: window.mooblox?.boat, out: window.mooblox?.out?.(), travelling: window.moobloxShell?.travelling }));
+    await page.screenshot({ path: join(out, `stuck-${place.replace(':', '-')}.png`) });
+    throw new Error(`not in ${place}: ${JSON.stringify(st)}`, { cause: e });
+  }
   await settle(page, 1200);
   return page.evaluate(() => {
     const v = window.mooblox;
@@ -138,13 +145,17 @@ const gate = (page) =>
 
 /** Sails under the gate: the boat set 40 m in front of the arch, heading through, then the autopilot crosses. */
 async function cross(page) {
+  // Boarding or casting off (the pick's own Go there) runs to its end first.
+  await page.waitForFunction(() => ['walk', 'sail'].includes(window.mooblox.mode), null, { timeout: 30000 });
   await page.evaluate(() => {
     const v = window.mooblox;
     const a = v.out().spot;
-    v.place(a.x + Math.sin(a.yaw) * 40, a.z + Math.cos(a.yaw) * 40, a.yaw + Math.PI, 3);
+    // `place` on the handle is the place's id; the sea view's own `place` puts the boat.
+    Object.getPrototypeOf(v).place(a.x + Math.sin(a.yaw) * 40, a.z + Math.cos(a.yaw) * 40, a.yaw + Math.PI, 3);
   });
   await settle(page, 600);
-  await page.evaluate(() => window.mooblox.out().autopilot());
+  const sails = await page.evaluate(() => window.mooblox.out().autopilot());
+  if (!sails) console.log('autopilot refused', JSON.stringify(await page.evaluate(() => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, boat: window.mooblox.boat }))));
 }
 
 /** A forged `local_mooblox_enter_course` call for `id`: refused or not, with Moodle's error. */
@@ -231,13 +242,17 @@ async function finish(lock, rig) {
   const { ctx, page, errors } = await session(rig, user);
   await course(page, V[0]);
   check(`${at}: "Finish voyage 1" ticked in the world`, await tick(page, 'Finish voyage 1'));
+  // Voyage 1 gains an island as it is finished, so the world may start the page again (T2775) before it tells.
   let card = null;
   for (let k = 0; k < 75; k++) {
-    card = await page.evaluate(() => window.mooblox.unlocks());
-    if (card.kind === 'sail') break;
-    if (card.shown) await page.evaluate(() => window.mooblox.unlocks().close());
-    await settle(page, 400);
+    card = await page.evaluate(() => window.mooblox?.unlocks?.() ?? null).catch(() => null);
+    if (card?.kind === 'sail') break;
+    // Another notice first (the island): closed once, the card moves on in 0.65 s.
+    if (card?.shown) await page.evaluate(() => window.mooblox.unlocks().close()).catch(() => undefined);
+    await settle(page, 1000);
   }
+  await page.waitForFunction(ready, `course:${V[0]}`, { timeout: 60000 });
+  await page.evaluate(() => window.__stay === undefined && ((window.__stay = 1), true)).then((fresh) => fresh && page.evaluate(watch));
   check(`${at}: the Sail on card names Voyage 2`, card?.kind === 'sail' && card.shown === 'Voyage 2', JSON.stringify(card && { kind: card.kind, shown: card.shown, told: card.told }));
   await settle(page, 700);
   await page.screenshot({ path: join(out, `sail-on-${lock}-${px(rig)}.png`) });
@@ -262,7 +277,7 @@ async function finish(lock, rig) {
 /** Back to the hub from each course, on the quay and afloat mid-lane; between, the hub keeper hops to the next course. */
 async function home(rig) {
   const { ctx, page, errors } = await session(rig, user);
-  await course(page, V[0]);
+  await course(page, V[hubFrom]);
   const hubPick = async (tag) => {
     await page.click('.mooblox-hud-hub');
     await settle(page, 1500);
@@ -280,7 +295,8 @@ async function home(rig) {
     await arrive(page, `course:${id}`);
   };
   for (const [k, id] of V.entries()) {
-    if (k > 0) await hop(id);
+    if (k < hubFrom) continue;
+    if (k > hubFrom) await hop(id);
     await hubPick(`Voyage ${k + 1} quay`);
     if (k === 0) await page.screenshot({ path: join(out, `hub-quay-${px(rig)}.png`) });
     await hop(id);
@@ -289,7 +305,7 @@ async function home(rig) {
       const v = window.mooblox;
       const a = v.ports[0].mouth;
       const b = v.ports[1]?.mouth ?? { x: a.x + Math.sin(a.yaw) * 160, z: a.z + Math.cos(a.yaw) * 160 };
-      v.place((a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z), 0);
+      Object.getPrototypeOf(v).place((a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z), 0);
     });
     await settle(page, 1000);
     await hubPick(`Voyage ${k + 1} mid-lane`);

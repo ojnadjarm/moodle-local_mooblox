@@ -66,11 +66,15 @@ async function open(ctx, url, errors) {
 const world = (ctx, errors) => open(ctx, `${live}/local/mooblox/play.php?id=${course}`, errors);
 const hub = (ctx, errors) => open(ctx, `${live}/local/mooblox/index.php`, errors);
 /** The card's probe in a course world or at the hub. */
-const probe = (page) => page.evaluate(() => (window.mooblox.hub ? window.mooblox.hub.unlocks() : window.mooblox.unlocks()));
-/** Waits until `n` notices were told (or the time is up), then reads the card. */
-async function told(page, n, ms = 20000) {
-  await page.waitForFunction((k) => (window.mooblox.hub ? window.mooblox.hub.unlocks() : window.mooblox.unlocks()).told.length >= k, n, { timeout: ms }).catch(() => undefined);
-  return probe(page);
+const probe = (page) => page.evaluate(() => (window.mooblox?.hub ? window.mooblox.hub.unlocks() : window.mooblox.unlocks()));
+/** Waits until `n` notices were told (or the time is up), through a restart of the world, then reads the card. */
+async function told(page, n, ms = 30000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const p = await probe(page).catch(() => null);
+    if ((p && p.told.length >= n) || Date.now() > end) return p ?? { told: [], shown: null, kind: null, waiting: 0 };
+    await settle(page, 400);
+  }
 }
 
 /** Ticks the activity named `name` done as the kid (the world's own manual-completion call), then the world re-reads the course as after an activity closes. */

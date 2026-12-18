@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeSeen, diffUnlocks, UnlockQueue, UnlockWatch, type Lockable } from '../../src/ui/unlocks';
+import { cardTop } from '../../src/ui/unlock-card';
 
 const row = (id: number, locked: boolean): Lockable => ({ id, name: `S${id}`, locked });
 
@@ -95,5 +96,18 @@ describe('UnlockQueue', () => {
     q.add({ key: 'b' });
     q.add({ key: 'b' });
     expect(q.waiting).toBe(1);
+  });
+});
+
+describe('cardTop', () => {
+  const card = { x: 12, w: 312, h: 130 };
+  it('keeps its top with nothing in its column', () => {
+    expect(cardTop(card, 76, [{ x: 336, y: 74, w: 52, h: 52 }])).toBe(76);
+  });
+
+  it('goes under the compass and then under the counters in its way', () => {
+    const compass = { x: 12, y: 62, w: 376, h: 60 };
+    const counts = { x: 12, y: 200, w: 150, h: 30 };
+    expect(cardTop(card, 76, [compass, counts])).toBe(238);
   });
 });

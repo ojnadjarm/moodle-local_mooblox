@@ -1,3 +1,4 @@
+import type { Box } from './collect-toast';
 import { injectStyle, UI_FONT } from './style';
 import { UnlockQueue } from './unlocks';
 
@@ -12,9 +13,9 @@ const CSS = `
 .mooblox-unlock .badge { grid-row: 1 / 3; width: 52px; height: 52px; border-radius: 50%; background: #ffc21a; display: grid; place-items: center;
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
 .mooblox-unlock .badge svg { width: 32px; height: 32px; overflow: visible; }
-.mooblox-unlock .shackle { transform-origin: 21px 13px; }
+.mooblox-unlock .shackle { transform-origin: 22px 15px; transform: translateY(-3px) rotate(-38deg); }
 .mooblox-unlock.is-on .shackle { animation: mooblox-unlock-shackle .5s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes mooblox-unlock-shackle { from { transform: none; } to { transform: translateY(-3px) rotate(-38deg); } }
+@keyframes mooblox-unlock-shackle { from { transform: none; } }
 .mooblox-unlock.is-on .badge { animation: mooblox-unlock-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes mooblox-unlock-pop { 0% { transform: scale(.4); } 100% { transform: none; } }
 .mooblox-unlock .kicker { font: 900 12px ${UI_FONT}; letter-spacing: .06em; text-transform: uppercase; color: #c77a00; align-self: end; }
@@ -33,8 +34,8 @@ const CSS = `
 .mooblox-unlock.is-on .time { animation: mooblox-unlock-time linear both; }
 @keyframes mooblox-unlock-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .mooblox-unlock .more { position: absolute; right: 12px; bottom: 8px; font: 900 11px ${UI_FONT}; color: #8a8478; }
-@media (prefers-reduced-motion: reduce) { .mooblox-unlock, .mooblox-unlock.is-on .badge, .mooblox-unlock.is-on .shackle { transition: opacity .2s; animation: none; }
-  .mooblox-unlock.is-on .shackle { transform: translateY(-3px) rotate(-38deg); } }
+@media (max-width: 480px) { .mooblox-unlock { width: calc(100% - 88px); } }
+@media (prefers-reduced-motion: reduce) { .mooblox-unlock, .mooblox-unlock.is-on .badge, .mooblox-unlock.is-on .shackle { transition: opacity .2s; animation: none; } }
 `;
 
 const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
@@ -64,6 +65,18 @@ export interface UnlockNotice {
   go?(): void;
   map?(): void;
   shown?(): void;
+}
+
+/** The HUD the card keeps clear of, as shown when it comes up. */
+const HUD = '.mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-sea-hud .toast.on, .mooblox-hud-rewards, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-hud-hub, .mooblox-sound, .mooblox-collect-toast.is-on';
+const GAP = 8;
+
+/** The card's top: `top` unless a HUD box overlaps its column there, else just under the lowest one in the way. */
+export function cardTop(card: { readonly x: number; readonly w: number; readonly h: number }, top: number, hud: readonly Box[]): number {
+  const blocker = (y: number): Box | undefined => hud.find((r) => card.x < r.x + r.w && r.x < card.x + card.w && y < r.y + r.h + GAP && r.y - GAP < y + card.h);
+  let y = top;
+  for (let r = blocker(y); r; r = blocker(y)) y = r.y + r.h + GAP;
+  return y;
 }
 
 /** How long a notice stays (ms) unless closed, and the pause before the next. */
@@ -150,12 +163,26 @@ export class UnlockCard {
     this.more.textContent = this.queue.waiting ? `+${this.queue.waiting}` : '';
     const el = this.element;
     el.hidden = false;
-    void el.offsetWidth;
+    this.place();
     el.classList.add('is-on');
     this.sound();
     n.shown?.();
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.close(), TIME.show);
+  }
+
+  /** Moves the card under the shown HUD boxes in its column. */
+  private place(): void {
+    const el = this.element;
+    el.style.top = '';
+    const o = (el.offsetParent ?? document.body).getBoundingClientRect();
+    const hud: Box[] = [];
+    for (const h of document.querySelectorAll(HUD)) {
+      const r = h.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) hud.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+    }
+    const y = cardTop({ x: el.offsetLeft, w: el.offsetWidth, h: el.offsetHeight }, el.offsetTop, hud);
+    el.style.top = `${Math.min(y, Math.max(el.offsetTop, o.height - el.offsetHeight - 12))}px`;
   }
 
   private act(what: 'go' | 'map'): void {

@@ -176,7 +176,13 @@ if (!$DB->record_exists('course_sections', ['course' => $first->id, 'name' => 'T
     create_module((object) ['modulename' => 'page', 'course' => $first->id, 'section' => $cove->section, 'visible' => 1,
         'name' => 'Treasure map', 'introeditor' => ['text' => '', 'format' => FORMAT_HTML, 'itemid' => 0],
         'content' => '<p>Treasure map</p>', 'contentformat' => FORMAT_HTML, 'display' => 5, 'printintro' => 0,
-        'printlastmodified' => 0, 'completion' => COMPLETION_TRACKING_MANUAL]);
+        'printlastmodified' => 0, 'completion' => COMPLETION_TRACKING_NONE]);
+}
+// Untracked, so "Finish voyage 1" alone still finishes the course.
+$map = array_values(array_filter(get_fast_modinfo($first->id)->get_instances_of('page'), fn($cm) => $cm->name === 'Treasure map'));
+if ($map && $map[0]->completion != COMPLETION_TRACKING_NONE) {
+    $DB->set_field('course_modules', 'completion', COMPLETION_TRACKING_NONE, ['id' => $map[0]->id]);
+    rebuild_course_cache($first->id, true);
 }
 $learner = mbx_fx_user('agent-fx-path', 'Voyager');
 $cohortid = $DB->get_field('cohort', 'id', ['idnumber' => 'mbx-fx-path']);

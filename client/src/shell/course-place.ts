@@ -85,7 +85,9 @@ export class CoursePlace implements Place {
     const resumeKey = `${RESUME_KEY}${courseid}`;
     const resume = takeResume(resumeKey);
     // The sea is laid out once: when the course changes shape (or the GPU drops the scene) the page starts again on the same island.
+    let restarting = false;
     const restart = (sectionId: number | null): void => {
+      restarting = true;
       progress.flush();
       keepResume(resumeKey, sectionId);
       location.reload();
@@ -239,6 +241,8 @@ export class CoursePlace implements Place {
     // A change in the course (an activity done here or on its page) may open an island here or another course.
     scope.defer(
       store.subscribe((w) => {
+        // A course that changed shape starts the page again, which tells what opened.
+        if (restarting) return;
         void islands.check(islandLockables(w));
         hubData = null;
         hub().then(

@@ -7,6 +7,12 @@ import { ModelLibrary } from '../world/model-library';
 import { preloadAssets } from './asset-preload';
 import { BOOT_MODELS } from './boot-assets';
 import { startSea } from './sea';
+import { MarkStore } from '../domain/destination';
+import type { WorldData } from '../domain/types';
+import type { HubRow } from '../hub/courses';
+import { Marks } from '../marks/marks';
+import { courseChartLink } from '../sea/chart-link';
+import type { ChartLink } from '../sea/chart-world';
 
 /**
  * Dev page of the sea: the demo course from the captured fixture with some progress (`?done=` activity ids, default the
@@ -33,9 +39,21 @@ async function boot(): Promise<void> {
     boat: params.get('boat') ?? '',
     savePreference: async () => undefined,
     fresh: params.has('fresh'),
+    ...(params.has('chart') ? { chart: devChart(Number(params.get('chart')), world.courseId, root, () => world) } : {}),
     ...(to !== null || params.has('autosail') ? { start: { to: Number(to ?? 2), autopilot: params.has('autosail') } } : {}),
   });
   Object.assign(window, { mooblox: rig.sea });
 }
 
 boot().catch((e: unknown) => console.error('mooblox: sea failed', e));
+
+/** `?chart=N`: the chart's world level with this course and N - 1 others, the last two locked by a path (marks kept in memory). */
+function devChart(n: number, course: number, root: HTMLElement, world: () => WorldData): ChartLink {
+  const courses = Array.from({ length: Math.max(1, n) }, (_, i): HubRow => {
+    const id = i === 0 ? course : 1000 + i;
+    const state = i >= n - 2 && n > 3 ? 'locked' : i === 1 ? 'done' : 'open';
+    return { id, fullname: i === 0 ? world().courseName : `Course ${i + 1}`, summary: '', image: '', progress: 0, completed: state === 'done', lastaccess: 0, url: '', xp: 0, level: 1, gems: 0, gemstotal: 0, crystals: 0, stars: 0, trophies: [], state, reason: state === 'locked' ? 'After “Course 2” is finished' : '' };
+  });
+  const marks = new Marks(new MarkStore('', async () => undefined), root, (d) => JSON.stringify(d));
+  return courseChartLink({ course, hubName: 'Mooblox Harbour', hub: async () => ({ courses, paths: [], badges: [], mark: '' }), world, marks: () => marks });
+}

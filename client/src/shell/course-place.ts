@@ -20,6 +20,9 @@ import { entersCourse, startArrival } from '../boot/arrival';
 import { startReturnPortal } from '../boot/return-portal';
 import { MARK_PREFERENCE } from '../domain/destination';
 import { CourseMarking } from '../marks/course-marking';
+import { courseChartLink } from '../sea/chart-link';
+import type { HubData } from '../hub/courses';
+import { hubStrings } from '../hub/hub-strings';
 import type { Place, PlaceContext } from './place';
 import type { PlaceScope } from './place-scope';
 import { releaseGpu } from './gpu-release';
@@ -71,6 +74,8 @@ export class CoursePlace implements Place {
     };
     let sound: SoundRuntime | null = null;
     let marking: CourseMarking | null = null;
+    let hubData: Promise<HubData> | null = null;
+    const hub = (): Promise<HubData> => (hubData ??= gateway.getHub());
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -86,6 +91,7 @@ export class CoursePlace implements Place {
       course: true,
       markIsland: (island) => marking?.island(island),
       tools: [{ label: 'Spyglass', key: 'Q', run: () => marking?.spyglass.toggle() }],
+      chart: courseChartLink({ course: courseid, hubName: hubStrings(config.strings).hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null }),
       ...(resume !== null ? { resume } : {}),
     });
     this.rig = rig;
@@ -140,7 +146,7 @@ export class CoursePlace implements Place {
       at: () => interaction.nearId,
       interaction,
       book: interaction.book,
-      hub: () => gateway.getHub(),
+      hub,
     }));
     scope.defer(() => marks.dispose());
     window.addEventListener('keydown', (e) => marks.key(e));

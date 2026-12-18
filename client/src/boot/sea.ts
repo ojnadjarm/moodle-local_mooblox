@@ -85,6 +85,7 @@ import { Teleporter } from '../travel/teleporter';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
 import { WhiteOut } from '../ui/white-out';
 import { SeaMap } from '../sea/sea-map';
+import type { ChartLink } from '../sea/chart-world';
 import { JournalView } from '../sea/journal-view';
 import { Logbook } from '../sea/logbook';
 import { NextMark } from '../sea/next-mark';
@@ -144,6 +145,8 @@ export interface SeaDeps {
   readonly tools?: readonly { readonly label: string; readonly key: string; run(): void }[];
   /** Rocks off the home port the boat sails round (the hub's course placeholders). */
   readonly rocks?: (home: Harbour) => readonly Circle[];
+  /** The chart's world level and marking (L7); the course chart alone when left out. */
+  readonly chart?: ChartLink;
 }
 
 /** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
@@ -197,6 +200,8 @@ export interface SeaView {
   readonly marker: { readonly activity: number | null; readonly shown: boolean; mark(id: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
+  /** The chart (probes). */
+  readonly chart: SeaMap;
 }
 
 /** localStorage key of the kid's weather choice (`lots` or `calm`). */
@@ -441,7 +446,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ...(deps.tools ?? []),
   ], deps.course ? null : true, () => openJournal(true));
   // Like the boatyard, the chart and the logbook free the cursor while open.
-  const chart = new SeaMap(root, (open) => mouse?.panel(open));
+  const chart = new SeaMap(root, (open) => mouse?.panel(open), deps.chart ?? null);
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
   const store = storage();
   // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
@@ -1026,6 +1031,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
             ...(s.section ? (({ found, total }) => ({ found, total }))(chartPieces(s.section)) : { found: 0, total: 0 }),
             port: ports[s.index]!,
             light: ports[s.index]!.light,
+            section: s.section?.id ?? null,
+            activities: s.section?.activities.map((a) => ({ id: a.id, name: a.name, done: isDone(a.completion), open: a.available })) ?? [],
           })),
           boat: mode === 'walk' ? { x: focus.x, z: focus.z, yaw: camera.yaw + Math.PI } : state,
           afloat,
@@ -1373,6 +1380,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     get show() {
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
     },
+    chart,
   };
   return { view, player: rig, sea: seaView, avatars, outfitter };
 }

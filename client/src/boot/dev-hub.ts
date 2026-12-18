@@ -50,7 +50,10 @@ const trophies = Number(params.get('trophies') ?? 3);
 const locked = Number(params.get('locked') ?? 0);
 const courses = fakeCourses(n, done, trophies).map((c, i): HubRow => (i >= n - locked ? { ...c, state: 'locked', reason: `After “${NAMES[0]}” is finished` } : c));
 const MARK = 'mooblox-dev-mark';
-const hub: HubData = { courses, paths: [], badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: localStorage.getItem(MARK) ?? '' };
+// `?path=N`: the first N courses are a course path, in site order (the chart's route).
+const pathN = Math.min(n, Number(params.get('path') ?? 0));
+const paths = pathN ? [{ id: 1, name: 'Path', steps: courses.slice(0, pathN).map((c, i) => ({ courseid: c.id, name: c.fullname, order: i, state: 'open', reason: '', enforced: false, enter: true, progress: 0 })), links: courses.slice(1, pathN).map((c, i) => ({ from: courses[i]!.id, to: c.id })) }] : [];
+const hub: HubData = { courses, paths, badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), mark: localStorage.getItem(MARK) ?? '' };
 const gateway = {
   getHub: async () => hub,
   getWorld: async (id: number) => {

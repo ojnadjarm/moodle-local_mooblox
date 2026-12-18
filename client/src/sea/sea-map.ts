@@ -1,10 +1,13 @@
 import { injectStyle, UI_FONT } from '../ui/style';
-import { seededRandom } from '../world/random';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, portParts, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
-import { chartType, font, INK, islandLabel, roundRect, type ChartType } from './chart-ink';
-import { chartLayout, freeSpot, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
+import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
+import { chartLayout, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
+import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
+import { CHART_WORDS, drawWorldPaper, markFlag, MARK_TEAL, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import { drawIcon } from './sea-icons';
+import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
+import { flagColour as flagColourOf } from '../hub/placeholders';
 
 const CSS = `
 .mooblox-sea-map { position: absolute; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -15,6 +18,40 @@ const CSS = `
 .mooblox-sea-map button { position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
   background: #b3261e; color: #fff; font: 900 18px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .mooblox-sea-map button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-sea-map .mooblox-chart-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: flex-end;
+  width: max-content; max-width: calc(100% - 24px); }
+.mooblox-sea-map .mooblox-chart-bar[hidden], .mooblox-sea-map .mooblox-chart-find[hidden], .mooblox-sea-map .mooblox-chart-card[hidden] { display: none; }
+.mooblox-sea-map .mooblox-chart-levels { display: flex; flex: none; border-radius: 999px; border: 3px solid #fff; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.2); }
+.mooblox-sea-map .mooblox-chart-levels button, .mooblox-sea-map .mooblox-chart-card button, .mooblox-sea-map .mooblox-chart-list button {
+  position: static; width: auto; height: auto; min-height: 40px; border: 0; box-shadow: none; border-radius: 999px; padding: 0 16px;
+  font: 800 15px ${UI_FONT}; background: transparent; color: #1e4f8a; }
+.mooblox-sea-map .mooblox-chart-levels button[aria-pressed="true"] { background: #1e4f8a; color: #fff; }
+.mooblox-sea-map .mooblox-chart-find { position: relative; flex: 1 1 220px; min-width: 0; }
+.mooblox-sea-map .mooblox-chart-find input { box-sizing: border-box; width: 100%; min-height: 46px; padding: 0 16px; border-radius: 999px; border: 3px solid #fff;
+  background: #fffaf0; font: 800 15px ${UI_FONT}; color: ${INK.ink}; box-shadow: 0 3px 0 rgba(0,0,0,.2); }
+.mooblox-sea-map .mooblox-chart-find input:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-sea-map .mooblox-chart-list { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: min(46vh, 320px); overflow-y: auto;
+  border-radius: 16px; border: 3px solid #fff; background: rgba(250, 244, 228, .98); box-shadow: 0 6px 18px rgba(60,40,20,.25); }
+.mooblox-sea-map .mooblox-chart-list:empty { display: none; }
+.mooblox-sea-map .mooblox-chart-list button { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 0; text-align: left; color: ${INK.ink}; }
+.mooblox-sea-map .mooblox-chart-list button + button { border-top: 1px solid rgba(90, 74, 54, .18); }
+.mooblox-sea-map .mooblox-chart-list p { margin: 0; padding: 10px 16px; font: 800 15px ${UI_FONT}; color: ${INK.inkSoft}; }
+.mooblox-sea-map .mooblox-chart-list i { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(43,47,58,.6); }
+.mooblox-sea-map .mooblox-chart-list small { margin-left: auto; color: ${INK.inkSoft}; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.mooblox-sea-map .mooblox-chart-card { position: absolute; z-index: 1; box-sizing: border-box; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 90px); overflow-y: auto;
+  padding: 12px 14px; border-radius: 16px; border: 3px solid #fff; background: rgba(250, 244, 228, .98); box-shadow: 0 8px 22px rgba(60,40,20,.3);
+  font: 800 15px/1.3 ${UI_FONT}; color: ${INK.ink}; }
+.mooblox-sea-map .mooblox-chart-card h3 { margin: 0 34px 4px 0; font: 900 18px/1.2 ${UI_FONT}; }
+.mooblox-sea-map .mooblox-chart-card p { margin: 0 0 6px; }
+.mooblox-sea-map .mooblox-chart-card p.on { color: ${MARK_TEAL}; }
+.mooblox-sea-map .mooblox-chart-card p.no { color: ${INK.redDark}; }
+.mooblox-sea-map .mooblox-chart-card .x { position: absolute; right: 6px; top: 6px; min-height: 32px; width: 32px; padding: 0; color: ${INK.inkSoft}; }
+.mooblox-sea-map .mooblox-chart-card ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.mooblox-sea-map .mooblox-chart-card li button { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 12px; padding: 0 10px; text-align: left; color: ${INK.ink}; }
+.mooblox-sea-map .mooblox-chart-card li button[aria-pressed="true"] { background: ${MARK_TEAL}; color: #fff; }
+.mooblox-sea-map .mooblox-chart-card li button.done:after { content: '✓'; margin-left: auto; color: #3c8d3a; }
+.mooblox-sea-map .mooblox-chart-card li button.locked { color: ${INK.inkSoft}; }
+@media (max-width: 520px) { .mooblox-sea-map .mooblox-chart-levels button { padding: 0 12px; font-size: 14px; } }
 `;
 
 /** The sheet pops in, the chart unrolls from the middle, and it folds away on close (ms). */
@@ -35,6 +72,9 @@ export interface MapIsland {
   readonly total: number;
   readonly port: { readonly x: number; readonly z: number; readonly yaw: number };
   readonly light: { readonly x: number; readonly z: number };
+  /** Its section (null for none) and activities, for marking from the chart. */
+  readonly section: number | null;
+  readonly activities: readonly { readonly id: number; readonly name: string; readonly done: boolean; readonly open: boolean }[];
 }
 
 /** What the chart draws. */
@@ -63,8 +103,10 @@ interface Shown {
 }
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+/** A tap: at most this long (ms) and this far (px) between press and release. */
+const TAP = { ms: 450, px: 10 } as const;
 
-/** The sea chart (M): the course as an illustrated paper chart; paper and names cached, moving marks per frame. */
+/** The sea chart (M): the course as an illustrated paper chart, and with a link the world level; paper and names cached, moving marks per frame; a tap marks. */
 export class SeaMap {
   readonly element: HTMLElement;
   private readonly canvas = document.createElement('canvas');
@@ -78,12 +120,30 @@ export class SeaMap {
   private isOpen = false;
   private shut: ReturnType<typeof setTimeout> | undefined;
   private fold: Animation | null = null;
+  private level: 'course' | 'world';
+  private readonly words: ChartWords;
+  private hits: ChartHit[] = [];
+  private world: { cw: ChartWorld; drawn: WorldDrawn } | null = null;
+  private query = '';
+  private found = new Set<number>();
+  private focus: ChartHit | null = null;
+  private hover: ChartHit | null = null;
+  private last: MapState | null = null;
+  private readonly bar: HTMLElement;
+  private readonly levels: HTMLButtonElement[] = [];
+  private readonly find: HTMLElement;
+  private readonly input: HTMLInputElement;
+  private readonly list: HTMLElement;
+  private readonly card: HTMLElement;
 
   constructor(
     host: HTMLElement,
     private readonly onOpen: (open: boolean) => void = () => undefined,
+    private readonly link: ChartLink | null = null,
   ) {
     injectStyle('mooblox-sea-map-style', CSS);
+    this.words = { ...CHART_WORDS, ...link?.words };
+    this.level = link?.start ?? 'course';
     this.element = document.createElement('div');
     this.element.className = 'mooblox-sea-map';
     this.element.hidden = true;
@@ -97,7 +157,59 @@ export class SeaMap {
       e.stopPropagation();
       this.toggle(false);
     });
-    this.element.append(this.canvas, close);
+    this.bar = document.createElement('div');
+    this.bar.className = 'mooblox-chart-bar';
+    this.bar.hidden = !link;
+    const levels = document.createElement('div');
+    levels.className = 'mooblox-chart-levels';
+    for (const [lv, label] of [['world', this.words.world], ['course', link?.here === 'hub' ? link.hubName : this.words.course]] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.dataset['level'] = lv;
+      b.addEventListener('click', () => this.setLevel(lv));
+      this.levels.push(b);
+      levels.append(b);
+    }
+    this.find = document.createElement('div');
+    this.find.className = 'mooblox-chart-find';
+    this.input = document.createElement('input');
+    this.input.type = 'search';
+    this.input.placeholder = this.words.find;
+    this.input.setAttribute('aria-label', this.words.find);
+    this.list = document.createElement('div');
+    this.list.className = 'mooblox-chart-list';
+    this.find.append(this.list, this.input);
+    this.input.addEventListener('input', () => this.search(this.input.value));
+    this.input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') this.search((this.input.value = ''));
+    });
+    this.bar.append(levels, this.find);
+    this.card = document.createElement('div');
+    this.card.className = 'mooblox-chart-card';
+    this.card.hidden = true;
+    this.element.append(this.canvas, close, this.bar, this.card);
+    let down: { x: number; y: number; t: number } | null = null;
+    this.canvas.addEventListener('pointerdown', (e) => (down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null));
+    // A glyph under the mouse shows it can be tapped: a hand cursor and a ring.
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || !this.link) return;
+      const box = this.canvas.getBoundingClientRect();
+      this.hover = hitAt(this.hits, (e.clientX - box.left) * this.dpr, (e.clientY - box.top) * this.dpr);
+      this.canvas.style.cursor = this.hover ? 'pointer' : '';
+    });
+    this.canvas.addEventListener('pointerleave', () => {
+      this.hover = null;
+      this.canvas.style.cursor = '';
+    });
+    this.canvas.addEventListener('pointerup', (e) => {
+      const d = down;
+      down = null;
+      if (!d || performance.now() - d.t > TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP.px) return;
+      const box = this.canvas.getBoundingClientRect();
+      this.tapAt(e.clientX - box.left, e.clientY - box.top);
+    });
     host.append(this.element);
   }
 
@@ -112,6 +224,7 @@ export class SeaMap {
     clearTimeout(this.shut);
     this.fold?.cancel();
     this.element.style.pointerEvents = open ? '' : 'none';
+    this.showCard(null);
     if (open) {
       this.element.hidden = false;
       motion(this.element, POP);
@@ -124,8 +237,45 @@ export class SeaMap {
     this.onOpen(open);
   }
 
+  /** The level drawn now: the world only once its data is in. */
+  get shownLevel(): 'course' | 'world' {
+    return this.level === 'world' && this.link?.world() ? 'world' : 'course';
+  }
+
+  setLevel(level: 'course' | 'world'): void {
+    if (!this.link) return;
+    this.level = level;
+    this.paperKey = '';
+    this.hover = null;
+    this.showCard(null);
+  }
+
+  /** What a tap can land on now (device px), and what the world level drew (probes). */
+  get probe() {
+    const w = this.world;
+    return {
+      level: this.shownLevel,
+      ready: !!this.link?.world(),
+      mark: this.link?.mark() ?? null,
+      dpr: this.dpr,
+      hits: this.hits,
+      found: [...this.found],
+      card: this.card.hidden ? null : this.card.textContent,
+      /** The bearing of a course on the drawn chart from the drawn harbour mouth (rad, the sea's convention). */
+      bearing: (course: number): number | null => {
+        const p = w?.drawn.stops.get(course);
+        if (!w || !p) return null;
+        // Canvas px are world metres scaled (x right, z down): the sea's bearing formula holds on the drawn points.
+        return bearingFrom({ x: w.drawn.mouth.x, z: w.drawn.mouth.y, yaw: w.cw.mouth.yaw }, { x: p.x, z: p.y });
+      },
+      tap: (x: number, y: number) => this.tapAt(x, y),
+      search: (q: string) => this.search((this.input.value = q)),
+    };
+  }
+
   draw(s: MapState, t: number): void {
     if (!this.isOpen || this.element.hidden) return;
+    this.last = s;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.round(this.element.clientWidth * dpr);
     const h = Math.round(this.element.clientHeight * dpr);
@@ -139,15 +289,149 @@ export class SeaMap {
     }
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
-    const key = `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}`;
+    const cw = this.shownLevel === 'world' ? this.link!.world() : null;
+    this.syncBar(cw);
+    const key = cw
+      ? `world|${w}x${h}|${dpr}|${cw.stops.map((x) => x.state[0]).join('')}|${cw.routes.length}|${[...this.found].join(',')}`
+      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}`;
     if (key !== this.paperKey) {
       this.paperKey = key;
       this.dpr = dpr;
       this.type = chartType(w / dpr, h / dpr);
-      this.drawPaper(s, w, h);
+      if (cw) this.drawWorld(cw, w, h);
+      else {
+        this.world = null;
+        this.drawPaper(s, w, h);
+      }
     }
     ctx.drawImage(this.paper, 0, 0);
-    this.drawLive(ctx, s, this.frame!, t);
+    if (this.world) this.drawWorldLive(ctx, s, this.world, t);
+    else this.drawLive(ctx, s, this.frame!, t);
+  }
+
+  /** The controls under the chart: the level toggle with a link, the course search on a world of over 10. */
+  private syncBar(cw: ChartWorld | null): void {
+    if (!this.link) return;
+    const ready = !!this.link.world();
+    const lv = this.shownLevel;
+    for (const b of this.levels) {
+      b.setAttribute('aria-pressed', String(b.dataset['level'] === lv));
+      b.disabled = b.dataset['level'] === 'world' && !ready;
+    }
+    this.find.hidden = !cw || cw.stops.length <= 10;
+  }
+
+  /** Searches the world's courses: the found ones are named and ringed, and listed to tap. */
+  private search(q: string): void {
+    this.query = q;
+    const cw = this.link?.world();
+    this.list.replaceChildren();
+    this.showCard(null);
+    if (!cw) return;
+    const mark = this.link!.mark();
+    this.found = q.trim() ? new Set(search(cw.stops, q).map((x) => x.course)) : new Set();
+    if (!q.trim()) return;
+    const rows = search(cw.stops, q);
+    if (!rows.length) {
+      const p = document.createElement('p');
+      p.textContent = this.words.none;
+      this.list.append(p);
+    }
+    for (const st of rows) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const dot = document.createElement('i');
+      dot.style.background = st.state === 'done' ? INK.gold : st.state === 'locked' ? '#b9b4a8' : hex(flagColourOf(st.index));
+      const name = document.createElement('span');
+      name.textContent = st.name;
+      b.append(dot, name);
+      if (st.state === 'locked' || (mark?.kind === 'course' && mark.course === st.course)) {
+        const note = document.createElement('small');
+        note.textContent = st.state === 'locked' ? this.words.locked : this.words.mark;
+        b.append(note);
+      }
+      b.addEventListener('click', () => {
+        const hit = this.hits.find((x) => x.dest.kind === 'course' && x.dest.course === st.course);
+        if (hit) this.tap(hit);
+      });
+      this.list.append(b);
+    }
+  }
+
+  private tapAt(cssX: number, cssY: number): void {
+    const hit = hitAt(this.hits, cssX * this.dpr, cssY * this.dpr);
+    if (hit) this.tap(hit);
+    else this.showCard(null);
+  }
+
+  /** A tap on a glyph marks it (a locked one says why); its card names it, an island's lists its activities to mark. */
+  private tap(hit: ChartHit): void {
+    if (!this.link) return;
+    this.list.replaceChildren();
+    if (hit.here) {
+      this.showCard(hit, this.words.here, '');
+      return;
+    }
+    const r = this.link.offer(hit.dest);
+    if (r === null) return;
+    this.showCard(hit, r ? `${this.words.cant}: ${r}` : this.words.marked, r ? 'no' : 'on');
+  }
+
+  private showCard(hit: ChartHit | null, line = '', tone = ''): void {
+    this.focus = hit;
+    this.card.hidden = !hit;
+    if (!hit) return;
+    const title = document.createElement('h3');
+    title.textContent = hit.name;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'x';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', () => this.showCard(null));
+    const p = document.createElement('p');
+    p.textContent = line;
+    if (tone) p.className = tone;
+    this.card.replaceChildren(x, title, p);
+    const isl = hit.island === undefined ? null : this.last?.islands[hit.island];
+    if (isl && isl.section !== null && isl.activities.length && this.link && typeof this.link.here === 'number') {
+      const course = this.link.here;
+      const section = isl.section;
+      const head = document.createElement('p');
+      head.textContent = this.words.activities;
+      const ul = document.createElement('ul');
+      for (const a of isl.activities) {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = a.name;
+        b.className = a.done ? 'done' : a.open ? '' : 'locked';
+        b.dataset['activity'] = String(a.id);
+        b.addEventListener('click', () => {
+          const r = this.link!.offer({ kind: 'activity', course, section, activity: a.id });
+          if (r === null) return;
+          for (const o of ul.querySelectorAll('button')) o.setAttribute('aria-pressed', 'false');
+          if (!r) b.setAttribute('aria-pressed', 'true');
+          p.textContent = r ? `${this.words.cant}: ${r}` : `${this.words.marked}: ${a.name}`;
+          p.className = r ? 'no' : 'on';
+        });
+        li.append(b);
+        ul.append(li);
+      }
+      this.card.append(head, ul);
+    }
+    // Beside the glyph, on the side with more room, inside the sheet.
+    const W = this.element.clientWidth;
+    const H = this.element.clientHeight;
+    const gx = hit.x / this.dpr;
+    const gy = hit.y / this.dpr;
+    const cw = this.card.offsetWidth || 300;
+    const ch = this.card.offsetHeight || 120;
+    const r = hit.r / this.dpr + 10;
+    const left = gx + r + cw < W - 12 ? gx + r : Math.max(12, gx - r - cw);
+    const top = Math.max(60, Math.min(H - ch - 70, gy - ch / 2));
+    this.card.style.left = `${left}px`;
+    this.card.style.top = `${top}px`;
   }
 
   /** Every island as drawn, with its port on the rim facing out. */
@@ -161,6 +445,57 @@ export class SeaMap {
       const g = Math.max(7 * u, Math.min(12 * u, r * 0.3));
       return { isl: { x, y, r, seed: i, awake: isl.awake, home: i === 0, port: b }, rim, out, right, port: portParts(rim, out, right, g, u) };
     });
+  }
+
+  /** The controls bar's box on the canvas (device px), kept clear of the rose and key. */
+  private reserve(w: number, h: number): Box | null {
+    if (!this.link) return null;
+    const bw = Math.min(w, 560 * this.dpr);
+    return { x: (w - bw) / 2, y: h - 66 * this.dpr, w: bw, h: 66 * this.dpr };
+  }
+
+  /** The world level's paper; what a tap lands on. */
+  private drawWorld(cw: ChartWorld, w: number, h: number): void {
+    const mark = this.link!.mark();
+    const here = this.link!.here;
+    const drawn = drawWorldPaper(this.paper.getContext('2d')!, this.ink.getContext('2d')!, w, h, cw, {
+      type: this.type,
+      dpr: this.dpr,
+      words: this.words,
+      hubName: this.link!.hubName,
+      here,
+      named: named(cw.stops, this.query, mark && mark.kind !== 'hub' ? mark.course : null, typeof here === 'number' ? here : null),
+      reserve: this.reserve(w, h),
+    });
+    this.world = { cw, drawn };
+    this.frame = drawn.frame;
+    this.hits = [...drawn.hits];
+  }
+
+  /** The world level's moving layer: found rings, the card's ring, names, the student's flag, and you. */
+  private drawWorldLive(ctx: CanvasRenderingContext2D, s: MapState, w: { cw: ChartWorld; drawn: WorldDrawn }, t: number): void {
+    const u = this.type.unit * this.dpr;
+    const d = w.drawn;
+    const pulse = (t * 0.7) % 1;
+    for (const c of this.found) {
+      const p = d.stops.get(c);
+      if (p) ring(ctx, p.x, p.y - p.r * 0.6, p.r * 1.9, u, INK.ink, pulse);
+    }
+    for (const g of [this.hover, this.focus]) if (g) ring(ctx, g.x, g.y - (g.dest.kind === 'course' ? g.r * 0.3 : 0), g.r * 1.15, u, '#ffffff', null);
+    ctx.drawImage(this.ink, 0, 0);
+    const mark = this.link!.mark();
+    const at = !mark ? null : mark.kind === 'hub' ? { x: d.hub.x, y: d.hub.y, r: d.hub.r * 0.5 } : (d.stops.get(mark.course) ?? null);
+    if (at) markFlag(ctx, at.x - at.r * 0.2, at.y - at.r * 0.4, u);
+    const here = this.link!.here;
+    if (here === 'hub') {
+      const bx = d.frame.px(s.boat.x);
+      const by = d.frame.py(s.boat.z);
+      if (s.afloat) drawBoat(ctx, bx, by, s.boat.yaw, hex(s.colours.hull), hex(s.colours.sail), u, pulse);
+      else drawPin(ctx, bx, by, u, pulse);
+    } else {
+      const p = d.stops.get(here);
+      if (p) drawPin(ctx, p.x, p.y + p.r * 0.3, u, pulse);
+    }
   }
 
   /** The cached layers: paper, frame, sea, rhumbs, islands, ports, rose and legend; then names and the title on their own. */
@@ -178,6 +513,13 @@ export class SeaMap {
     this.frame = f;
     const shown = this.layout(s, plan.discs, u);
     this.shown = shown;
+    this.hits = shown.flatMap((d, i) => {
+      const isl = s.islands[i]!;
+      const here = this.link?.here;
+      return isl.section !== null && typeof here === 'number'
+        ? [{ x: d.isl.x, y: d.isl.y, r: d.isl.r * 1.1, dest: { kind: 'island', course: here, section: isl.section } as const, name: isl.name, here: false, island: i }]
+        : [];
+    });
     const labels = s.islands.map((isl, i) => islandLabel(ink, isl, s.next === i, t, dpr));
     const ports = [
       ...shown.flatMap((d) => [
@@ -195,79 +537,28 @@ export class SeaMap {
     );
     const discs = [...shown.map((d) => ({ x: d.isl.x, y: d.isl.y, r: d.isl.r * 1.35 })), ...ports];
     const closeBtn: Box = { x: w - 64 * dpr, y: 0, w: 64 * dpr, h: 64 * dpr };
-    const taken = [...boxes, title.box, closeBtn];
+    const bar = this.reserve(w, h);
+    const taken = [...boxes, title.box, closeBtn, ...(bar ? [bar] : [])];
     const rr = Math.max(24 * u, Math.min(40 * u, Math.min(sea.w, sea.h) * 0.075));
     const rs = rr * 2 + 26 * u;
-    const corners = (bw: number, bh: number): Box[] => {
-      const g = 10 * u;
-      return [
-        { x: sea.x + g, y: sea.y + sea.h - bh - g, w: bw, h: bh },
-        { x: sea.x + sea.w - bw - g, y: sea.y + sea.h - bh - g, w: bw, h: bh },
-        { x: sea.x + g, y: sea.y + g, w: bw, h: bh },
-        { x: sea.x + sea.w - bw - g, y: sea.y + g, w: bw, h: bh },
-      ];
-    };
-    const roseBox = freeSpot(corners(rs, rs), discs, taken);
+    const roseBox = freeSpot(corners(sea, rs, rs, u), discs, taken);
     if (roseBox) taken.push(roseBox);
     const legendRows = legendLabels(s.next).length;
     const lw = 138 * u;
     const lh = legendRows * 21 * u + 14 * u;
     const roomy = w / dpr >= 560 && h / dpr >= 420;
-    const legendBox = roomy ? freeSpot([...corners(lw, lh)].reverse().sort((a, b) => b.y - a.y), discs, taken) : null;
+    const legendBox = roomy ? freeSpot([...corners(sea, lw, lh, u)].reverse().sort((a, b) => b.y - a.y), discs, taken) : null;
 
     // Paper, frame and the sea inside it.
-    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75);
-    g.addColorStop(0, '#f9efd8');
-    g.addColorStop(1, INK.paperEdge);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    const rand = seededRandom(11);
-    ctx.fillStyle = 'rgba(110, 80, 40, 0.05)';
-    for (let i = 0; i < (w * h) / 1400; i++) ctx.fillRect(rand() * w, rand() * h, (1 + rand() * 2) * u, u * 0.8);
-    const wash = ctx.createLinearGradient(0, sea.y, 0, sea.y + sea.h);
-    wash.addColorStop(0, INK.sea);
-    wash.addColorStop(1, INK.seaDeep);
-    ctx.fillStyle = wash;
-    ctx.fillRect(sea.x, sea.y, sea.w, sea.h);
-    const edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(sea.w, sea.h) * 0.35, w / 2, h / 2, Math.max(sea.w, sea.h) * 0.72);
-    edge.addColorStop(0, 'rgba(40, 110, 150, 0)');
-    edge.addColorStop(1, 'rgba(40, 110, 150, 0.14)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(sea.x, sea.y, sea.w, sea.h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(sea.x, sea.y, sea.w, sea.h);
-    ctx.clip();
     const rose = roseBox ? { x: roseBox.x + roseBox.w / 2, y: roseBox.y + roseBox.h / 2 + 6 * u } : { x: sea.x + sea.w / 2, y: sea.y + sea.h / 2 };
-    ctx.strokeStyle = 'rgba(43, 47, 58, 0.075)';
-    ctx.lineWidth = 0.9 * u;
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(rose.x, rose.y);
-      ctx.lineTo(rose.x + Math.cos(a) * (w + h), rose.y + Math.sin(a) * (w + h));
-      ctx.stroke();
-    }
-    // Little wave marks on open water only.
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.lineWidth = 1.2 * u;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < (sea.w * sea.h) / (20000 * u * u); i++) {
-      const x = sea.x + 16 * u + rand() * (sea.w - 32 * u);
-      const y = sea.y + 16 * u + rand() * (sea.h - 32 * u);
-      if (shown.some((d) => Math.hypot(d.isl.x - x, d.isl.y - y) < d.isl.r * 2.1)) continue;
-      ctx.beginPath();
-      ctx.arc(x - 3.5 * u, y, 3.5 * u, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.arc(x + 3.5 * u, y, 3.5 * u, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.stroke();
-    }
-    drawShallows(
-      ctx,
-      shown.map((d) => d.isl),
-      u,
+    paintSheet(ctx, w, h, sea, u, rose, (x, y) => shown.some((d) => Math.hypot(d.isl.x - x, d.isl.y - y) < d.isl.r * 2.1), () =>
+      drawShallows(
+        ctx,
+        shown.map((d) => d.isl),
+        u,
+      ),
     );
-    ctx.restore();
-    this.drawFrame(ctx, w, h, m, band, u);
+    drawNeatline(ctx, w, h, m, band, u);
 
     // Islands back to front, then their ports.
     const order = shown.map((_, i) => i).sort((a, b) => shown[a]!.isl.y - shown[b]!.isl.y);
@@ -285,53 +576,9 @@ export class SeaMap {
     drawRibbon(ink, w / 2, plan.titleY, s.title, t.title * dpr, sea.w - 120 * u, u);
   }
 
-  /** The neat line: a thin double rule with an alternating scale band and solid corners. */
-  private drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, m: number, band: number, u: number): void {
-    const step = 24 * u;
-    ctx.fillStyle = 'rgba(90, 74, 54, 0.3)';
-    for (let x = m + band, n = 0; x < w - m - band; x += step, n++) {
-      if (n % 2) continue;
-      const sw = Math.min(step, w - m - band - x);
-      ctx.fillRect(x, m, sw, band);
-      ctx.fillRect(x, h - m - band, sw, band);
-    }
-    for (let y = m + band, n = 0; y < h - m - band; y += step, n++) {
-      if (n % 2) continue;
-      const sh = Math.min(step, h - m - band - y);
-      ctx.fillRect(m, y, band, sh);
-      ctx.fillRect(w - m - band, y, band, sh);
-    }
-    ctx.fillStyle = INK.rule;
-    for (const [x, y] of [
-      [m, m],
-      [w - m - band, m],
-      [m, h - m - band],
-      [w - m - band, h - m - band],
-    ] as const)
-      ctx.fillRect(x, y, band, band);
-    ctx.strokeStyle = INK.rule;
-    ctx.lineWidth = 1.6 * u;
-    ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
-    ctx.lineWidth = 0.9 * u;
-    ctx.strokeRect(m + band, m + band, w - 2 * (m + band), h - 2 * (m + band));
-  }
-
   /** The key, drawn with the chart's own marks. */
   private drawLegend(ctx: CanvasRenderingContext2D, b: Box, s: MapState): void {
     const u = this.type.unit * this.dpr;
-    const lh = 21 * u;
-    ctx.save();
-    ctx.shadowColor = 'rgba(60, 40, 20, 0.18)';
-    ctx.shadowBlur = 6 * u;
-    ctx.shadowOffsetY = 2 * u;
-    roundRect(ctx, b.x, b.y, b.w, b.h, 10 * u);
-    ctx.fillStyle = 'rgba(250, 244, 228, 0.95)';
-    ctx.fill();
-    ctx.restore();
-    roundRect(ctx, b.x, b.y, b.w, b.h, 10 * u);
-    ctx.strokeStyle = 'rgba(90, 74, 54, 0.35)';
-    ctx.lineWidth = u;
-    ctx.stroke();
     const badge = (x: number, y: number, next: boolean): void => {
       ctx.beginPath();
       ctx.arc(x, y, 7 * u, 0, Math.PI * 2);
@@ -351,15 +598,7 @@ export class SeaMap {
       ['Not visited yet', (x, y) => drawIsland(ctx, { x, y: y - 2 * u, r: 7 * u, seed: 3, awake: false, home: false, port: 0 }, u * 0.5)],
     ];
     const shown = legendLabels(s.next);
-    rows.filter(([label]) => shown.includes(label)).forEach(([label, icon], k) => {
-      const y = b.y + 7 * u + lh * (k + 0.5);
-      icon(b.x + 19 * u, y);
-      ctx.font = font(this.type.legend * this.dpr, 800);
-      ctx.fillStyle = INK.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, b.x + 36 * u, y);
-    });
+    drawLegend(ctx, b, rows.filter(([label]) => shown.includes(label)), this.type, this.dpr);
   }
 
   /** The moving layer: the next port's ring, currents, track, the way to next; names; treasure, sights and the boat on top. */
@@ -451,6 +690,12 @@ export class SeaMap {
       if (v.seen) seenSight(ctx, v.name === 'Palm Sandbar' ? 'sandbar' : v.name === 'Old Wreck' ? 'wreck' : 'arch', x, y, 11 * u, u);
       else unknownSight(ctx, x, y, 9 * u, u, small);
     });
+    const mark = this.link?.mark();
+    if (mark && (mark.kind === 'island' || mark.kind === 'activity') && mark.course === this.link!.here) {
+      const d = this.shown[s.islands.findIndex((x) => x.section === mark.section)];
+      if (d) markFlag(ctx, d.isl.x + d.isl.r * 0.2, d.isl.y - d.isl.r * 0.15, u);
+    }
+    for (const g of [this.hover, this.focus]) if (g) ring(ctx, g.x, g.y, g.r * 1.05, u, '#ffffff', null);
     const pulse = (t * 0.7) % 1;
     const bx = f.px(s.boat.x);
     const by = f.py(s.boat.z);

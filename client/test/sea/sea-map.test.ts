@@ -4,6 +4,7 @@ import { legendLabels, SeaMap } from '../../src/sea/sea-map';
 /** Just enough DOM for the chart's constructor and toggle. */
 const fakeElement = (): Record<string, unknown> => ({
   style: {},
+  dataset: {},
   hidden: false,
   setAttribute: () => undefined,
   append: () => undefined,

@@ -10,6 +10,8 @@ import { startAvatarPicker } from '../boot/app';
 import { startSea, type SeaRig } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
 import { HubBook } from '../book/hub-book';
+import type { Marks } from '../marks/marks';
+import { hubChartLink } from '../sea/chart-link';
 import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
@@ -72,6 +74,7 @@ export class HubPlace implements Place {
     const models = await ctx.models();
     let mouth: Pose = { x: 0, z: 0, yaw: 0 };
     let slots: Slot[] = [];
+    let marking: Marks | null = null;
     const sound = hubSound(root, assets, config.sound, (v) => gateway.savePreference(SOUND_PREFERENCE, v), config.strings);
     scope.defer(sound.close);
     const rig = await startSea(root, {
@@ -95,6 +98,7 @@ export class HubPlace implements Place {
         slots = plan(hub.courses, mouth);
         return slots.map((p) => ({ x: p.x, z: p.z, radius: ISLET_R + 1 }));
       },
+      chart: hubChartLink({ hub, hubName: s.hub_port, slots: () => slots, frame: () => (this.rig ? { hub: this.rig.sea.islands[0]!, mouth } : null), marks: () => marking }),
     });
     this.rig = rig;
     const { view, player, sea } = rig;
@@ -146,6 +150,7 @@ export class HubPlace implements Place {
       resume: () => view.gate.resume(),
       busy: () => board.isOpen || picker.isOpen,
     });
+    marking = book.marks;
     scope.defer(() => book.marks.dispose());
     const openBoard = (): void => {
       if (busy()) return;

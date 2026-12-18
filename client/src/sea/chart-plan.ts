@@ -156,3 +156,17 @@ export function trackPush(track: { x: number; z: number }[], x: number, z: numbe
   if (track.length > max) track.splice(0, track.length - max);
   return true;
 }
+
+/** The hit under (x, y): the nearest whose centre is within its `r`; null for none. */
+export function hitAt<T extends { readonly x: number; readonly y: number; readonly r: number }>(hits: readonly T[], x: number, y: number): T | null {
+  let best: T | null = null;
+  let bestD = Infinity;
+  for (const h of hits) {
+    const d = Math.hypot(h.x - x, h.y - y);
+    if (d <= h.r && d < bestD) {
+      best = h;
+      bestD = d;
+    }
+  }
+  return best;
+}

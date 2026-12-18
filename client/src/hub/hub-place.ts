@@ -52,6 +52,7 @@ import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
 import { Showcase } from './showcase';
 import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
+import { courseArc, type Sector } from '../sea/far-isles-plan';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const SAVE_DELAY_MS = 800;
@@ -106,6 +107,7 @@ export class HubPlace implements Place {
     const models = await ctx.models();
     let mouth: Pose = { x: 0, z: 0, yaw: 0 };
     let slots: Slot[] = [];
+    let arc: Sector | null | undefined;
     let marking: Marks | null = null;
     const rocks: Circle[] = [];
     const sound = hubSound(root, assets, config.sound, (v) => gateway.savePreference(SOUND_PREFERENCE, v), config.strings);
@@ -137,6 +139,7 @@ export class HubPlace implements Place {
         if (slots.length <= ALL_ARCHES) rocks.push(...slots.flatMap((p) => feet(archSpot(p, mouth))));
         return rocks;
       },
+      farClear: () => (arc ??= courseArc(slots, mouth), { arc, raised: null }),
       chart: hubChartLink({ hub, hubName: s.hub_port, slots: () => slots, frame: () => (this.rig ? { hub: this.rig.sea.islands[0]!, mouth } : null), marks: () => marking }),
     });
     this.rig = rig;

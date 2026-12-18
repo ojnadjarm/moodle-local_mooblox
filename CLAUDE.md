@@ -1118,3 +1118,12 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `enter_course` refused, open: cross to Voyage 2 with `course_viewed`; finish in the world: card, row lit, crosses; hub from
   each of the 6 courses on the quay and mid-lane; a student on no path). Misleading: on the fixture, finishing Voyage 1 also
   opens "Treasure cove", so the world restarts the page (T2775) before the card shows.
+- T2782, 2026-12-18, version 2026121824 (0.3.48), LD far isles (D22): decoration land on the far horizon. `sea/far-isles-plan.ts`
+  (pure: `plan(seed)` 16 isles every 22.5° nudged ≤ 3.5°, 360-460 m out, 40-90 m wide, 12-30 m tall; `courseArc(slots, mouth)`;
+  `hidden(isles, arc, raised)` lowers those inside the hub's course arc ± 10° and within 15° of a raised arch). `sea/far-isles.ts`
+  (`FarIsles`: one instanced mesh `far-isles`, ≤ 120 triangles a shape, 0 textures, unfogged, sky-tinted by `skyTint` with the feet
+  melting into the far sea; a ring round the boat afloat, the eye on foot, so none ever comes nearer; no raycast, no solid).
+  Built by `startSea` in every place from the one plan (same 16 both sides of a crossing); `SeaDeps.farClear` (hub: the course
+  arc; course: the `CourseGate` arch); `?farisles=0` leaves them out; `SeaView.far`; chart probe `stops`. Tests
+  `test/sea/far-isles-plan.test.ts`; e2e `node tools/far-isles.mjs <out> [--rigs ..] [--widths ..]` (dev pages: mesh facts,
+  arc at 3 and 100, tap/E/bow, lists, memory with/without, by boat into a course, 3 min stepped sail, gate approach, shots).

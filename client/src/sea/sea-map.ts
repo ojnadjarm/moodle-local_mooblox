@@ -288,6 +288,8 @@ export class SeaMap {
       hits: this.hits,
       found: [...this.found],
       card: this.card.hidden ? null : this.card.textContent,
+      /** Places on the world level (the courses' stops). */
+      stops: w?.cw.stops.length ?? 0,
       /** The bearing of a course on the drawn chart from the drawn harbour mouth (rad, the sea's convention). */
       bearing: (course: number): number | null => {
         const p = w?.drawn.stops.get(course);

@@ -103,6 +103,7 @@ export class CoursePlace implements Place {
     const hub = (): Promise<HubData> => (hubData ??= ctx.gateway.getHub().catch((e: unknown) => ((hubData = null), Promise.reject(e))));
     const loader = new PlaceLoader(ctx.gateway);
     const rocks: Circle[] = [];
+    let gateAt = (): { x: number; z: number } | null => null;
     const rig = await startSea(root, {
       world: store.world!,
       models,
@@ -123,6 +124,7 @@ export class CoursePlace implements Place {
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
       ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
       rocks: () => rocks,
+      farClear: () => ({ arc: null, raised: gateAt() }),
       away: awayHops({ hub, here: courseid, hubName: s.hub_port, loader, travel: ctx.travel }),
     });
     this.rig = rig;
@@ -171,7 +173,6 @@ export class CoursePlace implements Place {
         }
       });
     }
-    let gateAt = (): { x: number; z: number } | null => null;
     const marks = (marking = new CourseMarking({
       root,
       course: courseid,

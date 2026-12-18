@@ -108,6 +108,8 @@ import { Surprises } from '../sea/surprises';
 import { Weather } from '../sea/weather';
 import { Phenomena } from '../sea/phenomena';
 import { DEMO_FLAG, SeaDemo, type DemoPhase } from '../sea/sea-demo';
+import { FarIsles, type FarClear } from '../sea/far-isles';
+import { plan as farIslesPlan } from '../sea/far-isles-plan';
 import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
 
@@ -145,6 +147,8 @@ export interface SeaDeps {
   readonly greeting?: string;
   /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
   readonly clear?: (home: Harbour) => readonly Circle[];
+  /** What keeps the far isles out of a course's way, read every frame (none lowered when left out). */
+  readonly farClear?: (from: { x: number; z: number }) => FarClear;
   /** Holding E (long press) on a port's Dock prompt marks that island (the island's index). */
   readonly markIsland?: (island: number) => void;
   /** More buttons for the sea HUD's tool row (the spyglass). */
@@ -244,6 +248,8 @@ export interface SeaView {
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
   /** The chart (probes). */
   readonly chart: SeaMap;
+  /** The far isles, null under `?farisles=0` (probes). */
+  readonly far: FarIsles | null;
 }
 
 /** localStorage key of the kid's weather choice (`lots` or `calm`). */
@@ -566,6 +572,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const done = s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
       return { island: i, name: nameOf(i), done, total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
     });
+  // The far isles: scenery on the far horizon, the same 16 in every place (`?farisles=0` leaves them out).
+  const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), farIslesPlan(), deps.farClear ?? (() => ({ arc: null, raised: null })));
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -582,6 +590,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ...(demo ? [demo] : []),
     phenomena,
     weather,
+    ...(far ? [far] : []),
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
   // The HUD counts and the taken finds are kept in the sea memory: a reload shows the same catch.
@@ -1665,6 +1674,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
     },
     chart,
+    far,
   };
   return { view, player: rig, sea: seaView, avatars, outfitter };
 }

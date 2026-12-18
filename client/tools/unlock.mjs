@@ -125,7 +125,8 @@ async function inWorld(rig) {
   await shot(page, 'section-unlock-chart', rig);
   await page.evaluate(() => window.mooblox.openMap(false));
   p = await told(page, 2, 5000);
-  check(`${tag}: then the voyage`, p.shown === 'Voyage 2' && p.kind === 'course', `${p.kind} ${p.shown}`);
+  // Voyage 1 is done, so its next course is told by the Sail on card (T2781).
+  check(`${tag}: then the voyage, as Sail on`, p.shown === 'Voyage 2' && p.kind === 'sail', `${p.kind} ${p.shown}`);
   await settle(page, 1000);
   await shot(page, 'course-unlock', rig);
   // Map: the chart opens on the World and plays the voyage's reveal.

@@ -36,7 +36,8 @@ import { nextCourses, pathDone } from '../travel/path-voyage';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
-/** Courses whose Sail on card was told in this page. */
+/** sessionStorage key of the courses whose Sail on card was told in this tab (a reload stays quiet). */
+const SAILED_KEY = 'mooblox-sailed';
 const SAILED = new Set<number>();
 
 /** A course as a place: its islands on the sea with activities, rewards, book and sound wired on (today's course world). */
@@ -229,12 +230,12 @@ export class CoursePlace implements Place {
       }
     });
     // Sail on (plan LP): once the path counts this course done, a card offers its next course(s), once a page; it stands for their unlock.
-    const sailable = (h: HubData) => (SAILED.has(courseid) || !pathDone(h.paths, courseid) ? [] : nextCourses(h.paths, courseid).filter((n) => n.enter));
+    const sailable = (h: HubData) => (sailed(courseid) || !pathDone(h.paths, courseid) ? [] : nextCourses(h.paths, courseid).filter((n) => n.enter));
     let latest: HubData | null = null;
     const opened = new Set<number>();
     const sailOn = (h: HubData): void => {
       const next = sailable(h);
-      if (next.length) SAILED.add(courseid);
+      if (next.length) sailed(courseid, true);
       for (const n of next) {
         unlock.add({
           key: `sail:${n.course}`,
@@ -318,6 +319,18 @@ function firstRewards(gateway: PlaceContext['gateway'], entry: CourseEntry): Pla
   return Object.assign(Object.create(gateway) as PlaceContext['gateway'], {
     getRewards: (id: number) => (first && id === entry.world.courseId ? ((first = false), Promise.resolve(entry.rewards)) : gateway.getRewards(id)),
   });
+}
+
+/** Whether the Sail on card of `course` was told in this tab; `told` records it. */
+function sailed(course: number, told = false): boolean {
+  if (told) SAILED.add(course);
+  try {
+    const seen = JSON.parse(sessionStorage.getItem(SAILED_KEY) ?? '[]') as number[];
+    if (told && !seen.includes(course)) sessionStorage.setItem(SAILED_KEY, JSON.stringify([...seen, course]));
+    return SAILED.has(course) || seen.includes(course);
+  } catch {
+    return SAILED.has(course);
+  }
 }
 
 /** The section a restart left the kid on (read once), or null. */

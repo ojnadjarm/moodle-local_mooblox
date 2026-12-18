@@ -1040,3 +1040,17 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   stripes). The arch portal's swirl stands 0.1 m in front of the arch's middle plane, where the inner halo writes depth
   (its outer ring z-fought the halo: white hatching). Tests `test/sea/sea-hud.test.ts`, `test/travel/teleport-model.test.ts`,
   `test/hub/hub-town.test.ts`, `test/hub/portal.test.ts`; e2e `tools/course-hops.mjs` step 3 checks the tabs.
+- T2768 (was T2749), 2026-12-18, version 2026121804 (0.3.31), L7 chart world: the chart (M) has two levels, World and the
+  course (or the harbour), switched by a pill at its foot. The world level (`sea/world-chart-plan.ts`, pure; drawn by
+  `sea/chart-world.ts` on the T2668 paper) shows the hub island and every course on its `horizon-plan` slot (chart bearing =
+  sea bearing from the harbour mouth), locked courses grey with a padlock (a course under the Hidden lock is absent: the
+  server leaves it out), finished ones gold, a path as a dotted route from the mouth in its order (no path, no route), and the
+  mark as a teal flag. A tap (hand cursor and ring on PC) marks through the place's `Marks` (`sea/chart-link.ts`:
+  `hubChartLink`, `courseChartLink`): a course, the hub, an island; an island's card lists its activities, a row marks one; a
+  locked one says why. Over 10 courses a search box finds a course by name. The hub opens on World, a course on its own
+  level (the world level loads `get_hub` on first open). A course marked on the chart raises its arch at sea (L5/L6). The
+  spyglass names only islands drawn (`spyTargets`, not one in the haze). Chart words are English constants (`CHART_WORDS`),
+  as the T2668 chart's. Tests `test/sea/chart-link.test.ts`, `test/sea/world-chart-plan.test.ts`,
+  `test/marks/spy-targets.test.ts`; e2e `node tools/chart.mjs <out> [--n 3,10,100] [--rigs medium,low] [--widths ..]`
+  (world level, bearing, tap marks course/island/activity/hub, locked refuses, arch at the chart's bearing, search, reload
+  and keeper-hop crossing keep the mark).

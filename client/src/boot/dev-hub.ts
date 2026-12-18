@@ -75,7 +75,7 @@ const gateway = Object.assign(fake, {
 });
 const root = document.getElementById('mooblox-root')!;
 const assets = new URL('/assets/', location.href).href;
-const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid: 0, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: 'off70', rev: 1, mode: 'hub' }));
+const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid: 0, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: 'off70', rev: 1, mode: 'hub', mark: hub.mark }));
 const shell = new WorldShell(root, config, assets, gateway as unknown as AjaxGateway);
 Object.assign(window, { moobloxShell: shell });
 shell.enter(new HubPlace()).catch((e: unknown) => console.error('mooblox: hub failed', e));

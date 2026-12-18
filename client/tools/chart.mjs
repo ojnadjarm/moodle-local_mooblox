@@ -3,9 +3,9 @@
 // Hub, per rig and course count: the chart opens on the world level with the hub and one glyph per course on its horizon slot
 // (chart bearing = the placeholder's sea bearing, <= 1°); a tap marks a course (the mark is set, the chart flags it), a locked
 // course refuses with its reason, the hub says "You are here"; the mouse shows a hand over a glyph (medium); over 10 courses
-// the search finds a course, names it and its row marks it; a reload keeps the mark. Course: the chart opens on the course level;
+// the search finds a course, names it and its row marks it; a reload and a crossing (keeper hop) keep the mark. Course: the chart opens on the course level;
 // a tap marks an island, the card's row an activity; the world level marks a course and the hub; the mark carries hub → course.
-// The gate at the same bearing at sea is L5's: checked when `window.mooblox.gate` exists, else skipped with the reason.
+// The marked course's arch rises at sea at the chart's bearing (<= 1°).
 // Shots: the world chart at 10 and 100 courses and the course chart, at every width. Writes results.json; exit 0 = all pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -137,19 +137,18 @@ async function hubRun(rig, n) {
   if (open1) {
     p = await tapHit(page, rig, hitFor(p, { kind: 'course', course: open1.id }));
     check(`${tag}: a tap marks a course`, same(p.mark, { kind: 'course', course: open1.id }) && /Marked/.test(p.card ?? ''), `${JSON.stringify(p.mark)} card ${p.card}`);
-    const gate = await page.evaluate(() => (window.mooblox.gate ? true : false));
-    if (!gate) skip(`${tag}: gate at the same bearing at sea`, 'no Rainbow Gate on hub yet (L5, T2748)');
-    else {
-      const g = await page.evaluate((c) => {
-        const m = window.mooblox;
-        const h = m.hub.horizon;
-        const at = m.gate.at;
-        const mouth = h.mouth;
-        const b = (q) => Math.atan2((q.x - mouth.x) * Math.cos(mouth.yaw) - (q.z - mouth.z) * Math.sin(mouth.yaw), (q.x - mouth.x) * Math.sin(mouth.yaw) + (q.z - mouth.z) * Math.cos(mouth.yaw));
-        return at ? { gate: b(at), chart: m.chart.probe.bearing(c) } : null;
-      }, open1.id);
-      check(`${tag}: the gate rises at the chart's bearing (<= 1°)`, g && Math.abs(g.gate - g.chart) <= DEG, JSON.stringify(g));
-    }
+    // The pick raises that course's arch on the hub's horizon (L5/L6) at the chart's bearing.
+    await settle(page, 600);
+    const g = await page.evaluate((c) => {
+      const m = window.mooblox;
+      const mouth = m.hub.horizon.mouth;
+      const at = m.hub.horizon.arches.spot(c);
+      const fx = Math.sin(mouth.yaw);
+      const fz = Math.cos(mouth.yaw);
+      const b = (q) => Math.atan2((q.x - mouth.x) * fz - (q.z - mouth.z) * fx, (q.x - mouth.x) * fx + (q.z - mouth.z) * fz);
+      return { raised: m.gate.raised, course: m.gate.course, gate: at ? b(at) : null, chart: m.chart.probe.bearing(c) };
+    }, open1.id);
+    check(`${tag}: the arch rises at the chart's bearing (<= 1°)`, g.raised === 1 && g.course === open1.id && g.gate !== null && Math.abs(g.gate - g.chart) <= DEG, JSON.stringify(g));
   }
   const locked = data.courses.find((c) => c.state === 'locked');
   if (locked) {
@@ -197,6 +196,19 @@ async function hubRun(rig, n) {
   await settle(page, 800);
   const after = await chart(page, 'world');
   check(`${tag}: the mark survives a reload and shows on the chart`, kept && same(after.mark, kept), JSON.stringify(after.mark));
+  if (!live) {
+    // A crossing: the hub keeper hops to another open course; the mark is not that course, so it stays and the chart shows it.
+    const other = data.courses.find((c) => c.state !== 'locked' && !same({ kind: 'course', course: c.id }, kept));
+    await page.evaluate(() => window.mooblox.openMap(false));
+    await page.evaluate(() => window.mooblox.keepers.open());
+    const go = `.mooblox-keeper [data-away="course"][data-course="${other.id}"] .mooblox-keeper-go`;
+    await page.waitForSelector(go, { timeout: 15000 });
+    await page.click(go);
+    await page.waitForFunction((place) => window.mooblox?.place === place && document.querySelector('#mooblox-root')?.dataset['ready'] === '1' && window.moobloxShell?.travelling === 'idle', `course:${other.id}`, { timeout: 60000 });
+    await settle(page, 1500);
+    const crossed = await chart(page, 'world');
+    check(`${tag}: the mark survives a crossing (keeper hop to another course) and shows on its chart`, same(crossed.mark, kept) && crossed.hits.some((h) => h.here && same(h.dest, { kind: 'course', course: other.id })), JSON.stringify({ mark: crossed.mark, in: other.id }));
+  }
   check(`${tag}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
   await ctx.close();
   return kept;

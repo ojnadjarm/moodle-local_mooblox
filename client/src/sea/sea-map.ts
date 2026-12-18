@@ -429,10 +429,9 @@ export class SeaMap {
     const r = hit.r / this.dpr + 10;
     const right = gx + r + cw < W - 12;
     const beside = right || gx - r - cw >= 12;
-    // A narrow sheet (phone): no room beside it, so above or below it, where there is more room.
-    const below = H - (gy + r) > gy - r;
+    // A narrow sheet (phone): no room beside it, so at the sheet's top or bottom edge, the one farther from it.
     const left = beside ? (right ? gx + r : gx - r - cw) : Math.max(12, (W - cw) / 2);
-    const top = Math.max(60, Math.min(H - ch - 70, beside ? gy - ch / 2 : below ? gy + r : gy - r - ch));
+    const top = Math.max(60, Math.min(H - ch - 70, beside ? gy - ch / 2 : gy > H / 2 ? 0 : H));
     this.card.style.left = `${left}px`;
     this.card.style.top = `${top}px`;
   }

@@ -989,3 +989,18 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   <dir> --full [--crossings 6] [--live <site> --user u --password p --course id]` (hub book Go there, arch, portal lights,
   swallow → tunnel → emerge in one runtime, veil never black, arrival arch, course legs port → pad → arrived, hold E, spyglass,
   6 crossings' memory peak <= 800 MB). Dev: `hub.html` boots through `WorldShell` with a fake `enterCourse` (`?slow=` ms).
+- T2760, 2026-12-18, version 2026121800 (0.3.27): the arch is light, not a solid (owner 12-18: "Rainbow and portal should be
+  more translucent", "Course name design is kind of lazy"). Glass: the arch bands are see-through (`GLASS` face 0.5, rims 0.7,
+  a soft white halo ribbon on both edges, per-vertex alpha), premultiplied light blending (`glass()`, `glassTail()` in
+  `hub/rainbow-arch-art.ts`), depth-writing, drawn first among see-through things (`GLASS_ORDER` -1) and far to near per
+  frame (`RainbowArches.farFirst`), so islands and the boat still cover them and a nearer arch shows the one behind dimmer;
+  the arrival arch (`hub/portal-gate.ts`) is the same glass. Portal swirl (`hub/portal.ts` `VEIL`): see-through arms, gaps,
+  core and rim; the crossing tunnel (`shell/crossing-veil.ts`) is see-through facets over a light backdrop
+  (`.mooblox-veil-sky`) that fades in late in the swallow, covers the swap and is gone early in the emerge. Names
+  (`hub/arch-name.ts`): arched 3D letters over the gate (the theme-park entrance title), cream face with a dark ink outline,
+  one or two concentric arcs, 1.1 m of ink-navy depth from 13 alpha-tested slices, a glint sweeping the face; locked grey
+  with the padlock on the arc; gold cups still mark a finished course. Portrait folds the names narrower (two lines sooner),
+  so the name is whole at 45 m on the phone. Two other name directions (ribbon banner, cloud letters) are stills only
+  (`~/drop/T2760`). Checks: `tools/horizon.mjs` draw order expects glass (behind the island hides it, probed from the quay;
+  behind a nearer arch shows it dimmer); `tools/marks.mjs --full` expects the light behind the veil to cover the swap.
+  Memory medium 10 courses: arches 16.9 MB (cell 1024x320).

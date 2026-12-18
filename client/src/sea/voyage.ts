@@ -41,3 +41,8 @@ export function steerVoyage(v: Voyage, x: number, z: number): { x: number; z: nu
   const d = Math.hypot(p.x - x, p.z - z) || 1;
   return { x: (p.x - x) / d, z: (p.z - z) / d, boost: dm > (v.to ? 40 : v.end!.stop + 25), dock: false };
 }
+
+/** Whether this frame's movement input (steer or throttle: keys or the touch stick) takes the helm from the autopilot; camera look never reaches it. */
+export function takesHelm(input: { readonly x: number; readonly z: number } | null): boolean {
+  return !!input && input.x * input.x + input.z * input.z > 0.04;
+}

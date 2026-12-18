@@ -2,7 +2,8 @@
 // Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
 // the Book's Go there to another island walks to the port, boards, sails and docks there, then walks to the activity (T2737); E skips a voyage;
 // during a trip the flag names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD;
-// Full sail (T2772: F, or a tap on the phone rig) shows only during a voyage, turns on, sails the trip in and is gone on arrival, off on the next trip.
+// Full sail (T2772: F, or a tap on the phone rig) shows at sea, turns on, sails the trip in and is gone on arrival, off on the next trip;
+// a camera drag leaves a voyage sailing, a steer (W, or the stick on the phone rig) cancels it with full sail kept on and the boat free sailing (T2774).
 // Completing moves the next step on only under a guide (Path flow or "Guide to activities", T2729): a course without one skips that check. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -197,7 +198,7 @@ async function rig(name) {
   else await page.keyboard.press('KeyF');
   await settle(page, 1200);
   const pressed1 = await page.evaluate(fullSail);
-  check('Full sail shows only on the voyage and turns on', (leaving.mode !== 'walk' || leaving.sail === '') && offered === 'off' && pressed1 === 'on', `${leaving.mode} "${leaving.sail}", voyage "${offered}", after ${RIGS[name].hasTouch ? 'a tap' : 'F'} "${pressed1}"`);
+  check('Full sail shows at sea, not ashore, and turns on', (leaving.mode !== 'walk' || leaving.sail === '') && offered === 'off' && pressed1 === 'on', `${leaving.mode} "${leaving.sail}", voyage "${offered}", after ${RIGS[name].hasTouch ? 'a tap' : 'F'} "${pressed1}"`);
   await shot(page, '2-voyage');
   const clashes = [];
   for (let k = 0; k < 12; k++) {
@@ -232,6 +233,34 @@ async function rig(name) {
   await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far2?.island, { timeout: 30000 }).catch(() => undefined);
   await agree('after a Skip');
   await shot(page, '3c-skipped');
+
+  // 2c. Go there once more, full sail on: a camera drag keeps the autopilot, a steer takes the helm and full sail stays on (T2774).
+  const far3 = await page.evaluate(farActivity, null);
+  const pressed3 = far3 ? await goThere(page, far3.id) : false;
+  await page.waitForFunction(() => window.mooblox.mode === 'sail' && window.mooblox.autopilot, null, { timeout: 60000 }).catch(() => undefined);
+  await settle(page, 1500);
+  if (RIGS[name].hasTouch) await page.tap('.mooblox-sea-hud .full-sail').catch(() => undefined);
+  else await page.keyboard.press('KeyF');
+  const vp = RIGS[name].viewport;
+  await page.mouse.move(vp.width * 0.6, vp.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(vp.width * 0.8, vp.height * 0.45, { steps: 8 });
+  await page.mouse.up();
+  await settle(page, 600);
+  const dragged = await page.evaluate(() => window.mooblox.autopilot);
+  check('a camera drag leaves the voyage sailing', pressed3 && dragged, `autopilot ${dragged}`);
+  if (RIGS[name].hasTouch) {
+    const r = await page.evaluate(() => document.querySelector('.mooblox-stick')?.getBoundingClientRect().toJSON());
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width * 0.6, r.y + 2, { steps: 4 });
+  } else await page.keyboard.down('KeyW');
+  await settle(page, 2500);
+  const helm = await page.evaluate((f) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '' }), fullSail.toString());
+  await shot(page, '3d-free-full-sail');
+  if (RIGS[name].hasTouch) await page.mouse.up();
+  else await page.keyboard.up('KeyW');
+  check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on' && /Autopilot off/.test(helm.toast), JSON.stringify(helm));
 
   // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.
   const before = start.act;

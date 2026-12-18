@@ -41,21 +41,21 @@ function trip(a: number, b: number, pace: number): { seconds: number; bumps: num
 }
 
 describe('full sail on a Go there voyage (T2772)', () => {
-  it('is offered only while a voyage sails, toggles there, and drops when the voyage ends', () => {
+  it('is offered while the boat sails, toggles there, and drops ashore', () => {
     const f = new FullSail();
     f.toggle();
     expect(f.on).toBe(false);
     expect(f.pace).toBe(1);
-    f.offer(true);
+    f.offer('sail');
     expect(f.offered).toBe(true);
     f.toggle();
     expect(f.on).toBe(true);
     expect(f.pace).toBe(FULL_SAIL.factor);
-    f.offer(false);
+    f.offer('walk');
     expect(f.offered).toBe(false);
     expect(f.on).toBe(false);
     expect(f.pace).toBe(1);
-    f.offer(true);
+    f.offer('sail');
     expect(f.on).toBe(false);
   });
 

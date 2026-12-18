@@ -1,15 +1,15 @@
-/** Full sail on a Go there voyage: how much faster the trip runs, and the key that toggles it. */
+/** Full sail at the helm: how much faster the boat sails, and the key that toggles it. */
 export const FULL_SAIL = { factor: 2.5, key: 'KeyF' } as const;
 
-/** The kid's full-sail toggle: offered only while a voyage sails, dropped when it ends. */
+/** The kid's full-sail toggle: offered whenever the boat sails (own helm or a voyage), dropped off the helm (docking, ashore). */
 export class FullSail {
   on = false;
   offered = false;
 
-  /** Each frame: whether a voyage is under sail now; when it is not, full sail drops. */
-  offer(sailing: boolean): void {
-    this.offered = sailing;
-    if (!sailing) this.on = false;
+  /** Each frame: the sea's mode; off 'sail', full sail drops. */
+  offer(mode: string): void {
+    this.offered = mode === 'sail';
+    if (!this.offered) this.on = false;
   }
 
   toggle(): void {

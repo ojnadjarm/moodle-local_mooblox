@@ -92,7 +92,7 @@ import { Logbook } from '../sea/logbook';
 import { NextMark } from '../sea/next-mark';
 import { markGoal, ownTrip } from '../sea/next-goal';
 import type { Destination } from '../domain/destination';
-import { planVoyage, planVoyageTo, steerVoyage, type Voyage } from '../sea/voyage';
+import { planVoyage, planVoyageTo, steerVoyage, takesHelm, type Voyage } from '../sea/voyage';
 import { chartRoute, trackPush } from '../sea/chart-plan';
 import { coursePath } from '../sea/course-path';
 import { SeaSave } from '../sea/sea-save';
@@ -189,6 +189,8 @@ export interface SeaView {
   readonly islands: readonly SeaIsland[];
   readonly boat: { readonly x: number; readonly z: number; readonly yaw: number; readonly speed: number };
   readonly mode: string;
+  /** A Go there autopilot holds the helm. */
+  readonly autopilot: boolean;
   /** The island the kid is on or last left (its port is where Go there boards). */
   readonly current: number;
   readonly frames: number;
@@ -480,7 +482,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Logbook', key: 'J', run: () => openJournal() },
     ...(deps.tools ?? []),
   ], deps.course ? null : true);
-  // Full sail: a voyage runs faster at the kid's tap (F).
+  // Full sail: the boat runs faster at the kid's tap (F).
   const fullSail = new FullSail();
   hud.onFullSail = () => fullSail.toggle();
   // Like the boatyard, the chart and the logbook free the cursor while open.
@@ -941,7 +943,16 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         }
       }
     }
-    fullSail.offer(mode === 'sail' && voyage !== null);
+    fullSail.offer(mode);
+    if (mode === 'sail' && voyage && takesHelm(raw)) {
+      // The kid steers: the autopilot lets go where the boat is; the compass and chart fall back to the own mark or the Next.
+      const trip = voyage.to ? nameOf(voyage.to.island) : voyageName;
+      hud.untoast(`Off to ${trip}!`);
+      hud.untoast(`Casting off for ${trip}!`);
+      voyage = null;
+      goPlot = null;
+      hud.toast('Autopilot off: the helm is yours!');
+    }
     if (mode === 'sail') {
       let wx = 0;
       let wz = 0;
@@ -1495,6 +1506,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     boat: state,
     get mode() {
       return mode;
+    },
+    get autopilot() {
+      return voyage !== null;
     },
     get current() {
       return sea.current;

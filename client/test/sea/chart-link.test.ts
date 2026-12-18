@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Destination } from '../../src/domain/destination';
+import type { Destination, Where } from '../../src/domain/destination';
 import type { HubData, HubRow } from '../../src/hub/courses';
 import { plan as horizon } from '../../src/hub/horizon-plan';
 import { archSpot } from '../../src/hub/rainbow-arch-plan';
 import type { MarkTarget } from '../../src/marks/mark-target';
 import type { Marks } from '../../src/marks/marks';
-import { hubChartLink } from '../../src/sea/chart-link';
+import { courseChartLink, hubChartLink } from '../../src/sea/chart-link';
 import { bearingFrom } from '../../src/sea/world-chart-plan';
 
 const mouth = { x: 12, z: -40, yaw: 0.7 };
@@ -60,5 +60,16 @@ describe('chart tap marks (L7)', () => {
       const arch = archSpot(slots.find((p) => p.course === s.course)!, mouth);
       expect(Math.abs(bearingFrom(mouth, arch) - s.bearing)).toBeLessThan(Math.PI / 180);
     }
+  });
+
+  it('an island the student stands on is reached, so its tap says "You are here" rather than a mark arrival clears at once', () => {
+    const world = { courseId: 7, sections: [{ id: 70, available: true, activities: [] }, { id: 71, available: true, activities: [] }] } as unknown as Parameters<typeof courseChartLink>[0] extends { world: () => infer W } ? W : never;
+    let where: Where = { place: 'course', course: 7, section: 70, walking: true };
+    const link = courseChartLink({ course: 7, hubName: 'Harbour', hub: async () => hub, world: () => world, marks: () => null, where: () => where });
+    expect(link.reached?.({ kind: 'island', course: 7, section: 70 })).toBe(true);
+    expect(link.reached?.({ kind: 'island', course: 7, section: 71 })).toBe(false);
+    expect(link.reached?.({ kind: 'hub' })).toBe(false);
+    where = { place: 'course', course: 7, section: 70, walking: false };
+    expect(link.reached?.({ kind: 'island', course: 7, section: 70 })).toBe(false);
   });
 });

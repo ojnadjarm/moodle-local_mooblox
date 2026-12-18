@@ -367,7 +367,7 @@ export class SeaMap {
   private tap(hit: ChartHit): void {
     if (!this.link) return;
     this.list.replaceChildren();
-    if (hit.here) {
+    if (hit.here || this.link.reached?.(hit.dest)) {
       this.showCard(hit, this.words.here, '');
       return;
     }
@@ -427,8 +427,12 @@ export class SeaMap {
     const cw = this.card.offsetWidth || 300;
     const ch = this.card.offsetHeight || 120;
     const r = hit.r / this.dpr + 10;
-    const left = gx + r + cw < W - 12 ? gx + r : Math.max(12, gx - r - cw);
-    const top = Math.max(60, Math.min(H - ch - 70, gy - ch / 2));
+    const right = gx + r + cw < W - 12;
+    const beside = right || gx - r - cw >= 12;
+    // A narrow sheet (phone): no room beside it, so above or below it, where there is more room.
+    const below = H - (gy + r) > gy - r;
+    const left = beside ? (right ? gx + r : gx - r - cw) : Math.max(12, (W - cw) / 2);
+    const top = Math.max(60, Math.min(H - ch - 70, beside ? gy - ch / 2 : below ? gy + r : gy - r - ch));
     this.card.style.left = `${left}px`;
     this.card.style.top = `${top}px`;
   }

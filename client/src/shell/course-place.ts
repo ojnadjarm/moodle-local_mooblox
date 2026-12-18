@@ -109,7 +109,7 @@ export class CoursePlace implements Place {
       course: true,
       markIsland: (island) => marking?.island(island),
       tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
-      chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null }),
+      chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null, where: () => marking?.where() ?? null }),
       ...(resume !== null ? { resume } : {}),
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
       ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),

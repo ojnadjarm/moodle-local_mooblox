@@ -1,4 +1,4 @@
-import type { Destination } from '../domain/destination';
+import { legFor, type Destination, type Where } from '../domain/destination';
 import type { WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import { HUB_WORLD } from '../hub/hub-layout';
@@ -48,7 +48,7 @@ export function hubChartLink(o: { readonly hub: HubData; readonly hubName: strin
 }
 
 /** A course's chart: opens on the course level; the world level comes with the hub payload; a tap marks the hub, a course, an island or an activity. */
-export function courseChartLink(o: { readonly course: number; readonly hubName: string; readonly hub: () => Promise<HubData>; readonly world: () => WorldData; readonly marks: () => Marks | null }): ChartLink {
+export function courseChartLink(o: { readonly course: number; readonly hubName: string; readonly hub: () => Promise<HubData>; readonly world: () => WorldData; readonly marks: () => Marks | null; readonly where?: () => Where | null }): ChartLink {
   let data: HubData | null = null;
   let chart: ChartWorld | null = null;
   let asked = false;
@@ -71,6 +71,10 @@ export function courseChartLink(o: { readonly course: number; readonly hubName: 
       return chart;
     },
     mark: () => o.marks()?.mark ?? null,
+    reached: (dest: Destination) => {
+      const where = o.where?.();
+      return !!where && legFor(dest, where)?.kind === 'arrived';
+    },
     offer: (dest: Destination) => {
       const w = o.world();
       if (dest.kind === 'hub') return offerTo(o.marks(), { dest, name: o.hubName, locked: '' });

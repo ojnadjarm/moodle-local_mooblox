@@ -109,7 +109,7 @@ const hitFor = (p, dest) => p.hits.find((h) => same(h.dest, dest));
 const mb = async (page) => page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576));
 
 async function shots(page, name, rig) {
-  if (rig !== 'medium') return;
+  if (rig !== 'medium') return page.screenshot({ path: join(out, `${name}-${rig}.png`) });
   for (const w of widths) {
     await page.setViewportSize({ width: w, height: HEIGHT[w] ?? 900 });
     await settle(page, 700);
@@ -221,12 +221,21 @@ async function courseRun(rig, kept) {
   const url = live ? `${live}/local/mooblox/play.php?id=${course}` : `${base}/sea.html?quality=medium&fresh=1&chart=12`;
   const page = await open(ctx, url, errors);
   let p = await chart(page, 'course');
-  if (live && kept) check(`${tag}: the mark carries hub → course`, same(p.mark, kept), JSON.stringify(p.mark));
+  // Entering the marked course is arriving: the mark clears (D25); any other mark carries over.
+  if (live && kept) check(`${tag}: the mark carries hub → course (cleared on arriving at it)`, same(kept, { kind: 'course', course }) ? p.mark === null : same(p.mark, kept), JSON.stringify(p.mark));
   check(`${tag}: opens on the course level`, p.level === 'course' && p.hits.length > 0, `${p.hits.length} islands`);
-  const isl = p.hits.find((h) => h.island > 0) ?? p.hits[0];
-  p = await tapHit(page, rig, isl);
-  const islandOk = same(p.mark, isl.dest);
-  check(`${tag}: a tap marks an island`, islandOk || /Can't mark this/.test(p.card ?? ''), `${JSON.stringify(p.mark)} ${p.card}`);
+  // The island underfoot says "You are here" (a mark there would clear at once); the next one marks.
+  let isl = null;
+  let underfoot = false;
+  for (const h of p.hits.filter((x) => x.dest.kind === 'island')) {
+    p = await tapHit(page, rig, h);
+    if (/You are here/.test(p.card ?? '')) underfoot = !same(p.mark, h.dest);
+    else {
+      isl = h;
+      break;
+    }
+  }
+  check(`${tag}: a tap marks an island (the one underfoot says "You are here")`, isl && (same(p.mark, isl.dest) || /Can't mark this/.test(p.card ?? '')), `${JSON.stringify(p.mark)} ${p.card}${underfoot ? ' (one underfoot)' : ''}`);
   const act = page.locator('.mooblox-chart-card li button:not(.locked)').first();
   if (await act.count()) {
     const id = Number(await act.getAttribute('data-activity'));

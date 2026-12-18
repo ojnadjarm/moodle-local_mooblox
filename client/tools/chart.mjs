@@ -161,7 +161,7 @@ async function hubRun(rig, n) {
       const at = m.hub.horizon.arches.spot(c);
       const fx = Math.sin(mouth.yaw);
       const fz = Math.cos(mouth.yaw);
-      const b = (q) => Math.atan2((q.x - mouth.x) * fz - (q.z - mouth.z) * fx, (q.x - mouth.x) * fx + (q.z - mouth.z) * fz);
+      const b = (q) => Math.atan2((q.z - mouth.z) * fx - (q.x - mouth.x) * fz, (q.x - mouth.x) * fx + (q.z - mouth.z) * fz);
       return { raised: m.gate.raised, course: m.gate.course, gate: at ? b(at) : null, chart: m.chart.probe.bearing(c) };
     }, open1.id);
     check(`${tag}: the arch rises at the chart's bearing (<= 1°)`, g.raised === 1 && g.course === open1.id && g.gate !== null && Math.abs(g.gate - g.chart) <= DEG, JSON.stringify(g));

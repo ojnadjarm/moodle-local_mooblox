@@ -197,7 +197,6 @@ export class HubPlace implements Place {
         const slot = m.kind === 'hub' ? undefined : slots.find((p) => p.course === m.course);
         return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH } } : {}) };
       },
-      clear: () => marks.clear(),
     });
     const openBoard = (): void => {
       if (busy()) return;

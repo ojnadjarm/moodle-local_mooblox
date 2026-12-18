@@ -57,7 +57,6 @@ export class CourseMarking {
         const m = store.mark;
         return m ? { dest: m, name: this.marks.name() ?? '' } : null;
       },
-      clear: () => store.clear(),
     });
   }
 

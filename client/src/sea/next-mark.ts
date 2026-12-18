@@ -24,10 +24,7 @@ const CSS = `
 .mooblox-next .flag.own:before { background: #2fa39a; }
 .mooblox-next .flag.own.ahead { background: #2fbf4a; }
 .mooblox-next .flag.free:before { display: none; }
-.mooblox-next .clear { position: absolute; right: 3px; top: 3px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: #2fa39a; color: #fff;
-  font: 900 15px ${UI_FONT}; cursor: pointer; pointer-events: auto; box-shadow: 0 2px 6px rgba(0,40,80,.25); }
-.mooblox-next .clear:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
-.mooblox-next[hidden], .mooblox-next .clear[hidden] { display: none; }
+.mooblox-next[hidden] { display: none; }
 .mooblox-next-tag { position: absolute; z-index: 7; transform: translate(-50%, -100%); pointer-events: none; display: flex; flex-direction: column; align-items: center;
   font: 900 15px ${UI_FONT}; color: #fff; text-shadow: 0 2px 3px rgba(0,30,60,.55); transition: opacity .3s; }
 .mooblox-next-tag span { padding: 2px 10px; border-radius: 999px; background: rgba(232, 102, 31, .88); border: 2px solid #fff; }
@@ -102,7 +99,7 @@ export function compassShown(walking: boolean, target: MarkTarget | null): boole
 /**
  * The compass: a ribbon (ticks, the eight points, the bow notch) and a pennant with the target's name and distance that rides
  * the ribbon at its bearing, pins to an end with an arrow when behind, and turns green dead ahead: teal for the student's own
- * mark (with a clear button), orange for the guide's Next; plus a small tag over the target's port in the 3D view while it is far.
+ * mark (cleared on the chart), orange for the guide's Next; plus a small tag over the target's port in the 3D view while it is far.
  */
 export class NextMark {
   readonly element: HTMLElement;
@@ -110,13 +107,12 @@ export class NextMark {
   private readonly flag: HTMLElement;
   private readonly tagEl: HTMLElement;
   private readonly tagText: HTMLElement;
-  private readonly clear: HTMLButtonElement;
   private drawn = { heading: NaN, w: 0 };
   private flagKey = '';
   private readonly steady = new MarkSteady();
   private last = 0;
 
-  constructor(host: HTMLElement, onClear: () => void = () => undefined, clearLabel = 'Clear mark') {
+  constructor(host: HTMLElement) {
     injectStyle('mooblox-next-style', CSS);
     this.element = document.createElement('div');
     this.element.className = 'mooblox-next';
@@ -124,18 +120,7 @@ export class NextMark {
     strip.className = 'strip';
     const bow = document.createElement('div');
     bow.className = 'bow';
-    this.clear = document.createElement('button');
-    this.clear.type = 'button';
-    this.clear.className = 'clear';
-    this.clear.textContent = '✕';
-    this.clear.hidden = true;
-    this.clear.setAttribute('aria-label', clearLabel);
-    this.clear.title = clearLabel;
-    this.clear.addEventListener('click', (e) => {
-      e.stopPropagation();
-      onClear();
-    });
-    strip.append(this.canvas, bow, this.clear);
+    strip.append(this.canvas, bow);
     this.flag = document.createElement('div');
     this.flag.className = 'flag';
     this.flag.setAttribute('role', 'status');
@@ -151,7 +136,6 @@ export class NextMark {
   update(heading: number, target: MarkTarget | null, tag: { x: number; y: number; name: string } | null, walking = false): void {
     const shown = compassShown(walking, target);
     if (this.element.hidden === shown) this.element.hidden = !shown;
-    this.clear.hidden = !target?.own;
     const w = this.element.clientWidth;
     this.drawStrip(heading, w);
     this.flag.hidden = target === null;

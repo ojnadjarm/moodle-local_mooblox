@@ -7,7 +7,7 @@
 // crossing runs swallow → tunnel → emerge under a light veil (never black) and lands at the course's port with an arch behind the
 // boat, no page load (live: play.php?id= in the address bar); then the course book's Go there to an open activity on another
 // island: legs port → pad → arrived; holding E (long press on touch) at the pad marks it; the spyglass from the boat marks an island;
-// the compass's clear empties the mark. Then --crossings hub ↔ course crossings and their memory peak (MB, ≤ 800).
+// clearing empties the mark (on the chart since T2769; here through the store). Then --crossings hub ↔ course crossings and their memory peak (MB, ≤ 800).
 // Without --live the hub runs on the dev page (hub.html, ?locked=1) and crosses into the dev courses. Writes results.json; exit 0 =
 // every check passed.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -97,11 +97,9 @@ function state() {
   return { mark: m.mark, leg: m.leg(), flag: next && !next.hidden && f && !f.hidden ? f.textContent.trim() : null };
 }
 
-/** In-page: empties the mark with the compass's clear, or through the store when the compass is away. */
+/** In-page: empties the mark through the store (the chart's card clears it for a kid, T2769). */
 function clearMark() {
-  const button = document.querySelector('.mooblox-next:not([hidden]) .clear:not([hidden])');
-  if (button) button.click();
-  else (window.mooblox.marks.marks ?? window.mooblox.marks.book?.marks)?.clear();
+  (window.mooblox.marks.marks ?? window.mooblox.marks.book?.marks)?.clear();
 }
 
 /** In-page: heap and the GPU estimate, as tools/hub.mjs. */

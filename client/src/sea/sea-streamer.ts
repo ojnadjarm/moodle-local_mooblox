@@ -41,6 +41,8 @@ export class SeaStreamer {
   constructor(
     readonly islands: readonly Circle[],
     readonly policy: SeaPolicy,
+    /** A landmark island never freed or hidden (the hub's), or null. */
+    readonly landmark: number | null = null,
   ) {
     this.shown = new Uint8Array(islands.length);
   }
@@ -67,8 +69,9 @@ export class SeaStreamer {
     return this.current !== before;
   }
 
-  /** Stream metric for `DistrictStreamer`: the current island 0, others their rim distance from the focus. */
-  readonly metric = (_unit: unknown, i: number, x: number, z: number): number => (i === this.current && !this.afloat ? 0 : Math.max(0, this.edge(i, x, z)));
+  /** Stream metric for `DistrictStreamer`: the landmark and the current island 0, others their rim distance from the focus. */
+  readonly metric = (_unit: unknown, i: number, x: number, z: number): number =>
+    i === this.landmark || (i === this.current && !this.afloat) ? 0 : Math.max(0, this.edge(i, x, z));
 
   /** The haze bubble: the island underfoot ashore, a circle round the boat afloat. */
   hazeTarget(x: number, z: number): { x: number; z: number; r: number } {
@@ -78,11 +81,11 @@ export class SeaStreamer {
   }
 
   /**
-   * Whether island i draws now: built and not fully hazed (the current island always once built). Returns the switch-on
+   * Whether island i draws now: built and not fully hazed (the landmark and the current island always once built). Returns the switch-on
    * when it just turned on (`snap`: the first frame, nothing seen yet).
    */
   shows(i: number, built: boolean, fog: number, snap = false): { on: boolean; reveal: Reveal | null } {
-    const on = built && (fog < 1 || (i === this.current && !this.afloat));
+    const on = built && (fog < 1 || i === this.landmark || (i === this.current && !this.afloat));
     const was = this.shown[i] === 1;
     this.shown[i] = on ? 1 : 0;
     return { on, reveal: on && !was && !snap ? { island: i, fog } : null };

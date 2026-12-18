@@ -5,7 +5,8 @@
 // course refuses with its reason, the hub says "You are here"; the mouse shows a hand over a glyph (medium); over 10 courses
 // the search finds a course, names it and its row marks it; a reload and a crossing (keeper hop) keep the mark. Course: the chart opens on the course level;
 // a tap marks an island, the card's row an activity; the world level marks a course and the hub; the mark carries hub → course.
-// The marked course's arch rises at sea at the chart's bearing (<= 1°).
+// The marked course's arch rises at sea at the chart's bearing (<= 1°). Unmark (T2769): the compass has no clear button; the
+// marked glyph's card (hub course, course island for its activity) clears the mark, and it marks again.
 // Shots: the world chart at 10 and 100 courses and the course chart, at every width. Writes results.json; exit 0 = all pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,6 +107,21 @@ async function tapHit(page, rig, hit) {
 }
 
 const hitFor = (p, dest) => p.hits.find((h) => same(h.dest, dest));
+
+/** Clears the mark with the card's Clear mark (T2769): the compass has none; returns the probe after. */
+async function unmark(page, rig, tag) {
+  check(`${tag}: the compass has no clear-mark button`, (await page.locator('.mooblox-next button').count()) === 0);
+  const b = page.locator('.mooblox-chart-card .unmark');
+  const shown = (await b.count()) === 1;
+  if (shown) {
+    if (rig === 'low') await b.tap();
+    else await b.click();
+    await settle(page, 300);
+  }
+  const p = await page.evaluate(() => window.mooblox.chart.probe);
+  check(`${tag}: the mark's card clears it on the chart`, shown && p.mark === null && /Mark cleared/.test(p.card ?? ''), `${JSON.stringify(p.mark)} ${p.card}`);
+  return p;
+}
 const mb = async (page) => page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576));
 
 async function shots(page, name, rig) {
@@ -149,6 +165,11 @@ async function hubRun(rig, n) {
       return { raised: m.gate.raised, course: m.gate.course, gate: at ? b(at) : null, chart: m.chart.probe.bearing(c) };
     }, open1.id);
     check(`${tag}: the arch rises at the chart's bearing (<= 1°)`, g.raised === 1 && g.course === open1.id && g.gate !== null && Math.abs(g.gate - g.chart) <= DEG, JSON.stringify(g));
+    const hit = hitFor(p, { kind: 'course', course: open1.id });
+    p = await tapHit(page, rig, hit);
+    check(`${tag}: tapping the marked course again keeps the mark and offers Clear mark`, same(p.mark, { kind: 'course', course: open1.id }) && /Your mark/.test(p.card ?? ''), p.card ?? '');
+    p = await unmark(page, rig, tag);
+    p = await tapHit(page, rig, hit);
   }
   const locked = data.courses.find((c) => c.state === 'locked');
   if (locked) {
@@ -244,6 +265,11 @@ async function courseRun(rig, kept) {
     await settle(page, 300);
     p = await page.evaluate(() => window.mooblox.chart.probe);
     check(`${tag}: the card's row marks an activity`, p.mark?.kind === 'activity' && p.mark.activity === id, JSON.stringify(p.mark));
+    p = await unmark(page, rig, tag);
+    const row = page.locator(`.mooblox-chart-card li button[data-activity="${id}"]`);
+    if (rig === 'low') await row.tap();
+    else await row.click();
+    await settle(page, 300);
   } else skip(`${tag}: activity`, 'the island has no open activity');
   await page.evaluate(() => window.mooblox.chart.probe.tap(-100, -100));
   await shots(page, 'course', rig);

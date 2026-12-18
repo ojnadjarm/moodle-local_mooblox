@@ -28,6 +28,8 @@ export const CHART_WORDS = {
   path: 'Your path',
   you: 'You',
   mark: 'Your mark',
+  clear: 'Clear mark',
+  cleared: 'Mark cleared',
 } as const;
 export type ChartWords = { readonly [K in keyof typeof CHART_WORDS]: string };
 
@@ -43,6 +45,8 @@ export interface ChartLink {
   /** The world level; null until the hub payload is in (asking starts its load). */
   world(): ChartWorld | null;
   mark(): Destination | null;
+  /** Clears the mark. */
+  clear(): void;
   /** Whether the student is at `dest` already (a mark there would clear at once). */
   reached?(dest: Destination): boolean;
   /** Marks `dest`, replacing the mark: '' when marked, the reason when it is locked, null when it cannot be marked. */

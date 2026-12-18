@@ -1,3 +1,4 @@
+import { decodeMark, encodeMark, type Destination } from '../domain/destination';
 import { injectStyle, UI_FONT } from '../ui/style';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, portParts, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
@@ -44,6 +45,7 @@ const CSS = `
 .mooblox-sea-map .mooblox-chart-card p { margin: 0 0 6px; }
 .mooblox-sea-map .mooblox-chart-card p.on { color: ${MARK_TEAL}; }
 .mooblox-sea-map .mooblox-chart-card p.no { color: ${INK.redDark}; }
+.mooblox-sea-map .mooblox-chart-card .unmark { margin: 0 0 6px; border: 2px solid ${MARK_TEAL}; color: ${MARK_TEAL}; background: #fff; }
 .mooblox-sea-map .mooblox-chart-card .x { position: absolute; right: 6px; top: 6px; min-height: 32px; width: 32px; padding: 0; color: ${INK.inkSoft}; }
 .mooblox-sea-map .mooblox-chart-card ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .mooblox-sea-map .mooblox-chart-card li button { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 12px; padding: 0 10px; text-align: left; color: ${INK.ink}; }
@@ -84,8 +86,9 @@ export interface MapState {
   readonly afloat: boolean;
   readonly colours: { readonly hull: number; readonly sail: number };
   readonly next: number | null;
-  /** The dotted way to the next port, and where the boat has sailed this visit. */
+  /** The dotted way to a port, the island it ends at (the mark's when it is the student's own, else Next's), and where the boat has sailed this visit. */
   readonly route: readonly { x: number; z: number }[] | null;
+  readonly routeTo: { readonly island: number; readonly own: boolean } | null;
   readonly track: readonly { x: number; z: number }[];
   readonly currents: readonly (readonly { x: number; z: number }[])[];
   readonly treasures: readonly { readonly x: number; readonly z: number; readonly claimed: boolean }[];
@@ -104,6 +107,9 @@ interface Shown {
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 /** A tap: at most this long (ms) and this far (px) between press and release. */
 const TAP = { ms: 450, px: 10 } as const;
+
+/** Whether `dest` is the mark (the same place, however it was built). */
+const isMark = (mark: Destination | null, dest: Destination): boolean => !!mark && encodeMark(mark) === encodeMark(decodeMark(encodeMark(dest)));
 
 /** The sea chart (M): the course as an illustrated paper chart, and with a link the world level; paper and names cached, moving marks per frame; a tap marks. */
 export class SeaMap {
@@ -363,12 +369,16 @@ export class SeaMap {
     else this.showCard(null);
   }
 
-  /** A tap on a glyph marks it (a locked one says why); its card names it, an island's lists its activities to mark. */
+  /** A tap on a glyph marks it (a locked one says why), the marked one keeps it; its card names it, an island's lists its activities to mark. */
   private tap(hit: ChartHit): void {
     if (!this.link) return;
     this.list.replaceChildren();
     if (hit.here || this.link.reached?.(hit.dest)) {
       this.showCard(hit, this.words.here, '');
+      return;
+    }
+    if (isMark(this.link.mark(), hit.dest)) {
+      this.showCard(hit, this.words.mark, 'on');
       return;
     }
     const r = this.link.offer(hit.dest);
@@ -393,6 +403,19 @@ export class SeaMap {
     if (tone) p.className = tone;
     this.card.replaceChildren(x, title, p);
     const isl = hit.island === undefined ? null : this.last?.islands[hit.island];
+    // The mark is cleared where it was placed: its glyph's card, or its island's card for a marked activity.
+    const mark = this.link?.mark() ?? null;
+    if (isMark(mark, hit.dest) || (isl && mark?.kind === 'activity' && mark.section === isl.section && mark.course === this.link!.here)) {
+      const unmark = document.createElement('button');
+      unmark.type = 'button';
+      unmark.className = 'unmark';
+      unmark.textContent = this.words.clear;
+      unmark.addEventListener('click', () => {
+        this.link!.clear();
+        this.showCard(hit, this.words.cleared, '');
+      });
+      this.card.append(unmark);
+    }
     if (isl && isl.section !== null && isl.activities.length && this.link && typeof this.link.here === 'number') {
       const course = this.link.here;
       const section = isl.section;
@@ -406,13 +429,13 @@ export class SeaMap {
         b.textContent = a.name;
         b.className = a.done ? 'done' : a.open ? '' : 'locked';
         b.dataset['activity'] = String(a.id);
+        if (mark?.kind === 'activity' && mark.activity === a.id) b.setAttribute('aria-pressed', 'true');
         b.addEventListener('click', () => {
           const r = this.link!.offer({ kind: 'activity', course, section, activity: a.id });
           if (r === null) return;
-          for (const o of ul.querySelectorAll('button')) o.setAttribute('aria-pressed', 'false');
-          if (!r) b.setAttribute('aria-pressed', 'true');
-          p.textContent = r ? `${this.words.cant}: ${r}` : `${this.words.marked}: ${a.name}`;
-          p.className = r ? 'no' : 'on';
+          if (!r) return this.showCard(hit, `${this.words.marked}: ${a.name}`, 'on');
+          p.textContent = `${this.words.cant}: ${r}`;
+          p.className = 'no';
         });
         li.append(b);
         ul.append(li);
@@ -487,17 +510,19 @@ export class SeaMap {
     ctx.drawImage(this.ink, 0, 0);
     const mark = this.link!.mark();
     const at = !mark ? null : mark.kind === 'hub' ? { x: d.hub.x, y: d.hub.y, r: d.hub.r * 0.5 } : (d.stops.get(mark.course) ?? null);
-    if (at) markFlag(ctx, at.x - at.r * 0.2, at.y - at.r * 0.4, u);
     const here = this.link!.here;
-    if (here === 'hub') {
-      const bx = d.frame.px(s.boat.x);
-      const by = d.frame.py(s.boat.z);
-      if (s.afloat) drawBoat(ctx, bx, by, s.boat.yaw, hex(s.colours.hull), hex(s.colours.sail), u, pulse);
-      else drawPin(ctx, bx, by, u, pulse);
-    } else {
-      const p = d.stops.get(here);
-      if (p) drawPin(ctx, p.x, p.y + p.r * 0.3, u, pulse);
+    const stop = here === 'hub' ? null : (d.stops.get(here) ?? null);
+    const you = here === 'hub' ? { x: d.frame.px(s.boat.x), y: d.frame.py(s.boat.z) } : stop;
+    // The way from you to the mark: out through the harbour mouth from the hub, straight across from a course.
+    if (at && you && !(mark!.kind === 'hub' && here === 'hub')) {
+      const pts = here === 'hub' ? [you, d.mouth, at] : mark!.kind === 'hub' ? [you, d.mouth] : [you, at];
+      way(ctx, pts, MARK_TEAL, u, t);
     }
+    if (at) markFlag(ctx, at.x - at.r * 0.2, at.y - at.r * 0.4, u);
+    if (here === 'hub') {
+      if (s.afloat) drawBoat(ctx, you!.x, you!.y, s.boat.yaw, hex(s.colours.hull), hex(s.colours.sail), u, pulse);
+      else drawPin(ctx, you!.x, you!.y, u, pulse);
+    } else if (stop) drawPin(ctx, stop.x, stop.y + stop.r * 0.3, u, pulse);
   }
 
   /** The cached layers: paper, frame, sea, rhumbs, islands, ports, rose and legend; then names and the title on their own. */
@@ -649,9 +674,10 @@ export class SeaMap {
       line(s.track);
       ctx.stroke();
     }
-    if (next && s.route && s.route.length > 2) {
+    const end = s.routeTo ? this.shown[s.routeTo.island] : undefined;
+    if (end && s.route && s.route.length > 2) {
       // Islands are drawn larger than life: the way leaves from the drawn boat (afloat) or the drawn port of the island the
-      // kid stands on, and ends at the next port's anchor badge, coming in along the slip.
+      // kid stands on, and ends at its port's anchor badge, coming in along the slip.
       const pts = s.route.slice(0, -2).map((p) => ({ x: f.px(p.x), y: f.py(p.z) }));
       const from = this.shown.find((d) => Math.hypot(pts[0]!.x - d.isl.x, pts[0]!.y - d.isl.y) < d.isl.r * 1.1);
       if (s.afloat) pts[0] = this.onWater(pts[0]!.x, pts[0]!.y);
@@ -659,25 +685,10 @@ export class SeaMap {
         while (pts.length > 1 && Math.hypot(pts[0]!.x - from.isl.x, pts[0]!.y - from.isl.y) < from.isl.r * 1.1) pts.shift();
         pts.unshift(from.port.badge);
       }
-      const b = next.port.badge;
-      const end = next.port.badgeR + 1.5 * u;
-      const way = (): void => {
-        ctx.beginPath();
-        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-        ctx.lineTo(b.x + next.out.x * (end + 16 * u), b.y + next.out.y * (end + 16 * u));
-        ctx.lineTo(b.x + next.out.x * end, b.y + next.out.y * end);
-      };
-      ctx.setLineDash([]);
-      way();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.lineWidth = 8 * u;
-      ctx.stroke();
-      ctx.setLineDash([9 * u, 6 * u]);
-      ctx.lineDashOffset = -t * 18 * u;
-      way();
-      ctx.strokeStyle = INK.route;
-      ctx.lineWidth = 4.2 * u;
-      ctx.stroke();
+      const b = end.port.badge;
+      const gap = end.port.badgeR + 1.5 * u;
+      pts.push({ x: b.x + end.out.x * (gap + 16 * u), y: b.y + end.out.y * (gap + 16 * u) }, { x: b.x + end.out.x * gap, y: b.y + end.out.y * gap });
+      way(ctx, pts, s.routeTo!.own ? MARK_TEAL : INK.route, u, t);
     }
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
@@ -734,6 +745,29 @@ export class SeaMap {
 function motion(el: HTMLElement, m: { ms: number; easing: string; frames: Keyframe[] }): Animation | null {
   if (typeof el.animate !== 'function' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return null;
   return el.animate(m.frames, { duration: m.ms, easing: m.easing, fill: 'both' });
+}
+
+/** The way to go: a white casing under moving dashes in `colour`, through `pts` (device px). */
+function way(ctx: CanvasRenderingContext2D, pts: readonly Pt[], colour: string, u: number, t: number): void {
+  const path = (): void => {
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  };
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  path();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 8 * u;
+  ctx.stroke();
+  ctx.setLineDash([9 * u, 6 * u]);
+  ctx.lineDashOffset = -t * 18 * u;
+  path();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 4.2 * u;
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** The chart legend's rows top down; "Next port" only while a Next mark exists. */

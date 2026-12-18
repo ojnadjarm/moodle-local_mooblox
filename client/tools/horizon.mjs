@@ -5,8 +5,9 @@
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
 // <= 150 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
-// picks it up to 10 courses, over 10 the chip asks instead.
-// Shots: quay, far, close and under the arch per rig; the same at every width for the --shots counts. Exit 0 = all pass.
+// picks it up to 10 courses, over 10 the chip asks instead. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
+// is still built and drawn (never streamed out or hidden in the haze); heap + GPU there in the detail.
+// Shots: quay, far, close and under the arch per rig, plus the landmark view; the same at every width for the --shots counts. Exit 0 = all pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -275,6 +276,22 @@ async function unmark(page) {
   await page.waitForTimeout(2000);
 }
 
+/** 500 m out behind the hub (no arch on the way: a teleport through one crosses), bow at the hub: the island stays built and drawn (T2769). */
+async function landmark(page, tag) {
+  await page.evaluate(() => {
+    const m = window.mooblox;
+    const hub = m.islands[0];
+    const mo = m.hub.horizon.mouth;
+    const dx = mo.x - hub.x, dz = mo.z - hub.z, l = Math.hypot(dx, dz);
+    const x = hub.x - (dx / l) * 500, z = hub.z - (dz / l) * 500;
+    Object.getPrototypeOf(m).place(x, z, Math.atan2(hub.x - x, hub.z - z));
+  });
+  await page.waitForTimeout(5000);
+  const mem = await page.evaluate(memory);
+  check(`${tag} the hub island is drawn from 500 m out`, await page.evaluate(() => window.mooblox.drawn(0)), `heap ${mem.heapMb} + GPU ${mem.gpuMb} MB`);
+  await page.screenshot({ path: join(out, `${prefix}-${tag}-landmark.png`) });
+}
+
 async function views(page, tag) {
   const c = await page.evaluate(middleCourse);
   if (c === null) return;
@@ -335,6 +352,7 @@ try {
       await views(page, tag);
       const sail = await page.evaluate(memory);
       check(`${tag} heap + GPU <= ${MAX_MB} MB`, sail.heapMb + sail.gpuMb <= MAX_MB, `settled under the arch: heap ${sail.heapMb} + GPU ${sail.gpuMb} = ${(sail.heapMb + sail.gpuMb).toFixed(1)} MB (arches ${sail.archMb}); at load on the quay ${(mem.heapMb + mem.gpuMb).toFixed(1)} MB`);
+      await landmark(page, tag);
       check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
       if (live) await unmark(page);
       await ctx.close();

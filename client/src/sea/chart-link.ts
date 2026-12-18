@@ -39,6 +39,7 @@ export function hubChartLink(o: { readonly hub: HubData; readonly hubName: strin
       return world;
     },
     mark: () => o.marks()?.mark ?? null,
+    clear: () => o.marks()?.clear(),
     offer: (dest: Destination) => {
       if (dest.kind !== 'course') return null;
       const row = o.hub.courses.find((c) => c.id === dest.course);
@@ -71,6 +72,7 @@ export function courseChartLink(o: { readonly course: number; readonly hubName: 
       return chart;
     },
     mark: () => o.marks()?.mark ?? null,
+    clear: () => o.marks()?.clear(),
     reached: (dest: Destination) => {
       const where = o.where?.();
       return !!where && legFor(dest, where)?.kind === 'arrived';

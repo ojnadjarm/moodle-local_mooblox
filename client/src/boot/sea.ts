@@ -36,7 +36,7 @@ import { designWorld, WATER_Y, type Dressing } from '../world/dressing';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
-import { Haze, installHaze } from '../world/haze';
+import { Haze, installHaze, keepClear } from '../world/haze';
 import { IslandBuilder, type HomeLand } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
@@ -178,7 +178,6 @@ export interface SeaRig {
 /** The student's mark as the compass reads it each frame. */
 export interface OwnAim {
   mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number } } | null;
-  clear(): void;
 }
 
 /** The running sea, exposed on `window.mooblox` for the headless checks. */
@@ -202,7 +201,7 @@ export interface SeaView {
   drawn(index: number): boolean;
   /** Puts the boat at (x, z) heading `yaw`, under way at `speed` m/s (a portal crossing; dev, shots). */
   place(x: number, z: number, yaw: number, speed?: number): void;
-  /** The student's own mark for the compass: its destination, name and, beyond this sea, the spot standing for it; `clear` empties it. */
+  /** The student's own mark for the compass: its destination, name and, beyond this sea, the spot standing for it. */
   setAim(aim: OwnAim | null): void;
   /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z). */
   sailTo(x: number, z: number, stop: number, name: string): boolean;
@@ -315,7 +314,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const budget = new FrameBudget({ target: FRAME_MS, min: 1, max: SLICE_MS[tier], fill: 0.7 });
   const warmup = new GpuWarmup(stage.renderer);
   const hallway = new HallwayLog();
-  const sea = new SeaStreamer(circles, policy);
+  // The hub island is the World's landmark: always built, drawn and clear of the haze, wherever the boat is.
+  const sea = new SeaStreamer(circles, policy, deps.home ? 0 : null);
   let pops = 0;
   let booted = false;
   const units = builds.map((b, i) => ({
@@ -350,6 +350,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const metric = (u: unknown, i: number, x: number, z: number): number => (hop?.pinning && hop.to === i ? 0 : sea.metric(u, i, x, z));
   const streamer = new DistrictStreamer(units, { sliceMs: SLICE_MS[tier], keep: policy.keep, drop: policy.drop }, undefined, metric, budget);
   const haze = new Haze(stage.scene.fog as Fog, HAZE_BAND);
+  // Its port fixtures stand past the rim; the water round it stays hazed (a course sea keeps nothing clear).
+  keepClear(circles[0]!.x, circles[0]!.z, sea.landmark === null ? 0 : circles[0]!.radius + 25, WATER_Y + 0.3);
   const signs = new CanvasSignPainter(() => undefined, true);
   const props = new PropsLayer(createPropRegistry(), { kit, signs }).build(world, layout);
   stage.add(props.group);
@@ -501,7 +503,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
   });
   let aim: OwnAim | null = null;
-  const mark = new NextMark(root, () => aim?.clear());
+  const mark = new NextMark(root);
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
   let nextPlot = plotOf(nextAct?.id);
   const yard = new Boatyard(root, boatLook, (l) => {
@@ -995,9 +997,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     signs.step(budget);
     const eye = stage.camera.position;
     cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, false, settings.sceneryTris);
+    if (sea.landmark !== null) builds[sea.landmark]!.group.visible = true;
     for (let i = 0; i < builds.length; i++) {
       const c = circles[i]!;
-      const fog = haze.fogAt(c.x, c.z, c.radius);
+      const fog = i === sea.landmark ? 0 : haze.fogAt(c.x, c.z, c.radius);
       const s = sea.shows(i, builds[i]!.isBuilt, fog, first);
       builds[i]!.group.visible = s.on && builds[i]!.group.visible;
       landParts[i]!.visible = s.on;
@@ -1064,7 +1067,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     stepMarker(dt);
     if (afloat) trackPush(track, state.x, state.z);
     if (chart.open) {
-      const to = next === null ? null : ports[next]!;
+      // The way goes to the student's own mark on an island of this sea, else to the guide's Next.
+      const own = deps.chart?.mark() ?? null;
+      const ownIsland = own && (own.kind === 'island' || own.kind === 'activity') && own.course === world.courseId ? islandOfSection(own.section) : -1;
+      const routeTo = ownIsland >= 0 ? { island: ownIsland, own: true } : next === null ? null : { island: next, own: false };
+      const to = routeTo ? ports[routeTo.island]! : null;
       const from = afloat ? state : moored && to && moored !== to ? moored.berth : null;
       chart.draw(
         {
@@ -1087,6 +1094,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           colours: boatLook,
           next,
           route: to && from ? chartRoute(from, to.mouth, to.berth, circles) : null,
+          routeTo,
           track,
           currents: [],
           treasures: treasures.map((t) => ({ x: t.x, z: t.z, claimed: save.has('hauled', t.sectionId) })),

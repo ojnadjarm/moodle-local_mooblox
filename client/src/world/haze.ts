@@ -6,6 +6,8 @@ import { SKY_GLSL, SKY_UNIFORMS } from './sky';
  * when it copies uniforms, but shares anything else by reference, so one write here reaches every material.
  */
 const CENTRE = { x: 0, y: 0, z: 0 };
+/** A landmark the haze never touches: centre (x, y = world x, z), radius z (0: none), and only above height w. */
+const KEEP = { x: 0, y: 0, z: 0, w: 0 };
 let installed = false;
 
 /**
@@ -17,7 +19,7 @@ let installed = false;
 export function installHaze(): void {
   if (installed) return;
   installed = true;
-  const shared = { hazeCentre: { value: CENTRE }, ...SKY_UNIFORMS };
+  const shared = { hazeCentre: { value: CENTRE }, hazeKeep: { value: KEEP }, ...SKY_UNIFORMS };
   Object.assign(UniformsLib.fog, shared);
   for (const shader of Object.values(ShaderLib)) {
     if ('fogNear' in shader.uniforms) Object.assign(shader.uniforms, shared);
@@ -46,6 +48,7 @@ ${SKY_GLSL}
   ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
 \tuniform vec3 fogColor;
 \tuniform vec3 hazeCentre;
+\tuniform vec4 hazeKeep;
 \tvarying float vFogDepth;
 \tvarying vec3 vHazeWorld;
 \t#define vHazeXZ vHazeWorld.xz
@@ -62,6 +65,7 @@ ${SKY_GLSL}
   // The sky colour is sRGB: to linear, then into whatever space the fragment already wrote (screen sRGB or a linear target).
   ShaderChunk.fog_fragment = `#ifdef USE_FOG
 \tfloat fogFactor = smoothstep( fogNear, fogFar, length( vHazeWorld.xz - hazeCentre.xz ) );
+\tif ( vHazeWorld.y > hazeKeep.w && length( vHazeWorld.xz - hazeKeep.xy ) < hazeKeep.z ) fogFactor = 0.0;
 \tif ( fogFactor > 0.0 ) {
 \t\t#ifdef HAZE_PER_PIXEL
 \t\tvec3 hazeSky = pow( skyColour( normalize( vHazeWorld - cameraPosition ) ), vec3( 2.2 ) );
@@ -72,6 +76,11 @@ ${SKY_GLSL}
 \t}
 #endif
 `;
+}
+
+/** Keeps the circle at (x, z) of radius r clear of the haze above height y (the hub island from anywhere at sea); r 0 lets it go. */
+export function keepClear(x: number, z: number, r: number, y: number): void {
+  Object.assign(KEEP, { x, y: z, z: r, w: y });
 }
 
 /** Clear and fully hazed distances past the bubble's edge, metres. */

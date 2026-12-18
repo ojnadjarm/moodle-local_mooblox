@@ -149,6 +149,7 @@ async function rig(name) {
         shotCard = false;
         await settle(page, 2600);
         await shot(page, `${i}-arrival-card`);
+        await portShot(page, `${i}-arrival-port`, shot);
         if (widths.length) await layoutShots(page, `${i}-arrival-card`);
       }
       done = beats.includes('port');
@@ -229,6 +230,21 @@ async function revealShot(page, check, shot) {
   await shot(page, 'review-reveal');
   if (widths.length) await layoutShots(page, 'review-reveal');
   check('reveal: the flag up beside the arch, the lighthouse beam on it', st.flag && st.flag.up === 1 && st.beam && st.beats.includes('reveal'), JSON.stringify(st));
+}
+
+/** The grown port up close with the arrival card still up (the boat set 24 m off the quay, bow in), then back where it was. */
+async function portShot(page, label, shot) {
+  const back = await page.evaluate(() => {
+    const v = window.mooblox;
+    const sea = Object.getPrototypeOf(v);
+    const p = sea.ports[0];
+    const b = { x: v.boat.x, z: v.boat.z, yaw: v.boat.yaw };
+    sea.place(p.x + Math.sin(p.yaw) * 24, p.z + Math.cos(p.yaw) * 24, p.yaw + Math.PI, 0);
+    return b;
+  });
+  await settle(page, 1200);
+  await shot(page, label);
+  await page.evaluate((b) => Object.getPrototypeOf(window.mooblox).place(b.x, b.z, b.yaw, 0), back);
 }
 
 /** The arrival card at the layout widths (the medium rig resized). */

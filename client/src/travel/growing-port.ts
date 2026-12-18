@@ -10,6 +10,8 @@ const COLOURS = [0xe5484d, 0xffc21a, 0x2fa39a, 0x1e88e5, 0xa463f2, 0xff8a3d];
 /** Seconds between two pennants (then lanterns) coming up as the port grows. */
 const POP_EVERY = 0.12;
 const POP_S = 0.35;
+/** How far a pennant turns off its rope (radians). */
+const TWIST = 0.8;
 const LIT = new Color(0xffd36a);
 const UNLIT = new Color(0x4a4d58);
 
@@ -91,13 +93,14 @@ export class GrowingPort {
         ropeParts.push(g);
       }
     }
-    // Quay outward, the two lines in turn.
+    // Quay outward, the two lines in turn; each pennant twisted on its rope (as in a breeze) so it reads from the sea and the pier.
     for (let k = 0; k < PORT_DRESS.pennants; k++) {
       for (const side of [-1, 1]) {
         const t = (k + 0.7) / (PORT_DRESS.pennants + 0.4);
         const at = line(h, side, t);
         const next = line(h, side, Math.min(1, t + 0.02));
-        this.spots.push({ at, yaw: Math.atan2(next.x - at.x, next.z - at.z) - Math.PI / 2 });
+        const twist = (k + (side > 0 ? 1 : 0)) % 2 ? TWIST : -TWIST;
+        this.spots.push({ at, yaw: Math.atan2(next.x - at.x, next.z - at.z) - Math.PI / 2 + twist });
       }
     }
     const posts: BufferGeometry[] = [];

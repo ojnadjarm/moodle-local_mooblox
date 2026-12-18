@@ -189,7 +189,7 @@ final class guide_test extends \advanced_testcase {
         $this->setAdminUser();
         [$course, $student] = $this->course();
         course_create_sections_if_missing($course, [1, 2, 3]);
-        set_section_visible($course->id, 2, 0);
+        \core_courseformat\formatactions::section($course)->update(get_fast_modinfo($course)->get_section_info(2), ['visible' => 0]);
         $this->guided_flow($course->id);
         $ids = [];
         foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {

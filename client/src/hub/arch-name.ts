@@ -30,7 +30,7 @@ const DEPTH = { m: 1.1, slices: 12 } as const;
 const GLINT = { every: 7, cross: 1.4, width: 0.07, strength: 0.75 } as const;
 
 /** The Next / Later pill over a name (px): its height, the gap under it, its font size. */
-const PILL = { h: 78, gap: 10, size: 56 } as const;
+const PILL = { h: 104, gap: 12, size: 74 } as const;
 
 /** One colour family: the cream face, the ink outline and the ink depth (near, far); a locked name greyed. */
 const INK = '#26305a';

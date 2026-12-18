@@ -1094,3 +1094,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   the activity or the island's quay, `sea/mark-trail.ts` sparkle trail along the route; hub: any mark in a course
   raises its arch, `hub/mark-beam.ts` lighthouse beam to it. The orange beam/gem stays the guide's. Tests
   `test/marks/your-mark.test.ts`, e2e `tools/your-mark.mjs` (`--live --steps course,hub`).
+- T2779, 2026-12-18, version 2026121819 (0.3.46), L10 path order in the hub: `hub/path-order.ts` (`pathOrder`, pure) puts a
+  path's courses first in path order, then the rest in site order, for the placeholders, board, book, board sign and World
+  chart alike; the path's `upnext` course is Next (orange pill over its arch name, on its board and book rows and sign card,
+  a "Continue your path" row on top of the board and book: marks it and sails out), an open course still `waiting` (Open
+  lock) is Later (pale pill). A tap on a grey arch refuses on the mark chip with Path flow's reason. No path: site order, no
+  pill, no Continue row. Horizon fix: +bearing was screen-left (three.js along +x has +z on its right), so placeholders ran
+  right to left; `plan` and `bearingFrom` mirrored, a path now reads from the left. Tests `test/hub/path-order.test.ts`; e2e
+  `node tools/path-order.mjs <out> --live <sandbox> --password <pw>` (each lock, both rigs, finish moves Next, no-path student).

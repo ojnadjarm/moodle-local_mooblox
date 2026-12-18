@@ -37,7 +37,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .mooblox-unlock, .mooblox-unlock.is-on .badge, .mooblox-unlock.is-on .shackle { transition: opacity .2s; animation: none; } }
 `;
 
-const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M22 15V9a6 6 0 0 0-12 0v1.5" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
+const LOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M22 14V7.5a6 6 0 0 0-12 0" fill="none" stroke="#2b2f3a" stroke-width="3.4" stroke-linecap="round"/>'
   + '<rect x="6" y="14" width="20" height="15" rx="3.5" fill="#fffaf0" stroke="#2b2f3a" stroke-width="2.6"/><circle cx="16" cy="20.5" r="2.2" fill="#2b2f3a"/><path d="M16 21v4" stroke="#2b2f3a" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 export interface UnlockCardStrings {

@@ -639,7 +639,7 @@ export class SeaMap {
   private drawReveals(ctx: CanvasRenderingContext2D, s: MapState, t: number): void {
     const u = this.type.unit * this.dpr;
     this.reveals = this.reveals.filter((v) => {
-      if ((v.r.kind === 'course') !== !!this.world) return true;
+      if ((v.r.kind === 'course') !== !!this.world) return v.t0 === null || t - v.t0 < REVEAL.end;
       const at = this.revealAt(v.r, s);
       if (!at) return false;
       v.t0 ??= t;

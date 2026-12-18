@@ -2,7 +2,8 @@ import { Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plan, segmentDistance } from '../../src/hub/horizon-plan';
 import { RainbowArches, type ArchSource } from '../../src/hub/rainbow-arch';
-import { archGeometry, BANDS, cloudBankGeometry, CREST, NAME, nameGeometry } from '../../src/hub/rainbow-arch-art';
+import { NAME, nameGeometry } from '../../src/hub/arch-name';
+import { archGeometry, BANDS, cloudBankGeometry, CREST } from '../../src/hub/rainbow-arch-art';
 import { ARCH, archCourses, archSpot, crossed, feet, FOOT_R, INNER_R, local, lookUp } from '../../src/hub/rainbow-arch-plan';
 import { WATER_Y } from '../../src/world/dressing';
 
@@ -72,16 +73,16 @@ describe('rainbow-arch plan', () => {
 
 describe('RainbowArches', () => {
   let painted: string[] = [];
-  let inks: { fill: Set<unknown>; stroke: Set<unknown>; gradients: number } = { fill: new Set(), stroke: new Set(), gradients: 0 };
+  let inks: { fill: Set<unknown>; stroke: Set<unknown>; stops: string[] } = { fill: new Set(), stroke: new Set(), stops: [] };
   beforeEach(() => {
     painted = [];
-    inks = { fill: new Set(), stroke: new Set(), gradients: 0 };
+    inks = { fill: new Set(), stroke: new Set(), stops: [] };
     const ctx = new Proxy({} as Record<string, unknown>, {
       get: (t, k) =>
         k === 'measureText' ? (s: string) => ({ width: s.length * 40 })
         : k === 'fillText' ? (s: string) => (painted.push(s), inks.fill.add(t['fillStyle']))
         : k === 'strokeText' ? () => inks.stroke.add(t['strokeStyle'])
-        : k === 'createLinearGradient' ? () => (inks.gradients++, { addColorStop: () => undefined })
+        : k === 'createLinearGradient' ? () => ({ addColorStop: (_: number, c: string) => inks.stops.push(c) })
         : k in t ? t[k as string]
         : () => undefined,
       set: (t, k, v) => ((t[k as string] = v), true),
@@ -95,7 +96,7 @@ describe('RainbowArches', () => {
     for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, null, boat);
   };
 
-  it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world', () => {
+  it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world, only the bands see-through', () => {
     const arches = new RainbowArches(plan(courses(3), mouth), mouth, source());
     expect(arches.group.children).toEqual([arches.bands, arches.clouds, arches.names, arches.portal.group]);
     for (const m of [arches.bands, arches.clouds, arches.names]) {
@@ -104,8 +105,40 @@ describe('RainbowArches', () => {
       const mat = m.material as { depthTest: boolean; depthWrite: boolean; transparent: boolean };
       expect(mat.depthTest).toBe(true);
       expect(mat.depthWrite).toBe(true);
-      expect(mat.transparent).toBe(false);
+      expect(mat.transparent).toBe(m === arches.bands);
     }
+    arches.dispose();
+  });
+
+  it('draws the see-through arches far to near from the camera', () => {
+    const slots = plan(courses(4), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    const near = slots[2]!;
+    const camera = new PerspectiveCamera();
+    camera.position.set(near.x * 1.2, 2, near.z * 1.2);
+    const draw = () => arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+    draw();
+    const m = new Matrix4();
+    const order = Array.from({ length: 4 }, (_, k) => {
+      arches.bands.getMatrixAt(k, m);
+      const p = new Vector3().setFromMatrixPosition(m);
+      return Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+    });
+    expect(order).toEqual([...order].sort((a, b) => b - a));
+    arches.names.getMatrixAt(3, m);
+    expect(new Vector3().setFromMatrixPosition(m).x).toBeCloseTo(near.x);
+    arches.dispose();
+  });
+
+  it('folds the names for a portrait view: narrower, so they stay whole in front of the arch on a phone', () => {
+    const arches = new RainbowArches(plan(courses(2), mouth), mouth, { name: () => 'Fractions fun', state: () => 'open' });
+    const wide = painted.length;
+    const camera = new PerspectiveCamera(60, 0.5);
+    arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+    expect(painted.length).toBe(wide * 2);
+    painted = [];
+    arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+    expect(painted).toHaveLength(0);
     arches.dispose();
   });
 
@@ -114,7 +147,7 @@ describe('RainbowArches', () => {
     const arches = new RainbowArches(slots, mouth, source());
     expect(arches.courses).toEqual(slots.map((s) => s.course));
     expect(arches.bands.count).toBe(10);
-    expect(painted).toEqual(slots.map((s) => `Course ${s.course}`));
+    expect(painted.join('')).toBe(slots.map((s) => `Course ${s.course}`).join(''));
     expect(arches.state(10)!.rise).toBe(1);
     run(arches, 1, null);
     expect(arches.courses).toHaveLength(10);
@@ -138,18 +171,19 @@ describe('RainbowArches', () => {
     arches.dispose();
   });
 
-  it('paints every open and finished name plain: one cream fill, the dark outline only, no coloured ring or gradient', () => {
+  it('paints every open and finished name in one colour family: a cream face, the dark ink outline, no coloured letters', () => {
     const slots = plan(courses(4), mouth);
     const arches = new RainbowArches(slots, mouth, source((c) => (c === 10 ? 'done' : 'open')));
-    expect(painted).toHaveLength(4);
-    expect(inks.gradients).toBe(0);
-    expect(inks.fill.size).toBe(1);
+    expect(painted.join('')).toBe(slots.map((s) => `Course ${s.course}`).join(''));
     expect(inks.stroke.size).toBe(1);
-    const [fill] = [...inks.fill] as string[];
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    for (const stop of new Set(inks.stops)) {
+      const [r, g, b] = rgb(stop);
+      expect((r! + g! + b!) / 3).toBeGreaterThan(210);
+      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeLessThan(60);
+    }
     const [ink] = [...inks.stroke] as string[];
-    const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).reduce((a, b) => a + b, 0) / 3;
-    expect(lum(fill!)).toBeGreaterThan(225);
-    expect(lum(ink!)).toBeLessThan(80);
+    expect(rgb(ink!).reduce((a, b) => a + b, 0) / 3).toBeLessThan(80);
     arches.dispose();
   });
 

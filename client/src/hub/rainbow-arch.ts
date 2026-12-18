@@ -1,7 +1,8 @@
-import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Material, type Raycaster } from 'three';
+import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
-import { archGeometry, cloudBankGeometry, NameAtlas, nameGeometry, skyTint, type ArchState } from './rainbow-arch-art';
+import { NameAtlas, nameColour, nameDesign, nameGeometry, type ArchState } from './arch-name';
+import { archGeometry, cloudBankGeometry, glass, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
 
@@ -40,7 +41,8 @@ interface Live {
  * The hub's course arches: a rainbow arch standing in open water on each course's slot, a cloud bank on its crest, the
  * course name over the clouds in plain letters (two gold cups beside it when finished, grey with a padlock when locked). Up to 10 courses
  * every arch stands; over 10 only the picked (else Next) course's, rising out of the sea when the pick moves. Bands, clouds
- * and names are 3 instanced, depth-tested meshes (3 draw calls): islands, the boat and nearer arches cover them. The marked
+ * and names are 3 instanced, depth-tested meshes (3 draw calls): islands, the boat and nearer arches cover them; the bands
+ * are see-through light, drawn far to near. The marked
  * arch shimmers; the open arch a boat heads for lights up as a portal; sailing under an arch sweeps it bright and calls
  * `onCross` (the crossing into the course).
  */
@@ -69,6 +71,7 @@ export class RainbowArches {
   private readonly up = new Vector3(0, 1, 0);
   private boat: { x: number; z: number } | null = null;
   private dirty = true;
+  private marked: [number | null, number | null] = [null, null];
 
   constructor(
     private readonly slots: readonly Slot[],
@@ -78,7 +81,7 @@ export class RainbowArches {
     for (const s of slots) this.spots.set(s.course, archSpot(s, mouth));
     const all = slots.length <= ALL_ARCHES;
     const n = all ? Math.max(1, slots.length) : FEW;
-    this.atlas = new NameAtlas(n);
+    this.atlas = new NameAtlas(n, nameDesign());
     this.freeCells = Array.from({ length: n }, (_, i) => n - 1 - i);
 
     const arch = archGeometry();
@@ -107,31 +110,40 @@ vPart = part;`,
           `#include <emissivemap_fragment>
 float sweep = vFx.x > 0.5 ? exp(-pow((vAlong - fract(archTime * 0.42) * 1.6 + 0.3) * 7.0, 2.0)) : 0.0;
 vec3 sheen = vFx.x > 1.5 ? vec3(1.0, 0.62, 0.25) : vec3(1.0);
-totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)} : ${GLOW.toFixed(2)}) + sheen * (sweep * 0.55 + vFx.y * 0.7) * (0.35 + diffuseColor.rgb);`,
+totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)} : ${GLOW.toFixed(2)}) + sheen * (sweep * 0.55 + vFx.y * 0.7) * (0.12 + diffuseColor.rgb);
+diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) * (1.0 - vPart)));`,
         );
-      skyTint(shader, HAZE);
+      skyTint(shader, HAZE, glassTail('vPart'));
     };
+    glass(bandMaterial);
     this.bands = this.mesh(arch, bandMaterial, n, 'rainbow-arches');
+    // See-through bands blend over what is behind them: the arches are drawn far to near from the camera of each frame.
+    this.bands.onBeforeRender = (_r, _s, camera) => {
+      this.farFirst(camera.position);
+      this.fold(camera);
+    };
 
     const cloudMaterial = new MeshBasicMaterial({ vertexColors: true, fog: false });
     cloudMaterial.onBeforeCompile = (shader) => skyTint(shader, HAZE);
     this.clouds = this.mesh(cloudBankGeometry(), cloudMaterial, n, 'arch-clouds');
 
-    const name = nameGeometry();
+    const design = nameDesign();
+    const name = nameGeometry(design);
     this.cellUv = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
     name.setAttribute('cell', this.cellUv);
     // Depth-tested and depth-writing: alpha-tested letters, so nearer arches and islands cover them and they cover nothing on the HUD.
     const nameMaterial = new MeshBasicMaterial({ map: this.atlas.texture, alphaTest: 0.5, side: DoubleSide, fog: false, toneMapped: false });
     nameMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms['archTime'] = this.time;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 cell;\nvarying vec4 vCell;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = mix(cell.xy, cell.zw, uv);\nvCell = cell;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 cell;\nattribute float layer;\nvarying vec4 vCell;\nvarying float vLayer;\nvarying vec2 vLocal;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = mix(cell.xy, cell.zw, uv);\nvCell = cell;\nvLayer = layer;\nvLocal = uv;');
       // From behind the panel the cell is read mirrored back, so the name reads the right way round from both sides.
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec4 vCell;')
+        .replace('#include <common>', '#include <common>\nuniform float archTime;\nvarying vec4 vCell;\nvarying float vLayer;\nvarying vec2 vLocal;')
         .replace(
           '#include <map_fragment>',
-          'vec2 nameUv = gl_FrontFacing ? vMapUv : vec2(vCell.x + vCell.z - vMapUv.x, vMapUv.y);\ndiffuseColor *= texture2D(map, nameUv);',
+          `vec2 nameUv = gl_FrontFacing ? vMapUv : vec2(vCell.x + vCell.z - vMapUv.x, vMapUv.y);\nvec4 tex = texture2D(map, nameUv);\n${nameColour(design)}`,
         );
       skyTint(shader, NAME_HAZE);
     };
@@ -221,6 +233,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
     }
     if (this.portal.update(dt, lit?.spot ?? null, light)) moved = true;
     if (moved) this.pose();
+    this.marked = [picked, next];
     this.mark(picked, next);
     this.dirty = false;
     return moved;
@@ -253,6 +266,23 @@ totalEmissiveRadiance += diffuseColor.rgb * (vPart > 0.5 ? ${CUP_GLOW.toFixed(2)
     this.materials.push(material);
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** A portrait view gets narrower names (two lines sooner), so a name stays whole on a phone in front of its arch. */
+  private fold(camera: Camera): void {
+    const narrow = (camera as Camera & { aspect?: number }).aspect !== undefined && (camera as Camera & { aspect: number }).aspect < 1;
+    if (narrow === this.atlas.narrow) return;
+    this.atlas.narrow = narrow;
+    this.repaint();
+  }
+
+  /** Reorders the drawn arches far to near from `eye` (the instances follow from the next frame on). */
+  private farFirst(eye: Vector3): void {
+    const d = (l: Live): number => -Math.hypot(l.spot.x - eye.x, l.spot.z - eye.z);
+    if (this.live.every((l, k) => k === 0 || d(this.live[k - 1]!) <= d(l))) return;
+    this.live.sort((a, b) => d(a) - d(b));
+    this.pose();
+    this.mark(...this.marked);
   }
 
   /** Adds `course`'s arch at `rise`, on a free name cell (the oldest sinking one gives its cell up when none is free). */

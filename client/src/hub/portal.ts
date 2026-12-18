@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { WATER_Y } from '../world/dressing';
 import { BANDS } from './rainbow-arch-art';
 import { ARCH, INNER_R, local, type ArchSpot } from './rainbow-arch-plan';
@@ -21,6 +21,8 @@ const EASE = 2.4;
 const MOTES = 22;
 /** Metres from the swirl's plane a camera sees it gone, and whole. */
 const NEAR_FADE = { gone: 1.5, full: 7 } as const;
+/** How see-through the swirl is (alpha): its painted arms, the clear light between them, the light at its middle and at its rim. */
+export const VEIL = { arm: 0.5, gap: 0.1, core: 0.34, rim: 0.2 } as const;
 
 /** How lit (0-1) arch `a`'s portal is for a boat at `boat`: in front of it, lined up with the opening, the nearer the brighter. */
 export function portalLight(a: ArchSpot, boat: { readonly x: number; readonly z: number }): number {
@@ -38,12 +40,18 @@ export function portalLight(a: ArchSpot, boat: { readonly x: number; readonly z:
 export function swirlColour(u: number, r: number, t: number, out: Color = new Color()): Color {
   const s = u * SWIRL.arms + Math.log2(r + 0.15) * SWIRL.twist - t;
   const i = Math.floor(s);
-  if (s - i < SWIRL.paint) out.setHex(BANDS[((i % BANDS.length) + BANDS.length) % BANDS.length]!);
+  if (swirlArm(u, r, t)) out.setHex(BANDS[((i % BANDS.length) + BANDS.length) % BANDS.length]!);
   else out.setRGB(...CREAM);
   const core = smooth((0.4 - r) / 0.4);
   return out.lerp(tmp.setRGB(...CREAM), 0.18 + 0.75 * core);
 }
 const tmp = new Color();
+
+/** Whether the swirl at `u`, `r`, time `t` is a painted arm (else the light between arms). */
+export function swirlArm(u: number, r: number, t: number): boolean {
+  const s = u * SWIRL.arms + Math.log2(r + 0.15) * SWIRL.twist - t;
+  return s - Math.floor(s) < SWIRL.paint;
+}
 
 /** The opening as facets (front +z, centred like the arch): each facet carries its middle's place round and out (`facet`: u, r, a random phase). */
 export function portalGeometry(): BufferGeometry {
@@ -85,7 +93,7 @@ const BANDS_GLSL = `vec3 portalBand(float i) {
   return vec3(1.0);
 }`;
 
-/** The swirl material: each facet painted at its middle (flat, low-poly), turning with `time`, as bright as `glow`. */
+/** The swirl material: each facet painted at its middle (flat, low-poly), see-through glass turning with `time`, as bright as `glow`. */
 function portalMaterial(time: { value: number }, glow: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { uTime: time, uGlow: glow },
@@ -93,17 +101,21 @@ function portalMaterial(time: { value: number }, glow: { value: number }): Shade
 attribute vec3 facet;
 uniform float uTime;
 varying vec3 vColour;
+varying float vAlpha;
 varying float vNear;
 ${BANDS_GLSL}
 void main() {
   float s = facet.x * ${SWIRL.arms.toFixed(1)} + log2(facet.y + 0.15) * ${SWIRL.twist.toFixed(2)} - uTime;
   float i = floor(s);
   vec3 cream = vec3(${CREAM.join(', ')});
-  vec3 c = s - i < ${SWIRL.paint.toFixed(2)} ? portalBand(i) : cream;
+  bool arm = s - i < ${SWIRL.paint.toFixed(2)};
+  vec3 c = arm ? portalBand(i) : cream;
   float core = smoothstep(0.4, 0.0, facet.y);
   c = mix(c, cream, 0.18 + 0.75 * core);
-  c += pow(max(0.0, sin(uTime * 7.0 + facet.z * 40.0)), 14.0) * 0.45;
-  vColour = c;
+  float twinkle = pow(max(0.0, sin(uTime * 7.0 + facet.z * 40.0)), 14.0);
+  vColour = c + twinkle * 0.45;
+  // Glass: the arms tinted, clear light between them, a soft light at the middle and a brighter rim against the bands.
+  vAlpha = mix(arm ? ${VEIL.arm.toFixed(2)} : ${VEIL.gap.toFixed(2)}, ${VEIL.core.toFixed(2)}, core) + smoothstep(0.7, 0.95, facet.y) * ${VEIL.rim.toFixed(2)} + twinkle * 0.3;
   // Seen from the front only: a camera passing through sees it thin out rather than a few huge facets, and none behind it.
   vec3 normal = normalize((modelMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
   float plane = dot(cameraPosition - (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, normal);
@@ -113,12 +125,18 @@ void main() {
     fragmentShader: /* glsl */ `
 uniform float uGlow;
 varying vec3 vColour;
+varying float vAlpha;
 varying float vNear;
 void main() {
-  gl_FragColor = vec4(vColour, uGlow * 0.88 * vNear);
+  float a = min(1.0, vAlpha) * uGlow * vNear;
+  gl_FragColor = vec4(vColour, a);
   #include <colorspace_fragment>
+  gl_FragColor.rgb *= a + 0.12 * uGlow * vNear;
 }`,
     transparent: true,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
     depthWrite: false,
     side: DoubleSide,
     fog: false,

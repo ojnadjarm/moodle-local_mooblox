@@ -4,7 +4,7 @@ import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
 import { coastOutline, coastRadius, groundY, LIGHTHOUSE, onIsland, TIERS, tierRadius } from '../../src/hub/hub-island-plan';
-import { HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
+import { FIXTURES, HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 
@@ -77,5 +77,21 @@ describe('the hub town', () => {
     const q = toPort(port, town.start.x, town.start.z);
     expect(q.u).toBeGreaterThan(-4);
     expect(Math.abs(q.v)).toBeLessThan(1);
+  });
+});
+
+describe('the departure board (T2764)', () => {
+  // The kid starts on the quay (sea.ts QUAY_START) facing out to sea, the camera 10 m behind.
+  const eye = { u: -10.6, v: -2.4 };
+  const b = FIXTURES.board;
+
+  it('stands on the promenade beside the quay, in the start view out to sea', () => {
+    expect(onIsland(b, 0.5)).toBe(true);
+    expect(Math.abs(Math.atan2(b.v - eye.v, b.u - eye.u))).toBeLessThan(0.65);
+  });
+
+  it('faces the kid at the start', () => {
+    const d = Math.hypot(eye.u - b.u, eye.v - b.v);
+    expect(Math.cos(b.turn) * ((eye.u - b.u) / d) + Math.sin(b.turn) * ((eye.v - b.v) / d)).toBeGreaterThan(Math.cos(0.3));
   });
 });

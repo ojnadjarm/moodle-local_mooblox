@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { awayRows, islandRows, act, hops, rows, type IslandEntry } from '../../src/travel/teleport-model';
+import { awayHops } from '../../src/travel/away';
+import { awayRows, act, hops, menuTabs, rows, type IslandEntry } from '../../src/travel/teleport-model';
+import { chipLabel, DEFAULT_TELEPORT_STRINGS } from '../../src/ui/teleport-menu';
 
 const islands: IslandEntry[] = [
   { island: 0, name: 'Home', done: 0, total: 2, locked: null },
@@ -74,12 +76,31 @@ describe('awayRows', () => {
     expect(awayRows(courses, 0, 'Hub').map((x) => x.course)).toEqual([4, 7, 9]);
   });
 
-  it("lists a course's other islands, closed ones with the reason", () => {
-    const r = islandRows(4, [
-      { id: 10, number: 0, name: 'General', done: 0, total: 0, available: true, reason: '' },
-      { id: 11, number: 1, name: 'Shapes', done: 1, total: 3, available: true, reason: '' },
-      { id: 12, number: 2, name: 'Sums', done: 0, total: 2, available: false, reason: 'Not yet' },
-    ]);
-    expect(r.map((x) => [x.section, x.locked])).toEqual([[11, null], [12, 'Not yet']]);
+  it('a course row hops to its central island and offers no other island (T2764)', () => {
+    expect(awayRows(courses, 7, 'Hub').filter((x) => x.kind === 'course').every((x) => x.section === 0)).toBe(true);
+    const hops = awayHops({ hub: async () => ({ courses }) as never, here: 7, hubName: 'Hub', loader: {} as never, travel: () => undefined });
+    expect('islands' in hops).toBe(false);
+  });
+});
+
+describe('keeper menu tabs (T2764)', () => {
+  const away = awayRows([{ id: 4, fullname: 'Maths', progress: 50, state: 'open', reason: '' }], 7, 'Mooblox Harbour');
+
+  it("in a course: this course's islands first, the harbour and other courses on their own tab", () => {
+    expect(menuTabs(rows(base), away)).toEqual(['course', 'away']);
+  });
+
+  it('one list alone shows no tab bar: the hub (no islands of its own) or no courses beyond', () => {
+    expect(menuTabs([], away)).toEqual(['away']);
+    expect(menuTabs(rows(base), [])).toEqual(['course']);
+  });
+});
+
+describe('keeper menu chips (T2764)', () => {
+  it('islands carry no number, only the course order', () => {
+    const r = rows({ ...base, mark: 1 });
+    expect(r.filter((x) => x.kind === 'island').map((x) => chipLabel(x, DEFAULT_TELEPORT_STRINGS))).toEqual(['', '', '', '']);
+    expect(r.filter((x) => x.kind === 'island').map((x) => x.island)).toEqual([0, 1, 2, 3]);
+    expect(chipLabel(r[0]!, DEFAULT_TELEPORT_STRINGS)).toBe('Your mark');
   });
 });

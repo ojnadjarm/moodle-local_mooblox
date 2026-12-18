@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { LIGHT, portalLight, SWIRL, swirlColour } from '../../src/hub/portal';
+import { LIGHT, portalGeometry, portalLight, SWIRL, swirlColour } from '../../src/hub/portal';
 import { INNER_R } from '../../src/hub/rainbow-arch-plan';
 
 const arch = { course: 1, x: 0, z: 100, yaw: Math.PI };
@@ -35,5 +35,12 @@ describe('portal', () => {
     const a = swirlColour(0.2, 0.8, 0).getHexString();
     const b = swirlColour(0.2, 0.8, 0.5).getHexString();
     expect(a).not.toBe(b);
+  });
+});
+
+describe('the swirl and the arch halo (T2764)', () => {
+  it("stands in front of the halo's plane (z 0), so its rim never fights the halo for depth", () => {
+    const z = portalGeometry().getAttribute('position');
+    for (let i = 0; i < z.count; i++) expect(z.getZ(i)).toBeGreaterThanOrEqual(0.05);
   });
 });

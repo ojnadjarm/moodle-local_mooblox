@@ -27,12 +27,12 @@ export const HUB_ISLAND_R = 36;
 
 /**
  * The harbour town round its plaza (`ports.ts` frame: quay u -1.2..3.5, v ±7.5; the island's centre at u -HUB_ISLAND_R). The
- * departure board on the promenade by the quay, the treasury's four plinths round the plaza's globe (`hub-island-plan.ts`
+ * departure board on the promenade beside the quay, in the start view and turned to it, the treasury's four plinths round the plaza's globe (`hub-island-plan.ts`
  * PLAZA), the tailor's stall on the plaza's left, the boatyard on the shore by the breakwater, the hall closing the plaza's far
  * side, the logo gateway on the hill at the head of the grand stair. Each fixture's ground is kept free of the town's dressing.
  */
 export const FIXTURES = {
-  board: { u: -4.4, v: 6.4, turn: -0.85, clear: 3.2 },
+  board: { u: -1.8, v: -6.2, turn: 2.73, clear: 3.2 },
   tailor: { u: -15.0, v: -13.5, turn: Math.PI / 2, clear: 2.8 },
   treasury: [
     { u: -11.75, v: 3.25, turn: Math.PI / 4, clear: 1.3 },

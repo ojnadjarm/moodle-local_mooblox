@@ -89,7 +89,7 @@ function boardParts(p: LookPalette): BufferGeometry[] {
   return [
     ...[-1, 1].map((side) => box(post * 2, top + 0.5, post * 2, p.woodDark, side * (w / 2 + post), 0, 0)),
     box(w + 0.3, h + 0.3, 0.16, p.trim, 0, y - 0.15, 0),
-    box(w, h, 0.2, 0x24477a, 0, y, 0.02),
+    box(w, h, 0.18, 0x24477a, 0, y, 0.03),
     box(w + 0.9, 0.14, 1.0, p.trimShade, 0, top + 0.5, 0),
     cone((w + 0.9) / 2, 0.55, 4, AWNING.accent, 0, top + 0.64, 0, Math.PI / 4).scale(1, 1, 0.32),
   ];

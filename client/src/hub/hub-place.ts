@@ -118,7 +118,7 @@ export class HubPlace implements Place {
       clear: clearGround,
       home: hubIsland(),
       ...(this.foot ? { keeper: 0, greeting: config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived } : {}),
-      away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, islands: (c) => ctx.gateway.courseIslands(c), loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
+      away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
       rocks: (home) => {
         mouth = home.mouth;
         slots = plan(hub.courses, mouth);

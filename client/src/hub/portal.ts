@@ -19,6 +19,8 @@ const ASIDE = 8;
 /** How fast (1/s) the light follows the boat. */
 const EASE = 2.4;
 const MOTES = 22;
+/** Metres the swirl stands in front of the arch's middle plane, where the inner halo lies and writes depth (z-fight). */
+const FRONT = 0.1;
 /** Metres from the swirl's plane a camera sees it gone, and whole. */
 const NEAR_FADE = { gone: 1.5, full: 7 } as const;
 /** How see-through the swirl is (alpha): its painted arms, the clear light between them, the light at its middle and at its rim. */
@@ -60,7 +62,7 @@ export function portalGeometry(): BufferGeometry {
   const R = INNER_R - 0.05;
   const at = (r: number, k: number): [number, number, number] => {
     const a = (k / SEGMENTS) * Math.PI;
-    return [Math.cos(a) * r * R, -ARCH.sink + Math.sin(a) * r * R, 0];
+    return [Math.cos(a) * r * R, -ARCH.sink + Math.sin(a) * r * R, FRONT];
   };
   let seed = 7;
   const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);

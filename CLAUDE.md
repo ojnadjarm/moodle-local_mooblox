@@ -1030,3 +1030,13 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   [--live <site> --user u --password p] [--rigs medium,low] [--db <db container>]` (hub keeper → A, A: 0/1/0 arches and
   load, A → B by boat, Hub button → hub by boat, hub keeper ▸ → B's island, walk-away cancel, B keeper → hub; 0 page loads,
   no loading screen, `course_viewed` for B).
+- T2764, 2026-12-18, version 2026121803 (0.3.30), L6 polish: the keeper's menu in a course has two tabs (`bookTabs`):
+  "This course" (islands in course order, an island glyph instead of a number, `chipLabel`) and "Other courses" (Mooblox
+  Harbour, then the courses); one list alone (the hub) shows no tab bar (`menuTabs`, teleport-model.ts). A course row only
+  hops to its central island: no ▸, `AwayHops.islands` and `islandRows` gone (strings `teleport_islands`/`teleport_loading`
+  removed; `local_mooblox_get_course_islands` and `gateway.courseIslands` are left unused). The sea HUD shows no finds pill
+  on the Logbook button with rewards off (`shownCounts` → none). Hub departure board on the promenade beside the quay, in
+  the start view and turned to it (`FIXTURES.board`); its blue face no longer shares the frame's back plane (z-fight
+  stripes). The arch portal's swirl stands 0.1 m in front of the arch's middle plane, where the inner halo writes depth
+  (its outer ring z-fought the halo: white hatching). Tests `test/sea/sea-hud.test.ts`, `test/travel/teleport-model.test.ts`,
+  `test/hub/hub-town.test.ts`, `test/hub/portal.test.ts`; e2e `tools/course-hops.mjs` step 3 checks the tabs.

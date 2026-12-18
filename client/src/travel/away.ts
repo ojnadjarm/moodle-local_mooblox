@@ -1,7 +1,7 @@
 import type { HubData } from '../hub/courses';
 import type { TravelTo } from '../shell/place';
-import type { CourseIsland, PlaceLoader } from '../shell/place-loader';
-import { awayRows, islandRows, type AwayRow } from './teleport-model';
+import type { PlaceLoader } from '../shell/place-loader';
+import { awayRows, type AwayRow } from './teleport-model';
 
 /** A keeper's hop beyond this sea: loading, then `go` crosses there; `abort` drops the load. */
 export interface AwayLoad {
@@ -11,10 +11,9 @@ export interface AwayLoad {
   abort(): void;
 }
 
-/** The keeper's reach beyond this sea: the hub and every other course with its islands (D27). */
+/** The keeper's reach beyond this sea: the hub and every other course's central island (D27). */
 export interface AwayHops {
   rows(): Promise<readonly AwayRow[]>;
-  islands(course: number): Promise<readonly AwayRow[]>;
   start(row: AwayRow): AwayLoad;
 }
 
@@ -25,7 +24,6 @@ export interface AwayDeps {
   /** The course the kid is in, 0 in the hub. */
   readonly here: number;
   readonly hubName: string;
-  readonly islands: (course: number) => Promise<readonly CourseIsland[]>;
   readonly loader: PlaceLoader;
   readonly travel: (to: TravelTo) => void;
 }
@@ -34,7 +32,6 @@ export interface AwayDeps {
 export function awayHops(d: AwayDeps): AwayHops {
   return {
     rows: async () => awayRows((await d.hub()).courses, d.here, d.hubName),
-    islands: async (course) => islandRows(course, await d.islands(course)),
     start: (row) => {
       if (row.kind === 'hub') return { ready: true, failed: false, go: () => d.travel({ kind: 'hub', foot: true }), abort: () => undefined };
       const load = d.loader.load(row.course, row.section);

@@ -21,15 +21,9 @@ const CSS = `
   .mooblox-sea-hud .counts { gap: 4px; }
   .mooblox-sea-hud .toast { top: calc(max(10px, env(safe-area-inset-top)) + 158px); }
 }
-.mooblox-sea-hud .counts[hidden], .mooblox-sea-hud .finds[hidden], .mooblox-sea-hud .finds span[hidden] { display: none; }
+.mooblox-sea-hud .counts[hidden] { display: none; }
 .mooblox-sea-hud .tools button { display: inline-flex; align-items: center; gap: 6px; }
 .mooblox-sea-hud .tools button[hidden] { display: none; }
-.mooblox-sea-hud .finds { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(255, 252, 244, .96); color: #2b2f3a; font: 900 13px ${UI_FONT}; }
-.mooblox-sea-hud .finds span { display: flex; align-items: center; gap: 2px; }
-.mooblox-sea-hud .finds svg { width: 18px; height: 18px; }
-.mooblox-sea-hud .finds.pop { animation: mooblox-finds-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes mooblox-finds-pop { 40% { transform: scale(1.25); } }
-@media (prefers-reduced-motion: reduce) { .mooblox-sea-hud .finds.pop { animation: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .mooblox-at-sea .mooblox-sea-hud .tools { right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 136px); }
 .mooblox-at-sea .mooblox-sea-hud .counts { left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 178px); }
@@ -43,39 +37,28 @@ const CSS = `
 
 const ICONS = { star: 'star', gem: 'gem', chest: 'chest', fish: 'fish', spot: 'dolphin' } as const satisfies Record<string, SeaIcon>;
 export type CountId = keyof typeof ICONS;
-/** The counters the course rewards own (star, gem, chest): with rewards off only the sea's own finds count. */
-const FINDS: readonly CountId[] = ['fish', 'spot'];
-
-/**
- * The counters to show: with rewards on the whole row, zeros included; with rewards off only the finds made so far (none before
- * the first); none while the course's rewards are not known yet (`null`).
- */
+/** The counters to show: with rewards on the whole row, zeros included; none with rewards off or not known yet (`null`). */
 export function shownCounts(values: Readonly<Partial<Record<CountId, number>>>, rewards: boolean | null): { readonly id: CountId; readonly n: number }[] {
-  if (rewards === null) return [];
-  const ids = rewards ? (Object.keys(ICONS) as CountId[]) : FINDS;
-  return ids.map((id) => ({ id, n: values[id] ?? 0 })).filter((c) => rewards || c.n > 0);
+  return rewards ? (Object.keys(ICONS) as CountId[]).map((id) => ({ id, n: values[id] ?? 0 })) : [];
 }
 /** How long a toast shows, and the pause before the next one (ms); at most this many wait. */
 const TOAST = { show: 2800, gap: 450, queue: 3 } as const;
 
-/** A tool row button; `afloat` ones show only in the boat, `finds` carries the finds count (rewards off). */
+/** A tool row button; `afloat` ones show only in the boat. */
 export interface SeaTool {
   readonly label: string;
   readonly key: string;
   readonly afloat?: boolean;
-  readonly finds?: boolean;
   run(): void;
 }
 
-/** The sea HUD: counters (a row, or with rewards off the finds on the Logbook button), the tool buttons, toasts one at a time, and the white flash. */
+/** The sea HUD: the counter row (rewards on), the tool buttons, toasts one at a time, and the white flash. */
 export class SeaHud {
   readonly element: HTMLElement;
   private readonly counts = new Map<CountId, HTMLElement>();
   private readonly row: HTMLElement;
-  private readonly finds: HTMLElement;
   private readonly afloatOnly: HTMLButtonElement[] = [];
   private afloat: boolean | null = null;
-  private readonly found = new Map<CountId, HTMLElement>();
   private readonly values: Partial<Record<CountId, number>> = {};
   private readonly toastEl: HTMLElement;
   private readonly flashEl: HTMLElement;
@@ -106,22 +89,11 @@ export class SeaHud {
       this.counts.set(id, n);
     }
     this.row = counts;
-    this.finds = document.createElement('span');
-    this.finds.className = 'finds';
-    for (const id of FINDS) {
-      const f = document.createElement('span');
-      f.dataset['id'] = id;
-      f.innerHTML = `${iconSvg(ICONS[id])}<b></b>`;
-      this.finds.append(f);
-      this.found.set(id, f);
-    }
-    this.finds.addEventListener('animationend', () => this.finds.classList.remove('pop'));
     const tools = div('tools');
     for (const b of buttons) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.innerHTML = `${b.label}<kbd>${b.key}</kbd>`;
-      if (b.finds) btn.append(this.finds);
       if (b.afloat) this.afloatOnly.push(btn);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -138,15 +110,9 @@ export class SeaHud {
   }
 
   count(id: CountId, n: number): void {
-    const more = n > (this.values[id] ?? 0);
     this.values[id] = n;
     this.counts.get(id)!.textContent = String(n);
     this.render();
-    if (more && this.rewards === false && FINDS.includes(id)) {
-      this.finds.classList.remove('pop');
-      void this.finds.offsetWidth;
-      this.finds.classList.add('pop');
-    }
   }
 
   /** In the boat or ashore: the afloat-only buttons show or hide. */
@@ -156,22 +122,14 @@ export class SeaHud {
     for (const b of this.afloatOnly) b.hidden = !on;
   }
 
-  /** The course's rewards turned on or off: the counter row, or the finds pill. */
+  /** The course's rewards turned on or off: the counter row shows or hides. */
   setRewards(on: boolean): void {
     this.rewards = on;
     this.render();
   }
 
   private render(): void {
-    const shown = shownCounts(this.values, this.rewards);
-    this.row.hidden = this.rewards !== true;
-    this.finds.hidden = this.rewards !== false || shown.length === 0;
-    for (const [id, f] of this.found) {
-      const c = shown.find((s) => s.id === id);
-      f.hidden = !c;
-      f.querySelector('b')!.textContent = c ? String(c.n) : '';
-    }
-    this.finds.setAttribute('aria-label', `${shown.map((c) => `${c.n} ${c.id === 'spot' ? 'spotted' : c.id}`).join(', ')}`);
+    this.row.hidden = shownCounts(this.values, this.rewards).length === 0;
   }
 
   /** Shows `text` once the one on screen has had its time; repeats and overflow are dropped. */

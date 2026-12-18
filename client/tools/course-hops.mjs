@@ -3,9 +3,9 @@
 // Per rig, in one runtime from the hub: the hub keeper's row for course A hops to A's central island beside its keeper with the boat
 // moored, no arch on the quay; in A, 0 arches before a pick, the book's Courses page Go there on B raises 1 arch (its name over the
 // clouds) and loads B, clearing the mark sinks it and drops the load; picked again, sailing under crosses into B; B's Hub button picks
-// the hub (1 arch, no load) and sailing under lands in the hub; the hub keeper's ▸ on B hops to one of B's other islands beside its
-// keeper; walking away during a cast cancels it and drops its load; B's keeper Hub row hops to the hub quay. Throughout: 0 page loads,
-// no loading screen. Live with --db: Moodle's log holds `course_viewed` for B. Writes results.json and shots; exit 0 = all passed.
+// the hub (1 arch, no load) and sailing under lands in the hub; A's keeper shows this course first and the harbour and other courses
+// on their own tab, no ▸ on a course (T2764); walking away during a cast cancels it and drops its load; A's keeper Hub row hops to
+// the hub quay. Throughout: 0 page loads, no loading screen. Live with --db: Moodle's log holds `course_viewed` for B. Writes results.json and shots; exit 0 = all passed.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -135,6 +135,9 @@ async function rig(name) {
   };
   const keeperRow = async (sel) => {
     await page.evaluate(() => window.mooblox.keepers.open());
+    await page.waitForSelector('.mooblox-keeper', { timeout: 15000 });
+    // In a course the harbour and the other courses are on their own tab.
+    if (sel.includes('data-away') && (await page.$('.mooblox-book-tab[data-page="away"]'))) await page.click('.mooblox-book-tab[data-page="away"]');
     await page.waitForSelector(`.mooblox-keeper ${sel} .mooblox-keeper-go`, { timeout: 15000 });
     await settle(page, 400);
   };
@@ -175,22 +178,23 @@ async function rig(name) {
   await settle(page, 1500);
   const cleared = await page.evaluate(() => window.mooblox.out());
   check('in a course: 0 arches before a pick, 1 after (loading B), 0 and no load once the mark is cleared', before.raised === 0 && before.loading === null && picked.raised === 1 && picked.to === B && picked.loading === B && cleared.raised === 0 && cleared.loading === null, JSON.stringify({ before, picked: { raised: picked.raised, to: picked.to, loading: picked.loading }, cleared: { raised: cleared.raised, loading: cleared.loading } }));
-  // 3. A keeper's ▸ on B → one of B's other islands, on foot.
+  // 3. A's keeper: this course's islands first, the harbour and the other courses on their own tab, no ▸ on a course.
   await page.evaluate(() => window.mooblox.keepers.open());
-  await page.waitForSelector(`.mooblox-keeper [data-away="course"][data-course="${B}"] .mooblox-keeper-more`, { timeout: 15000 });
-  await page.click(`.mooblox-keeper [data-away="course"][data-course="${B}"] .mooblox-keeper-more`);
-  await page.waitForSelector(`.mooblox-keeper-sub [data-away="island"]:not(.locked) .mooblox-keeper-go`, { timeout: 15000 });
-  await settle(page, 500);
-  await shot(page, '4-keeper-islands');
-  const section = await page.evaluate(() => Number([...document.querySelectorAll('.mooblox-keeper-sub [data-away="island"]:not(.locked)')].at(-1).dataset.section));
-  await page.click(`.mooblox-keeper-sub [data-away="island"][data-section="${section}"] .mooblox-keeper-go`);
-  w = await arrive(`course:${B}`);
-  await shot(page, '5-foot-in-B-island');
-  check("A keeper's ▸ on B → that island of B, beside its keeper, boat moored, 0 arches", w.section === section && w.island > 0 && ashore(w), JSON.stringify({ section, ...w }));
+  await page.waitForSelector('.mooblox-book-tab[data-page="away"]', { timeout: 15000 });
+  const first = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.mooblox-book-tab')].map((t) => `${t.dataset.page}:${t.getAttribute('aria-selected')}`), away: document.querySelectorAll('.mooblox-keeper [data-away]').length, numbered: [...document.querySelectorAll('.mooblox-keeper-row[data-kind="island"] .mooblox-keeper-chip')].some((c) => /\d/.test(c.textContent)) }));
+  await shot(page, '4-keeper-course-tab');
+  await page.click('.mooblox-book-tab[data-page="away"]');
+  await page.waitForSelector(`.mooblox-keeper [data-away="course"][data-course="${B}"] .mooblox-keeper-go`, { timeout: 15000 });
+  await settle(page, 400);
+  const second = await page.evaluate(() => ({ hub: document.querySelectorAll('.mooblox-keeper [data-away="hub"]').length, more: document.querySelectorAll('.mooblox-keeper-more').length }));
+  await shot(page, '5-keeper-away-tab');
+  await page.keyboard.press('Escape');
+  await settle(page, 400);
+  check("A's keeper: islands tab first (unnumbered), the harbour and other courses on their own tab, no ▸", first.tabs.join() === 'course:true,away:false' && first.away === 0 && !first.numbered && second.hub === 1 && second.more === 0, JSON.stringify({ first, second }));
 
   // 4. Walking away during the cast cancels the hop and drops its load.
-  await keeperRow(`[data-away="course"][data-course="${A}"]`);
-  await page.click(`.mooblox-keeper [data-away="course"][data-course="${A}"] .mooblox-keeper-go`);
+  await keeperRow(`[data-away="course"][data-course="${B}"]`);
+  await page.click(`.mooblox-keeper [data-away="course"][data-course="${B}"] .mooblox-keeper-go`);
   await settle(page, 200);
   await page.evaluate(() => {
     const v = window.mooblox;
@@ -199,17 +203,17 @@ async function rig(name) {
   });
   await settle(page, 3500);
   const stayed = await page.evaluate(() => ({ place: window.mooblox.place, hop: window.mooblox.keepers.running, travelling: window.moobloxShell.travelling }));
-  check('walking away during the cast cancels the hop: no crossing, still in B', stayed.place === `course:${B}` && stayed.hop === null && stayed.travelling === 'idle', JSON.stringify(stayed));
+  check('walking away during the cast cancels the hop: no crossing, still in A', stayed.place === `course:${A}` && stayed.hop === null && stayed.travelling === 'idle', JSON.stringify(stayed));
   await page.evaluate(() => {
     const v = window.mooblox;
     const p = v.player.body.position;
     v.player.teleport(p.x - 3.5, p.z, 0);
   });
 
-  // 5. B keeper → hub, on foot; then the hub keeper → A again.
+  // 5. A keeper → hub, on foot; then the hub keeper → A again.
   w = await hopTo('[data-away="hub"]', 'hub');
   await shot(page, '6-foot-in-hub');
-  check('B keeper → hub quay, beside its keeper, boat moored', ashore(w), JSON.stringify(w));
+  check('A keeper → hub quay, beside its keeper, boat moored', ashore(w), JSON.stringify(w));
   w = await hopTo(`[data-away="course"][data-course="${A}"]`, `course:${A}`);
 
   // 6. A keeper → B's row: B's central island.

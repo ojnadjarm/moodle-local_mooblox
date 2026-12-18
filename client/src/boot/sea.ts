@@ -466,7 +466,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const hud = new SeaHud(root, [
     { label: 'Map', key: 'M', run: () => openMap() },
     ...(deps.yardButton === false ? [] : [{ label: 'Boat', key: 'Y', run: () => yard.toggle() }]),
-    { label: 'Logbook', key: 'J', finds: true, run: () => openJournal() },
+    { label: 'Logbook', key: 'J', run: () => openJournal() },
     ...(deps.tools ?? []),
   ], deps.course ? null : true);
   // Like the boatyard, the chart and the logbook free the cursor while open.
@@ -1339,7 +1339,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     void (away ? away.rows().catch((): AwayRow[] => []) : Promise.resolve<AwayRow[]>([]))
       .then((rows) => {
         keeperOpening = false;
-        return keeperMenu.open(local, away ? { rows, islands: (c) => away.islands(c) } : null);
+        return keeperMenu.open(local, rows);
       })
       .then((pick) => {
         paused.frozen = false;

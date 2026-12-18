@@ -53,13 +53,13 @@ export function act(r: Row): 'hop' | 'show' | null {
   return r.here ? null : 'hop';
 }
 
-/** A row beyond this sea: the hub (course 0), another course (its central island, section 0), or one island of another course. */
+/** A row beyond this sea: the hub (course 0) or another course (its central island, section 0). */
 export interface AwayRow {
-  readonly kind: 'hub' | 'course' | 'island';
+  readonly kind: 'hub' | 'course';
   readonly course: number;
   readonly section: number;
   readonly name: string;
-  /** Progress: a course's percent (-1 untracked); an island's done of total. */
+  /** Progress: a course's percent (-1 untracked). */
   readonly percent: number;
   readonly done: number;
   readonly total: number;
@@ -87,9 +87,7 @@ export function awayRows(courses: readonly AwayCourse[], here: number, hubName: 
   ];
 }
 
-/** Course `course`'s other islands (its central island is the course's own row), closed ones with Moodle's reason. */
-export function islandRows(course: number, sections: readonly { id: number; number: number; name: string; done: number; total: number; available: boolean; reason: string }[]): AwayRow[] {
-  return sections
-    .filter((s) => s.number > 0)
-    .map((s) => ({ kind: 'island', course, section: s.id, name: s.name, percent: -1, done: s.done, total: s.total, locked: s.available ? null : s.reason || 'Locked' }));
+/** The keeper menu's tabs: this course's islands first, then the harbour and other courses; a single tab shows no tab bar. */
+export function menuTabs(local: readonly Row[], away: readonly AwayRow[]): ('course' | 'away')[] {
+  return [...(local.length ? ['course' as const] : []), ...(away.length ? ['away' as const] : [])];
 }

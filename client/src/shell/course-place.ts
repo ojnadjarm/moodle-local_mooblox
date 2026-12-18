@@ -229,17 +229,18 @@ export class CoursePlace implements Place {
       }
     });
     // Sail on (plan LP): once the path counts this course done, a card offers its next course(s), once a page; it stands for their unlock.
-    const sailing = new Set<number>();
+    const sailable = (h: HubData) => (SAILED.has(courseid) || !pathDone(h.paths, courseid) ? [] : nextCourses(h.paths, courseid).filter((n) => n.enter));
+    let latest: HubData | null = null;
+    const opened = new Set<number>();
     const sailOn = (h: HubData): void => {
-      if (SAILED.has(courseid) || !pathDone(h.paths, courseid)) return;
-      const next = nextCourses(h.paths, courseid).filter((n) => n.enter);
+      const next = sailable(h);
       if (next.length) SAILED.add(courseid);
       for (const n of next) {
-        sailing.add(n.course);
         unlock.add({
           key: `sail:${n.course}`,
           kind: 'sail',
           name: n.name,
+          ...(opened.has(n.course) ? { shown: () => sea.chart.reveal({ kind: 'course', course: n.course }) } : {}),
           go: () => out.go(n.course),
           map: () => {
             sea.chart.setLevel('world');
@@ -248,9 +249,12 @@ export class CoursePlace implements Place {
         });
       }
     };
-    const voyages = unlockWatch(ctx.gateway, 0, (opened) => {
-      for (const o of opened) {
-        if (sailing.has(o.id)) continue;
+    const voyages = unlockWatch(ctx.gateway, 0, (unlocked) => {
+      for (const o of unlocked) {
+        if (latest && sailable(latest).some((n) => n.course === o.id)) {
+          opened.add(o.id);
+          continue;
+        }
         unlock.add({
           key: `course:${o.id}`,
           kind: 'course',
@@ -265,7 +269,7 @@ export class CoursePlace implements Place {
       }
     });
     void islands.check(islandLockables(store.world!));
-    hub().then((h) => (marks.prune(h), sailOn(h), voyages.check(courseLockables(h.courses))), () => undefined);
+    hub().then((h) => (marks.prune(h), (latest = h), voyages.check(courseLockables(h.courses)).then(() => sailOn(h))), () => undefined);
     // A change in the course (an activity done here or on its page) may open an island here or another course.
     scope.defer(
       store.subscribe((w) => {
@@ -278,8 +282,8 @@ export class CoursePlace implements Place {
           (h) => {
             out.refresh(h);
             marks.prune(h);
-            sailOn(h);
-            return voyages.check(courseLockables(h.courses));
+            latest = h;
+            return voyages.check(courseLockables(h.courses)).then(() => sailOn(h));
           },
           () => undefined,
         );

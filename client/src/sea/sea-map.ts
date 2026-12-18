@@ -295,6 +295,12 @@ export class SeaMap {
         // Canvas px are world metres scaled (x right, z down): the sea's bearing formula holds on the drawn points.
         return bearingFrom({ x: w.drawn.mouth.x, z: w.drawn.mouth.y, yaw: w.cw.mouth.yaw }, { x: p.x, z: p.y });
       },
+      /** Whether the world level draws a route leg from course `a` to course `b`. */
+      leg: (a: number, b: number): boolean => {
+        const at = (c: number) => w?.cw.stops.find((s) => s.course === c);
+        const [p, q] = [at(a), at(b)];
+        return !!p && !!q && !!w?.cw.routes.some((r) => r.length === 2 && r[0]!.x === p.x && r[0]!.z === p.z && r[1]!.x === q.x && r[1]!.z === q.z);
+      },
       tap: (x: number, y: number) => this.tapAt(x, y),
       search: (q: string) => this.search((this.input.value = q)),
     };

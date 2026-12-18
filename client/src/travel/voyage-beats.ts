@@ -21,8 +21,6 @@ export class VoyageBeats {
   private since = Infinity;
   /** Every beat told, with its voyage's destination (probes). */
   readonly log: { readonly to: string; readonly beat: Beat }[] = [];
-  /** Called as a beat is told (the demo's captions). */
-  onBeat: ((beat: Beat, to: string) => void) | null = null;
 
   get leg(): Leg {
     return this.state;
@@ -81,7 +79,6 @@ export class VoyageBeats {
       this.mark(beat);
       this.since = 0;
       run();
-      this.onBeat?.(beat, this.dest!);
       return beat;
     }
     return null;

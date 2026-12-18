@@ -1137,7 +1137,10 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   ready (lands on the central port, D24); steering cancels autopilot, Full sail untouched. Tint: `Weather.hold` for 9 s on
   arrival. Card: `UnlockCard` kind `arrive` (course, "n of m activities done" bar, "Next: ..." only with a guide), queued behind
   T2775 cards. Port: `travel/growing-port.ts` bunting (≤ 18 pennants) and lanterns (≤ 6 lit) on the central port scaled to
-  progress, grown on arrival, updated on completion. `?hubdemo=1` (`travel/voyage-demo.ts`) sails a crossing and captions each
-  beat (N: again). Tests `test/travel/voyage-beats.test.ts`, `voyage-moments.test.ts`; e2e `node tools/voyage-beats.mjs <out>
+  progress, grown on arrival, updated on completion. Tests `test/travel/voyage-beats.test.ts`, `voyage-moments.test.ts`; e2e `node tools/voyage-beats.mjs <out>
   [--live <sandbox> --user u --password p] [--rigs ..] [--crossings n] [--widths ..]` (each beat once a crossing, none at the
-  arch, Skip/Full sail/steer, memory after n crossings ≤ first + 10 %).
+  arch, Skip/Full sail/steer, memory after n crossings ≤ first + 10 %; voyages start by the book's Go there, Skip by E).
+- T2789, 2026-12-18, version 2026121828 (0.3.50), L12: the `?hubdemo=1` voyage demo is gone (`travel/voyage-demo.ts`,
+  `PlaceContext.demo`, `VoyageBeats.onBeat`); `walkPath` starts from the nearest walkable cell when the kid stands inside a
+  solid's margin (the hub's Go there / Continue teleported onto the boat from beside the board, tailor or hall). `hub` merged
+  into master and deployed live on 5.2. e2e clicks in-page: a Playwright handle on a Book button kept each left place alive.

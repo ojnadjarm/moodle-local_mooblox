@@ -7,7 +7,6 @@ import type { ModelLibrary } from '../world/model-library';
 import type { PlaceScope } from './place-scope';
 import type { CourseEntry } from './place-loader';
 import type { VoyageBeats } from '../travel/voyage-beats';
-import type { DemoDriver } from '../travel/voyage-demo';
 
 /**
  * Where a crossing goes: a course (its entry loading or loaded), or the hub, back from course `from`. `foot`: a keeper's hop,
@@ -33,8 +32,6 @@ export interface PlaceContext {
   travel(to: TravelTo): void;
   /** The voyage's beats, kept across the crossing (plan L11). */
   readonly beats: VoyageBeats;
-  /** Hands the voyage demo (`?hubdemo=1`) the place's way to start a voyage and to Skip (null: none here). */
-  demo(driver: DemoDriver | null): void;
   /** A course's sea progress, kept for the page so a course entered again resumes it (`stored`: its saved value when the page did not bring it). */
   progress(courseid: number, stored?: string): ProgressStore;
 }

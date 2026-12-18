@@ -38,7 +38,6 @@ import { arrivalTint, tintFor } from '../travel/voyage-moments';
 import { nextActivity } from '../domain/next-step';
 import type { WorldData } from '../domain/types';
 import { fill } from '../hub/hub-strings';
-import { pickable } from '../hub/course-pick';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
 const RESUME_KEY = 'mooblox-sea-resume-';
@@ -226,22 +225,6 @@ export class CoursePlace implements Place {
     view.onFrame((dt) => {
       if (dress.update(dt)) view.gate.invalidate();
       beats.step(dt, gate === null && out.clear);
-    });
-    // The voyage demo (`?hubdemo=1`) sails on to another course (the path's next first), else to the hub.
-    ctx.demo({
-      start: () => {
-        const h = latest;
-        const next = h ? (nextCourses(h.paths, courseid).find((n) => n.enter)?.course ?? h.courses.find((c) => c.id !== courseid && pickable(c.state))?.id) : undefined;
-        if (next !== undefined) out.go(next);
-        else out.goHub();
-        return sea.autopilot || sea.mode === 'walk';
-      },
-      skip: () => {
-        const k = out.skip;
-        if (!k.ready()) return false;
-        k.run();
-        return true;
-      },
     });
     const islandOf = (section: number): number => sea.islands.findIndex((i) => i.section?.id === section);
     const islands = unlockWatch(ctx.gateway, courseid, (opened) => {

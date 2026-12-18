@@ -14,7 +14,6 @@ import { PlaceScope } from './place-scope';
 import { HOP } from '../travel/hop';
 import { WhiteOut } from '../ui/white-out';
 import { VoyageBeats } from '../travel/voyage-beats';
-import { DEMO_FLAG, VoyageDemo } from '../travel/voyage-demo';
 
 const SESSION_TOUCH_MS = 5 * 60 * 1000;
 
@@ -31,7 +30,6 @@ export class WorldShell {
   private readonly mark: { value: string | null };
   /** The voyage's beats, kept across the crossing. */
   readonly beats = new VoyageBeats();
-  private readonly demo: VoyageDemo | null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -40,7 +38,6 @@ export class WorldShell {
     readonly gateway: AjaxGateway = new AjaxGateway(config),
   ) {
     this.mark = { value: config.mode === 'hub' ? null : config.mark };
-    this.demo = new URLSearchParams(globalThis.location?.search ?? '').get(DEMO_FLAG) === '1' ? new VoyageDemo(root, this.beats) : null;
     keepSessionAlive(this.gateway, SESSION_TOUCH_MS, (e) => console.error('mooblox: session touch failed', e));
     window.addEventListener('pagehide', () => {
       for (const s of this.stores.values()) s.flush();
@@ -64,7 +61,6 @@ export class WorldShell {
     this.leave();
     const scope = new PlaceScope([window, document, this.root], this.root);
     scope.start();
-    if (this.demo) scope.spare(this.demo.element);
     this.scope = scope;
     this.current = place;
     try {
@@ -171,7 +167,6 @@ export class WorldShell {
     const scope = this.scope;
     this.current = null;
     this.scope = null;
-    this.demo?.drive(null);
     place?.dispose();
     scope?.close();
   }
@@ -185,7 +180,6 @@ export class WorldShell {
       scope,
       mark: this.mark,
       beats: this.beats,
-      demo: (driver) => this.demo?.drive(driver),
       travel: (to) => void this.travel(to).catch((e: unknown) => console.error('mooblox: crossing failed', e)),
       models: () =>
         (this.models ??= ModelLibrary.load(this.assets, modelIds()).catch((e: unknown) => {

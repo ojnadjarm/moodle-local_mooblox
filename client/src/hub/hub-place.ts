@@ -252,24 +252,6 @@ export class HubPlace implements Place {
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
     const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats });
     scope.defer(horizon.dispose);
-    // The voyage demo (`?hubdemo=1`) sails to the path's Next course, else the first open one.
-    ctx.demo({
-      start: () => {
-        const c = path.next[0] ?? hub.courses.find((x) => pickable(x.state))?.id;
-        if (c === undefined) return false;
-        // A pick already standing there is picked again, so its reveal plays.
-        if (picked() === c) marks.clear();
-        marks.set({ kind: 'course', course: c });
-        return sailOut(c);
-      },
-      skip: () => {
-        const c = picked();
-        const k = c === null ? null : horizon.skip(c);
-        if (!k?.ready()) return false;
-        k.run();
-        return true;
-      },
-    });
     // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
     scope.defer(() => unlock.dispose());

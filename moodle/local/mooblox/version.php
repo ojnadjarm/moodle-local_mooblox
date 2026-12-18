@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.49 (voyage beats)';
-$plugin->version = 2026121827;
+$plugin->release = '0.3.50 (odyssey hub live)';
+$plugin->version = 2026121828;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

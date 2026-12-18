@@ -1,9 +1,9 @@
 // Voyage beats (plan L11): node tools/voyage-beats.mjs <outdir> [--live <site> --user <u> --password <pw>] [--rigs medium,low]
 //   [--crossings 5] [--widths 400,768,1366,1920,2560]
-// Per rig, from the hub with ?hubdemo=1 (the demo starts each voyage and presses Skip as a student would): hub → course A, then
-// course → course for the rest of --crossings. Each crossing tells each of its beats once, in order (reveal, beam, skip on the way
-// out; tint, card, port after the arch; nothing at the arch: the boat ≥ 30 m from it and the arrival arch gone), the demo caption
-// names each, the arrival card queues with the unlock card, the port carries its pennants and lit lanterns; steering still takes the
+// Per rig, from the hub (each voyage started by the book's Go there to another course, Skip pressed with E once offered, as a student
+// would): hub → course A, then course → course for the rest of --crossings. Each crossing tells each of its beats once, in order (reveal,
+// beam, skip on the way out; tint, card, port after the arch; nothing at the arch: the boat ≥ 30 m from it and the arrival arch gone),
+// the arrival card queues with the unlock card, the port carries its pennants and lit lanterns; steering still takes the
 // helm from the autopilot and Full sail still toggles on a voyage (medium). Heap + GPU after the last crossing within 10% of the
 // first (MB only). Shots: the reveal and the arrival card on a grown port, at 1366 and at --widths. Writes results.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -43,7 +43,7 @@ if (!live) {
   await server.listen();
   base = server.resolvedUrls.local[0].replace(/\/$/, '');
 }
-const hubUrl = live ? `${live}/local/mooblox/index.php?hubdemo=1` : `${base}/hub.html?n=6&hubdemo=1`;
+const hubUrl = live ? `${live}/local/mooblox/index.php` : `${base}/hub.html?n=6`;
 const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-domain-blocking-for-3d-apis'] });
 const results = { checks: [], memory: {}, beats: {} };
 let fails = 0;
@@ -71,7 +71,7 @@ function memory() {
   return +((performance.memory.usedJSHeapSize + bytes) / 1048576).toFixed(1);
 }
 
-/** In-page: every beat told, with where the boat was from the voyage's arch, the arrival arch and the demo's caption, once per frame. */
+/** In-page: every beat told, with where the boat was from the voyage's arch and the arrival arch, once per frame. */
 function watch() {
   const w = (window.__beats = { told: [], seen: 0, phases: [] });
   const tick = () => {
@@ -87,8 +87,7 @@ function watch() {
       else if (typeof v?.out === 'function') arch = v.out().spot;
       const d = arch && v ? Math.hypot(v.boat.x - arch.x, v.boat.z - arch.z) : null;
       const gate = typeof v?.arrivalGate === 'function' ? v.arrivalGate() : null;
-      const caption = document.querySelector('.mooblox-voyage-demo')?.textContent ?? '';
-      w.told.push({ ...e, place: v?.place ?? null, arch: d === null ? null : +d.toFixed(1), gate: gate !== null, travelling: p, caption });
+      w.told.push({ ...e, place: v?.place ?? null, arch: d === null ? null : +d.toFixed(1), gate: gate !== null, travelling: p });
     }
     requestAnimationFrame(tick);
   };
@@ -130,8 +129,8 @@ async function rig(name) {
   for (let i = 0; i < crossings; i++) {
     const from = places.at(-1);
     const start = await page.evaluate(() => window.__beats.told.length);
-    // The demo starts the first voyage by itself; later ones by its Again (N).
-    if (i > 0) await page.keyboard.press('KeyN');
+    await goThere(page, from);
+    let skipped = false;
     let shotReveal = name === 'medium' && i < 2;
     let shotCard = name === 'medium' && i < 2;
     const t0 = Date.now();
@@ -140,6 +139,11 @@ async function rig(name) {
       await settle(page, 250);
       const told = await page.evaluate((s) => window.__beats.told.slice(s), start);
       const beats = told.map((t) => t.beat);
+      if (!skipped && beats.includes('skip')) {
+        skipped = true;
+        await settle(page, 600);
+        await page.keyboard.press('KeyE');
+      }
       if (shotReveal && beats.includes('reveal')) {
         shotReveal = false;
         await settle(page, 1300);
@@ -171,7 +175,6 @@ async function rig(name) {
       outs.every((t) => t.place === from && (t.arch === null || t.arch >= 30) && t.travelling === 'idle') && ins.every((t) => t.place === here.place && !t.gate && t.travelling === 'idle'),
       told.map((t) => `${t.beat}@${t.place}:${t.arch}${t.gate ? ':gate' : ''}`).join(' '),
     );
-    check(`${kind} ${i + 1}: the demo captions each beat`, told.every((t, k) => t.caption.includes(`${k + 1}/6`)), told.map((t) => t.caption.slice(0, 18)).join(' | '));
     check(`${kind} ${i + 1}: the port is dressed to the course done`, here.port && here.port.pennants === here.port.want.pennants && here.port.lanterns === here.port.want.lanterns, JSON.stringify(here.port));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('HeapProfiler.collectGarbage');
@@ -186,6 +189,16 @@ async function rig(name) {
   check('one runtime, 0 console errors', errors.length === 0, `phases ${phases.join('>')}; ${errors.slice(0, 3).join(' | ')}`);
   if (name === 'medium') await revealShot(page, check, shot);
   await ctx.close();
+}
+
+/** The book's Go there to the first open course other than `from`. */
+async function goThere(page, from) {
+  await page.evaluate((hub) => void (hub ? window.mooblox.marks.book.open() : window.mooblox.interaction.book.open('courses')), from === 'hub');
+  const here = from.startsWith('course:') ? from.slice(7) : '';
+  const go = `.mooblox-gbook-course:not(.locked):not([data-course="${here}"]) .mooblox-gbook-go:not([disabled])`;
+  // Clicked in the page: a Playwright handle on the button would keep the place it leaves alive (DevTools holds it).
+  await page.waitForFunction((sel) => !!document.querySelector(sel), go, { timeout: 10000 });
+  await page.evaluate((sel) => document.querySelector(sel).click(), go);
 }
 
 /** Steering takes the helm from a voyage's autopilot and Full sail toggles on it. */
@@ -212,7 +225,7 @@ async function controls(page, check) {
 
 /** The reveal framed for the review: the boat 120 m off a course's arch, facing it; the pick, then a shot as its flag is up and the beam has swung. */
 async function revealShot(page, check, shot) {
-  await page.goto(hubUrl.replace(/[?&]hubdemo=1/, ''));
+  await page.goto(hubUrl);
   await page.waitForFunction(ready, 'hub', { timeout: 120000 });
   await page.evaluate(() => window.mooblox.marks.book.marks.clear());
   const c = await page.evaluate(() => {

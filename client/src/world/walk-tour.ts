@@ -47,6 +47,20 @@ function search(cells: Uint8Array, w: number, start: number): Int32Array {
   return prev;
 }
 
+/** The walkable cell nearest `c` (itself when walkable): a kid can stand inside a solid's walk margin. */
+function nearestOpen(grid: WalkGrid, c: number): number {
+  const { w, h } = grid;
+  const [x, z] = [c % w, Math.floor(c / w)];
+  for (let r = 0; r < Math.max(w, h); r++) {
+    for (let j = Math.max(0, z - r); j <= Math.min(h - 1, z + r); j++) {
+      for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) {
+        if (Math.max(Math.abs(i - x), Math.abs(j - z)) === r && grid.grid[j * w + i]) return j * w + i;
+      }
+    }
+  }
+  return c;
+}
+
 /** Whether the straight line a-b stays on `cells`. */
 function clearLine(grid: WalkGrid, cells: Uint8Array, a: GroundPoint, b: GroundPoint): boolean {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / STEP);
@@ -65,7 +79,7 @@ export function walkPath(grid: WalkGrid, from: GroundPoint, goals: readonly Grou
   let at = from;
   for (const goal of goals) {
     let cells = clear;
-    const start = grid.cell(at.x, at.z);
+    const start = nearestOpen(grid, grid.cell(at.x, at.z));
     const end = grid.cell(goal.x, goal.z);
     let prev = cells[start] ? search(cells, grid.w, start) : null;
     if (!prev || prev[end] === -2) {

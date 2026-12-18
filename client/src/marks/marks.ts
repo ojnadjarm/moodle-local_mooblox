@@ -3,6 +3,21 @@ import { htmlToText } from '../ui/style';
 import { MarkChip } from './mark-chip';
 import type { MarkTarget } from './mark-target';
 
+/** Why a course or the hub the student is in cannot be marked. */
+export const HERE = 'You are here';
+
+/**
+ * Marks `target` in `store`, replacing any mark: '' when marked, else why not (its lock as Moodle gives it, or `HERE` for the
+ * place the student is in). An island or activity underfoot is marked and clears once the student leaves and comes back.
+ */
+export function offerMark(store: MarkStore, target: MarkTarget, here: (dest: Destination) => boolean): string {
+  if (target.locked) return target.locked;
+  const at = here(target.dest);
+  if (at && (target.dest.kind === 'course' || target.dest.kind === 'hub')) return HERE;
+  store.set(target.dest, at);
+  return '';
+}
+
 /** Marking for a place: every way to mark goes through `offer`, which refuses a locked target with its reason on the chip; the compass shows the mark. */
 export class Marks {
   private readonly chip: MarkChip;
@@ -12,6 +27,7 @@ export class Marks {
     readonly store: MarkStore,
     host: HTMLElement,
     private readonly nameOf: (dest: Destination) => string,
+    private readonly here: (dest: Destination) => boolean = () => false,
   ) {
     this.chip = new MarkChip(host, () => store.clear());
     this.off = store.onChange(() => this.refresh());
@@ -24,12 +40,9 @@ export class Marks {
 
   /** Marks `target` (replacing any mark); a locked one is refused and says why. Returns whether it was marked. */
   offer(target: MarkTarget): boolean {
-    if (target.locked) {
-      this.chip.refuse(target.name, htmlToText(target.locked));
-      return false;
-    }
-    this.store.set(target.dest);
-    return true;
+    const why = offerMark(this.store, target, this.here);
+    if (why) this.chip.refuse(target.name, htmlToText(why));
+    return !why;
   }
 
   clear(): void {

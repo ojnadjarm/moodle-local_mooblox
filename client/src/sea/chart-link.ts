@@ -4,7 +4,7 @@ import type { HubData } from '../hub/courses';
 import { HUB_WORLD } from '../hub/hub-layout';
 import { plan as horizon, type Slot } from '../hub/horizon-plan';
 import { activityTarget, courseTarget, islandTarget, type MarkTarget } from '../marks/mark-target';
-import type { Marks } from '../marks/marks';
+import { HERE, type Marks } from '../marks/marks';
 import { htmlToText } from '../ui/style';
 import { IslandLayout } from '../world/island-layout';
 import { CAMPUS } from '../world/look';
@@ -23,7 +23,7 @@ export function hubFrame(): { readonly hub: ChartWorld['hub']; readonly mouth: P
 /** Offers `t` to the marks: '' when marked, the plain reason when locked, null with no target. */
 function offerTo(marks: Marks | null, t: MarkTarget | null): string | null {
   if (!marks || !t) return null;
-  return marks.offer(t) ? '' : htmlToText(t.locked);
+  return marks.offer(t) ? '' : htmlToText(t.locked) || HERE;
 }
 
 /** The hub's chart: opens on the world level; a tap marks a course or the hub. */

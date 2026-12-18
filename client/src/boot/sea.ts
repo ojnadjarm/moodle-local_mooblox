@@ -11,7 +11,7 @@ import { AccessFence, closedSections } from '../world/access-fence';
 import { structureKey } from '../world/rebuild';
 import type { Plot } from '../world/layout';
 import { DEFAULT_LOOK_TIP_STRINGS } from '../ui/look-tip';
-import { STAND_OFF } from '../world/plot-route';
+import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { FrameBudget } from '../perf/frame-budget';
 import { pixelRatio, QUALITY } from '../perf/quality';
 import { Outfitter } from '../player/attachments';
@@ -24,7 +24,7 @@ import { FollowCamera } from '../player/follow-camera';
 import { CombinedInput, GatedInput, KeyboardInput, type InputSource } from '../player/input';
 import { decodeLook } from '../player/look';
 import type { MouseLook } from '../player/mouse-look';
-import { buried } from '../player/ground';
+import { buried, groundAt } from '../player/ground';
 import { Player } from '../player/player';
 import { Rescue } from '../player/rescue';
 import { nextActivity } from '../domain/next-step';
@@ -81,6 +81,8 @@ import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbo
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
+import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
+import { MarkTrail, type TrailPoint } from '../sea/mark-trail';
 import { Teleporter } from '../travel/teleporter';
 import type { AwayHops, AwayLoad } from '../travel/away';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
@@ -213,6 +215,10 @@ export interface SeaView {
   sailToIsland(index: number): boolean;
   /** Fireworks over (x, z) (an unlock). */
   celebrate(x: number, z: number): void;
+  /** The student got to their mark: sparkles round them and "You made it!". */
+  arrived(): void;
+  /** The student's own flag and trail in the world (probes). */
+  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly trail: boolean };
   openYard(open: boolean): void;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
@@ -548,6 +554,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const nextMarker = new NextMarker();
   const beam = new NextBeam();
   stage.add(beam.group);
+  // The student's own mark in the world: their flag on the island or activity, and a sparkle trail along the way to it.
+  const ownFlag = new OwnFlag(boat.flagTexture);
+  stage.add(ownFlag.group);
+  const trail = new MarkTrail();
+  stage.add(trail.mesh);
   const markNext = (id: number): boolean => nextMarker.set(id, world.guide);
   const keeperIslands = (): IslandEntry[] =>
     circles.map((_, i) => {
@@ -1105,6 +1116,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hud.setFullSail(fullSail.offered, fullSail.on);
     pointNext(focus);
     stepMarker(dt);
+    stepOwn(dt);
     if (afloat) trackPush(track, state.x, state.z);
     if (chart.open) {
       // The way goes to the student's own mark on an island of this sea, else to the guide's Next.
@@ -1170,6 +1182,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const walking = mode === 'walk';
     const heading = walking ? camera.yaw + Math.PI : state.yaw;
     const own = aim?.mark() ?? null;
+    ownGoal = null;
     const tripTo = voyage?.to?.island ?? departing?.to ?? undefined;
     const trip = tripTo !== undefined && tripTo !== null
       ? { island: tripTo, plot: goPlot, activity: activityName(goPlot?.activityId) }
@@ -1178,11 +1191,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       // A mark beyond this course's sea: its stand-in spot (a hub placeholder), else the name alone.
       const at = own.at;
       const metres = at ? Math.hypot(at.x - focus.x, at.z - focus.z) : 0;
+      ownGoal = at ? { x: at.x, z: at.z } : null;
       return mark.update(heading, { bearing: at ? Math.atan2(at.x - focus.x, at.z - focus.z) : null, name: own.name, metres, near: at?.near ?? 12, own: true }, null, walking);
     }
     const goal = markGoal({ walking, current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf, trip });
     if (goal === null) return mark.update(heading, null, null, walking);
     const metres = Math.hypot(goal.x - focus.x, goal.z - focus.z);
+    if (own) ownGoal = { x: goal.x, z: goal.z };
     let tag: { x: number; y: number; name: string } | null = null;
     if (mode !== 'walk' && metres > 60) {
       tagAt.set(ports[goal.island]!.light.x, 9, ports[goal.island]!.light.z).project(stage.camera);
@@ -1230,6 +1245,48 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (t) return { prompt: promptFor('Haul'), name: 'Treasure below! Haul it up', run: () => treasureRings.haul(t) };
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { prompt: promptFor('Fish'), name: 'Fish are jumping here', run: () => fishing.start() };
     return null;
+  };
+  /** Where the compass leads to the student's own mark this frame (null: no mark, or nowhere to point). */
+  let ownGoal: { x: number; z: number } | null = null;
+  let ownSpot: ReturnType<typeof ownFlagSpot> = null;
+  let ownY = { key: '', y: 0 };
+  const trailEvery = 0.4;
+  let trailSince = trailEvery;
+  const groundOr = (x: number, z: number, or: number): number => groundAt(collider, x, z) ?? or;
+  /** The way the trail follows: on foot along the walk grid (to the activity, else to the boat), afloat straight over the water. */
+  const trailRoute = (): TrailPoint[] | null => {
+    if (!ownGoal) return null;
+    if (mode === 'sail') return [{ x: state.x, y: WATER_Y + 0.3, z: state.z }, { x: ownGoal.x, y: WATER_Y + 0.3, z: ownGoal.z }];
+    if (mode !== 'walk') return null;
+    const p = player.body.position;
+    const plot = ownSpot?.pad && aimed?.kind === 'activity' ? plotOf(aimed.activity) : null;
+    let legs: readonly { x: number; z: number }[] | null = null;
+    if (plot) legs = plotRoute(walkGridOf(view), p, plot);
+    else if (moored && (!ownSpot || ownSpot.island !== sea.current)) legs = departureRoute(walkGridOf(view), moored, p);
+    else return null;
+    const way = legs ?? [ownGoal];
+    return [{ x: p.x, y: p.y, z: p.z }, ...way.map((w) => ({ x: w.x, y: groundOr(w.x, w.z, p.y), z: w.z }))];
+  };
+  let aimed: Destination | null = null;
+  /** The own flag stands where the mark is in this sea; the trail is laid again a few times a second. */
+  const stepOwn = (dt: number): void => {
+    aimed = aim?.mark()?.dest ?? null;
+    ownSpot = ownFlagSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports);
+    if (ownSpot) {
+      const key = `${ownSpot.x.toFixed(2)},${ownSpot.z.toFixed(2)}`;
+      if (ownY.key !== key) ownY = { key, y: groundOr(ownSpot.x, ownSpot.z, WATER_Y + 1) };
+      ownFlag.place({ x: ownSpot.x, y: ownY.y, z: ownSpot.z });
+    } else ownFlag.place(null);
+    ownFlag.update(dt, stage.camera.position.x, stage.camera.position.z);
+    trailSince += dt;
+    if (!aimed || !ownGoal) {
+      trail.set(null);
+      trailSince = trailEvery;
+    } else if (trailSince >= trailEvery) {
+      trailSince = 0;
+      trail.set(trailRoute());
+    }
+    trail.update(dt, stage.camera.position);
   };
   /** The beam over the marked activity; arriving clears it with a burst of sparkles. */
   const stepMarker = (dt: number): void => {
@@ -1561,6 +1618,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     celebrate: (x, z) => {
       fireworks(x, z);
       gate.invalidate();
+    },
+    arrived: () => {
+      const p = mode === 'walk' ? player.body.position : { x: state.x, y: WATER_Y + 1, z: state.z };
+      sparkles.kick(p.x, p.y + 1.2, p.z, 30, 1.2);
+      hud.toast(keeperStrings.teleport_arrived);
+      gate.invalidate();
+    },
+    get own() {
+      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, trail: trail.shown };
     },
     openYard: (o) => yard.toggle(o),
     openMap: (o) => openMap(o),

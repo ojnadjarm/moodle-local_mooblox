@@ -167,6 +167,7 @@ export class CoursePlace implements Place {
         }
       });
     }
+    let gateAt = (): { x: number; z: number } | null => null;
     const marks = (marking = new CourseMarking({
       root,
       course: courseid,
@@ -185,10 +186,13 @@ export class CoursePlace implements Place {
       book: interaction.book,
       hub,
       aim: (a) => sea.setAim(a),
+      arrived: () => sea.arrived(),
+      gateAt: () => gateAt(),
     }));
     scope.defer(() => marks.dispose());
     // The way out by boat: a pick of the hub or another course raises its arch off the port; the Hub button picks the hub.
     const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks });
+    gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));
     hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
@@ -237,17 +241,19 @@ export class CoursePlace implements Place {
       }
     });
     void islands.check(islandLockables(store.world!));
-    hub().then((h) => voyages.check(courseLockables(h.courses)), () => undefined);
+    hub().then((h) => (marks.prune(h), voyages.check(courseLockables(h.courses))), () => undefined);
     // A change in the course (an activity done here or on its page) may open an island here or another course.
     scope.defer(
       store.subscribe((w) => {
         // A course that changed shape starts the page again, which tells what opened.
         if (restarting) return;
+        marks.prune(null);
         void islands.check(islandLockables(w));
         hubData = null;
         hub().then(
           (h) => {
             out.refresh(h);
+            marks.prune(h);
             return voyages.check(courseLockables(h.courses));
           },
           () => undefined,

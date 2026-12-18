@@ -60,3 +60,18 @@ export function whereInCourse(
   }
   return { place: 'course', course, section: best, walking, at };
 }
+
+/**
+ * Whether the student can still reach `dest`: an island or activity of `world` that is gone or locked, or a course the hub
+ * payload lists locked or no longer lists, cannot; null while the data to tell is not there.
+ */
+export function reachable(dest: Destination, world: WorldData | null, courses: readonly Pick<HubRow, 'id' | 'fullname' | 'state' | 'reason'>[] | null): boolean | null {
+  if (dest.kind === 'hub') return true;
+  if (world && world.courseId === dest.course) {
+    const t = dest.kind === 'activity' ? activityTarget(world, dest.activity) : dest.kind === 'island' ? islandTarget(world, dest.section) : null;
+    if (dest.kind !== 'course') return !!t && !t.locked;
+  }
+  if (!courses) return null;
+  const row = courses.find((c) => c.id === dest.course);
+  return !!row && row.state !== 'locked';
+}

@@ -52,6 +52,11 @@ export class Boat {
     this.setLook(look);
   }
 
+  /** The drawing on the flag (the student's own flag in the world flies it too). */
+  get flagTexture(): CanvasTexture {
+    return this.texture;
+  }
+
   /** Repaints hull, sails, trim and the flag at once. */
   setLook(look: BoatLook): void {
     paintBoat(this.hull.geometry, this.roles, look);

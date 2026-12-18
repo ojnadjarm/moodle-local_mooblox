@@ -11,13 +11,14 @@ import { startSea, type SeaRig } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
 import { HubBook } from '../book/hub-book';
 import type { Marks } from '../marks/marks';
+import { reachable } from '../marks/mark-target';
 import { hubChartLink } from '../sea/chart-link';
 import { BvhCollider } from '../player/collider';
 import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
 import type { SeaIsland } from '../sea/sea-life';
 import { toPort } from '../sea/harbour';
-import type { Harbour, Pose } from '../sea/ports';
+import { portPoint, type Harbour, type Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
 import type { Place, PlaceContext, TravelTo } from '../shell/place';
 import { PlaceLoader, type EntryGateway } from '../shell/place-loader';
@@ -36,13 +37,14 @@ import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
-import { groundY } from './hub-island-plan';
+import { groundY, LIGHTHOUSE, TIERS } from './hub-island-plan';
+import { MarkBeam } from './mark-beam';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
 import type { SignEntry } from './hub-signs';
 import { fill, hubStrings, type HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
-import { ALL_ARCHES, archSpot, feet, LOOK_UP_TILT, LOOK_UP_TILT_TALL, lookUp } from './rainbow-arch-plan';
+import { ALL_ARCHES, ARCH, archSpot, feet, LOOK_UP_TILT, LOOK_UP_TILT_TALL, lookUp } from './rainbow-arch-plan';
 import { ARRIVE } from './portal-gate';
 import { awayHops } from '../travel/away';
 import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
@@ -168,7 +170,8 @@ export class HubPlace implements Place {
 
     // The mark: a board pick is the student's one mark (D15); the gate it raises comes with the horizon.
     const marks = new MarkStore(ctx.mark.value ?? hub.mark, (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)));
-    const picked = (): number | null => (marks.mark?.kind === 'course' ? marks.mark.course : null);
+    // Any mark in a course (the course, an island or an activity of it) is that course's pick: its arch is the way there.
+    const picked = (): number | null => (marks.mark && marks.mark.kind !== 'hub' ? marks.mark.course : null);
     const board = new DepartureBoard(root, s);
     const look = decodeLook(config.avatar, rig.avatars.bodies.map((b) => b.id));
     const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });
@@ -190,8 +193,10 @@ export class HubPlace implements Place {
     });
     marking = book.marks;
     scope.defer(() => book.marks.dispose());
-    // The compass points at the marked course's placeholder; a mark on the hub itself is reached here.
+    // The compass points at the marked course's placeholder; a mark on the hub itself is reached here, one on a course gone or locked is dropped.
+    scope.defer(marks.onArrive(() => sea.arrived()));
     marks.leg({ place: 'hub' });
+    marks.prune((dest) => reachable(dest, null, hub.courses));
     sea.setAim({
       mark: () => {
         const m = marks.mark;
@@ -325,6 +330,10 @@ function startHorizon(
     state: (c) => byId.get(c)?.state ?? 'open',
   });
   view.stage.add(arches.group);
+  // The great lighthouse lights the way to the marked course's arch.
+  const lamp = portPoint(sea.ports[0]!, LIGHTHOUSE.u, LIGHTHOUSE.v);
+  const beam = new MarkBeam({ x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
+  view.stage.add(beam.group);
   // The names are painted at once in the fallback font and again once the page's font is in.
   void document.fonts?.ready.then(() => {
     arches.repaint();
@@ -441,6 +450,8 @@ function startHorizon(
     const ahead =
       afloat && mark !== null && view.stage.camera.aspect < 1 && Math.hypot(mark.x - boat.x, mark.z - boat.z) < NAME_AHEAD && lookUp(view.stage.camera.position, boat.yaw, [mark]) > 0.05;
     if (ahead !== nameAhead) root.classList.toggle('mooblox-arch-ahead', (nameAhead = ahead));
+    beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
+    beam.update(dt);
   });
 
   return {
@@ -485,6 +496,9 @@ function startHorizon(
       get look() {
         return look;
       },
+      get beam() {
+        return beam.group.visible;
+      },
       pick,
       lane: (course: number) => laneClear(slots, course, mouth),
     },
@@ -497,6 +511,7 @@ function startHorizon(
       chip.element.remove();
       root.classList.remove('mooblox-arch-ahead');
       arches.dispose();
+      beam.dispose();
     },
   };
 }

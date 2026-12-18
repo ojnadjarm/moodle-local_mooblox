@@ -65,7 +65,10 @@ export function decodeMark(value: string | null | undefined): Destination | null
 /** The student's one mark, kept in `local_mooblox_mark`: setting another replaces it (D25), arriving clears it. */
 export class MarkStore {
   private current: Destination | null;
+  /** Whether getting there clears the mark: false while the student still stands where they marked it (hold E on the pad underfoot). */
+  private armed = true;
   private readonly listeners = new Set<(mark: Destination | null) => void>();
+  private readonly arrivals = new Set<(mark: Destination) => void>();
 
   constructor(
     stored: string | null | undefined,
@@ -78,8 +81,9 @@ export class MarkStore {
     return this.current;
   }
 
-  /** Marks `dest`, replacing any earlier mark. */
-  set(dest: Destination): void {
+  /** Marks `dest`, replacing any earlier mark; `here`: the student stands there now, so it clears only once they leave and come back. */
+  set(dest: Destination, here = false): void {
+    this.armed = !here;
     this.replace(dest);
   }
 
@@ -87,11 +91,28 @@ export class MarkStore {
     this.replace(null);
   }
 
-  /** The leg to the mark from `where`; arriving clears the mark and still returns `arrived` once. */
+  /** The leg to the mark from `where`; getting there clears the mark (once away since it was set) and still returns `arrived` once. */
   leg(where: Where): Leg | null {
-    const leg = legFor(this.current, where);
-    if (leg?.kind === 'arrived') this.clear();
+    const dest = this.current;
+    const leg = legFor(dest, where);
+    if (!dest || !leg) return leg;
+    if (leg.kind !== 'arrived') this.armed = true;
+    else if (this.armed) {
+      this.clear();
+      for (const fn of this.arrivals) fn(dest);
+    }
     return leg;
+  }
+
+  /** Clears a mark the student can no longer reach (`open` says no), as if arrived but without the moment. */
+  prune(open: (dest: Destination) => boolean | null): void {
+    if (this.current && open(this.current) === false) this.clear();
+  }
+
+  /** Calls `fn` with the mark each time the student gets there; returns the unsubscribe. */
+  onArrive(fn: (mark: Destination) => void): () => void {
+    this.arrivals.add(fn);
+    return () => this.arrivals.delete(fn);
   }
 
   /** Calls `fn` on every change; returns the unsubscribe. */

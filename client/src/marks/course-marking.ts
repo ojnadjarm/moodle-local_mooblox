@@ -7,7 +7,7 @@ import type { OwnAim } from '../boot/sea';
 import type { BookController } from '../ui/book-controller';
 import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';
-import { activityTarget, islandTarget, markName, whereInCourse } from './mark-target';
+import { activityTarget, islandTarget, markName, reachable, whereInCourse } from './mark-target';
 import { Marks } from './marks';
 
 /** What marking needs from the running course. */
@@ -33,6 +33,10 @@ export interface CourseMarkingDeps {
   readonly hub: () => Promise<HubData>;
   /** Hands the mark to the compass (null lets go). */
   readonly aim: (aim: OwnAim | null) => void;
+  /** The student got to the mark (the "You made it" moment). */
+  readonly arrived: (dest: Destination) => void;
+  /** Where the arch to the marked course or the hub stands, while it does. */
+  readonly gateAt?: () => { readonly x: number; readonly z: number } | null;
 }
 
 /** How often (s) arrival at the mark is checked. */
@@ -44,10 +48,13 @@ export class CourseMarking {
   readonly spyglass: Spyglass;
   private courseNames: Map<number, string> | null = null;
   private since = 0;
+  private readonly offArrive: () => void;
 
   constructor(private readonly d: CourseMarkingDeps) {
     const store = new MarkStore(d.stored, d.save);
-    this.marks = new Marks(store, d.root, (dest) => markName(dest, (id) => this.courseName(id), (id) => (id === d.course ? d.world() : null)));
+    const here = (dest: Destination): boolean => legFor(dest, this.where())?.kind === 'arrived';
+    this.marks = new Marks(store, d.root, (dest) => markName(dest, (id) => this.courseName(id), (id) => (id === d.course ? d.world() : null)), here);
+    this.offArrive = store.onArrive(d.arrived);
     const offer = (t: MarkTarget | null): boolean => !!t && this.marks.offer(t);
     d.interaction.markHold = (a) => offer(activityTarget(d.world(), a.id));
     d.book.marking = { mark: () => store.mark, offer };
@@ -55,7 +62,8 @@ export class CourseMarking {
     d.aim({
       mark: () => {
         const m = store.mark;
-        return m ? { dest: m, name: this.marks.name() ?? '' } : null;
+        const at = m ? (d.gateAt?.() ?? null) : null;
+        return m ? { dest: m, name: this.marks.name() ?? '', ...(at ? { at: { ...at, near: 12 } } : {}) } : null;
       },
     });
   }
@@ -70,6 +78,11 @@ export class CourseMarking {
 
   get mark(): Destination | null {
     return this.marks.mark;
+  }
+
+  /** Clears a mark that can no longer be reached: its island or activity closed or gone here, its course locked or gone (`hub`). */
+  prune(hub: HubData | null): void {
+    this.marks.store.prune((dest) => reachable(dest, this.d.world(), hub?.courses ?? null));
   }
 
   /** Marks island `index` of the sea (hold E on its Dock prompt). */
@@ -99,6 +112,7 @@ export class CourseMarking {
   }
 
   dispose(): void {
+    this.offArrive();
     this.d.aim(null);
     this.d.interaction.markHold = null;
     this.d.book.marking = null;

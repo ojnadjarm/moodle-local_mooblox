@@ -13,6 +13,10 @@
     transition: opacity .45s ease;
 }
 
+body:not(.jsenabled) .local-mooblox-loading {
+    display: none;
+}
+
 .local-mooblox-loading.is-done {
     opacity: 0;
     pointer-events: none;

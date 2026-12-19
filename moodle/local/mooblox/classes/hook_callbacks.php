@@ -114,7 +114,7 @@ class hook_callbacks {
 
         if (in_array($PAGE->pagetype, ['local-mooblox-play', 'local-mooblox-index'], true)) {
             $href = $OUTPUT->image_url('favicon', 'local_mooblox')->out(false);
-            $hook->add_html($OUTPUT->render_from_template('local_mooblox/favicon', ['href' => $href]));
+            $hook->add_html(\html_writer::empty_tag('link', ['rel' => 'icon', 'type' => 'image/svg+xml', 'href' => $href]));
         }
     }
 

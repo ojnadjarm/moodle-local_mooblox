@@ -3,7 +3,7 @@
 set -euo pipefail
 usage() {
     cat <<'TXT'
-usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [--bonus=add|remove]
+usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [--bonus=add|remove] [--cove=hidden|shown]
   Students agent-fx-c0, -c1, -c3, -c10, -c12, -c40, -c100 enrolled in that many of the courses mbx-fx-001..100 (site order),
   and agent-fx-path on the 6-course Path flow path "Mooblox voyage (fixture)" (courses mbx-fx-path-1..6).
   --lock        the path's "Next course" lock: open, hidden (Hidden until the previous course is finished) or enrol
@@ -11,6 +11,7 @@ usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [
   --finish=N    agent-fx-path finishes path course N (marks its one page done); Path flow opens the next one
   --reset-path  agent-fx-path back to no path course finished
   --bonus       add or remove Voyage 1's open section "Bonus bay" (one page): the course changes shape
+  --cove        Voyage 1's "Treasure cove" lock shown greyed out, or the section hidden until it opens
   Needs MOOBLOX_FIXTURES_PASSWORD (password for new students). MOOBLOX_SANDBOX_CONTAINER (default moodle52sandbox-app-1).
   Guard: the site must hold local_mooblox/fixturesite = its own wwwroot, set once by hand on the sandbox:
     admin/cli/cfg.php --component=local_mooblox --name=fixturesite --set=<wwwroot>
@@ -18,7 +19,7 @@ usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [
 TXT
 }
 for a in "$@"; do case "$a" in -h|--help) usage; exit 0 ;; --lock=open|--lock=hidden|--lock=enrol|--reset-path) ;;
-    --finish=[1-6]|--bonus=add|--bonus=remove) ;; *) usage >&2; exit 2 ;; esac; done
+    --finish=[1-6]|--bonus=add|--bonus=remove|--cove=hidden|--cove=shown) ;; *) usage >&2; exit 2 ;; esac; done
 C=${MOOBLOX_SANDBOX_CONTAINER:-moodle52sandbox-app-1}
 docker cp "$(dirname "$0")/fixtures.php" "$C":/tmp/mooblox-fixtures.php
 docker exec -e MOOBLOX_FIXTURES_PASSWORD -u www-data -w /var/www/html "$C" php /tmp/mooblox-fixtures.php "$@"

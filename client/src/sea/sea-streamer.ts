@@ -38,7 +38,7 @@ export class SeaStreamer {
   afloat = false;
   /** A point ahead of the boat that also wants islands built (full sail), or none. */
   private lead: { x: number; z: number } | null = null;
-  private readonly shown: Uint8Array;
+  private shown: Uint8Array;
 
   constructor(
     readonly islands: readonly Circle[],
@@ -93,6 +93,11 @@ export class SeaStreamer {
    */
   shows(i: number, built: boolean, fog: number, snap = false): { on: boolean; reveal: Reveal | null } {
     const on = built && (fog < 1 || i === this.landmark || (i === this.current && !this.afloat));
+    if (i >= this.shown.length) {
+      const grown = new Uint8Array(this.islands.length);
+      grown.set(this.shown);
+      this.shown = grown;
+    }
     const was = this.shown[i] === 1;
     this.shown[i] = on ? 1 : 0;
     return { on, reveal: on && !was && !snap ? { island: i, fog } : null };

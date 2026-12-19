@@ -18,6 +18,7 @@
  * Mooblox hub fixtures on the sandbox: students with 0 to 100 courses and a 6-course Path flow path with a lock switch.
  *
  * Usage (from the env root, as www-data): php fixtures.php [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [--bonus=add|remove]
+ *        [--cove=hidden|shown]
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -32,10 +33,13 @@ require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/user/lib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 
-[$options] = cli_get_params(['lock' => '', 'finish' => 0, 'reset-path' => false, 'bonus' => '', 'help' => false], ['h' => 'help']);
+[$options] = cli_get_params(['lock' => '', 'finish' => 0, 'reset-path' => false, 'bonus' => '', 'cove' => '', 'help' => false], ['h' => 'help']);
 if (get_config('local_mooblox', 'fixturesite') !== $CFG->wwwroot) {
     cli_problem('Refused: this site is not marked as the Mooblox sandbox (local_mooblox/fixturesite must equal its wwwroot).');
     exit(3);
+}
+if ($options['cove'] !== '' && !in_array($options['cove'], ['hidden', 'shown'], true)) {
+    cli_error('--cove must be hidden or shown', 2);
 }
 if ($options['lock'] !== '' && !in_array($options['lock'], ['open', 'hidden', 'enrol'], true)) {
     cli_error('--lock must be open, hidden or enrol', 2);
@@ -251,6 +255,14 @@ if ($options['bonus'] === 'add' && !$bonus) {
 if ($options['bonus'] === 'remove' && $bonus) {
     course_delete_section($first->id, $bonus, true, false);
     cli_writeln('Voyage 1: Bonus bay removed');
+}
+// Treasure cove's lock shown greyed out (shown) or the section hidden entirely until it opens (hidden, T2807).
+if ($options['cove'] !== '') {
+    $cove = $DB->get_record('course_sections', ['course' => $first->id, 'name' => 'Treasure cove'], '*', MUST_EXIST);
+    $tree = json_decode($cove->availability);
+    $tree->showc = array_fill(0, count($tree->c), $options['cove'] === 'shown');
+    course_update_section($first->id, $cove, ['availability' => json_encode($tree)]);
+    cli_writeln('Voyage 1: Treasure cove ' . ($options['cove'] === 'shown' ? 'shown locked' : 'hidden until it opens'));
 }
 if ($options['finish']) {
     $course = $pathcourses[(int) $options['finish'] - 1];

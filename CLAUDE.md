@@ -1152,3 +1152,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   kid's island-relative spot). Only a restored GPU context still reloads. `GpuWarmup` skips meshes off the scene (an unloaded
   district's detail/minor meshes were uploaded again and leaked). e2e `tools/no-reload.mjs` (`--steps unlock,shape`; fixture
   `sandbox-fixtures --bonus=add|remove`).
+- T2807, 2026-12-19, version 2026121900 (0.3.52), live load: any change of the course (a section revealed, added or removed, the
+  course done) plays in the running sea, the toast its one sign. `keepSea` (`src/sea/sea-keep.ts`) keeps island indices for the
+  session: kept zones stay where they are (plots laid again), new ones take the fresh spot or the nearest free one round the hub,
+  a removed section is a ghost island that sinks once out of sight. `relayout` rebuilds only the fresh islands (land part per
+  island via `IslandBuilder.zoneParts`, district, glow, port art; keepers, lighthouses, harbour life added), pins themes per
+  section, merges dressing by spot (`mergeDressing`) and updates the water's shore list. A newly open section is told as an
+  island card. Crossing into another course still swaps the place behind the portal veil; a restored GPU context still
+  reloads. e2e `tools/no-reload.mjs --steps reveal,unlock,shape --where land,sea` (fixture `--cove=hidden|shown`).

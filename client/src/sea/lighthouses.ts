@@ -1,4 +1,4 @@
-import { AdditiveBlending, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
+import { AdditiveBlending, BufferGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import { paintPlace, WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import { LIGHTHOUSE, lighthouseParts, mergeParts } from './creatures';
@@ -27,6 +27,8 @@ export class Lighthouses implements SeaSystem {
   private readonly beams: Herd;
   private readonly beamMaterial = new MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: AdditiveBlending });
   private readonly glow = new Map<number, number>();
+  /** Islands whose lighthouse is gone with their section (T2807). */
+  private readonly gone = new Set<number>();
 
   constructor(
     env: SeaEnv,
@@ -34,8 +36,7 @@ export class Lighthouses implements SeaSystem {
     private readonly isLit: (l: Light) => boolean,
     private readonly isReady: (l: Light) => boolean,
   ) {
-    const parts = lights.flatMap((l) => lighthouseParts().map((g) => g.translate(l.x, WATER_Y - 0.4, l.z)));
-    this.towers = new Mesh(mergeParts(parts), env.kit.scenery);
+    this.towers = new Mesh(towerGeometry(lights), env.kit.scenery);
     this.towers.castShadow = true;
     env.add(this.towers);
     this.lamps = new Herd(paintPlace(new SphereGeometry(0.5, 10, 8), 0xffe38a, 0, 0, 0, 0), env.kit.glow, lights.length);
@@ -50,8 +51,23 @@ export class Lighthouses implements SeaSystem {
     this.glow.set(l.island, 0);
   }
 
+  /** Takes island `island`'s lighthouse out of the sea (its section left the course). */
+  drop(island: number): void {
+    if (!this.lights.some((l) => l.island === island) || this.gone.has(island)) return;
+    this.gone.add(island);
+    const old = this.towers.geometry;
+    this.towers.geometry = towerGeometry(this.lights.filter((l) => !this.gone.has(l.island)));
+    old.dispose();
+  }
+
   update(ctx: SeaContext, dt: number): void {
     this.lights.forEach((l, i) => {
+      if (this.gone.has(l.island)) {
+        this.lamps.hide(i);
+        this.beams.hide(i * 2);
+        this.beams.hide(i * 2 + 1);
+        return;
+      }
       const y = WATER_Y - 0.4 + LIGHTHOUSE.lampY;
       let on = this.isLit(l) ? 1 : 0;
       const g = this.glow.get(l.island);
@@ -80,4 +96,10 @@ export class Lighthouses implements SeaSystem {
     this.beams.dispose();
     this.beamMaterial.dispose();
   }
+}
+
+/** The towers of `lights` merged into one geometry. */
+function towerGeometry(lights: readonly Light[]): BufferGeometry {
+  if (!lights.length) return new BufferGeometry();
+  return mergeParts(lights.flatMap((l) => lighthouseParts().map((g) => g.translate(l.x, WATER_Y - 0.4, l.z))));
 }

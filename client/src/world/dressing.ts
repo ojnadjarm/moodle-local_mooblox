@@ -7,7 +7,7 @@ import { dropUndersides, KERB, kerbArc, kerbRun, ringBand } from './landmarks/ke
 import { chimney } from './chimney';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
 import { outlinePrism, shelfArcs, shelfCentre, shelfOutline, shelfSamples, shelfSite, onShelf, type Shelf } from './shelf';
-import { HUB_THEME, pickThemes, THEMES as DISTRICT_THEMES, type Corner, type DistrictTheme } from './landmarks/themes';
+import { HUB_THEME, pickThemes, THEMES as DISTRICT_THEMES, type Corner, type DistrictTheme, type ThemeId } from './landmarks/themes';
 import { plotRings, segmentDistance } from './island-layout';
 import type { Circle, WorldLayout, Zone } from './layout';
 import type { LookPalette } from './look';
@@ -354,8 +354,8 @@ export const PORT_REACH = 24;
  * bridges; `purposeOf` (activity id to Moodle purpose) picks each district's theme, else themes go in order. With `ports`
  * (the sea) no bridge is built: each island keeps clear of its one port, and a plaza's only avenue leads to it.
  */
-export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined, ports?: readonly PortSite[]): Dressing {
-  return new Designer(layout, seed, palette, purposeOf, ports).build();
+export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined, ports?: readonly PortSite[], themes?: readonly (ThemeId | undefined)[]): Dressing {
+  return new Designer(layout, seed, palette, purposeOf, ports, themes).build();
 }
 
 class Designer {
@@ -423,11 +423,13 @@ class Designer {
     private readonly p: LookPalette,
     purposeOf?: (activityId: number) => string | undefined,
     private readonly ports?: readonly PortSite[],
+    /** Each zone's theme where it is already set (a running sea keeps its islands' looks). */
+    themes?: readonly (ThemeId | undefined)[],
   ) {
     this.random = seededRandom(seed ^ 0x2545f491);
     this.wayRandom = seededRandom(seed ^ 0x5eed57a1);
     this.roomRandom = seededRandom(seed ^ 0x6a4d3e11);
-    this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t) => DISTRICT_THEMES[t]);
+    this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t, i) => DISTRICT_THEMES[themes?.[i] ?? t]);
     if (ports) {
       const all = [...layout.hubs, ...layout.zones];
       for (const pt of ports) {

@@ -1,5 +1,5 @@
 import type { WorldData } from '../domain/types';
-import type { Circle, LayoutPolicy, WorldLayout, Zone } from '../world/layout';
+import type { LayoutPolicy, WorldLayout, Zone } from '../world/layout';
 
 /** Open water (m) added between a section island and its plaza: the crossing the boat sails. */
 export const CROSSING = 230;
@@ -28,15 +28,4 @@ export function pushOut(l: WorldLayout, by: number): WorldLayout {
   });
   const extent = Math.max(l.extent, ...zones.map((z) => Math.hypot(z.x, z.z) + z.radius));
   return { ...l, zones, extent };
-}
-
-/** Whether two layouts put the same islands at the same places and sizes (only their plots may differ). */
-export function sameSea(a: WorldLayout, b: WorldLayout): boolean {
-  const same = (p: Circle, q: Circle): boolean => p.x === q.x && p.z === q.z && p.radius === q.radius;
-  return (
-    a.hubs.length === b.hubs.length &&
-    a.zones.length === b.zones.length &&
-    a.hubs.every((h, i) => same(h, b.hubs[i]!)) &&
-    a.zones.every((z, i) => z.sectionId === b.zones[i]!.sectionId && z.angle === b.zones[i]!.angle && same(z, b.zones[i]!))
-  );
 }

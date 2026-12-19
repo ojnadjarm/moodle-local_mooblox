@@ -121,6 +121,17 @@ export function waterMaterial(look: Look, islands: readonly Circle[]): ShaderMat
   });
 }
 
+/** Sets the shores a running `waterMaterial` foams round to `islands` (a course that gained or lost islands). */
+export function setWaterIslands(m: ShaderMaterial, islands: readonly Circle[]): void {
+  const list = m.uniforms['uIslands']!.value as Vector4[];
+  list.forEach((v, i) => {
+    const c = islands[i];
+    if (c) v.set(c.x, c.z, c.radius + SHORE_PAD, 1);
+    else v.set(0, 0, 0, 0);
+  });
+  m.uniforms['uCount']!.value = Math.min(MAX_ISLANDS, islands.length);
+}
+
 /**
  * Low-tier water: the same shore-to-deep gradient and cloud shadows (held still) baked into vertex colours of a grid round
  * the islands (no per-pixel noise), inside a deep-coloured disc; drawn with an unlit vertex-colour material.

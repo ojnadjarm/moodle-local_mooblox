@@ -225,30 +225,31 @@ export class CoursePlace implements Place {
       beats.step(dt, gate === null && out.clear);
     });
     const islandOf = (section: number): number => sea.islands.findIndex((i) => i.section?.id === section);
-    const islands = unlockWatch(ctx.gateway, courseid, (opened) => {
-      for (const o of opened) {
-        const i = islandOf(o.id);
-        if (i < 0) continue;
-        unlock.add({
-          key: `island:${o.id}`,
-          kind: 'island',
-          name: o.name,
-          shown: () => {
-            sea.celebrate(sea.islands[i]!.x, sea.islands[i]!.z);
-            sea.chart.reveal({ kind: 'island', island: i });
-          },
-          go: () => {
-            const t = islandTarget(store.world!, o.id);
-            if (t) marks.marks.offer(t);
-            sea.sailToIsland(i);
-          },
-          map: () => {
-            sea.chart.setLevel('course');
-            sea.openMap(true);
-          },
-        });
-      }
-    });
+    const tellIsland = (o: { readonly id: number; readonly name: string }): void => {
+      const i = islandOf(o.id);
+      if (i < 0) return;
+      unlock.add({
+        key: `island:${o.id}`,
+        kind: 'island',
+        name: o.name,
+        shown: () => {
+          sea.celebrate(sea.islands[i]!.x, sea.islands[i]!.z);
+          sea.chart.reveal({ kind: 'island', island: i });
+        },
+        go: () => {
+          const t = islandTarget(store.world!, o.id);
+          if (t) marks.marks.offer(t);
+          sea.sailToIsland(i);
+        },
+        map: () => {
+          sea.chart.setLevel('course');
+          sea.openMap(true);
+        },
+      });
+    };
+    const islands = unlockWatch(ctx.gateway, courseid, (opened) => opened.forEach(tellIsland));
+    // A section that comes into the course open (revealed or added) is a new island, told like an unlock (T2807).
+    const known = new Set(store.world!.sections.map((x) => x.id));
     // Sail on (plan LP): once the path counts this course done, a card offers its next course(s), once a page; it stands for their unlock.
     const sailable = (h: HubData) => (sailed(courseid) || !pathDone(h.paths, courseid) ? [] : nextCourses(h.paths, courseid).filter((n) => n.enter));
     let latest: HubData | null = null;
@@ -296,6 +297,11 @@ export class CoursePlace implements Place {
       store.subscribe((w) => {
         // A course that changed shape starts the page again, which tells what opened.
         if (restarting) return;
+        for (const x of w.sections) {
+          if (known.has(x.id)) continue;
+          known.add(x.id);
+          if (x.available) tellIsland(x);
+        }
         marks.prune(null);
         void islands.check(islandLockables(w));
         hubData = null;

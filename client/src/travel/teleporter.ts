@@ -15,8 +15,15 @@ export class Teleporter {
   /** The keeper casting a hop, or null. */
   casting: Keeper | null = null;
 
-  private constructor(readonly keepers: readonly Keeper[]) {
-    this.waved = keepers.map(() => false);
+  private constructor(
+    private readonly all: Keeper[],
+    private readonly umbrella: ReturnType<typeof umbrellaGeometry>,
+  ) {
+    this.waved = all.map(() => false);
+  }
+
+  get keepers(): readonly Keeper[] {
+    return this.all;
   }
 
   /** One keeper per port, placed from the port's own frame. */
@@ -24,7 +31,17 @@ export class Teleporter {
     const umbrella = umbrellaGeometry();
     const keepers = await Promise.all(ports.map((h) => makeKeeper(avatars, h.island, keeperPoint(h), umbrella, material)));
     for (const k of keepers) add(k);
-    return new Teleporter(keepers);
+    return new Teleporter(keepers, umbrella);
+  }
+
+  /** Keepers for more ports (islands that came into the course). */
+  async more(avatars: AvatarFactory, ports: readonly Harbour[], material: Material, add: (k: Keeper) => void): Promise<void> {
+    const keepers = await Promise.all(ports.map((h) => makeKeeper(avatars, h.island, keeperPoint(h), this.umbrella, material)));
+    for (const k of keepers) {
+      add(k);
+      this.all.push(k);
+      this.waved.push(false);
+    }
   }
 
   /** The keeper of island `i`. */
@@ -58,7 +75,7 @@ export class Teleporter {
   }
 
   dispose(): void {
-    this.keepers[0]?.umbrella.geometry.dispose();
+    this.umbrella.dispose();
     for (const k of this.keepers) {
       k.avatar.root.removeFromParent();
       k.avatar.dispose();

@@ -19,7 +19,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldData } from '../domain/types';
 import type { Look, LookPalette } from './look';
-import type { Circle, WorldLayout } from './layout';
+import type { Circle, WorldLayout, Zone } from './layout';
 import { paint, type MaterialKit } from './material-kit';
 import { Palette, PurposeColor } from './palette';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
@@ -89,18 +89,7 @@ export class IslandBuilder {
     });
     this.owner = 0;
     if (!home) this.plaza();
-    layout.zones.forEach((zone, i) => {
-      this.owner = layout.hubs.length + i;
-      this.island(zone);
-      this.decals(zone, world.courseId * 31 + 1000 + i, zone.plots.map((p) => ({ x: p.x, z: p.z, r: PAD })));
-      for (const p of zone.plots) {
-        const color = PurposeColor[purposes.get(p.activityId) ?? 'other'] ?? Palette.pink;
-        this.surface = Surface.paving;
-        this.add(this.land, roundedPad(PAD, PAD_H), this.p.trim, p.x, 0, p.z, p.facing);
-        this.surface = Surface.plain;
-        this.top(new PlaneGeometry(PAD - 0.3, PAD - 0.3), color, p.x, PAD_H + 0.01, p.z, p.facing);
-      }
-    });
+    layout.zones.forEach((zone, i) => this.zone(world.courseId, zone, i, layout.hubs.length + i, purposes));
     this.cloudBank(world.courseId, layout.extent);
 
     const group = new Group();
@@ -121,6 +110,33 @@ export class IslandBuilder {
     return group;
   }
 
+  /** The land parts (as `build` splits them) of only the zones at `indices` (island index: hubs, then zones); no water or clouds. */
+  zoneParts(world: WorldData, layout: WorldLayout, indices: readonly number[]): Map<number, Group> {
+    this.land = [];
+    this.tops = [];
+    this.landOwner = [];
+    this.topsOwner = [];
+    const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
+    for (const i of indices) this.zone(world.courseId, layout.zones[i - layout.hubs.length]!, i - layout.hubs.length, i, purposes);
+    const out = new Map(indices.map((i) => [i, this.part(i)]));
+    for (const g of [...this.land, ...this.tops]) g.dispose();
+    return out;
+  }
+
+  /** Zone `k` (island `owner`): its ground, decals and the plot pads with their purpose-coloured studded tops. */
+  private zone(courseId: number, zone: Zone, k: number, owner: number, purposes: ReadonlyMap<number, string>): void {
+    this.owner = owner;
+    this.island(zone);
+    this.decals(zone, courseId * 31 + 1000 + k, zone.plots.map((p) => ({ x: p.x, z: p.z, r: PAD })));
+    for (const p of zone.plots) {
+      const color = PurposeColor[purposes.get(p.activityId) ?? 'other'] ?? Palette.pink;
+      this.surface = Surface.paving;
+      this.add(this.land, roundedPad(PAD, PAD_H), this.p.trim, p.x, 0, p.z, p.facing);
+      this.surface = Surface.plain;
+      this.top(new PlaneGeometry(PAD - 0.3, PAD - 0.3), color, p.x, PAD_H + 0.01, p.z, p.facing);
+    }
+  }
+
   /**
    * The same land and tops split per island (one group each, island order): play draws only the live islands; the merged
    * meshes stay for the overview and the collider.
@@ -128,25 +144,28 @@ export class IslandBuilder {
   private perIsland(count: number): Group {
     const parts = new Group();
     parts.name = 'island-land';
-    for (let i = 0; i < count; i++) {
-      const g = new Group();
-      g.name = 'land-part';
-      const land = this.land.filter((_, k) => this.landOwner[k] === i);
-      const tops = this.tops.filter((_, k) => this.topsOwner[k] === i);
-      for (const [name, list, material, cast] of [['land', land, this.kit.plastic, false], ['tops', tops, this.kit.studs, true]] as const) {
-        const merged = list.length ? mergeGeometries(list, false) : null;
-        if (!merged) continue;
-        const m = new Mesh(merged, material);
-        m.name = name;
-        m.castShadow = cast;
-        m.receiveShadow = true;
-        m.matrixAutoUpdate = false;
-        g.add(m);
-      }
-      g.visible = false;
-      parts.add(g);
-    }
+    for (let i = 0; i < count; i++) parts.add(this.part(i));
     return parts;
+  }
+
+  /** Island `i`'s land and tops merged into one hidden group. */
+  private part(i: number): Group {
+    const g = new Group();
+    g.name = 'land-part';
+    const land = this.land.filter((_, k) => this.landOwner[k] === i);
+    const tops = this.tops.filter((_, k) => this.topsOwner[k] === i);
+    for (const [name, list, material, cast] of [['land', land, this.kit.plastic, false], ['tops', tops, this.kit.studs, true]] as const) {
+      const merged = list.length ? mergeGeometries(list, false) : null;
+      if (!merged) continue;
+      const m = new Mesh(merged, material);
+      m.name = name;
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      g.add(m);
+    }
+    g.visible = false;
+    return g;
   }
 
   /** The spawn plaza: radial terracotta paving in a cream trim ring (the designer puts the fountain in the middle). */

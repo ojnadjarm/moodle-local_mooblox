@@ -1190,3 +1190,15 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   into the Lobby tailor). Tests `test/world/home-island.test.ts`, `test/player/collider-face.test.ts`, `hub-shops.test.ts`;
   e2e `tools/course-shops.mjs` (live course, `--dist`: prompts, customisers, walls, camera, MB, shots); `no-reload.mjs
   --dist`; `hub-island.mjs` target `sea` and shots `front`, `shops`.
+- T2813, 2026-12-19, version 2026121907 (0.3.58), post-L12 fix pass: every full suite run before and after
+  (`~/agent-work/po/mooblox/T2813/SUITES-{BEFORE,AFTER}.md`). Mustache lint green on a Moodle copy (favicon written by
+  `html_writer` in `hook_callbacks`, `favicon.mustache` gone; the hub's no-script loading screen hidden by
+  `body:not(.jsenabled)` in styles.css). Board '1 course' (`hub_board_count_one`). `chart-link` `hubFrame()` at the Lobby's
+  radius (36). Chart: the dotted section path routed by `chartWay` (`SeaMap.pathLeg`); island labels keep off the level pill
+  (`placeLabels` `keepOut`); chart words are lang strings `chart_*` (`chartWords`, English fallback). Arrival toast
+  `hud.toast(text, true)` cuts the one on screen short; a mark set on the spot is held per tab (`HeldMark`, sessionStorage
+  `mooblox-mark-here`). Far isles over 10 courses: all 16 stand before a pick (`hub-place` `farClear`). Hub petals round
+  (fragment discard on `gl_PointCoord`). Full sail rises over the look tip's prompt lift on narrow mouse views (`:has`).
+  Removed: `SeaDeps.resume`, `Dressing.portal`, `local_mooblox_get_course_islands`. Tools: the course handle shadows the
+  sea's `place`/`far` (reach them through the prototype); keeper-live steps aside from the counter; your-mark counts the flag
+  beside an arch; hub/horizon caps 180 MB for the harbour town.

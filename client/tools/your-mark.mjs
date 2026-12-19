@@ -177,8 +177,9 @@ async function inCourse(rig) {
   const steps = [
     ['an activity on another island', act, (s) => s.flags === 1 && s.flag && !s.flag.pad && s.gate === 0],
     ...(plan.island ? [['an island', { dest: { kind: 'island', course: plan.course, section: plan.island.id }, name: plan.island.name, locked: '' }, (s) => s.flags === 1 && s.gate === 0]] : []),
-    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.flags === 0 && s.gate === 1 && s.to === other],
-    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.flags === 0 && s.gate === 1 && s.to === 'hub'],
+    // Beyond this sea the flag stands beside the raised arch (T2783).
+    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.flags === 1 && s.gate === 1 && s.to === other],
+    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.flags === 1 && s.gate === 1 && s.to === 'hub'],
     ['the activity again', act, (s) => s.flags === 1 && s.gate === 0],
   ];
   for (const [name, target, ok] of steps) {
@@ -186,7 +187,7 @@ async function inCourse(rig) {
     const s = await until(page, ok);
     await settle(page, 400);
     const p = await pref(page);
-    check(`${t}: marking ${name} leaves 1 mark (1 flag or 1 arch) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
+    check(`${t}: marking ${name} leaves 1 mark (1 flag, beside 1 arch beyond this sea) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
   }
   let s = await page.evaluate(signs);
   check(`${t}: the trail and the compass's own pennant lead to it`, s.trail && !!s.pennant, `trail ${s.trail}, pennant ${s.pennant}`);

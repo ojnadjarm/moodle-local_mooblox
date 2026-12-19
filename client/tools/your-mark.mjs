@@ -280,9 +280,17 @@ async function sideBySide(page, plan, pad) {
     let px = -dz / len;
     let pz = dx / len;
     if (Math.hypot(mx + px * back - port.x, mz + pz * back - port.z) < Math.hypot(mx - px * back - port.x, mz - pz * back - port.z)) [px, pz] = [-px, -pz];
-    const x = mx + px * back;
-    const z = mz + pz * back;
-    window.mooblox.player.teleport(x, z, Math.atan2(mx - x, mz - z));
+    // On the ground, never a roof (T2813): the lowest landing of a few distances, either side, the first among equals.
+    const p = window.mooblox.player;
+    let best = null;
+    for (const side of [1, -1]) for (const k of [1, 0.8, 0.6, 1.3]) {
+      const x = mx + px * side * back * k;
+      const z = mz + pz * side * back * k;
+      p.teleport(x, z, Math.atan2(mx - x, mz - z));
+      const y = p.body.position.y;
+      if (!best || y < best.y - 0.3) best = { x, z, y };
+    }
+    p.teleport(best.x, best.z, Math.atan2(mx - best.x, mz - best.z));
   }, guide);
   await settle(page, 2500);
   const s = await page.evaluate(signs);

@@ -13,7 +13,7 @@ import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { buildHill } from './hub-island-hill';
 import { beachDepth, hubLand } from './hub-island-land';
 import { APRON, CAMP, coastRadius, fromPolar, GARDEN, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from './hub-island-plan';
-import { FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE } from './hub-layout';
+import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
 const DEG = Math.PI / 180;
@@ -111,13 +111,17 @@ class Town {
     };
   }
 
-  /** The fixtures' ground (board, plinths, stall, yard, hall, gateway posts, globe) and the lighthouse: taken, and walked round. */
+  /** The fixtures' ground (board, plinths, hall, gateway posts, globe, the shops and their doorsteps) and the lighthouse: taken, and walked round. */
   private fixtures(): void {
     const { logo, treasury, hall, ...one } = FIXTURES;
     for (const s of [...Object.values(one), ...treasury]) this.take(s, s.clear, true);
     this.take(hall, HALL_R + 0.4, true);
     for (const k of [-1, 1]) this.take({ u: logo.u, v: logo.v + k * 6.4 * LOGO_SCALE }, logo.clear, true);
     this.take(LIGHTHOUSE, LIGHT_FOOT, true);
+    for (const shop of Object.values(SHOPS)) {
+      for (const d of shopDiscs(shop)) this.take(d, d.r, true);
+      this.take(shopDoor(shop), DOORSTEP, false);
+    }
   }
 
   /** The kit houses, doors to the plaza, roofs in the Mooblox colours; some with a smoking chimney. */

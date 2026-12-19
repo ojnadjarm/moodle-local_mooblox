@@ -1166,3 +1166,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   swings outward, off the arch), out of the island's entry; a hop lands the kid at the counter facing him. A kid on a quay wing
   walks to the slip axis first (`quayLead`, Go there and the trail), `departureRoute`/`onLand` follow the wider quay.
   `keeper-place.test.ts` (stand, entry free, counter walk clear), `keeper-arrival.mjs` (entry offers no Hop, counter does).
+- T2809, 2026-12-19, version 2026121904 (0.3.55), hub shops: the boatyard and tailor stalls are buildings on the two house plots
+  right of the walk in (`SHOPS` in `hub-layout.ts`, their houses dropped from `HOUSES`), fronts turned to the walk. `hub-shops.ts`:
+  the boatyard is a weatherboard shed (teal roof, porthole, hoist, bunting) with a half-built boat on its cradle and slip, paint
+  pots, a sawhorse, a bench under a lit window, a ship's wheel, oars, life ring and anchor; the tailor is a two-storey shop (stone
+  plinth, teal front, two window displays with mannequins, striped awning, jettied upper floor, button gable, hanging spool,
+  fabric bolts, a dress form). Name cards sit on their facades; `spots.tailor`/`spots.boatyard` are the doors (same prompts),
+  `spots.shops` the buildings; footprint discs feed `clearGround` and the town's obstacles. `hub-shops.test.ts`,
+  e2e `tools/hub-shops.mjs` (walk up, E/tap opens the customiser, walls, camera, Go there from the door, MB, approach shots).

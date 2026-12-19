@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { alternate, box, cone, prism } from '../world/landmarks/shapes';
+import { box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
 import type { LookPalette } from '../world/look';
 import { SIGN_CELLS, signCell, SignAtlas } from './hub-signs';
 import { LOGO_SCALE, type HubSpots, type Spot } from './hub-layout';
+import { boatyardParts, tailorParts, TAILOR_NAME, YARD_NAME, type NameBoard } from './hub-shops';
 import { logoSignParts } from './logo-sign';
 
 /** Sign cells: the board's four course cards and its title, the treasury's four plaques, the tailor's and the boatyard's names. */
@@ -16,14 +17,12 @@ const BOARD = { w: 3.8, h: 2.7, y: 1.0, post: 0.16, title: { w: 1.62, h: 0.81 },
 /** A treasury plinth (radius, height) and its plaque. */
 export const PLINTH = { r: 0.8, h: 1.05 } as const;
 const PLAQUE = { w: 2.2, h: 1.1, y: 0.62 } as const;
-const STALL = { w: 3.2, d: 2.2, h: 2.5 } as const;
-const NAME = { w: 2.4, h: 1.2 } as const;
 const AWNING = THEMES.arts;
 /** The plaza's globe: pedestal, brass stand, the world (radius, tilt) and its course pins. */
 const GLOBE = { base: 0.95, plinth: 1.0, stand: 0.45, r: 1.35, tilt: 0.41 } as const;
 const BRASS = 0xd9a441;
 
-/** The hub's own fixtures: one merged mesh, the sign atlas they show, and the meshes the kid collides with. */
+/** The hub's own fixtures: one merged solid mesh, one of light trim, the sign atlas they show, and the meshes the kid collides with. */
 export interface HubScene {
   readonly group: Group;
   readonly signs: SignAtlas;
@@ -31,21 +30,26 @@ export interface HubScene {
   dispose(): void;
 }
 
-/** Builds the departure board, the treasury plinths, the tailor's stall, the boatyard and the logo gateway at `spots`, on ground `y` per spot. */
+/** Builds the departure board, the treasury plinths, the tailor's shop, the boatyard and the logo gateway at `spots`, on ground `y` per spot. */
 export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
   const parts: BufferGeometry[] = [];
-  const put = (g: BufferGeometry[], s: Spot): void => {
+  const light: BufferGeometry[] = [];
+  const put = (g: BufferGeometry[], s: Spot, into = parts): void => {
     const y = ground(s);
-    for (const x of g) parts.push(x.rotateY(s.yaw).translate(s.x, y, s.z));
+    for (const x of g) into.push(x.rotateY(s.yaw).translate(s.x, y, s.z));
   };
   put(boardParts(p), spots.board);
   for (const s of spots.treasury) put([prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)], s);
-  put(stallParts(p), spots.tailor);
-  put(yardParts(p), spots.boatyard);
+  for (const [shop, s] of [[tailorParts(p), spots.shops.tailor], [boatyardParts(p), spots.shops.boatyard]] as const) {
+    put(shop.solid, s);
+    put(shop.trim, s, light);
+  }
   put(logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo);
   put(globeParts(p), spots.globe);
   const solid = merged('hub-fixtures', parts, plastic);
   solid.castShadow = true;
+  const trim = merged('hub-trim', light, plastic);
+  trim.castShadow = true;
 
   const signs = new SignAtlas();
   const material = new MeshBasicMaterial({ map: signs.texture, alphaTest: 0.5, toneMapped: false });
@@ -59,8 +63,8 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
     quads.push(on(quad(BOARD.card.w, BOARD.card.h, CELL.cards + i).translate((col - 0.5) * (BOARD.card.w + 0.12), face - 1.42 - row * (BOARD.card.h + 0.1), 0.13), spots.board));
   }
   spots.treasury.forEach((s, i) => quads.push(on(quad(PLAQUE.w, PLAQUE.h, CELL.treasury + i).rotateX(-0.25).translate(0, PLAQUE.y, PLINTH.r + 0.17), s)));
-  quads.push(on(quad(NAME.w, NAME.h, CELL.tailor).translate(0, STALL.h + 0.75, STALL.d / 2 + 0.06), spots.tailor));
-  quads.push(on(quad(NAME.w, NAME.h, CELL.boatyard).translate(0, 2.9, -0.55), spots.boatyard));
+  const name = (n: NameBoard, cell: number, s: Spot): BufferGeometry => on(quad(n.w, n.h, cell).translate(0, n.y, n.z), s);
+  quads.push(name(TAILOR_NAME, CELL.tailor, spots.shops.tailor), name(YARD_NAME, CELL.boatyard, spots.shops.boatyard));
   if (CELL.boatyard >= SIGN_CELLS) throw new Error('hub: more signs than atlas cells');
   const signMesh = new Mesh(mergeGeometries(quads, false)!, material);
   signMesh.name = 'hub-signs';
@@ -68,13 +72,14 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
 
   const group = new Group();
   group.name = 'hub';
-  group.add(solid, signMesh);
+  group.add(solid, trim, signMesh);
   return {
     group,
     signs,
     solids: [solid],
     dispose: () => {
       solid.geometry.dispose();
+      trim.geometry.dispose();
       signMesh.geometry.dispose();
       signs.dispose();
       material.dispose();
@@ -93,31 +98,6 @@ function boardParts(p: LookPalette): BufferGeometry[] {
     box(w + 0.9, 0.14, 1.0, p.trimShade, 0, top + 0.5, 0),
     cone((w + 0.9) / 2, 0.55, 4, AWNING.accent, 0, top + 0.64, 0, Math.PI / 4).scale(1, 1, 0.32),
   ];
-}
-
-/** The tailor's stall: four posts, a counter, a striped awning, a mannequin and a clothes rail; open to +z. */
-function stallParts(p: LookPalette): BufferGeometry[] {
-  const { w, d, h } = STALL;
-  const out: BufferGeometry[] = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(0.16, h, 0.16, p.woodDark, sx * (w / 2 - 0.1), 0, sz * (d / 2 - 0.1)));
-  out.push(box(w, 0.9, 0.5, p.wood, 0, 0, d / 2 - 0.3), box(w + 0.1, 0.08, 0.6, p.trim, 0, 0.9, d / 2 - 0.3));
-  out.push(alternate(box(w + 0.5, 0.5, d + 0.5, AWNING.accent, 0, h, 0), 0xfff4e0, 2));
-  out.push(cone(Math.hypot(w, d) / 2 + 0.3, 0.6, 4, AWNING.accentShade, 0, h + 0.5, 0, Math.PI / 4).scale(w / Math.hypot(w, d) * 1.2, 1, d / Math.hypot(w, d) * 1.2));
-  // Mannequin in a bright tunic, and a rail of shirts behind the counter.
-  out.push(prism(0.06, 0.06, 1.0, 6, p.woodDark, -0.8, 0, -0.2), prism(0.28, 0.36, 0.75, 8, 0x4f8fe6, -0.8, 1.0, -0.2), prism(0.18, 0.18, 0.3, 8, p.trim, -0.8, 1.75, -0.2));
-  out.push(box(1.6, 0.06, 0.06, p.woodDark, 0.5, 1.95, -0.6));
-  [0xe5484d, 0xf6c445, 0x5db761, 0x8e5ad8].forEach((c, i) => out.push(box(0.32, 0.7, 0.1, c, -0.1 + i * 0.4, 1.2, -0.6)));
-  return out;
-}
-
-/** The boatyard: a little hull upside down on two trestles, paint pots and a name board on a post; it faces +z. */
-function yardParts(p: LookPalette): BufferGeometry[] {
-  const out: BufferGeometry[] = [];
-  for (const x of [-0.9, 0.9]) out.push(box(0.12, 0.8, 1.2, p.woodDark, x, 0, 0), box(0.5, 0.1, 1.3, p.wood, x, 0.8, 0));
-  out.push(prism(0.55, 0.85, 0.45, 6, 0x2fa39a, 0, 0.9, 0).scale(1.9, 1, 0.8), prism(0.86, 0.86, 0.08, 6, p.trim, 0, 0.9, 0).scale(1.9, 1, 0.8));
-  [0xe5484d, 0xf6c445, 0x2f7fe0].forEach((c, i) => out.push(prism(0.16, 0.14, 0.28, 8, c, -0.5 + i * 0.5, 0, 0.95)));
-  out.push(box(0.14, 2.6, 0.14, p.woodDark, 1.45, 0, -0.55), box(0.14, 2.6, 0.14, p.woodDark, -1.45, 0, -0.55));
-  return out;
 }
 
 /**

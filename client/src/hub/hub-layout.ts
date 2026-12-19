@@ -1,6 +1,7 @@
 import type { WorldData } from '../domain/types';
 import { portPoint, type Harbour } from '../sea/ports';
 import type { Circle } from '../world/layout';
+import type { UV } from './hub-island-plan';
 
 /** Where everything stands on the hub island. Pure data shared by the scene, the prompts and the tests. */
 
@@ -28,23 +29,48 @@ export const HUB_ISLAND_R = 36;
 /**
  * The harbour town round its plaza (`ports.ts` frame: quay u -1.2..3.5, v ±7.5; the island's centre at u -HUB_ISLAND_R). The
  * departure board on the promenade beside the quay, in the start view and turned to it, the treasury's four plinths round the plaza's globe (`hub-island-plan.ts`
- * PLAZA), the tailor's stall on the plaza's left, the boatyard on the shore by the breakwater, the hall closing the plaza's far
- * side, the logo gateway on the hill at the head of the grand stair. Each fixture's ground is kept free of the town's dressing.
+ * PLAZA), the hall closing the plaza's far side, the logo gateway on the hill at the head of the grand stair. Each fixture's
+ * ground is kept free of the town's dressing. The boatyard and the tailor's shop are buildings of their own (`SHOPS`).
  */
 export const FIXTURES = {
   board: { u: -1.8, v: -6.2, turn: 2.73, clear: 3.2 },
-  tailor: { u: -15.0, v: -13.5, turn: Math.PI / 2, clear: 2.8 },
   treasury: [
     { u: -11.75, v: 3.25, turn: Math.PI / 4, clear: 1.3 },
     { u: -11.75, v: -3.25, turn: -Math.PI / 4, clear: 1.3 },
     { u: -18.25, v: 3.25, turn: (3 * Math.PI) / 4, clear: 1.3 },
     { u: -18.25, v: -3.25, turn: (-3 * Math.PI) / 4, clear: 1.3 },
   ],
-  boatyard: { u: -6.6, v: -13.6, turn: 1.2, clear: 2.4 },
   hall: { u: -28.5, v: 0, turn: 0, clear: 4.2 },
   logo: { u: -42.4, v: 0, turn: 0, clear: 1.2 },
   globe: { u: -15, v: 0, turn: 0, clear: 1.6 },
 } as const satisfies Record<string, PortSpot | readonly PortSpot[]>;
+
+/** A shop on a house plot: its centre and the bearing its front faces (radians off the harbour axis), the discs its building takes in its own frame ([x across, z out of its front, r]) and how far out of the front its door spot lies. */
+interface Shop extends UV {
+  readonly turn: number;
+  readonly discs: readonly (readonly [number, number, number])[];
+  readonly door: number;
+}
+
+/**
+ * The boatyard and the tailor's shop on the two house plots right of the walk in from the quay (T2809), both seen from the
+ * harbour gate with their fronts turned to the walk in: the yard nearest the water, the hull on its slip out of the shed's
+ * door; the shop past it, its window displays to the plaza. The door spot is where the kid walks up to and E opens the customiser.
+ */
+export const SHOPS = {
+  boatyard: { u: -6.3, v: 10.6, turn: -1.1, door: 4.3, discs: [[-2.2, -2.1, 1.7], [0, -2.1, 1.7], [2.2, -2.1, 1.7], [-2.2, 0.1, 1.7], [0, 0.1, 1.7], [2.2, 0.1, 1.7], [0, 1.8, 1.25], [3.65, 0.5, 0.55], [-2.0, 2.9, 0.7]] },
+  tailor: { u: -15.7, v: 17.2, turn: -1.3, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
+} as const satisfies Record<string, Shop>;
+
+/** Ground (m) kept free in front of a shop's door. */
+export const DOORSTEP = 1.4;
+
+/** A point in a shop's own frame (x across, z out of its front) in the port's frame. */
+export function shopPoint(s: UV & { readonly turn: number }, x: number, z: number): UV {
+  const c = Math.cos(s.turn);
+  const n = Math.sin(s.turn);
+  return { u: s.u - x * n + z * c, v: s.v + x * c + z * n };
+}
 
 /** The hall's radius (its pedestal ring, `world/trophy-hall.ts`). */
 export const HALL_R = 3.6;
@@ -52,7 +78,7 @@ export const HALL_R = 3.6;
 export const LOGO_SCALE = 0.72;
 const LOGO_POST = 6.4 * LOGO_SCALE;
 
-/** Every fixture spot of the hub, placed in the frame of its port. */
+/** Every fixture spot of the hub, placed in the frame of its port: the tailor and the boatyard are their door spots, `shops` their buildings. */
 export interface HubSpots {
   readonly board: Spot;
   readonly tailor: Spot;
@@ -61,21 +87,41 @@ export interface HubSpots {
   readonly hall: Spot;
   readonly logo: Spot;
   readonly globe: Spot;
+  readonly shops: { readonly tailor: Spot; readonly boatyard: Spot };
 }
 
-const place = (port: Pick<Harbour, 'x' | 'z' | 'yaw'>, s: PortSpot): Spot => ({ ...portPoint(port, s.u, s.v), yaw: port.yaw + s.turn });
+const place = (port: Pick<Harbour, 'x' | 'z' | 'yaw'>, s: UV & { readonly turn: number }): Spot => ({ ...portPoint(port, s.u, s.v), yaw: port.yaw + s.turn });
+
+/** A shop's door spot in the port's frame, facing out of its front. */
+export const shopDoor = (s: Shop): UV & { turn: number } => ({ ...shopPoint(s, 0, s.door), turn: s.turn });
 
 /** The fixture spots round `port`. */
 export function hubSpots(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): HubSpots {
-  const at = (s: PortSpot): Spot => place(port, s);
-  return { board: at(FIXTURES.board), tailor: at(FIXTURES.tailor), treasury: FIXTURES.treasury.map(at), boatyard: at(FIXTURES.boatyard), hall: at(FIXTURES.hall), logo: at(FIXTURES.logo), globe: at(FIXTURES.globe) };
+  const at = (s: UV & { readonly turn: number }): Spot => place(port, s);
+  const { tailor, boatyard } = SHOPS;
+  return {
+    board: at(FIXTURES.board),
+    tailor: at(shopDoor(tailor)),
+    treasury: FIXTURES.treasury.map(at),
+    boatyard: at(shopDoor(boatyard)),
+    hall: at(FIXTURES.hall),
+    logo: at(FIXTURES.logo),
+    globe: at(FIXTURES.globe),
+    shops: { tailor: at(tailor), boatyard: at(boatyard) },
+  };
 }
 
-/** Ground the designer leaves free for the fixtures: one circle per fixture, two for the logo gateway's posts. */
+/** A shop's footprint discs in the port's frame. */
+export function shopDiscs(s: Shop): (UV & { r: number })[] {
+  return s.discs.map(([x, z, r]) => ({ ...shopPoint(s, x, z), r }));
+}
+
+/** Ground the designer leaves free for the fixtures: one circle per fixture, two for the logo gateway's posts, the shops' footprints and doorsteps. */
 export function clearGround(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): Circle[] {
   const { logo, treasury, ...one } = FIXTURES;
-  const circle = (s: PortSpot): Circle => ({ ...portPoint(port, s.u, s.v), radius: s.clear });
-  return [...Object.values(one).map(circle), ...treasury.map(circle), ...[-1, 1].map((k) => circle({ ...logo, v: logo.v + k * LOGO_POST }))];
+  const circle = (s: UV & { readonly clear: number }): Circle => ({ ...portPoint(port, s.u, s.v), radius: s.clear });
+  const shops = Object.values(SHOPS).flatMap((s) => [...shopDiscs(s).map((d) => circle({ ...d, clear: d.r })), circle({ ...shopDoor(s), clear: DOORSTEP })]);
+  return [...Object.values(one).map(circle), ...treasury.map(circle), ...[-1, 1].map((k) => circle({ ...logo, v: logo.v + k * LOGO_POST })), ...shops];
 }
 
 /** Metres from a fixture's spot within which its prompt shows (E or tap). */

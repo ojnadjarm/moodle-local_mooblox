@@ -3,7 +3,7 @@ import { clearGround as clearDressing } from '../../src/sea/sea-dressing';
 import { toPort } from '../../src/sea/harbour';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
-import { clearGround, FIXTURES, HALL_R, HUB_ISLAND_R, HUB_WORLD, hubSpots } from '../../src/hub/hub-layout';
+import { clearGround, FIXTURES, HALL_R, HUB_ISLAND_R, HUB_WORLD, hubSpots, SHOPS } from '../../src/hub/hub-layout';
 import { groundY, onIsland, PLAZA } from '../../src/hub/hub-island-plan';
 import { MOTION } from '../../src/player/motion';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -57,7 +57,8 @@ describe('the hub island', () => {
 
   it("clears the designer's props off each fixture's ground", () => {
     const circles = clearGround(port);
-    expect(circles).toHaveLength(Object.keys(FIXTURES).length - 2 + FIXTURES.treasury.length + 2);
+    const shops = Object.values(SHOPS).reduce((n, s) => n + s.discs.length + 1, 0);
+    expect(circles).toHaveLength(Object.keys(FIXTURES).length - 2 + FIXTURES.treasury.length + 2 + shops);
     for (const s of all.filter((x) => x !== spots.logo)) expect(circles.some((c) => Math.hypot(s.x - c.x, s.z - c.z) < 0.01)).toBe(true);
     const at = (x: number, z: number) => ({ x, z, id: 'tree', yaw: 0, scale: 1 });
     const d = { districts: [{ placements: [at(spots.board.x, spots.board.z), at(0, 0)] }], life: [{ x: spots.hall.x, z: spots.hall.z }, { x: 1, z: 1 }] } as unknown as Dressing;

@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { departureRoute } from '../../src/sea/ashore';
+import { harbours, portSites } from '../../src/sea/ports';
+import { SeaLayout } from '../../src/sea/sea-layout';
+import { toPort } from '../../src/sea/harbour';
+import { hubIsland } from '../../src/hub/hub-island';
+import { groundY, HOUSES, onIsland, PLAZA, STREETS, STREET_HALF, type UV } from '../../src/hub/hub-island-plan';
+import { FIXTURES, HUB_ISLAND_R, HUB_WORLD, hubSpots, SHOPS, shopDiscs, shopDoor } from '../../src/hub/hub-layout';
+import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
+import { IslandLayout } from '../../src/world/island-layout';
+import { CAMPUS } from '../../src/world/look';
+import { WalkGrid } from '../../src/world/walk-grid';
+
+const home = hubIsland();
+const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: HUB_ISLAND_R })).layout(HUB_WORLD);
+const port = harbours(layout, portSites(layout))[0]!;
+const town = home.design(layout, port, CAMPUS.palette);
+const spots = hubSpots(port);
+const shops = Object.entries(SHOPS);
+const parts: Record<string, ShopParts> = { boatyard: boatyardParts(CAMPUS.palette), tailor: tailorParts(CAMPUS.palette) };
+/** Where the old houses stood on these plots (before T2809). */
+const PLOTS: Record<string, UV> = { boatyard: { u: -9, v: 12.8 }, tailor: { u: -16.5, v: 15.5 } };
+
+const segment = (q: UV, a: UV, b: UV): number => {
+  const du = b.u - a.u;
+  const dv = b.v - a.v;
+  const t = Math.max(0, Math.min(1, ((q.u - a.u) * du + (q.v - a.v) * dv) / (du * du + dv * dv)));
+  return Math.hypot(q.u - a.u - du * t, q.v - a.v - dv * t);
+};
+
+describe('the hub shops (T2809)', () => {
+  it('stand on two house plots, seen from the harbour gate on the walk in', () => {
+    for (const [id, s] of shops) {
+      expect(Math.hypot(s.u - PLOTS[id]!.u, s.v - PLOTS[id]!.v)).toBeLessThan(3.5);
+      expect(HOUSES.some((h) => Math.hypot(h.u - s.u, h.v - s.v) < 8)).toBe(false);
+      // From the gate (u -2) the shop is in front, within 70° of the walk in, and under 22 m away.
+      const gate = { u: -2, v: 0 };
+      expect(Math.abs(Math.atan2(s.v - gate.v, -(s.u - gate.u)))).toBeLessThan((70 * Math.PI) / 180);
+      expect(Math.hypot(s.u - gate.u, s.v - gate.v)).toBeLessThan(22);
+    }
+  });
+
+  it('keeps each footprint on level island ground, off the plaza, the streets, the other fixtures and each other', () => {
+    const others = [FIXTURES.board, ...FIXTURES.treasury, FIXTURES.hall, FIXTURES.globe];
+    const all = shops.map(([id, s]) => [id, shopDiscs(s)] as const);
+    for (const [id, discs] of all) {
+      for (const d of discs) {
+        expect(onIsland(d, d.r * 0.5), `${id} on the island`).toBe(true);
+        expect(groundY(d)).toBe(0);
+        expect(Math.hypot(d.u - PLAZA.u, d.v - PLAZA.v), `${id} off the plaza`).toBeGreaterThan(PLAZA.r + d.r - 0.6);
+        for (const [a, b] of STREETS) expect(segment(d, a, b), `${id} off the streets`).toBeGreaterThan(STREET_HALF + d.r - 0.3);
+        for (const o of others) expect(Math.hypot(d.u - o.u, d.v - o.v)).toBeGreaterThan(o.clear + d.r);
+        for (const [other, theirs] of all) if (other !== id) for (const e of theirs) expect(Math.hypot(d.u - e.u, d.v - e.v), `${id} apart from ${other}`).toBeGreaterThan(d.r + e.r + 1.2);
+      }
+    }
+  });
+
+  it('covers every standing solid part below the eaves with its footprint discs', () => {
+    for (const [id, s] of shops) {
+      const pos = parts[id]!.solid.flatMap((g) => Array.from(g.getAttribute('position').array));
+      for (let i = 0; i < pos.length; i += 3) {
+        // Floors, the slip and the step are walked on; only what stands up between 0.3 m and the eaves must be covered.
+        if (pos[i + 1]! > 2.8 || pos[i + 1]! <= 0.3) continue;
+        const [x, z] = [pos[i]!, pos[i + 2]!];
+        expect(s.discs.some(([dx, dz, r]) => Math.hypot(x - dx, z - dz) <= r + 0.3), `${id} vertex ${x.toFixed(2)},${z.toFixed(2)}`).toBe(true);
+      }
+    }
+  });
+
+  it('stays light: at most 9k triangles a shop', () => {
+    for (const [id] of shops) {
+      const p = parts[id]!;
+      const tris = [...p.solid, ...p.trim].reduce((n, g) => n + g.getAttribute('position').count / 3, 0);
+      expect(tris, id).toBeLessThan(9000);
+    }
+  });
+
+  it('keeps the town off the shops and leaves each door free, reached on foot and walked back to the boat', () => {
+    const placements = town.districts.flatMap((d) => d.placements);
+    const grid = new WalkGrid(layout, town);
+    for (const [id, s] of shops) {
+      for (const d of shopDiscs(s)) for (const p of placements) expect(Math.hypot(toPort(port, p.x, p.z).u - d.u, toPort(port, p.x, p.z).v - d.v), `${id}: ${p.id}`).toBeGreaterThan(d.r - 0.2);
+      const door = id === 'tailor' ? spots.tailor : spots.boatyard;
+      expect(toPort(port, door.x, door.z).u).toBeCloseTo(shopDoor(s).u);
+      for (const o of town.obstacles) expect(Math.hypot(door.x - o.x, door.z - o.z), `${id} door`).toBeGreaterThan(o.r + 0.5);
+      expect(grid.reachable(door.x, door.z), `${id} door reached`).toBe(true);
+      const route = departureRoute(grid, port, door);
+      expect(route, `${id} back to the boat`).not.toBeNull();
+      expect(route!.at(-1)).toMatchObject({ x: port.step.x, z: port.step.z });
+    }
+  });
+});

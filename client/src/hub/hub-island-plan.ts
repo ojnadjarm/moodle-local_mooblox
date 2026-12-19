@@ -192,10 +192,8 @@ export interface House extends UV {
 const facing = (from: UV, to: UV): number => Math.atan2(to.v - from.v, to.u - from.u);
 const house = (u: number, v: number, id: string, h: number, roof: number, face?: number): House => ({ u, v, id, h, roof, face: face ?? facing({ u, v }, PLAZA) });
 
-/** The houses: an arc round the plaza's right, one each side of the left street, two by the hill's foot. */
+/** The houses: one on the plaza's right past the shops (`hub-layout.ts` SHOPS, on the two plots nearest the quay), one each side of the left street, two by the hill's foot. */
 export const HOUSES: readonly House[] = [
-  house(-9, 12.8, 'suburb/building-type-h', 4, 0xe5484d),
-  house(-16.5, 15.5, 'suburb/building-type-a', 3.9, 0x2f7fe0),
   house(-28, 11.5, 'suburb/building-type-h', 4, 0xf6a833),
   house(-24.5, -16, 'suburb/building-type-a', 3.8, 0x8e5ad8),
   house(-31, -20.5, 'suburb/building-type-a', 3.4, 0x2fa39a),
@@ -207,7 +205,7 @@ export const HOUSES: readonly House[] = [
 export const CAMP = { fire: { u: -27, v: 22 }, tent: { u: -31.5, v: 20.5 }, beached: { u: -24, v: 25.5 }, boat: { u: -30.5, v: 30.5 } } as const;
 /** The park by the left inlet: its centre and radius (a swing and a slide, flower beds, a sign, benches, a ring of trees). */
 export const PARK: Disc = { u: -41, v: -20, r: 6 };
-/** The harbour market on the lawn behind the tailor: two stalls, a cart and goods, its front to the walk up from the quay. */
+/** The harbour market on the lawn left of the plaza: two stalls, a cart and goods, its front to the walk up from the quay. */
 export const MARKET: Disc = { u: -15.5, v: -21.5, r: 3.6 };
 /** Where the market's stalls face: the promenade's walk from the quay. */
 export const MARKET_FACE: UV = { u: -2, v: -14 };

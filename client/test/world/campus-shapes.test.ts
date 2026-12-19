@@ -45,7 +45,8 @@ describe('campus layout and dressing for any course shape', () => {
         const again = build(structuredClone(w));
         expect(again.layout).toEqual(layout);
         expect(plain(again.dressing)).toEqual(plain(dressing));
-      });
+        // A 600-activity world builds in seconds under a full parallel run.
+      }, 30_000);
 
       it('has no overlapping islands, plots, or solid models on plots and bridges', () => {
         const islands = [...layout.hubs, ...layout.zones];

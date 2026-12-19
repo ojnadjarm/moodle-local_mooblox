@@ -1,7 +1,7 @@
 import { legFor, type Destination, type Where } from '../domain/destination';
 import type { WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
-import { HUB_WORLD } from '../hub/hub-layout';
+import { HUB_ISLAND_R, HUB_WORLD } from '../hub/hub-layout';
 import { plan as horizon, type Slot } from '../hub/horizon-plan';
 import { activityTarget, courseTarget, islandTarget, type MarkTarget } from '../marks/mark-target';
 import { HERE, type Marks } from '../marks/marks';
@@ -15,7 +15,7 @@ import { plan, type ChartWorld } from './world-chart-plan';
 
 /** The hub island and its harbour mouth as the hub page lays them out (the same layout `startSea` builds from `HUB_WORLD`). */
 export function hubFrame(): { readonly hub: ChartWorld['hub']; readonly mouth: Pose } {
-  const layout = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(HUB_WORLD);
+  const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: HUB_ISLAND_R })).layout(HUB_WORLD);
   const c = layout.hubs[0]!;
   return { hub: { x: c.x, z: c.z, radius: c.radius }, mouth: harbours(layout, portSites(layout))[0]!.mouth };
 }

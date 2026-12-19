@@ -5,7 +5,8 @@ import { plan as horizon } from '../../src/hub/horizon-plan';
 import { archSpot } from '../../src/hub/rainbow-arch-plan';
 import type { MarkTarget } from '../../src/marks/mark-target';
 import type { Marks } from '../../src/marks/marks';
-import { courseChartLink, hubChartLink } from '../../src/sea/chart-link';
+import { HUB_ISLAND_R } from '../../src/hub/hub-layout';
+import { courseChartLink, hubChartLink, hubFrame } from '../../src/sea/chart-link';
 import { bearingFrom } from '../../src/sea/world-chart-plan';
 
 const mouth = { x: 12, z: -40, yaw: 0.7 };
@@ -71,5 +72,11 @@ describe('chart tap marks (L7)', () => {
     expect(link.reached?.({ kind: 'hub' })).toBe(false);
     where = { place: 'course', course: 7, section: 70, walking: false };
     expect(link.reached?.({ kind: 'island', course: 7, section: 70 })).toBe(false);
+  });
+});
+
+describe('hubFrame', () => {
+  it('draws the hub island at the Lobby town radius', () => {
+    expect(hubFrame().hub.radius).toBe(HUB_ISLAND_R);
   });
 });

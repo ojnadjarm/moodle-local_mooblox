@@ -39,6 +39,7 @@ describe('boardRows', () => {
   it('gets a search past ten courses and counts them on the title sign', () => {
     expect(SEARCH_PAST).toBe(10);
     expect(boardCount(s, 12)).toBe('12 courses');
+    expect(boardCount(s, 1)).toBe('1 course');
   });
 });
 

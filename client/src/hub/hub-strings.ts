@@ -19,6 +19,7 @@ export interface HubStrings {
   readonly hub_board: string;
   readonly hub_board_title: string;
   readonly hub_board_count: string;
+  readonly hub_board_count_one: string;
   readonly hub_open: string;
   readonly hub_search: string;
   readonly hub_search_none: string;
@@ -56,6 +57,7 @@ export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_board: 'Departure board',
   hub_board_title: 'Departures',
   hub_board_count: '{count} courses',
+  hub_board_count_one: '{count} course',
   hub_open: 'Open',
   hub_search: 'Find a course',
   hub_search_none: 'No course matches',

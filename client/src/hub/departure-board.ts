@@ -255,4 +255,4 @@ export function nextCourseRow(s: HubStrings, stop: { readonly course: number; re
 }
 
 /** The count line on the board's title sign. */
-export const boardCount = (s: HubStrings, n: number): string => fill(s.hub_board_count, { count: n });
+export const boardCount = (s: HubStrings, n: number): string => fill(n === 1 ? s.hub_board_count_one : s.hub_board_count, { count: n });

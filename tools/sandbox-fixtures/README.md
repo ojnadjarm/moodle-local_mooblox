@@ -1,6 +1,6 @@
 # Sandbox fixtures for the hub
 
-Tests the hub server (`local_mooblox_get_hub`, `enter_course`, `get_course_islands`) and, later, the hub client, against
+Tests the hub server (`local_mooblox_get_hub`, `enter_course`) and, later, the hub client, against
 students with 0, 1, 3, 10, 12, 40 and 100 courses and a 6-course Path flow path under each "Next course" lock.
 
 ## Steps (sandbox only)

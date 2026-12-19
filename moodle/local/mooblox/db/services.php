@@ -79,11 +79,4 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'local/mooblox:play',
     ],
-    'local_mooblox_get_course_islands' => [
-        'classname' => 'local_mooblox\external\get_course_islands',
-        'description' => 'Returns the islands of a course with tracked activities done and in total.',
-        'type' => 'read',
-        'ajax' => true,
-        'capabilities' => 'local/mooblox:play',
-    ],
 ];

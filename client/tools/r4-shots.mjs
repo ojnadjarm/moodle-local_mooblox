@@ -1,4 +1,4 @@
-// T1397 stills: node tools/r4-shots.mjs <outdir> <prefix>: hub portal from behind, raised lawns from their stairs (dev pages, 1366).
+// T1397 stills: node tools/r4-shots.mjs <outdir> <prefix>: raised lawns from their stairs (dev pages, 1366; the return portal is gone, T2763).
 // Lawn stairs go to <outdir>/stairs-<shape>.json; a later run shoots only stairs listed there (same spot pre and post).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,20 +22,6 @@ async function open(path) {
   return page;
 }
 try {
-  const hub = await open('hub.html?n=6');
-  await hub.evaluate(() => window.mooblox.player.teleport(0.6, -23.5, 0));
-  await hub.waitForTimeout(1500);
-  await hub.screenshot({ path: join(out, `${prefix}-portal-behind.png`) });
-  await hub.evaluate(() => window.mooblox.player.teleport(-1.2, -21.2, 0.5));
-  await hub.waitForTimeout(1200);
-  await hub.screenshot({ path: join(out, `${prefix}-portal-behind-near.png`) });
-  const low = await open('index.html?quality=low');
-  await low.evaluate(() => {
-    const s = window.mooblox.dressing.portal;
-    window.mooblox.player.teleport(s.x - Math.sin(s.face) * 3, s.z - Math.cos(s.face) * 3, s.face);
-  });
-  await low.waitForTimeout(1500);
-  await low.screenshot({ path: join(out, `${prefix}-return-portal-behind-low.png`) });
   for (const [shape, n] of [['', 3], ['?shape=8x12', 3]]) {
     const page = await open(`index.html${shape}`);
     const stairs = await page.evaluate(() => window.mooblox.dressing.stairs.filter((s) => !s.pier && s.high > 0.85 && s.high < 1.45 && s.width < 2).map((s) => ({ x: s.x, z: s.z, face: s.face, run: s.run })));

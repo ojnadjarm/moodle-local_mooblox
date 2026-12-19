@@ -38,6 +38,7 @@ const CSS = `
 .mooblox-sea-hud .full-sail[aria-pressed="true"] { background: #ffc21a; color: #2b2f3a; }
 .mooblox-sea-hud .full-sail[aria-pressed="true"] kbd { background: rgba(0,0,0,.12); }
 .mooblox-sea-hud .full-sail[hidden] { display: none; }
+@media (max-width: 1000px) { .mooblox-sea-hud:has(~ .mooblox-look-tip:not([hidden])) .full-sail { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 128px); } }
 @media (pointer: coarse) { .mooblox-sea-hud .full-sail { bottom: calc(max(16px, env(safe-area-inset-bottom)) + clamp(110px, 26vmin, 180px) + 96px); }
   .mooblox-sea-hud .full-sail kbd { display: none; } }
 @media (max-width: 980px) {

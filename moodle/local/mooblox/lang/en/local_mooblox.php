@@ -93,6 +93,7 @@ $string['hub_back'] = 'Hub';
 $string['hub_back_label'] = 'Back to the hub of your worlds';
 $string['hub_board'] = 'Departure board';
 $string['hub_board_count'] = '{$a} courses';
+$string['hub_board_count_one'] = '{$a} course';
 $string['hub_board_title'] = 'Departures';
 $string['hub_boatyard'] = 'Boatyard';
 $string['hub_boatyard_sub'] = 'Your boat';

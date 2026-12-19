@@ -59,7 +59,8 @@ $keys = ['board', 'board_title', 'boatyard', 'boatyard_sub', 'continue', 'crysta
 foreach ($keys as $key) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox');
 }
-$placeholders = ['board_count' => '{count}', 'level' => '{level}', 'progress' => '{progress}', 'xp' => '{xp}'];
+$placeholders = ['board_count' => '{count}', 'board_count_one' => '{count}', 'level' => '{level}', 'progress' => '{progress}',
+    'xp' => '{xp}'];
 foreach ($placeholders as $key => $a) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox', $a);
 }

@@ -186,7 +186,7 @@ export function boatyardParts(p: LookPalette): ShopParts {
   const mz = (front + back) / 2;
   const plank = 0xc58a58;
   // Floor of the shed and the apron in front: planks along the slip.
-  solid.push(grainTops(tag(box(half * 2 + 0.3, 0.08, deep + 0.2, p.wood, 0, 0, mz), Surface.wood), 'z'));
+  solid.push(grainTops(tag(box(half * 2 + 0.24, 0.08, deep + 0.2, p.wood, 0, 0, mz), Surface.wood), 'z'));
   solid.push(grainTops(tag(box(4.8, 0.06, 2.7, p.wood, 0, 0, front + 1.35), Surface.wood), 'z'));
   // Back and side walls, the doorway's cheeks and the header over it.
   for (const g of boards(half * 2, wall, 0.16, p.wood, plank)) solid.push(g.translate(0, 0.08, back));
@@ -356,19 +356,20 @@ export function tailorParts(p: LookPalette): ShopParts {
   const ww = win.x1 - win.x0;
   for (const s of [-1, 1]) {
     solid.push(tag(box(ww, win.y0 - plinth, 0.3, TEAL, s * wx, plinth, front - 0.1), Surface.metal));
-    for (const x of [win.x0 - 0.18, win.x1 + 0.18]) solid.push(tag(box(0.36, floor - plinth, 0.4, TEAL_DARK, s * x, plinth, front), Surface.metal), tag(box(0.46, 0.14, 0.5, BRASS, s * x, win.y1 + 0.05, front), Surface.metal));
+    // The corner pilaster stands 4 cm proud of the side wall, its cap 2 cm past the header: no shared plane to flicker (T2812).
+    for (const [x, w] of [[win.x0 - 0.18, 0.36], [win.x1 + 0.2, 0.4]] as const) solid.push(tag(box(w, floor - plinth, 0.4, TEAL_DARK, s * x, plinth, front), Surface.metal), tag(box(0.46, 0.14, 0.5, BRASS, s * x, win.y1 + 0.05, front), Surface.metal));
   }
   solid.push(tag(box(half * 2 + 0.1, floor - win.y1, 0.42, TEAL, 0, win.y1, front), Surface.metal), tag(box(half * 2 + 0.2, 0.08, 0.5, BRASS, 0, win.y1 + 0.18, front), Surface.metal));
   // Window displays: a warm-lit bay behind each frame, a red cloth stage, a mannequin in a look, folded clothes and a spool.
   const bay = 0.9;
   for (const s of [-1, 1]) {
     const x = s * wx;
-    solid.push(tag(box(ww, win.y1 - win.y0, 0.08, 0xffe4c4, x, win.y0, front - bay), Surface.plaster));
-    solid.push(tag(box(ww, 0.12, bay, RED, x, win.y0 - 0.06, front - bay / 2), Surface.cloth));
+    solid.push(tag(box(ww - 0.02, win.y1 - win.y0, 0.08, 0xffe4c4, x, win.y0, front - bay), Surface.plaster));
+    solid.push(tag(box(ww - 0.02, 0.12, bay - 0.02, RED, x, win.y0 - 0.06, front - bay / 2), Surface.cloth));
     for (const [a, b] of [[[x - ww / 2, win.y0, front + 0.2], [x + ww / 2, win.y0, front + 0.2]], [[x - ww / 2, win.y1, front + 0.2], [x + ww / 2, win.y1, front + 0.2]], [[x - ww / 2, win.y0, front + 0.2], [x - ww / 2, win.y1, front + 0.2]], [[x + ww / 2, win.y0, front + 0.2], [x + ww / 2, win.y1, front + 0.2]]] as const) solid.push(tag(beam(a, b, 0.1, BRASS), Surface.metal));
     solid.push(tag(beam([x - ww / 2, 2.9, front + 0.18], [x + ww / 2, 2.9, front + 0.18], 0.06, BRASS), Surface.metal));
     solid.push(tag(box(0.06, win.y1 - win.y0, bay, 0xf2d3b0, x - ww / 2 + 0.03, win.y0, front - bay / 2), Surface.plaster), tag(box(0.06, win.y1 - win.y0, bay, 0xf2d3b0, x + ww / 2 - 0.03, win.y0, front - bay / 2), Surface.plaster));
-    solid.push(tag(box(ww, 0.08, bay, 0xf2d3b0, x, win.y1 - 0.08, front - bay / 2), Surface.plaster));
+    solid.push(tag(box(ww - 0.02, 0.08, bay, 0xf2d3b0, x, win.y1 - 0.08, front - bay / 2), Surface.plaster));
     solid.push(...(s < 0 ? mannequin(RED, BLUE, 'cap', x + s * 0.28, win.y0 + 0.06, front - 0.45, 0.72) : mannequin(BLUE, GREEN, 'crown', x + s * 0.28, win.y0 + 0.06, front - 0.45, 0.72)));
     const cx = x - s * 0.55;
     [YELLOW, GREEN, PURPLE].forEach((c, i) => trim.push(tag(box(0.46, 0.1, 0.34, c, cx, win.y0 + 0.06 + i * 0.1, front - 0.3), Surface.cloth)));
@@ -376,7 +377,7 @@ export function tailorParts(p: LookPalette): ShopParts {
   }
   // The door: a red leaf with a lit window and brass knob, a fanlight over it.
   solid.push(tag(box(1.64, win.y1 - plinth, 0.1, RED, 0, plinth, front - 0.12), Surface.metal));
-  solid.push(tag(box(0.8, 0.9, 0.04, LIT, 0, 2.05, front - 0.05), Surface.metal), tag(box(0.06, 0.9, 0.06, 0xb23a3e, 0, 2.05, front - 0.03), Surface.metal));
+  solid.push(tag(box(0.8, 0.9, 0.04, LIT, 0, 2.05, front - 0.05), Surface.metal), tag(box(0.06, 0.94, 0.06, 0xb23a3e, 0, 2.03, front - 0.03), Surface.metal));
   solid.push(tag(prism(0.08, 0.08, 0.08, 8, BRASS, 0.55, 1.7, front - 0.03), Surface.metal));
   // Striped awning on iron arms, its scalloped valance and closed sides.
   const aw = { y0: 3.75, y1: 3.08, out: 1.45, n: 9 } as const;
@@ -399,8 +400,8 @@ export function tailorParts(p: LookPalette): ShopParts {
   solid.push(tag(box(half * 2, eave - floor, 0.3, p.wall, 0, floor, back + 0.15), Surface.plaster));
   for (const s of [-1, 1]) solid.push(tag(box(0.3, eave - floor, deep + jetty, p.wall, s * (half - 0.15), floor, mz + jetty / 2), Surface.plaster));
   solid.push(tag(box(half * 2 + 0.2, 0.22, deep + jetty + 0.2, p.woodDark, 0, floor - 0.04, mz + jetty / 2), Surface.wood));
-  for (const x of [-half + 0.08, -1.68, 1.68, half - 0.08]) solid.push(tag(box(0.16, eave - floor, 0.08, p.woodDark, x, floor, f + 0.02), Surface.wood));
-  solid.push(tag(box(half * 2, 0.18, 0.08, p.woodDark, 0, eave - 0.18, f + 0.02), Surface.wood));
+  for (const x of [-half + 0.06, -1.68, 1.68, half - 0.06]) solid.push(tag(box(0.16, eave - floor - 0.18, 0.08, p.woodDark, x, floor, f + 0.02), Surface.wood));
+  solid.push(tag(box(half * 2 + 0.04, 0.18, 0.08, p.woodDark, 0, eave - 0.18, f + 0.02), Surface.wood));
   for (const s of [-1, 1]) {
     const x = s * 2.45;
     solid.push(tag(box(0.9, 1.1, 0.06, LIT, x, 4.4, f + 0.02), Surface.metal));

@@ -147,7 +147,7 @@ export interface SeaDeps {
   readonly course?: boolean;
   /** Start on the home port's quay facing the sea, the boat moored below (the hub). */
   readonly quay?: boolean;
-  /** The home island's name on its arch and in the toasts ('Home' when left out). */
+  /** The home island's name on its arch and in the toasts (the course's name from `homeSigns`, else 'Home', when left out). */
   readonly homeName?: string;
   /** The course main island's signs: the course's name over its gateway, its two small shops' names (none: no signs). */
   readonly homeSigns?: HomeSignText;
@@ -343,7 +343,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const ports = harbours(layout, sites);
   const islandBuilder = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]);
   const islandGroup = islandBuilder.build(world, layout, deps.home?.land(ports[0]!));
-  const arts = ports.map((h) => portArt(h, look.palette));
+  // The course main island's one name sign is its gateway's (T2812): its port's arch carries no board.
+  const gateway = !deps.home && deps.homeSigns !== undefined;
+  const arts = ports.map((h) => portArt(h, look.palette, !(gateway && h.island === 0)));
   // Each island keeps the theme it was first given (a course that changes shape restyles none of the others).
   const themeOf = new Map<number, ThemeId>();
   const dress = (w: WorldData, l: WorldLayout): Dressing => {
@@ -509,7 +511,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (i < layout.hubs.length) return i === 0 ? (world.sections.find((s) => s.number === 0 && !layout.zones.some((z) => z.sectionId === s.id)) ?? null) : null;
     return world.sections.find((s) => s.id === layout.zones[i - layout.hubs.length]!.sectionId) ?? null;
   }
-  const nameOf = (i: number): string => (i === 0 ? (deps.homeName ?? 'Home') : (sectionOf(i)?.name ?? `Island ${i}`));
+  const nameOf = (i: number): string => (i === 0 ? (deps.homeName ?? deps.homeSigns?.name ?? 'Home') : (sectionOf(i)?.name ?? `Island ${i}`));
+  const boardOf = (i: number): string => (gateway && i === 0 ? '' : nameOf(i));
   const finished = (s: Section | null): boolean => !!s && s.activities.every((a) => a.completion.tracking === CompletionTracking.None || isDone(a.completion));
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
 
@@ -610,7 +613,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
   const landShows = (i: number): boolean => landParts[i]!.visible;
-  const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), landShows);
+  const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
   harbourLife.moor(startPort);
   // The rainbow keepers: one on every quay, hopping the kid to any island of the course, the boat along.
   const teleporter = await Teleporter.create(avatars, ports, kit.plastic, (k) => {
@@ -1046,7 +1049,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       }
       const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
       lighthouseSets.push(more);
-      systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => nameOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
+      systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
       void teleporter.more(avatars, newPorts, kit.plastic, (k) => {
         k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
         stage.add(k.avatar.root);

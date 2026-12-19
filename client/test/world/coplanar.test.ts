@@ -12,6 +12,8 @@ import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { sealedModel } from '../../src/world/model-seal';
 import { logoSignParts, type LogoSignDesign } from '../../src/hub/logo-sign';
+import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
+import { archParts, hutParts, kioskParts } from '../../src/world/home-shops';
 import { bakeKit } from '../../tools/kit-bake';
 
 /** Same-facing faces closer than this (m) along their normal z-fight from mid range (24-bit depth, near 0.1 m). */
@@ -268,5 +270,32 @@ describe('coplanar hub logo sign', () => {
     const all: Face[] = [];
     logoSignParts(CAMPUS.palette, design).forEach((g, part) => faces(g, part, all));
     expect(fights(all)).toEqual([]);
+  });
+});
+
+describe('coplanar shops (T2812)', () => {
+  // Two pieces in one plane only show a fight where they differ in colour or surface (same paint draws the same either way).
+  const look = (g: BufferGeometry): string => `${Array.from(g.getAttribute('color').array.slice(0, 3), (c) => c.toFixed(3))}|${g.getAttribute('surface')?.getX(0) ?? -1}`;
+  /** A top under a roof or header (1.5 m), or a foot resting on another piece's top, is never in view. */
+  const covered = (bvh: MeshBVH, f: Fight, all: readonly Face[]): boolean => {
+    const flat = all.find((a) => a.part === f.parts[0] && Math.abs(a.n.y) > 0.9 && Math.abs(a.d - Math.sign(a.n.y) * f.y) < 2e-3);
+    if (!flat) return false;
+    if (flat.n.y < 0) return all.some((a) => !f.parts.includes(a.part) && a.n.y > 0.9 && Math.abs(a.d - f.y) < 2e-3 && inside({ y: 0, part: a.part, pts: a.v.map((p) => [p.x, p.z] as const) }, f.x, f.z));
+    const hit = bvh.raycastFirst(new Ray(new Vector3(f.x, f.y + 0.005, f.z), new Vector3(0, 1, 0)), DoubleSide);
+    return hit !== null && hit.distance < 1.5;
+  };
+  it.each<[string, ShopParts]>([
+    ['hub boatyard', boatyardParts(CAMPUS.palette)],
+    ['hub tailor', tailorParts(CAMPUS.palette)],
+    ['course hut', hutParts(CAMPUS.palette)],
+    ['course kiosk', kioskParts(CAMPUS.palette)],
+    ['course gateway', archParts(CAMPUS.palette)],
+  ])('%s: no two differently painted pieces share a plane where they overlap in view', (_, parts) => {
+    const all: Face[] = [];
+    const geos = [...parts.solid, ...parts.trim];
+    geos.forEach((g, part) => faces(g, part, all));
+    const bvh = solids(all);
+    const bad = fights(all).filter((f) => look(geos[f.parts[0]]!) !== look(geos[f.parts[1]]!) && !covered(bvh, f, all));
+    expect(bad).toEqual([]);
   });
 });

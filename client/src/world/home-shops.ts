@@ -75,7 +75,7 @@ export function hutParts(p: LookPalette): ShopParts {
     solid.push(tag(box(x1 - x0, 0.36, 0.92, colour, (x0 + x1) / 2, 0.7, bz), colour === RED ? Surface.metal : Surface.wood));
     solid.push(tag(box(x1 - x0, 0.14, 0.6, colour, (x0 + x1) / 2, 1.06, bz), colour === RED ? Surface.metal : Surface.wood));
   }
-  solid.push(tag(box(2.42, 0.07, 0.96, CREAM, -0.05, 0.7, bz), Surface.metal));
+  solid.push(tag(box(2.42, 0.07, 0.96, CREAM, -0.05, 0.71, bz), Surface.metal));
   solid.push(tag(cone(0.5, 0.55, 4, 0xd39a6e, 0, 0, 0, Math.PI / 4).rotateZ(-Math.PI / 2).scale(1, 0.7, 1.3).translate(1.15, 0.95, bz), Surface.wood));
   trim.push(tag(prism(0.15, 0.13, 0.28, 8, 0xc9ced8, -1.55, 0.02, bz + 0.55), Surface.metal), tag(prism(0.14, 0.14, 0.03, 8, RED, -1.55, 0.3, bz + 0.55), Surface.metal));
   trim.push(tag(beam([-1.45, 0.34, bz + 0.6], [-1.2, 0.72, bz + 0.78], 0.05, p.woodDark), Surface.wood));
@@ -120,11 +120,11 @@ export function kioskParts(p: LookPalette): ShopParts {
   solid.push(tag(box(half * 2, counter - plinth, 0.22, TEAL, 0, plinth, front - 0.11), Surface.metal));
   solid.push(tag(box(half * 2 + 0.12, 0.08, 0.5, p.wood, 0, counter, front - 0.12), Surface.wood));
   solid.push(tag(box(half * 2 - 0.5, 1.2, 0.04, LIT, 0, counter + 0.2, back + 0.24), Surface.plaster));
-  for (const x of [-half + 0.11, half - 0.11]) solid.push(tag(box(0.26, wall - plinth, 0.26, TEAL_DARK, x, plinth, front - 0.06), Surface.metal), tag(box(0.34, 0.1, 0.34, BRASS, x, header - 0.02, front - 0.06), Surface.metal));
+  for (const x of [-half + 0.11, half - 0.11]) solid.push(tag(box(0.26, wall - plinth, 0.3, TEAL_DARK, x, plinth, front - 0.06), Surface.metal), tag(box(0.34, 0.1, 0.34, BRASS, x, header - 0.02, front - 0.06), Surface.metal));
   solid.push(tag(box(half * 2 + 0.06, wall - header, 0.26, TEAL, 0, header, front - 0.06), Surface.metal));
-  solid.push(tag(box(KIOSK_NAME.w + 0.12, KIOSK_NAME.h + 0.1, 0.05, p.woodDark, 0, KIOSK_NAME.y - KIOSK_NAME.h / 2 - 0.05, KIOSK_NAME.z - 0.05), Surface.wood));
+  solid.push(tag(box(KIOSK_NAME.w + 0.12, KIOSK_NAME.h + 0.12, 0.05, p.woodDark, 0, KIOSK_NAME.y - KIOSK_NAME.h / 2 - 0.06, KIOSK_NAME.z - 0.05), Surface.wood));
   // Goods on the counter: three fabric bolts, a spool of red thread; a tape measure hung on the hatch.
-  [YELLOW, GREEN, BLUE].forEach((c, i) => trim.push(tag(prism(0.11, 0.11, 0.7, 8, c, 0, 0, 0).rotateZ(Math.PI / 2).translate(-0.7 + i * 0.26, counter + 0.19, front - 0.16 - (i % 2) * 0.08), Surface.cloth)));
+  [YELLOW, GREEN, BLUE].forEach((c, i) => trim.push(tag(prism(0.11, 0.11, 0.5, 8, c, 0, 0, 0).rotateZ(Math.PI / 2).translate(-0.6 + i * 0.26, counter + 0.19, front - 0.16 - (i % 2) * 0.08), Surface.cloth)));
   trim.push(tag(prism(0.13, 0.13, 0.05, 10, p.wood, 0.7, counter + 0.08, front - 0.14), Surface.wood), tag(prism(0.1, 0.1, 0.14, 10, RED, 0.7, counter + 0.13, front - 0.14), Surface.cloth), tag(prism(0.13, 0.13, 0.05, 10, p.wood, 0.7, counter + 0.27, front - 0.14), Surface.wood));
   trim.push(tag(beam([half - 0.35, 2.2, front + 0.02], [half - 0.45, 1.3, front + 0.04], 0.04, YELLOW), Surface.cloth));
   // The gable roof in purple, the button on its front gable, a little chimney pipe.
@@ -177,7 +177,7 @@ export function archParts(p: LookPalette): ShopParts {
     for (const z of [-1, 1]) {
       const bz = z * (post / 2 + 0.42);
       solid.push(tag(box(post + 0.1, 0.42, 0.5, p.wood, x, 0, bz), Surface.wood));
-      for (let i = 0; i < 4; i++) trim.push(tag(prism(0.13, 0.09, 0.24, 6, i % 2 ? GREEN : [RED, YELLOW][i >> 1]!, x - 0.3 + i * 0.2, 0.42, bz + (i % 2) * 0.06), Surface.metal));
+      for (let i = 0; i < 4; i++) trim.push(tag(prism(0.13, 0.09, 0.24 + (i % 2) * 0.04, 6, i % 2 ? GREEN : [RED, YELLOW][i >> 1]!, x - 0.3 + i * 0.2, 0.42, bz + (i % 2) * 0.06), Surface.metal));
     }
   }
   // The beam between the posts under their caps and the board's frame hung from it (the name quads sit on the board's two faces).
@@ -194,7 +194,7 @@ export function archParts(p: LookPalette): ShopParts {
     for (let i = 0; i < n; i++) {
       const a0 = (i / n) * Math.PI;
       const a1 = ((i + 1) / n) * Math.PI;
-      solid.push(tag(beam([Math.cos(a0) * r, base + Math.sin(a0) * r, 0], [Math.cos(a1) * r, base + Math.sin(a1) * r, 0], 0.16, c), Surface.metal));
+      solid.push(tag(beam([Math.cos(a0) * r, base + Math.sin(a0) * r, 0], [Math.cos(a1) * r, base + Math.sin(a1) * r, 0], 0.16, c).scale(1, 1, 1 + (k % 2) * 0.15), Surface.metal));
     }
   });
   for (const s of [-1, 1]) for (const [dx, dy, r] of [[0, 0, 0.36], [s * 0.34, -0.04, 0.28], [-s * 0.3, 0.02, 0.26]] as const) solid.push(tag(prism(r, r * 0.9, r * 1.1, 7, CREAM, s * 1.12 + dx, base - 0.2 + dy, 0), Surface.plaster));

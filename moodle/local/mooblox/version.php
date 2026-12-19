@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.56 (town layouts: Lobby and course main island)';
-$plugin->version = 2026121905;
+$plugin->release = '0.3.57 (tailor glitch fix; the course name is the main island\'s one sign)';
+$plugin->version = 2026121906;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

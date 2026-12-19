@@ -15,7 +15,7 @@ const CLEAT = { x: 0.42, y: 0.55, z: 2.2 } as const;
 const BOARD_PX = { w: 512, h: 112 } as const;
 
 /**
- * What makes a port feel lived in, beyond its stone and planks: the name board on the arch (painted per island, readable
+ * What makes a port feel lived in, beyond its stone and planks: the name board on the arch (painted per island with a name, readable
  * from sea and land), red and green channel buoys bobbing at the approach, and the mooring ropes from the bow to the
  * bollards while the boat is tied up.
  */
@@ -39,7 +39,12 @@ export class HarbourLife implements SeaSystem {
     env.add(this.red.mesh);
     env.add(this.green.mesh);
     for (const h of ports) {
-      const tex = new CanvasTexture(paintBoard(names[h.island] ?? ''));
+      const name = names[h.island] ?? '';
+      if (!name) {
+        this.boards.push([]);
+        continue;
+      }
+      const tex = new CanvasTexture(paintBoard(name));
       tex.colorSpace = SRGBColorSpace;
       const material = textured(tex);
       const plane = new PlaneGeometry(ARCH.board.w - 0.08, ARCH.board.h - 0.08);

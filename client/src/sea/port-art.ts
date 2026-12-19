@@ -28,9 +28,10 @@ export interface PortArt {
  * A port in the Mooblox low-poly style: a cut-stone quay with cream coping and an arch carrying the island's name and an
  * anchor, a stair down to a plank landing stage, two finger piers with the slip between them (red and green lamps on the
  * tips), pilings, bollards, cargo, lamp posts, planters, a bench, the keeper's hop stand on the right wing, a boulder
- * breakwater out to the lighthouse rock. The plaza port is wider, with a fish stall, a cart and a tall flag.
+ * breakwater out to the lighthouse rock. The plaza port is wider, with a fish stall, a cart and a tall flag. Without `board` the
+ * arch hangs no name board (the course main island's name is on its gateway).
  */
-export function portArt(h: Harbour, p: LookPalette): PortArt {
+export function portArt(h: Harbour, p: LookPalette, board = true): PortArt {
   const terrain: TerrainPart[] = [];
   const placements: Placement[] = [];
   const glow: BufferGeometry[] = [];
@@ -120,14 +121,14 @@ export function portArt(h: Harbour, p: LookPalette): PortArt {
   for (const side of [-1, 1]) {
     part(new BoxGeometry(0.32, ARCH.beam + 0.2, 0.32), p.woodDark, archU, top + (ARCH.beam + 0.2) / 2, side * ARCH.half, true);
     part(new BoxGeometry(0.48, 0.24, 0.48), p.stone, archU, top + 0.12, side * ARCH.half, true);
-    for (const y of [ARCH.board.y + ARCH.board.h / 2 + 0.02, ARCH.board.y - ARCH.board.h / 2 - 0.02]) {
+    for (const y of board ? [ARCH.board.y + ARCH.board.h / 2 + 0.02, ARCH.board.y - ARCH.board.h / 2 - 0.02] : []) {
       part(new BoxGeometry(0.04, 0.04, 0.04), ROPE, archU, top + y, side * (ARCH.board.w / 2 - 0.2), false);
     }
   }
   part(new BoxGeometry(ARCH.half * 2 + 0.9, 0.28, 0.4), p.woodDark, archU, top + ARCH.beam, 0, false);
   part(new CylinderGeometry(0.34, 0.34, ARCH.half * 2 + 1.1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), p.wood, archU, top + ARCH.beam + 0.31, 0, false);
-  part(new BoxGeometry(ARCH.board.w + 0.16, ARCH.board.h + 0.16, 0.1), p.woodDark, archU, top + ARCH.board.y, 0, false);
-  for (const side of [-1, 1]) part(new BoxGeometry(0.03, ARCH.beam - ARCH.board.y - ARCH.board.h / 2, 0.03), ROPE, archU, top + (ARCH.beam + ARCH.board.y + ARCH.board.h / 2) / 2, side * (ARCH.board.w / 2 - 0.2), false);
+  if (board) part(new BoxGeometry(ARCH.board.w + 0.16, ARCH.board.h + 0.16, 0.1), p.woodDark, archU, top + ARCH.board.y, 0, false);
+  for (const side of board ? [-1, 1] : []) part(new BoxGeometry(0.03, ARCH.beam - ARCH.board.y - ARCH.board.h / 2, 0.03), ROPE, archU, top + (ARCH.beam + ARCH.board.y + ARCH.board.h / 2) / 2, side * (ARCH.board.w / 2 - 0.2), false);
   anchor(part, archU, top + ARCH.beam + 1.0);
 
   // Life on the quay: lamp posts at the front corners, cargo on the left, a rowboat in the lee of the breakwater.

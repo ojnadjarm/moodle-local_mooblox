@@ -7,6 +7,7 @@ import type { MarkTarget } from '../../src/marks/mark-target';
 import type { Marks } from '../../src/marks/marks';
 import { HUB_ISLAND_R } from '../../src/hub/hub-layout';
 import { courseChartLink, hubChartLink, hubFrame } from '../../src/sea/chart-link';
+import { chartWords } from '../../src/sea/chart-world';
 import { bearingFrom } from '../../src/sea/world-chart-plan';
 
 const mouth = { x: 12, z: -40, yaw: 0.7 };
@@ -78,5 +79,14 @@ describe('chart tap marks (L7)', () => {
 describe('hubFrame', () => {
   it('draws the hub island at the Lobby town radius', () => {
     expect(hubFrame().hub.radius).toBe(HUB_ISLAND_R);
+  });
+});
+
+describe('chartWords', () => {
+  it('takes the host lang strings (chart_<word>) and keeps the English for any missing', () => {
+    const w = chartWords({ chart_world: 'Mundo', chart_title: 'Carta' });
+    expect(w.world).toBe('Mundo');
+    expect(w.title).toBe('Carta');
+    expect(w.find).toBe('Find a course');
   });
 });

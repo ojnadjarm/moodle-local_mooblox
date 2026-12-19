@@ -45,6 +45,11 @@ final class world_strings {
         foreach (['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label', 'hub_nextcourse'] as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
+        $chart = ['world', 'course', 'title', 'find', 'marked', 'here', 'cant', 'none', 'activities', 'locked', 'finished', 'open',
+            'path', 'you', 'mark', 'clear', 'cleared'];
+        foreach ($chart as $key) {
+            $strings['chart_' . $key] = get_string('chart_' . $key, 'local_mooblox');
+        }
         foreach (['title', 'hair', 'face', 'skin', 'clothes', 'random', 'undo', 'save', 'cancel'] as $key) {
             $strings['creator_' . $key] = get_string('creator_' . $key, 'local_mooblox');
         }

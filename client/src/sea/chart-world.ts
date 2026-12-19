@@ -33,6 +33,11 @@ export const CHART_WORDS = {
 } as const;
 export type ChartWords = { readonly [K in keyof typeof CHART_WORDS]: string };
 
+/** The chart's words from the host's lang strings (`chart_<word>`); the English ones stand in for any missing. */
+export function chartWords(strings: Readonly<Record<string, string>> = {}): ChartWords {
+  return Object.fromEntries(Object.entries(CHART_WORDS).map(([k, v]) => [k, strings[`chart_${k}`] ?? v])) as unknown as ChartWords;
+}
+
 /** What the chart asks of the place it runs in: the world level, the mark, and marking with its lock reasons. */
 export interface ChartLink {
   /** The level the chart first opens at. */

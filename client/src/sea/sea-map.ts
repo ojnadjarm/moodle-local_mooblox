@@ -5,7 +5,7 @@ import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, p
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
 import { chartLayout, chartWay, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
-import { CHART_WORDS, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
+import { chartWords, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import type { PathStop } from './course-path';
 import { drawIcon } from './sea-icons';
 import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
@@ -156,9 +156,10 @@ export class SeaMap {
     host: HTMLElement,
     private readonly onOpen: (open: boolean) => void = () => undefined,
     private readonly link: ChartLink | null = null,
+    strings?: Readonly<Record<string, string>>,
   ) {
     injectStyle('mooblox-sea-map-style', CSS);
-    this.words = { ...CHART_WORDS, ...link?.words };
+    this.words = { ...chartWords(strings), ...link?.words };
     this.level = link?.start ?? 'course';
     this.element = document.createElement('div');
     this.element.className = 'mooblox-sea-map';

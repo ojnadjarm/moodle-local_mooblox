@@ -563,7 +563,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const fullSail = new FullSail();
   hud.onFullSail = () => fullSail.toggle();
   // Like the boatyard, the chart and the logbook free the cursor while open.
-  const chart = new SeaMap(root, (open) => mouse?.panel(open), deps.chart ?? null);
+  const chart = new SeaMap(root, (open) => mouse?.panel(open), deps.chart ?? null, deps.strings);
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
   const store = storage();
   // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.

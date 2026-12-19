@@ -100,6 +100,18 @@ async function tapHit(page, rig, hit) {
   });
   const x = box.x + hit.x / box.dpr;
   const y = box.y + hit.y / box.dpr;
+  // An open card over the glyph (phone) is closed first, as a kid would.
+  const covered = await page.evaluate(([cx, cy]) => {
+    const c = window.mooblox.chart.element.querySelector('.mooblox-chart-card');
+    const r = c && !c.hidden ? c.getBoundingClientRect() : null;
+    return !!r && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+  }, [x, y]);
+  if (covered) {
+    const close = page.locator('.mooblox-chart-card .x');
+    if (rig === 'low') await close.tap();
+    else await close.click();
+    await settle(page, 200);
+  }
   if (rig === 'low') await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
   await settle(page, 300);

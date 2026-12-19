@@ -27,6 +27,7 @@ export function toDto(world: WorldData): WorldDto {
       availableinfo: s.availableInfo,
       lock: s.lock,
       modules: s.activities.map(toModuleDto),
+      ...(s.slots !== undefined ? { slots: s.slots } : {}),
     })),
     nextchange: world.nextChange,
     guide: world.guide
@@ -49,6 +50,7 @@ function toSection(dto: SectionDto): Section {
     availableInfo: dto.availableinfo,
     lock: dto.lock ?? '',
     activities: dto.modules.map((m) => toActivity(m, dto.id)),
+    ...(dto.slots !== undefined ? { slots: Math.max(dto.modules.length, dto.slots) } : {}),
   };
 }
 

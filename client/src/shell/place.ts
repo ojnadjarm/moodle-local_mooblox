@@ -7,13 +7,15 @@ import type { ModelLibrary } from '../world/model-library';
 import type { PlaceScope } from './place-scope';
 import type { CourseEntry } from './place-loader';
 import type { VoyageBeats } from '../travel/voyage-beats';
+import type { SeaStay } from '../boot/sea';
 
 /**
  * Where a crossing goes: a course (its entry loading or loaded), or the hub, back from course `from`. `foot`: a keeper's hop,
- * landing beside the destination island's keeper with the boat moored (else the boat sails out of a portal).
+ * landing beside the destination island's keeper with the boat moored (else the boat sails out of a portal). `stay`: the
+ * course the kid is in, built again (its islands changed) with the kid on the same spot, under the white-out, no history entry.
  */
 export type TravelTo =
-  | { readonly kind: 'course'; readonly course: number; readonly entry?: Promise<CourseEntry>; readonly foot?: boolean }
+  | { readonly kind: 'course'; readonly course: number; readonly entry?: Promise<CourseEntry>; readonly foot?: boolean; readonly stay?: SeaStay }
   | { readonly kind: 'hub'; readonly from?: number; readonly foot?: boolean };
 
 /** What the shell lends the place it hosts. */

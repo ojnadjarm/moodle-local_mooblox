@@ -25,3 +25,5 @@ students with 0, 1, 3, 10, 12, 40 and 100 courses and a 6-course Path flow path 
 
 Misleading: the path student reaches Voyage 1 through the path's cohort, not a manual enrolment; Path flow syncs the lock
 enrolments on each completion, so `--finish` and the world's own completion behave the same.
+7. Shape change (T2806): `--bonus=add` gives Voyage 1 an open section "Bonus bay" with one page, `--bonus=remove` takes it
+   away; the world builds the new island (or drops it) without a page reload (`client/tools/no-reload.mjs --steps shape`).

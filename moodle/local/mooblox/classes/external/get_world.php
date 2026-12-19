@@ -112,6 +112,7 @@ class get_world extends external_api {
             'availableinfo' => new external_value(PARAM_RAW, 'Restriction text, empty when none'),
             'lock' => new external_value(PARAM_TEXT, 'Short lock reason for the world, empty when open'),
             'modules' => new external_multiple_structure($module),
+            'slots' => new external_value(PARAM_INT, 'Activities the section can come to show once open (its island\'s room)'),
         ]);
         return new external_single_structure([
             'courseid' => new external_value(PARAM_INT, 'Course id'),

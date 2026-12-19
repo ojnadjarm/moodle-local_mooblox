@@ -38,6 +38,8 @@ export interface SectionDto {
   availableinfo: string;
   lock?: string;
   modules: ModuleDto[];
+  /** Activities the section can come to show once open (left out: its modules). */
+  slots?: number;
 }
 
 export interface WorldDto {

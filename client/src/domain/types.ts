@@ -59,6 +59,8 @@ export interface Section {
   /** Short, kid-friendly lock reason; empty when open. */
   readonly lock: string;
   readonly activities: readonly Activity[];
+  /** Activities the section can come to show once open (its island's room, kept when a lock opens); left out: its activities. */
+  readonly slots?: number;
 }
 
 export interface WorldData {

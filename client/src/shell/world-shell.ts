@@ -90,20 +90,21 @@ export class WorldShell {
    */
   async travel(to: TravelTo, push = true): Promise<boolean> {
     if (this.travelling !== 'idle') return false;
+    const stay = to.kind === 'course' && !!to.stay;
     const swap = async (): Promise<void> => {
-      const place = to.kind === 'hub' ? new HubPlace(to.from, to.foot) : new CoursePlace(to.course, { entry: await (to.entry ?? this.gateway.enterCourse(to.course)), ...(to.foot ? { foot: true } : { portal: true }) });
+      const place = to.kind === 'hub' ? new HubPlace(to.from, to.foot) : new CoursePlace(to.course, { entry: await (to.entry ?? this.gateway.enterCourse(to.course)), ...(to.stay ? { stay: to.stay } : to.foot ? { foot: true } : { portal: true }) });
       try {
         await this.enter(place);
       } catch (e) {
         if (to.kind === 'course') await this.enter(new HubPlace(to.foot ? undefined : to.course, to.foot));
         throw e;
       }
-      if (push && location.pathname.includes('/local/mooblox/')) {
+      if (push && !stay && location.pathname.includes('/local/mooblox/')) {
         const url = place instanceof CoursePlace ? place.playUrl : this.hubUrl;
         history.pushState({ mooblox: to.kind === 'hub' ? { kind: 'hub' } : { kind: 'course', course: to.course } }, '', url);
       }
     };
-    return to.foot ? this.hopRun(swap) : this.portalRun(swap);
+    return to.foot || stay ? this.hopRun(swap) : this.portalRun(swap);
   }
 
   /** A keeper's hop: the place's own white-out is full when it starts; the shell's white holds over the swap and clears on the new place. */

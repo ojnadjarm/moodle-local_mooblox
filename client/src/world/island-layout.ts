@@ -66,7 +66,9 @@ export class IslandLayout implements LayoutPolicy {
     const packer = new Packer({ x: 0, z: 0, radius: this.size.hubRadius }, random() * 2 * Math.PI);
     const zones = world.sections.map((section): Zone => {
       const rings = plotRings(section.activities.length);
-      const radius = Math.max(MIN_ZONE_RADIUS, (rings.at(-1)?.radius ?? 0) + PLOT_RADIUS + this.size.zoneMargin);
+      // Sized for every activity the section can come to show, so an island keeps its place and size when a lock opens.
+      const room = plotRings(Math.max(section.activities.length, section.slots ?? 0));
+      const radius = Math.max(MIN_ZONE_RADIUS, (room.at(-1)?.radius ?? 0) + PLOT_RADIUS + this.size.zoneMargin);
       const { x, z, angle, hub } = packer.zone(radius);
       const anchor = packer.hubs[hub]!;
       return { sectionId: section.id, angle, x, z, radius, anchor, plots: placePlots(section, { x, z, angle }, rings) };

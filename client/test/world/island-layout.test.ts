@@ -34,6 +34,24 @@ function pairs<T>(items: readonly T[]): [T, T][] {
 }
 
 describe('IslandLayout', () => {
+  it('keeps every island in place when a locked section opens (sized by its slots)', () => {
+    const open = world(32, [2, 3, 5, 1]);
+    const locked: WorldData = { ...open, sections: open.sections.map((s, i) => (i === 2 ? { ...s, available: false, activities: [], slots: 5 } : { ...s, slots: s.activities.length })) };
+    const before = policy.layout(locked);
+    const after = policy.layout({ ...open, sections: open.sections.map((s) => ({ ...s, slots: s.activities.length })) });
+    const ground = (l: typeof before) => [...l.hubs, ...l.zones].map((c) => [c.x, c.z, c.radius]);
+    expect(ground(after)).toEqual(ground(before));
+    expect(before.zones[2]!.plots).toHaveLength(0);
+    expect(after.zones[2]!.plots).toHaveLength(5);
+    for (const p of after.zones[2]!.plots) expect(inside({ ...p, radius: 2.5 }, after.zones[2]!)).toBe(true);
+  });
+
+  it('moves the islands after a locked section without slots when it opens (the old sizing)', () => {
+    const open = world(32, [2, 3, 5, 1]);
+    const locked: WorldData = { ...open, sections: open.sections.map((s, i) => (i === 2 ? { ...s, available: false, activities: [] } : s)) };
+    expect(policy.layout(locked).zones[3]).not.toEqual(policy.layout(open).zones[3]);
+  });
+
   it('is deterministic per course id and differs between courses', () => {
     const w = world(30, [1, 2, 3]);
     expect(policy.layout(w)).toEqual(policy.layout(structuredClone(w)));

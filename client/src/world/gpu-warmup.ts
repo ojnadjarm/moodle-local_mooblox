@@ -53,7 +53,10 @@ export class GpuWarmup {
   }
 
   private upload(mesh: Mesh): void {
-    if (!mesh.parent) return;
+    // A mesh freed meanwhile (its district unloaded) is off the scene: uploading it again would leak its buffers.
+    let top: Object3D = mesh;
+    while (top.parent) top = top.parent;
+    if (!(top as Scene).isScene) return;
     const r = this.renderer;
     const material = mesh.material;
     const culled = mesh.frustumCulled;

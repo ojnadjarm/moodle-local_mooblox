@@ -10,7 +10,7 @@ import { watchContext } from '../world/context-watch';
 import { liveHandle } from '../boot/live-handle';
 import { startRewards } from '../boot/rewards';
 import { startSound, type SoundRuntime } from '../boot/sound';
-import { startSea, type SeaRig } from '../boot/sea';
+import { startSea, type SeaRig, type SeaStay } from '../boot/sea';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_HUB_BUTTON_STRINGS, hubButton } from '../ui/hub-button';
@@ -40,7 +40,6 @@ import type { WorldData } from '../domain/types';
 import { fill } from '../hub/hub-strings';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
-const RESUME_KEY = 'mooblox-sea-resume-';
 /** sessionStorage key of the courses whose Sail on card was told in this tab (a reload stays quiet). */
 const SAILED_KEY = 'mooblox-sailed';
 const SAILED = new Set<number>();
@@ -53,11 +52,11 @@ export class CoursePlace implements Place {
 
   /**
    * `entry`: the course already fetched (a crossing); `portal`: the student sails out of a portal off the central port;
-   * `foot`: a keeper's hop, landing beside the keeper of the entry's island.
+   * `foot`: a keeper's hop, landing beside the keeper of the entry's island; `stay`: the course built again, the kid on that spot.
    */
   constructor(
     readonly courseid: number,
-    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean; readonly foot?: boolean } = {},
+    private readonly via: { readonly entry?: CourseEntry; readonly portal?: boolean; readonly foot?: boolean; readonly stay?: SeaStay } = {},
   ) {
     this.id = `course:${courseid}`;
   }
@@ -80,7 +79,7 @@ export class CoursePlace implements Place {
     const { root, config, assets, scope } = ctx;
     this.scope = scope;
     const courseid = this.courseid;
-    const { entry, portal: viaPortal = false, foot = false } = this.via;
+    const { entry, portal: viaPortal = false, foot = false, stay } = this.via;
     const gateway = entry ? firstRewards(ctx.gateway, entry) : ctx.gateway;
     const preloaded = preloadAssets(assets, BOOT_MODELS);
     const fallback = (): HTMLElement => showFallback(root, courseUrl(config.wwwroot, courseid), fallbackStrings(config.strings));
@@ -91,16 +90,15 @@ export class CoursePlace implements Place {
     await preloaded;
     const models = await ctx.models();
     const progress = ctx.progress(courseid, entry?.sea);
-    const resumeKey = `${RESUME_KEY}${courseid}`;
-    const resume = takeResume(resumeKey);
-    // The sea is laid out once: when the course changes shape (or the GPU drops the scene) the page starts again on the same island.
+    // A course whose islands change is built again in this page, the kid on the same spot; a lost GPU context reloads the page.
     let restarting = false;
-    const restart = (sectionId: number | null): void => {
+    const rebuild = (): void => {
+      if (restarting) return;
       restarting = true;
       progress.flush();
-      keepResume(resumeKey, sectionId);
-      location.reload();
+      ctx.travel({ kind: 'course', course: courseid, entry: ctx.gateway.enterCourse(courseid), stay: this.stay() });
     };
+    const reloadOnContextLoss = (): void => ((restarting = true), progress.flush(), location.reload());
     let sound: SoundRuntime | null = null;
     let marking: CourseMarking | null = null;
     const s = hubStrings(config.strings);
@@ -120,12 +118,12 @@ export class CoursePlace implements Place {
       store: progress,
       audio: () => sound?.engine ?? null,
       strings: config.strings,
-      restructured: restart,
+      restructured: rebuild,
       course: true,
       markIsland: (island) => marking?.island(island),
       tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
       chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null, where: () => marking?.where() ?? null }),
-      ...(resume !== null ? { resume } : {}),
+      ...(stay ? { stay } : {}),
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
       ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
       rocks: () => rocks,
@@ -145,7 +143,7 @@ export class CoursePlace implements Place {
     // Stopped before the context is forced away on leaving, so the loss is not taken for a stuck GPU.
     scope.defer(watchContext(view.stage.renderer.domElement, {
       stuck: () => (card ??= fallback()),
-      restored: () => restart(null),
+      restored: reloadOnContextLoss,
     }));
     if (xhigh) void view.kit.loadDetail(assets);
     const look = decodeLook(config.avatar, avatars.bodies.map((b) => b.id));
@@ -327,6 +325,17 @@ export class CoursePlace implements Place {
     });
   }
 
+  /** Where the kid stands, for the course built again: on foot their spot on the island, afloat the step of the port last left. */
+  private stay(): SeaStay {
+    const r = this.rig;
+    const i = r?.sea.current ?? 0;
+    const island = r?.sea.islands[i];
+    if (!r || !island) return { section: 0, dx: 0, dz: 0, yaw: 0 };
+    const at = r.sea.mode === 'walk' ? r.player.body.position : r.sea.ports[i]!.step;
+    const yaw = r.sea.mode === 'walk' ? r.player.avatar.root.rotation.y : r.sea.ports[i]!.yaw + Math.PI;
+    return { section: i === 0 ? 0 : (island.section?.id ?? 0), dx: at.x - island.x, dz: at.z - island.z, yaw };
+  }
+
   /** Frees the course: stops its loop, drops its GPU context, sound, listeners and nodes. */
   dispose(): void {
     this.scope?.close();
@@ -365,25 +374,5 @@ function sailed(course: number, told = false): boolean {
     return SAILED.has(course) || seen.includes(course);
   } catch {
     return SAILED.has(course);
-  }
-}
-
-/** The section a restart left the kid on (read once), or null. */
-function takeResume(key: string): number | null {
-  try {
-    const v = sessionStorage.getItem(key);
-    sessionStorage.removeItem(key);
-    return v === null || !/^\d+$/.test(v) ? null : Number(v);
-  } catch {
-    return null;
-  }
-}
-
-/** Remembers the kid's section across a restart of the page. */
-function keepResume(key: string, sectionId: number | null): void {
-  try {
-    if (sectionId !== null) sessionStorage.setItem(key, String(sectionId));
-  } catch {
-    // Blocked storage: the restart begins at the home island.
   }
 }

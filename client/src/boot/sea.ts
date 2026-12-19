@@ -68,7 +68,7 @@ import { laneEnds, Pickups, type Find, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { SeaHud, type SeaTool } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
-import { SeaLayout } from '../sea/sea-layout';
+import { sameSea, SeaLayout } from '../sea/sea-layout';
 import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
 import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
@@ -135,8 +135,10 @@ export interface SeaDeps {
   readonly strings?: Readonly<Record<string, string>>;
   /** Start ashore on the island of this section, the boat moored there (a reload after the course changed). */
   readonly resume?: number;
-  /** The course gained or lost sections or activities: the sea cannot relayout live; gets the section of the island the kid is on. */
+  /** The course gained or lost islands (sections): the sea cannot lay them out live; gets the section of the island the kid is on. */
   readonly restructured?: (sectionId: number | null) => void;
+  /** Start on this spot of the island of a section (0: the central island), the boat moored at its port (a course built again). */
+  readonly stay?: SeaStay;
   /** Runs inside the course page beside its HUD (book, rewards, sound, avatar): the sea HUD moves out of their way. */
   readonly course?: boolean;
   /** Start on the home port's quay facing the sea, the boat moored below (the hub). */
@@ -165,6 +167,14 @@ export interface SeaDeps {
   readonly keeper?: number;
   /** The keeper's hops beyond this sea (the hub, other courses and their islands). */
   readonly away?: AwayHops;
+}
+
+/** A spot on an island, kept across a rebuild of the course: the island's section (0: the central island), the offset from its centre and the facing. */
+export interface SeaStay {
+  readonly section: number;
+  readonly dx: number;
+  readonly dz: number;
+  readonly yaw: number;
 }
 
 /** A home island of its own: its reach (the sea's circle round it), its ground and its dressing round its port. */
@@ -316,31 +326,37 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const save = new SeaSave(world.courseId, progress, deps.fresh);
 
   // Islands: the course world's own builders over the sea layout, no bridges (designWorld's port mode), one port each.
-  const layout: WorldLayout = new SeaLayout(new IslandLayout(deps.home ? { ...look.size, hubRadius: deps.home.radius } : look.size)).layout(world);
+  const layoutOf = (w: WorldData): WorldLayout => new SeaLayout(new IslandLayout(deps.home ? { ...look.size, hubRadius: deps.home.radius } : look.size)).layout(w);
+  let layout: WorldLayout = layoutOf(world);
   const circles: Circle[] = [...layout.hubs, ...layout.zones];
   const sites = portSites(layout);
   const ports = harbours(layout, sites);
-  const islandGroup = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]).build(world, layout, deps.home?.land(ports[0]!));
-  const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-  const designed = deps.home ? deps.home.design(layout, ports[0]!, look.palette) : designWorld(layout, world.courseId, look.palette, (id) => purposes.get(id), sites);
+  const islandBuilder = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]);
+  const islandGroup = islandBuilder.build(world, layout, deps.home?.land(ports[0]!));
   const arts = ports.map((h) => portArt(h, look.palette));
-  const dressing = clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
-  const districts = dressing.districts;
+  const dress = (w: WorldData, l: WorldLayout): Dressing => {
+    const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
+    const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), sites);
+    return clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
+  };
+  let dressing = dress(world, layout);
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
-  const builds = districts.map((d) => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g)));
+  const districtBuild = (d: Dressing['districts'][number]): DistrictBuild<BvhCollider> => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g));
+  let builds: DistrictBuild<BvhCollider>[] = dressing.districts.map(districtBuild);
   const scenery = new Group();
   for (const b of builds) scenery.add(b.group);
-  const glow = buildGlow(dressing, kit.glow);
+  let glow = buildGlow(dressing, kit.glow);
   scenery.add(glow);
   islandGroup.add(scenery);
   stage.add(islandGroup);
   const water = ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial).isShaderMaterial ? ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial) : null;
-  const landMeshes = islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops');
+  let landMeshes = islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops');
   for (const m of landMeshes) m.visible = false;
-  const landParts = islandGroup.getObjectByName('island-land')!.children;
+  let landParts = islandGroup.getObjectByName('island-land')!.children;
   const collider = new CompositeCollider();
-  const islandsPart: ColliderPart = { collider: BvhCollider.fromMeshes(landMeshes), bounds: landMeshes.reduce((b, m) => b.expandByObject(m), new Box3()) };
+  const landPart = (): ColliderPart => ({ collider: BvhCollider.fromMeshes(landMeshes), bounds: landMeshes.reduce((b, m) => b.expandByObject(m), new Box3()) });
+  let islandsPart = landPart();
   const solids = (): void => collider.set([islandsPart, ...builds.filter((b) => b.isBuilt && b.collider).map((b) => ({ collider: b.collider!, bounds: b.bounds }))]);
 
   // Hidden load: the bridge hallway's pieces with an open-sea policy (build near the boat, switch on deep in the haze).
@@ -351,17 +367,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const sea = new SeaStreamer(circles, policy, deps.home ? 0 : null);
   let pops = 0;
   let booted = false;
-  const units = builds.map((b, i) => ({
+  // Each unit reads its island's build now: a relayout swaps the builds under the streamer.
+  const units = builds.map((_, i) => ({
     x: circles[i]!.x,
     z: circles[i]!.z,
     radius: circles[i]!.radius,
     get isBuilt() {
-      return b.isBuilt;
+      return builds[i]!.isBuilt;
     },
     get busy() {
-      return b.busy;
+      return builds[i]!.busy;
     },
     step: () => {
+      const b = builds[i]!;
       hallway.step(i, performance.now());
       const done = b.step();
       if (done) {
@@ -371,12 +389,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return done;
     },
     finish: () => {
+      const b = builds[i]!;
       const t0 = performance.now();
       b.finish();
       warmup.add(b.group);
       if (booted) hallway.inline(i, performance.now(), performance.now() - t0);
     },
-    unload: () => b.unload(),
+    unload: () => builds[i]!.unload(),
   }));
   // A keeper's hop builds its destination island while the umbrella twirls, and keeps it until the kid lands.
   let hop: Hop | null = null;
@@ -386,10 +405,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Its port fixtures stand past the rim; the water round it stays hazed (a course sea keeps nothing clear).
   keepClear(circles[0]!.x, circles[0]!.z, sea.landmark === null ? 0 : circles[0]!.radius + 25, WATER_Y + 0.3);
   const signs = new CanvasSignPainter(() => undefined, true);
-  const props = new PropsLayer(createPropRegistry(), { kit, signs }).build(world, layout);
+  const registry = createPropRegistry();
+  let props = new PropsLayer(registry, { kit, signs }).build(world, layout);
   stage.add(props.group);
-  const propIsland = new Map<number, number>();
-  layout.zones.forEach((z, i) => z.plots.forEach((p) => propIsland.set(p.activityId, layout.hubs.length + i)));
+  const propIslands = (l: WorldLayout): Map<number, number> => new Map(l.zones.flatMap((z, i) => z.plots.map((p) => [p.activityId, l.hubs.length + i] as const)));
+  let propIsland = propIslands(layout);
 
   // The kid: the course world's avatar, controls and camera.
   const avatars = await AvatarKit.load(deps.assets);
@@ -409,11 +429,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const hub0 = layout.hubs[0]!;
   const out = Math.atan2(ports[0]!.x - hub0.x, ports[0]!.z - hub0.z);
   const landed = deps.keeper === undefined ? -1 : Math.max(0, deps.keeper ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.keeper) : 0);
-  const resumed = landed >= 0 ? landed : deps.resume === undefined ? -1 : circles.findIndex((_, i) => sectionOf(i)?.id === deps.resume);
+  const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : 0;
+  const resumed = landed >= 0 ? landed : stayed >= 0 ? stayed : deps.resume === undefined ? -1 : circles.findIndex((_, i) => sectionOf(i)?.id === deps.resume);
   const keeperLand = landed >= 0 ? keeperPoint(ports[landed]!).land : null;
-  const startAt = keeperLand ? { x: keeperLand.x, z: keeperLand.z } : resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
-  const startFace = keeperLand ? keeperLand.yaw : resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : deps.quay ? ports[0]!.yaw : out;
-  const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand ? PORT.stageY + 0.3 : 2, startAt.z);
+  const stayAt = stayed >= 0 ? { x: circles[stayed]!.x + deps.stay!.dx, z: circles[stayed]!.z + deps.stay!.dz } : null;
+  const startAt = keeperLand ? { x: keeperLand.x, z: keeperLand.z } : stayAt ? stayAt : resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
+  const startFace = keeperLand ? keeperLand.yaw : stayAt ? deps.stay!.yaw : resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : deps.quay ? ports[0]!.yaw : out;
+  const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand || stayAt ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
   streamer.finishWanted(spawn.x, spawn.z);
@@ -826,19 +848,28 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const gate = new FrameGate((dt) => frame(dt));
   const fence = new AccessFence(layout);
   fence.setClosed(closedSections(world));
+  const rebuilt = new Set<(before: WorldLayout, after: WorldLayout) => void>();
+  const start = { x: startAt.x, z: startAt.z, face: startFace };
+  let viewDressing = { ...dressing, start };
   const view = {
     get world() {
       return world;
     },
-    layout,
+    get layout() {
+      return layout;
+    },
     stage,
     gate,
     islands: islandGroup,
-    props,
+    get props() {
+      return props;
+    },
     fence,
     kit,
     quality: { tier },
-    dressing: { ...dressing, start: { x: startAt.x, z: startAt.z, face: startFace } },
+    get dressing() {
+      return viewDressing;
+    },
     collider,
     streaming: streamer,
     far: 'fog',
@@ -851,8 +882,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       frameSteps.add(f);
       return () => frameSteps.delete(f);
     },
-    // The sea is laid out once: a course that gains or loses sections or activities asks the page to start again.
-    onRebuild: () => () => undefined,
+    onRebuild: (listener: (before: WorldLayout, after: WorldLayout) => void) => {
+      rebuilt.add(listener);
+      return () => rebuilt.delete(listener);
+    },
     stopOverview: () => undefined,
     follow: () => undefined,
     sparkle: (x: number, y: number, z: number) => {
@@ -864,7 +897,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       world = w;
       (ctx as { world: WorldData }).world = w;
       fence.setClosed(closedSections(w));
-      if (structureKey(w) !== structureKey(before)) {
+      // Activities that appear or go (a lock opened) are built in place; a course with other islands asks its host to rebuild.
+      if (structureKey(w) !== structureKey(before) && !relayout(w)) {
         deps.restructured?.(sectionOf(mode === 'walk' ? sea.current : port.island)?.id ?? null);
         return;
       }
@@ -885,6 +919,60 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   } as unknown as WorldView;
   mouse = startMouseLook(view, camera, { ...DEFAULT_LOOK_TIP_STRINGS, ...deps.strings });
   const rig: PlayerRig = Object.assign(player, { guided, mouseLook: mouse, freeze: gated });
+  /**
+   * The course as `next` on the same islands (a lock opened, an activity came or went): land, changed districts and props are
+   * built again in the running scene, the kid, boat, camera and sound carry on. False when the islands themselves change.
+   */
+  const relayout = (next: WorldData): boolean => {
+    const l = layoutOf(next);
+    if (!sameSea(layout, l)) return false;
+    const before = layout;
+    const fresh = islandBuilder.build(next, l, deps.home?.land(ports[0]!));
+    const LAND = ['island-land', 'land', 'tops'];
+    for (const o of islandGroup.children.filter((c) => LAND.includes(c.name))) {
+      o.removeFromParent();
+      o.traverse((m) => (m as Mesh).geometry?.dispose());
+    }
+    for (const o of fresh.children.filter((c) => LAND.includes(c.name))) islandGroup.add(o);
+    // The new water and clouds are the same as the running ones.
+    fresh.traverse((m) => {
+      (m as Mesh).geometry?.dispose();
+      if ((m as Mesh).material && (m as Mesh).material !== water && ((m as Mesh).material as ShaderMaterial).isShaderMaterial) ((m as Mesh).material as ShaderMaterial).dispose();
+    });
+    landMeshes = islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops');
+    for (const m of landMeshes) m.visible = false;
+    landParts = islandGroup.children.find((o) => o.name === 'island-land')!.children;
+    islandsPart = landPart();
+    const d = dress(next, l);
+    builds = builds.map((b, i) => {
+      if (JSON.stringify(d.districts[i]) === JSON.stringify(dressing.districts[i])) return b;
+      b.unload();
+      b.group.removeFromParent();
+      const n = districtBuild(d.districts[i]!);
+      scenery.add(n.group);
+      return n;
+    });
+    glow.removeFromParent();
+    glow.traverse((m) => (m as Mesh).geometry?.dispose());
+    glow = buildGlow(d, kit.glow);
+    scenery.add(glow);
+    dressing = d;
+    viewDressing = { ...d, start };
+    props.group.removeFromParent();
+    for (const p of props.all) p.dispose();
+    props = new PropsLayer(registry, { kit, signs }).build(next, l);
+    stage.add(props.group);
+    propIsland = propIslands(l);
+    layout = l;
+    fence.setLayout(l);
+    goPlot = goPlot && plotOf(goPlot.activityId);
+    const at = mode === 'walk' ? player.body.position : state;
+    streamer.finishWanted(at.x, at.z);
+    solids();
+    for (const listener of rebuilt) listener(before, l);
+    gate.invalidate();
+    return true;
+  };
   await startLife(view, models, tier === 'low' ? null : (avatars as AvatarFactory));
   function see(x: number, z: number): boolean {
     const r = haze.hidden + 2;
@@ -1624,7 +1712,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     built: {
       spans: dressing.spans.length,
       bridges: dressing.bridges.length,
-      bridgeParts: districts.flatMap((d) => d.placements).filter((p) => p.id.includes('bridge') || p.id === 'pirate/structure-platform-dock').length,
+      bridgeParts: dressing.districts.flatMap((d) => d.placements).filter((p) => p.id.includes('bridge') || p.id === 'pirate/structure-platform-dock').length,
       ports: ports.length,
       hubPorts: ports.filter((h) => h.island === 0).length,
     },

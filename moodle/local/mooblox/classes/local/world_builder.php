@@ -104,6 +104,7 @@ class world_builder {
                     $user->id
                 ),
                 'modules' => $modules,
+                'slots' => max(count($modules), self::slots($modinfo, $section)),
             ];
         }
         foreach ($modinfo->get_cms() as $cm) {
@@ -117,6 +118,29 @@ class world_builder {
             'sections' => $sections,
             'nextchange' => lock_reason::next_change($availabilities, time()),
         ];
+    }
+
+    /**
+     * Returns how many activities a section can come to show once open: its shown activities and those of its subsections.
+     *
+     * @param \course_modinfo $modinfo course modinfo
+     * @param \section_info $section section
+     * @return int
+     */
+    private static function slots(\course_modinfo $modinfo, \section_info $section): int {
+        $slots = 0;
+        foreach ($modinfo->sections[$section->section] ?? [] as $cmid) {
+            $cm = $modinfo->get_cm($cmid);
+            if (!$cm->visible || !$cm->visibleoncoursepage || $cm->deletioninprogress) {
+                continue;
+            }
+            $slots++;
+            $delegated = $cm->get_delegated_section_info();
+            if ($delegated) {
+                $slots += self::slots($modinfo, $delegated);
+            }
+        }
+        return $slots;
     }
 
     /**

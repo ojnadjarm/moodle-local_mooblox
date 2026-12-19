@@ -17,7 +17,7 @@
 /**
  * Mooblox hub fixtures on the sandbox: students with 0 to 100 courses and a 6-course Path flow path with a lock switch.
  *
- * Usage (from the env root, as www-data): php fixtures.php [--lock=open|hidden|enrol] [--finish=N] [--reset-path]
+ * Usage (from the env root, as www-data): php fixtures.php [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [--bonus=add|remove]
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -32,7 +32,7 @@ require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/user/lib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 
-[$options] = cli_get_params(['lock' => '', 'finish' => 0, 'reset-path' => false, 'help' => false], ['h' => 'help']);
+[$options] = cli_get_params(['lock' => '', 'finish' => 0, 'reset-path' => false, 'bonus' => '', 'help' => false], ['h' => 'help']);
 if (get_config('local_mooblox', 'fixturesite') !== $CFG->wwwroot) {
     cli_problem('Refused: this site is not marked as the Mooblox sandbox (local_mooblox/fixturesite must equal its wwwroot).');
     exit(3);
@@ -236,6 +236,21 @@ if ($options['reset-path']) {
     cache::make('core', 'coursecompletion')->purge();
     (new \local_flow\path\lock_enrolment())->sync_path((int) $path->id);
     cli_writeln('agent-fx-path: no path course finished');
+}
+// A course that changes shape (T2806): an open section "Bonus bay" with one page added to Voyage 1, or taken away.
+$bonus = $DB->get_record('course_sections', ['course' => $first->id, 'name' => 'Bonus bay']);
+if ($options['bonus'] === 'add' && !$bonus) {
+    $bay = course_create_section($first->id);
+    course_update_section($first->id, $bay, ['name' => 'Bonus bay']);
+    create_module((object) ['modulename' => 'page', 'course' => $first->id, 'section' => $bay->section, 'visible' => 1,
+        'name' => 'Bonus page', 'introeditor' => ['text' => '', 'format' => FORMAT_HTML, 'itemid' => 0],
+        'content' => '<p>Bonus page</p>', 'contentformat' => FORMAT_HTML, 'display' => 5, 'printintro' => 0,
+        'printlastmodified' => 0, 'completion' => COMPLETION_TRACKING_NONE]);
+    cli_writeln('Voyage 1: Bonus bay added');
+}
+if ($options['bonus'] === 'remove' && $bonus) {
+    course_delete_section($first->id, $bonus, true, false);
+    cli_writeln('Voyage 1: Bonus bay removed');
 }
 if ($options['finish']) {
     $course = $pathcourses[(int) $options['finish'] - 1];

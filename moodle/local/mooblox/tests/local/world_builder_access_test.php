@@ -129,6 +129,22 @@ final class world_builder_access_test extends \advanced_testcase {
     }
 
     /**
+     * Slots count what a section can come to show once open, so its island keeps its size when a lock opens.
+     */
+    public function test_slots_keep_room_for_locked_activities(): void {
+        [$course, $student] = $this->fixture();
+        $world = world_builder::build($course, $student);
+        $this->assertSame(4, $this->section($world, 'Open')['slots']);
+        $locked = $this->section($world, 'After page');
+        $this->assertSame([], $locked['modules']);
+        $this->assertSame(1, $locked['slots']);
+
+        $cm = get_fast_modinfo($course, $student->id)->get_cm($this->cms['page']->cmid);
+        (new \completion_info($course))->set_module_viewed($cm, $student->id);
+        $this->assertSame(1, $this->section(world_builder::build($course, $student), 'After page')['slots']);
+    }
+
+    /**
      * Hidden sections the course shows as "not available" (hiddensections = 0) come as closed zones.
      */
     public function test_hidden_section_shown_as_unavailable(): void {

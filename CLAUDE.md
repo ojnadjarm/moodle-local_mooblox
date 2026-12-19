@@ -772,7 +772,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   Progress per user per course: `ProgressStore` (debounced, flush on pagehide) in preference `local_mooblox_sea_<courseid>`
   (`classes/sea.php` cleans: JSON of `mooblox-sea(-log)-<id>` arrays, 64 KB) and the boat look in `local_mooblox_boat`; both in
   `play.php` config and privacy. Keys at sea: B book, Y boatyard, M chart (sound mute key off), J logbook. Root class `mooblox-at-sea`
-  moves the sea HUD below the course HUD. A course structure change reloads, resuming on the section's island (sessionStorage).
+  moves the sea HUD below the course HUD. A course structure change never reloads (T2806).
   Live e2e: `MOOBLOX_PASSWORD=… node tools/sea-live.mjs <dir> --live <url> --user agent-student [--rigs medium,low] [--dist d] [--quick]`.
 - T2697, 2026-12-16, version 2026121602 (0.3.1), Go there sails and one next step (notes `~/agent-work/research/2026-12-16/T2697/`).
   `WorldView.travel` to another island: the kid hops in at the current port, the autopilot (`src/sea/voyage.ts`: `planVoyage` on
@@ -1081,7 +1081,7 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `classes/local/seen_locks.php`, privacy provider), so an unlock fires once, in-world or since the last visit; a first
   look is silent. `UnlockQueue` queues several; `ui/unlock-card.ts` (top-left under Book, `cardTop` clears HUD boxes, 9 s
   bar, "+N" waiting, Go there / Map M / ✕, fanfare) plus fireworks on the island or arch and `SeaMap.reveal` (padlock flies
-  off, gold path draws to the stop). Course place re-checks after `CourseSync` (`restarting` skips a page that reloads);
+  off, gold path draws to the stop). Course place re-checks after `CourseSync` (`restarting` skips a place being built again);
   the hub checks voyages. Fixture: Voyage 1 "Treasure cove" opens on "Finish voyage 1"; re-lock `sandbox-fixtures
   --reset-path`. Tests `test/ui/unlocks.test.ts`, PHPUnit `seen_locks_test`, e2e `tools/unlock.mjs`.
 - T2777, 2026-12-18, version 2026121816 (0.3.43), L9 your mark: one mark in pref `local_mooblox_mark` (`MarkStore`);
@@ -1144,3 +1144,11 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   `PlaceContext.demo`, `VoyageBeats.onBeat`); `walkPath` starts from the nearest walkable cell when the kid stands inside a
   solid's margin (the hub's Go there / Continue teleported onto the boat from beside the board, tailor or hall). `hub` merged
   into master and deployed live on 5.2. e2e clicks in-page: a Playwright handle on a Book button kept each left place alive.
+- T2806, 2026-12-19, version 2026121830 (0.3.51), no reload on a completion: `get_world` sends each section's `slots` (activities
+  it can come to show once open, `world_builder::slots`); `IslandLayout` sizes a zone by them, so a lock that opens keeps every
+  island in place (`sameSea`). `startSea`'s `view.apply` then runs `relayout`: land, changed districts, glow and props built
+  again in the running scene, `onRebuild` listeners told; kid, boat, camera, sound carry on. Islands that change (a section
+  added or removed) rebuild the course place in the page: `TravelTo.stay` (white-out, no history entry, `SeaStay` keeps the
+  kid's island-relative spot). Only a restored GPU context still reloads. `GpuWarmup` skips meshes off the scene (an unloaded
+  district's detail/minor meshes were uploaded again and leaked). e2e `tools/no-reload.mjs` (`--steps unlock,shape`; fixture
+  `sandbox-fixtures --bonus=add|remove`).

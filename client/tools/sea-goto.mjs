@@ -177,6 +177,11 @@ async function rig(name) {
   // 1. At the start.
   await page.goto(play);
   if (!(await ready(page))) throw new Error(`${name}: the world did not open`);
+  // A mark another tool left (saved to Moodle) would stand in the pennant for the Next step.
+  await page.evaluate(() => {
+    const m = window.mooblox.marks;
+    if (m?.mark) (m.marks ?? m.book?.marks)?.clear();
+  });
   await settle(page, 4000);
   const start = await agree('at start');
   const guided = await page.evaluate(() => !!window.mooblox.store.world.guide);

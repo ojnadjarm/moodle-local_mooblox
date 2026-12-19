@@ -1,6 +1,6 @@
 // Far isles checks (plan LD, T2782): node tools/far-isles.mjs <outdir> [--rigs medium,low] [--widths 400,768,1366,1920,2560]
 // Dev pages, per rig: the hub at 3 courses: exactly 1 `far-isles` mesh, 16 instances, 1 draw call, <= 1,920 triangles, 0 textures,
-// no child (name, card, flag, cup); no standing isle inside the course arc ± 10° (also at 100 courses); decoration only: a tap on
+// no child (name, card, flag, cup); no standing isle inside the course arc ± 10° (over 10 courses, no arch before a pick: all 16 stand); decoration only: a tap on
 // an isle, E and holding the bow on it leave the mark and the arches unchanged; the board, chart and keeper list the courses and
 // nothing else; heap + GPU with `?farisles=0` and without differ by <= 1 MB. Then by boat through an arch into a course: the same
 // 16 stand (same plan, all up with no gate); a raised arch lowers every isle within 15° of it; 3 min of straight sailing at an
@@ -218,7 +218,9 @@ async function rig(name) {
       return { lo: Math.min(...offs), hi: Math.max(...offs), yaw: mo.yaw, offs: isles.map((i) => Math.atan2(Math.sin(i.yaw - mo.yaw), Math.cos(i.yaw - mo.yaw))) };
     });
     const inside = arc.offs.filter((o) => o >= arc.lo - 10 * DEG && o <= arc.hi + 10 * DEG);
-    check(tag(`${n} courses: 0 isles inside the course arc ± 10°`), inside.length === 0 && arc.offs.length > 0, `${arc.offs.length} standing, arc ${(arc.lo / DEG).toFixed(0)}..${(arc.hi / DEG).toFixed(0)}°, ${inside.length} inside`);
+    // Over 10 courses no arch stands before a pick (T2813): all 16 stand, the course arc is not kept clear.
+    if (n <= 10) check(tag(`${n} courses: 0 isles inside the course arc ± 10°`), inside.length === 0 && arc.offs.length > 0, `${arc.offs.length} standing, arc ${(arc.lo / DEG).toFixed(0)}..${(arc.hi / DEG).toFixed(0)}°, ${inside.length} inside`);
+    else check(tag(`${n} courses, no pick: all 16 isles stand`), arc.offs.length === 16, `${arc.offs.length} standing, ${inside.length} inside the course arc`);
     await horizonView(page);
     await page.screenshot({ path: join(out, `hub-${n}-${name}.png`) });
     await widthShots(page, `hub-${n}`, name, RIGS[name].viewport);

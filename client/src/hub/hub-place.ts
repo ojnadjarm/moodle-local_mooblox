@@ -113,6 +113,7 @@ export class HubPlace implements Place {
     let slots: Slot[] = [];
     let arc: Sector | null | undefined;
     let marking: Marks | null = null;
+    let pickedNow = (): number | null => null;
     const rocks: Circle[] = [];
     const sound = hubSound(root, assets, config.sound, (v) => gateway.savePreference(SOUND_PREFERENCE, v), config.strings);
     scope.defer(sound.close);
@@ -143,7 +144,8 @@ export class HubPlace implements Place {
         if (slots.length <= ALL_ARCHES) rocks.push(...slots.flatMap((p) => feet(archSpot(p, mouth))));
         return rocks;
       },
-      farClear: () => (arc ??= courseArc(slots, mouth), { arc, raised: null }),
+      // Over 10 courses no arch stands until a pick: the horizon stays clear only round the raised one.
+      farClear: () => (slots.length > ALL_ARCHES ? { arc: null, raised: slots.find((x) => x.course === pickedNow()) ?? null } : ((arc ??= courseArc(slots, mouth)), { arc, raised: null })),
       chart: hubChartLink({ hub, hubName: s.hub_port, slots: () => slots, frame: () => (this.rig ? { hub: this.rig.sea.islands[0]!, mouth } : null), marks: () => marking }),
     });
     this.rig = rig;
@@ -183,6 +185,7 @@ export class HubPlace implements Place {
     const marks = new MarkStore(ctx.mark.value ?? hub.mark, (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)));
     // Any mark in a course (the course, an island or an activity of it) is that course's pick: its arch is the way there.
     const picked = (): number | null => (marks.mark && marks.mark.kind !== 'hub' ? marks.mark.course : null);
+    pickedNow = picked;
     const board = new DepartureBoard(root, s);
     const look = decodeLook(config.avatar, rig.avatars.bodies.map((b) => b.id));
     const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });

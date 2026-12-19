@@ -176,10 +176,11 @@ async function rig(name) {
   const other = await page.evaluate(() => window.mooblox.islands.find((s) => s.index !== window.mooblox.view.island && (!s.section || s.section.available)).index);
   const started = await page.evaluate((k) => window.mooblox.keepers.hop(k), other);
   console.log(`${name} walk-away hop to ${other}: ${started}`);
-  // A real key hold: the kid walks inland (forward) past the 2.5 m cancel radius before the 1.2 s cast ends.
-  await page.keyboard.down('KeyW');
+  // A real key hold past the 2.5 m cancel radius before the 1.2 s cast ends: the kid faces the keeper over his counter (T2807),
+  // so they step left, toward the entry walk.
+  await page.keyboard.down('KeyA');
   await settle(page, 1000);
-  await page.keyboard.up('KeyW');
+  await page.keyboard.up('KeyA');
   await settle(page, 500);
   const after = await page.evaluate(() => ({ hop: window.mooblox.keepers.running, island: window.mooblox.view.island }));
   check('walking away cancels the cast', started && after.hop === null && after.island === far.i, JSON.stringify(after));

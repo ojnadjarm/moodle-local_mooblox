@@ -837,8 +837,8 @@ export class SeaMap {
       const from = this.shown.find((d) => Math.hypot(p.x - d.isl.x, p.y - d.isl.y) < d.isl.r * 1.1);
       const port = s.afloat ? undefined : from;
       const start = s.afloat ? this.onWater(p.x, p.y) : (port?.port.badge ?? p);
-      const keeps = this.shown.map((d) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r * 1.3 }));
-      const pts = chartWay(start, keeps, s.routeTo!.island, { badge: end.port.badge, out: end.out, gap: end.port.badgeR + 1.5 * u, lead: 16 * u }, port?.out);
+      const isles = this.shown.map((d) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r }));
+      const pts = chartWay(start, isles, s.routeTo!.island, { badge: end.port.badge, out: end.out, gap: end.port.badgeR + 1.5 * u, lead: 16 * u }, port?.out);
       way(ctx, pts, s.routeTo!.own ? MARK_TEAL : INK.route, u, t);
     }
     ctx.setLineDash([]);

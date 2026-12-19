@@ -140,18 +140,27 @@ function clampBox(b: Box, r: Box): Box {
   return { ...b, x: Math.max(r.x, Math.min(r.x + r.w - b.w, b.x)), y: Math.max(r.y, Math.min(r.y + r.h - b.h, b.y)) };
 }
 
-/** The chart's way to a port's badge, in drawn px: from `start` (out along `leave` from a port) round the islands' `keeps` in the way, in on the port's axis. */
-export function chartWay(start: Pt, keeps: readonly { x: number; y: number; r: number }[], to: number, end: { badge: Pt; out: Pt; gap: number; lead: number }, leave?: Pt): Pt[] {
+/** The chart's way to a port's badge, in drawn px: from `start` round the drawn `isles` in the way, in on the port's axis; out along `leave` first when the straight way would cross the island it leaves. */
+export function chartWay(start: Pt, isles: readonly { x: number; y: number; r: number }[], to: number, end: { badge: Pt; out: Pt; gap: number; lead: number }, leave?: Pt): Pt[] {
   const stop = { x: end.badge.x + end.out.x * end.gap, y: end.badge.y + end.out.y * end.gap };
   const lead = { x: stop.x + end.out.x * end.lead, y: stop.y + end.out.y * end.lead };
+  // Water kept round each island, as the boat's onWater; the target's never past its lead, so it is rounded only from behind.
+  const discs = isles.map((k, i) => ({ x: k.x, z: k.y, radius: i === to ? Math.min(k.r * 1.3, Math.hypot(lead.x - k.x, lead.y - k.y) - 1) : k.r * 1.3 }));
+  const home = isles.find((k) => Math.hypot(start.x - k.x, start.y - k.y) < k.r * 1.3);
   const go = end.gap + end.lead;
-  const off = leave ? [start, { x: start.x + leave.x * go, y: start.y + leave.y * go }] : [start];
+  const off = leave && home && reach(start, lead, home) < home.r * 1.1 ? [start, { x: start.x + leave.x * go, y: start.y + leave.y * go }] : [start];
   const a = off[off.length - 1]!;
-  // The target island is rounded too (approached from behind), but never past its lead.
-  const discs = keeps.map((k, i) => ({ x: k.x, z: k.y, radius: i === to ? Math.min(k.r, Math.hypot(lead.x - k.x, lead.y - k.y) - 1) : k.r }));
   const skip = discs.flatMap((d, i) => (Math.hypot(a.x - d.x, a.y - d.z) < d.radius ? [i] : []));
   const mid = routeAround({ x: a.x, z: a.y }, { x: lead.x, z: lead.y }, discs, skip, 0).slice(1, -1);
   return [...off, ...mid.map((p) => ({ x: p.x, y: p.z })), lead, stop];
+}
+
+/** The nearest the segment a-b comes to c (px). */
+function reach(a: Pt, b: Pt, c: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y);
 }
 
 /** Appends (x, z) to a sailed track when it moved `step` m from the last point; keeps the last `max` points. */

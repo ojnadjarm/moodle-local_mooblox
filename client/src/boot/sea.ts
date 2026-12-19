@@ -607,6 +607,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const lighthouses = new Lighthouses(env, [...lights], isLit, lightReady);
   /** The lighthouses: the first set, then one per batch of islands that came into the course. */
   const lighthouseSets = [lighthouses];
+  /** Each set's towers in the collider, so the camera pulls in front of a lighthouse instead of passing through it (M18). */
+  const towerParts = new Map<Lighthouses, () => void>();
+  const collideTowers = (set: Lighthouses): void => {
+    towerParts.get(set)?.();
+    towerParts.delete(set);
+    if (set.towers.geometry.getAttribute('position')?.count) towerParts.set(set, collider.addStatic({ collider: BvhCollider.fromMeshes([set.towers]), bounds: new Box3().setFromObject(set.towers) }));
+  };
+  collideTowers(lighthouses);
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
@@ -1047,6 +1055,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       }
       const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
       lighthouseSets.push(more);
+      collideTowers(more);
       systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
       void teleporter.more(avatars, newPorts, kit.plastic, (k) => {
         k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
@@ -1067,7 +1076,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     sunk.add(i);
     builds[i]!.unload();
     builds[i]!.group.visible = false;
-    for (const set of lighthouseSets) set.drop(i);
+    for (const set of lighthouseSets) {
+      if (!set.lights.some((l) => l.island === i)) continue;
+      set.drop(i);
+      collideTowers(set);
+    }
     Object.assign(seaIslands[i]!, { awake: true });
     if (water) setWaterIslands(water, circles.filter((_, k) => !sunk.has(k)));
     fixSolids();

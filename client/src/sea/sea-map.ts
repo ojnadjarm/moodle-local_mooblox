@@ -7,7 +7,6 @@ import { chartLayout, chartWay, freeSpot, hitAt, placeLabels, spread, type Box, 
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import { CHART_WORDS, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import type { PathStop } from './course-path';
-import { routeAround } from './currents';
 import { drawIcon } from './sea-icons';
 import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
 
@@ -619,7 +618,7 @@ export class SeaMap {
       ),
     );
     drawNeatline(ctx, w, h, m, band, u);
-    this.drawPath(ctx, s, shown, f, u);
+    this.drawPath(ctx, s, shown, u);
 
     // Islands back to front, then their ports.
     const order = shown.map((_, i) => i).sort((a, b) => shown[a]!.isl.y - shown[b]!.isl.y);
@@ -713,26 +712,27 @@ export class SeaMap {
     if (!d || !f) return null;
     const { x, y, r: rad } = d.isl;
     const k = s.path.findIndex((p) => p.island === r.island);
-    let path: Pt[] = [];
-    if (k > 0) {
-      const a = s.path[k - 1]!.island;
-      const mid = routeAround(s.islands[a]!.port, s.islands[r.island]!.port, s.islands, [a, r.island]).slice(1, -1);
-      path = [this.shown[a]!.port.badge, ...mid.map((p) => ({ x: f.px(p.x), y: f.py(p.z) })), d.port.badge];
-    }
+    const path = k > 0 ? this.pathLeg(this.shown, s.path[k - 1]!.island, r.island) : [];
     return { x, y, r: rad, lock: { x: x + rad * 0.7, y: y - rad * 0.55, s: Math.max(10 * u, rad * 0.34) }, path };
   }
 
+  /** A section path leg in drawn px, as the guide line's: out of island a's port, round the drawn islands, in on b's slip. */
+  private pathLeg(shown: readonly Shown[], a: number, b: number): Pt[] {
+    const u = this.type.unit * this.dpr;
+    const end = shown[b]!;
+    const isles = shown.map((d) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r }));
+    return chartWay(shown[a]!.port.badge, isles, b, { badge: end.port.badge, out: end.out, gap: end.port.badgeR + 1.5 * u, lead: 16 * u }, shown[a]!.out);
+  }
+
   /** The flow's section path: dotted port to port in flow order, round the islands between; gold into a finished island, grey into a locked one. */
-  private drawPath(ctx: CanvasRenderingContext2D, s: MapState, shown: readonly Shown[], f: ChartFrame, u: number): void {
+  private drawPath(ctx: CanvasRenderingContext2D, s: MapState, shown: readonly Shown[], u: number): void {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.setLineDash([0.1, 6 * u]);
     ctx.lineWidth = 3 * u;
     for (let k = 1; k < s.path.length; k++) {
-      const a = s.path[k - 1]!.island;
       const b = s.path[k]!;
-      const mid = routeAround(s.islands[a]!.port, s.islands[b.island]!.port, s.islands, [a, b.island]).slice(1, -1);
-      const pts = [shown[a]!.port.badge, ...mid.map((p) => ({ x: f.px(p.x), y: f.py(p.z) })), shown[b.island]!.port.badge];
+      const pts = this.pathLeg(shown, s.path[k - 1]!.island, b.island);
       ctx.strokeStyle = PATH_INK[b.state];
       ctx.beginPath();
       pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));

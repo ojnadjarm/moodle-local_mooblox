@@ -22,8 +22,7 @@ const BEAM = { length: 60, turn: 0.9 } as const;
 export class Lighthouses implements SeaSystem {
   /** Hull clearance circles for the boat. */
   readonly solids: Circle[];
-  /** Every tower in one mesh (solid to the camera and the kid). */
-  readonly towers: Mesh;
+  private readonly towers: Mesh;
   private readonly lamps: Herd;
   private readonly beams: Herd;
   private readonly beamMaterial = new MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: AdditiveBlending });

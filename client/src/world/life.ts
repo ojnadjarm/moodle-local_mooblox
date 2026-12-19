@@ -508,7 +508,12 @@ function petals(view: WorldView, teardown: (() => void)[]): Mover {
   const pos = new Float32Array(base);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
-  const pts = new Points(g, new PointsMaterial({ color: 0xffc2d6, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false }));
+  const petal = new PointsMaterial({ color: 0xffc2d6, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false });
+  // A round petal, not the point's square.
+  petal.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'void main() {\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;');
+  };
+  const pts = new Points(g, petal);
   pts.frustumCulled = false;
   view.stage.add(pts);
   teardown.push(() => pts.removeFromParent());

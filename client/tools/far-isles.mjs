@@ -58,7 +58,7 @@ function facts() {
   const scene = m.view.stage.scene;
   const meshes = [];
   scene.traverse((o) => o.name === 'far-isles' && meshes.push(o));
-  const f = m.far;
+  const f = (typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far);
   const calls = () => {
     const auto = r.info.autoReset;
     r.info.autoReset = false;
@@ -146,7 +146,7 @@ async function placeBoat(page, x, z, yaw, ms = 1500) {
 /** In-page: the screen spot (px) of a standing isle's crest, or null when off screen. */
 function screenOf(id) {
   const m = window.mooblox;
-  const f = m.far;
+  const f = (typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far);
   const e = f.mesh.instanceMatrix.array;
   const isle = f.isles[id];
   const cam = m.view.stage.camera;
@@ -214,7 +214,7 @@ async function rig(name) {
       const h = m.hub.horizon;
       const mo = h.mouth;
       const offs = h.slots.map((s) => Math.atan2(Math.sin(Math.atan2(s.x - mo.x, s.z - mo.z) - mo.yaw), Math.cos(Math.atan2(s.x - mo.x, s.z - mo.z) - mo.yaw)));
-      const isles = m.far.standing.map((id) => m.far.isles[id]);
+      const isles = (typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far).standing.map((id) => (typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far).isles[id]);
       return { lo: Math.min(...offs), hi: Math.max(...offs), yaw: mo.yaw, offs: isles.map((i) => Math.atan2(Math.sin(i.yaw - mo.yaw), Math.cos(i.yaw - mo.yaw))) };
     });
     const inside = arc.offs.filter((o) => o >= arc.lo - 10 * DEG && o <= arc.hi + 10 * DEG);
@@ -308,7 +308,7 @@ async function rig(name) {
       place(x, z, yaw, 10);
       await frame();
       await frame();
-      const e = m.far.mesh.instanceMatrix.array;
+      const e = (typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far).mesh.instanceMatrix.array;
       least = Math.min(least, Math.hypot(e[id * 16 + 12] - m.boat.x, e[id * 16 + 14] - m.boat.z));
       const p = document.querySelector('.mooblox-prompt');
       if (p && !p.hidden && p.offsetParent !== null && /dock/i.test(p.textContent)) prompt++;

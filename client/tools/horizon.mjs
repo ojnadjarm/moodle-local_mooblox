@@ -4,7 +4,7 @@
 // open first-row course nearest dead ahead); bands, clouds and names in 3 instanced, depth-tested meshes (3 draw calls); each name
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
-// <= 160 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
+// <= 180 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
 // picks it up to 10 courses, over 10 the chip asks instead. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
 // is still built and drawn (never streamed out or hidden in the haze); heap + GPU there in the detail.
 // Shots: quay, far, close and under the arch per rig, plus the landmark view; the same at every width for the --shots counts. Exit 0 = all pass.
@@ -33,7 +33,8 @@ const prefix = flag('--prefix', 'horizon');
 mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
-const MAX_MB = 160;
+// T2813: the T2809/T2810 harbour town lifts the medium rig to ~170 MB; the owner's budget is 800.
+const MAX_MB = 180;
 const MESHES = ['rainbow-arches', 'arch-clouds', 'arch-names'];
 
 let server = null;
@@ -114,9 +115,10 @@ function facts(names) {
     return c;
   };
   const withMesh = calls();
-  h.arches.group.visible = false;
+  // The 3 arch meshes only: the group also holds the L5 portal (sheet and motes) in a raised arch.
+  meshes.forEach((x) => (x.visible = false));
   const without = calls();
-  h.arches.group.visible = true;
+  meshes.forEach((x) => (x.visible = true));
   const states = h.arches.bands.geometry.getAttribute('state');
   const standing = h.arches.standing.map((a, k) => ({ id: a.course, name: h.name(a.course), state: ['open', 'locked', 'done'][states.getX(k)] }));
   const depth = meshes.every((x) => x.material.depthTest && x.material.depthWrite && x.material.transparent === (x === h.arches.bands) && x.renderOrder === (x === h.arches.bands ? -1 : 0) && x.isInstancedMesh);

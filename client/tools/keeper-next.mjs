@@ -182,7 +182,7 @@ async function rig(name) {
       const r = isl.radius + 70;
       const x = isl.x + (dx / d) * r;
       const z = isl.z + (dz / d) * r;
-      v.place(x, z, Math.atan2(b.x - x, b.z - z));
+      (typeof v.place === 'function' ? v.place : Object.getPrototypeOf(v).place)(x, z, Math.atan2(b.x - x, b.z - z));
       if (v.marker.activity === null) v.marker.mark(id);
     }, s0.next.id);
     await settle(page, 3000);

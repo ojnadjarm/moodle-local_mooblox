@@ -145,7 +145,7 @@ async function rig(name, memory) {
   await look('island');
   await page.evaluate(() => {
     const h = window.mooblox.ports[0];
-    window.mooblox.place(h.mouth.x + Math.sin(h.mouth.yaw) * 30, h.mouth.z + Math.cos(h.mouth.yaw) * 30, h.mouth.yaw);
+    (typeof window.mooblox.place === 'function' ? window.mooblox.place : Object.getPrototypeOf(window.mooblox).place)(h.mouth.x + Math.sin(h.mouth.yaw) * 30, h.mouth.z + Math.cos(h.mouth.yaw) * 30, h.mouth.yaw);
   });
   await settle(page, 3000);
   check('afloat', await page.evaluate(() => window.mooblox.mode === 'sail'));

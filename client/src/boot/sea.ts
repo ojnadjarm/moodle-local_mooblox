@@ -137,8 +137,6 @@ export interface SeaDeps {
   readonly audio?: () => AudioEngine | null;
   /** Lang strings (look tip). */
   readonly strings?: Readonly<Record<string, string>>;
-  /** Start ashore on the island of this section, the boat moored there (a reload after the course changed). */
-  readonly resume?: number;
   /** The course gained or lost islands (sections): the sea cannot lay them out live; gets the section of the island the kid is on. */
   readonly restructured?: (sectionId: number | null) => void;
   /** Start on this spot of the island of a section (0: the central island), the boat moored at its port (a course built again). */
@@ -457,7 +455,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const out = Math.atan2(ports[0]!.x - hub0.x, ports[0]!.z - hub0.z);
   const landed = deps.keeper === undefined ? -1 : Math.max(0, deps.keeper ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.keeper) : 0);
   const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : 0;
-  const resumed = landed >= 0 ? landed : stayed >= 0 ? stayed : deps.resume === undefined ? -1 : circles.findIndex((_, i) => sectionOf(i)?.id === deps.resume);
+  const resumed = landed >= 0 ? landed : stayed;
   const keeperLand = landed >= 0 ? keeperPoint(ports[landed]!).land : null;
   const stayAt = stayed >= 0 ? { x: circles[stayed]!.x + deps.stay!.dx, z: circles[stayed]!.z + deps.stay!.dz } : null;
   const startAt = keeperLand ? { x: keeperLand.x, z: keeperLand.z } : stayAt ? stayAt : resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };

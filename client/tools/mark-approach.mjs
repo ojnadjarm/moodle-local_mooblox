@@ -147,7 +147,7 @@ async function rig(name) {
     const k = m.islands.find((s) => s.section && s.section.available && s.section.activities?.length).index;
     const h = m.ports[k];
     const back = 140;
-    m.place(h.mouth.x + Math.sin(h.mouth.yaw) * back, h.mouth.z + Math.cos(h.mouth.yaw) * back, h.mouth.yaw + Math.PI);
+    (typeof m.place === 'function' ? m.place : Object.getPrototypeOf(m).place)(h.mouth.x + Math.sin(h.mouth.yaw) * back, h.mouth.z + Math.cos(h.mouth.yaw) * back, h.mouth.yaw + Math.PI);
     return k;
   });
   await settle(page, 2500);
@@ -162,7 +162,7 @@ async function rig(name) {
   await page.evaluate((i) => {
     const m = window.mooblox;
     const h = m.ports[i];
-    m.place(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
+    (typeof m.place === 'function' ? m.place : Object.getPrototypeOf(m).place)(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
   }, port);
   await settle(page, 2500);
   await page.keyboard.press('KeyE');

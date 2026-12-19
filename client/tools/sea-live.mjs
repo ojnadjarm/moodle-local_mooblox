@@ -120,7 +120,7 @@ async function rig(name) {
   if (quick) {
     await page.evaluate(() => {
       const h = window.mooblox.ports[0];
-      window.mooblox.place(h.mouth.x + Math.sin(h.mouth.yaw) * 30, h.mouth.z + Math.cos(h.mouth.yaw) * 30, h.mouth.yaw);
+      (typeof window.mooblox.place === 'function' ? window.mooblox.place : Object.getPrototypeOf(window.mooblox).place)(h.mouth.x + Math.sin(h.mouth.yaw) * 30, h.mouth.z + Math.cos(h.mouth.yaw) * 30, h.mouth.yaw);
     });
     await settle(page, 3000);
     await shot(page, 'q-sail');
@@ -173,7 +173,7 @@ async function rig(name) {
     const i = m.islands.findIndex((s) => s.section && s.section.number > 0 && s.section.available && !s.awake);
     const k = i >= 0 ? i : m.islands.findIndex((s) => s.section && s.section.number > 0);
     const h = m.ports[k];
-    m.place(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
+    (typeof m.place === 'function' ? m.place : Object.getPrototypeOf(m).place)(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
     return { island: k, section: m.islands[k].section.id, name: m.islands[k].section.name };
   });
   await settle(page, 2500);

@@ -100,6 +100,7 @@ export function placeLabels(
   bounds: Box,
   gap = 4,
   obstacles: readonly { x: number; y: number; r: number }[] = [],
+  keepOut: readonly Box[] = [],
 ): Box[] {
   const placed: Box[] = [];
   const discs = [...items.map((i) => ({ x: i.x, y: i.y, r: i.r })), ...obstacles];
@@ -115,7 +116,7 @@ export function placeLabels(
       { x: it.x + g * 0.7, y: it.y - g * 0.7 - it.h, w: it.w, h: it.h },
       { x: it.x - g * 0.7 - it.w, y: it.y + g * 0.7, w: it.w, h: it.h },
     ].map((b) => clampBox(b, bounds));
-    const cost = (b: Box): number => placed.filter((p) => overlaps(p, b)).length * 2 + discs.filter((d) => hitsCircle(b, d)).length;
+    const cost = (b: Box): number => [...placed, ...keepOut].filter((p) => overlaps(p, b)).length * 2 + discs.filter((d) => hitsCircle(b, d)).length;
     let best = spots[0]!;
     let low = Infinity;
     for (const s of spots) {

@@ -589,15 +589,16 @@ export class SeaMap {
       ...this.marks(s, f, u).map((p) => ({ ...p, r: 12 * u })),
     ];
     const below = title.box.y + title.box.h + 4 * u;
+    const bar = this.reserve(w, h);
     const boxes = placeLabels(
       shown.map((d, i) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r * 1.3, w: labels[i]!.w, h: labels[i]!.h })),
       { x: sea.x + 6 * u, y: below, w: sea.w - 12 * u, h: sea.y + sea.h - below - 6 * u },
       3 * u,
       ports,
+      bar ? [bar] : [],
     );
     const discs = [...shown.map((d) => ({ x: d.isl.x, y: d.isl.y, r: d.isl.r * 1.35 })), ...ports];
     const closeBtn: Box = { x: w - 64 * dpr, y: 0, w: 64 * dpr, h: 64 * dpr };
-    const bar = this.reserve(w, h);
     const taken = [...boxes, title.box, closeBtn, ...(bar ? [bar] : [])];
     const rr = Math.max(24 * u, Math.min(40 * u, Math.min(sea.w, sea.h) * 0.075));
     const rs = rr * 2 + 26 * u;

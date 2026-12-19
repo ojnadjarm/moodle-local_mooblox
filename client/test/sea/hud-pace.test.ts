@@ -3,7 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
-import { chartFrame, chartRoute, placeLabels, trackPush } from '../../src/sea/chart-plan';
+import { chartFrame, placeLabels, trackPush } from '../../src/sea/chart-plan';
 import { Logbook, STICKERS } from '../../src/sea/logbook';
 import { markPlace } from '../../src/sea/next-mark';
 import { Pacer, PACE } from '../../src/sea/pacer';
@@ -106,13 +106,7 @@ describe('sea chart plan (FLAWS4 #3)', () => {
     }
   });
 
-  it('routes the boat round the islands in the way and into the next port, and keeps a thinned track', async () => {
-    const { all, ports } = await sea();
-    const to = ports[ports.length - 1]!;
-    const from = ports[0]!.mouth;
-    const r = chartRoute(from, to.mouth, to.berth, all);
-    expect(r[0]).toEqual({ x: from.x, z: from.z });
-    expect(r[r.length - 1]).toEqual({ x: to.berth.x, z: to.berth.z });
+  it('keeps a thinned track', () => {
     const track: { x: number; z: number }[] = [];
     for (let i = 0; i < 2000; i++) trackPush(track, i * 0.5, 0);
     expect(track.length).toBeLessThanOrEqual(500);

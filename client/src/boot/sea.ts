@@ -98,7 +98,7 @@ import { NextMark } from '../sea/next-mark';
 import { markGoal, ownTrip } from '../sea/next-goal';
 import type { Destination } from '../domain/destination';
 import { planVoyage, planVoyageTo, steerVoyage, takesHelm, type Voyage } from '../sea/voyage';
-import { chartRoute, trackPush } from '../sea/chart-plan';
+import { trackPush } from '../sea/chart-plan';
 import { coursePath } from '../sea/course-path';
 import { SeaSave } from '../sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../sea/sea-streamer';
@@ -1350,7 +1350,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           afloat,
           colours: boatLook,
           next,
-          route: to && from ? chartRoute(from, to.mouth, to.berth, circles) : null,
+          routeFrom: to ? from : null,
           routeTo,
           track,
           currents: [],

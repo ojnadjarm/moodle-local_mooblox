@@ -1,6 +1,5 @@
 import type { Circle } from '../world/layout';
 import { routeAround } from './currents';
-import type { Pose } from './ports';
 
 /** Chart projection: world metres to canvas pixels (north, -z, up). */
 export interface ChartFrame {
@@ -141,11 +140,18 @@ function clampBox(b: Box, r: Box): Box {
   return { ...b, x: Math.max(r.x, Math.min(r.x + r.w - b.w, b.x)), y: Math.max(r.y, Math.min(r.y + r.h - b.h, b.y)) };
 }
 
-/** The way from `from` to a port: round the islands in the way (not the one it is leaving), in on the slip to the berth. */
-export function chartRoute(from: { x: number; z: number }, mouth: Pose, berth: { x: number; z: number }, islands: readonly Circle[]): { x: number; z: number }[] {
-  const lead = { x: mouth.x + Math.sin(mouth.yaw) * 15, z: mouth.z + Math.cos(mouth.yaw) * 15 };
-  const leaving = islands.map((c, i) => (Math.hypot(c.x - from.x, c.z - from.z) < c.radius + 40 ? i : -1)).filter((i) => i >= 0);
-  return [{ x: from.x, z: from.z }, ...routeAround(from, lead, islands, leaving).slice(1), { x: mouth.x, z: mouth.z }, { x: berth.x, z: berth.z }];
+/** The chart's way to a port's badge, in drawn px: from `start` (out along `leave` from a port) round the islands' `keeps` in the way, in on the port's axis. */
+export function chartWay(start: Pt, keeps: readonly { x: number; y: number; r: number }[], to: number, end: { badge: Pt; out: Pt; gap: number; lead: number }, leave?: Pt): Pt[] {
+  const stop = { x: end.badge.x + end.out.x * end.gap, y: end.badge.y + end.out.y * end.gap };
+  const lead = { x: stop.x + end.out.x * end.lead, y: stop.y + end.out.y * end.lead };
+  const go = end.gap + end.lead;
+  const off = leave ? [start, { x: start.x + leave.x * go, y: start.y + leave.y * go }] : [start];
+  const a = off[off.length - 1]!;
+  // The target island is rounded too (approached from behind), but never past its lead.
+  const discs = keeps.map((k, i) => ({ x: k.x, z: k.y, radius: i === to ? Math.min(k.r, Math.hypot(lead.x - k.x, lead.y - k.y) - 1) : k.r }));
+  const skip = discs.flatMap((d, i) => (Math.hypot(a.x - d.x, a.y - d.z) < d.radius ? [i] : []));
+  const mid = routeAround({ x: a.x, z: a.y }, { x: lead.x, z: lead.y }, discs, skip, 0).slice(1, -1);
+  return [...off, ...mid.map((p) => ({ x: p.x, y: p.z })), lead, stop];
 }
 
 /** Appends (x, z) to a sailed track when it moved `step` m from the last point; keeps the last `max` points. */

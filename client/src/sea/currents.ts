@@ -18,7 +18,7 @@ export function currentEdges(steps: readonly { island: number; finished: boolean
 }
 
 /** A polyline from a to b that bends round every other island in the way (one detour per island). */
-export function routeAround(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Circle[], skip: readonly number[]): { x: number; z: number }[] {
+export function routeAround(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Circle[], skip: readonly number[], clear: number = FLOW.clear): { x: number; z: number }[] {
   const pts = [a];
   for (let i = 0; i < islands.length; i++) {
     if (skip.includes(i)) continue;
@@ -30,7 +30,7 @@ export function routeAround(a: { x: number; z: number }, b: { x: number; z: numb
     const px = a.x + dx * t - c.x;
     const pz = a.z + dz * t - c.z;
     const d = Math.hypot(px, pz);
-    const need = c.radius + FLOW.clear;
+    const need = c.radius + clear;
     if (d >= need) continue;
     // Out past the island on the side the line already leans to.
     const nx = d > 0.01 ? px / d : -dz / Math.sqrt(len2);

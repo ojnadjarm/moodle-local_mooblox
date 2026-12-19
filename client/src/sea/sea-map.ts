@@ -3,7 +3,7 @@ import { injectStyle, UI_FONT } from '../ui/style';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, portParts, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
-import { chartLayout, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
+import { chartLayout, chartWay, freeSpot, hitAt, placeLabels, spread, type Box, type ChartFrame, type ChartLayout, type Pt } from './chart-plan';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import { CHART_WORDS, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import type { PathStop } from './course-path';
@@ -88,8 +88,8 @@ export interface MapState {
   readonly afloat: boolean;
   readonly colours: { readonly hull: number; readonly sail: number };
   readonly next: number | null;
-  /** The dotted way to a port, the island it ends at (the mark's when it is the student's own, else Next's), and where the boat has sailed this visit. */
-  readonly route: readonly { x: number; z: number }[] | null;
+  /** Where the way to a port starts (m), the island it ends at (the mark's when it is the student's own, else Next's), and where the boat has sailed this visit. */
+  readonly routeFrom: { readonly x: number; readonly z: number } | null;
   readonly routeTo: { readonly island: number; readonly own: boolean } | null;
   readonly track: readonly { x: number; z: number }[];
   readonly currents: readonly (readonly { x: number; z: number }[])[];
@@ -830,19 +830,15 @@ export class SeaMap {
       ctx.stroke();
     }
     const end = s.routeTo ? this.shown[s.routeTo.island] : undefined;
-    if (end && s.route && s.route.length > 2) {
+    if (end && s.routeFrom) {
       // Islands are drawn larger than life: the way leaves from the drawn boat (afloat) or the drawn port of the island the
-      // kid stands on, and ends at its port's anchor badge, coming in along the slip.
-      const pts = s.route.slice(0, -2).map((p) => ({ x: f.px(p.x), y: f.py(p.z) }));
-      const from = this.shown.find((d) => Math.hypot(pts[0]!.x - d.isl.x, pts[0]!.y - d.isl.y) < d.isl.r * 1.1);
-      if (s.afloat) pts[0] = this.onWater(pts[0]!.x, pts[0]!.y);
-      else if (from) {
-        while (pts.length > 1 && Math.hypot(pts[0]!.x - from.isl.x, pts[0]!.y - from.isl.y) < from.isl.r * 1.1) pts.shift();
-        pts.unshift(from.port.badge);
-      }
-      const b = end.port.badge;
-      const gap = end.port.badgeR + 1.5 * u;
-      pts.push({ x: b.x + end.out.x * (gap + 16 * u), y: b.y + end.out.y * (gap + 16 * u) }, { x: b.x + end.out.x * gap, y: b.y + end.out.y * gap });
+      // kid stands on, rounds the drawn islands and ends at its port's anchor badge, coming in along the slip.
+      const p = { x: f.px(s.routeFrom.x), y: f.py(s.routeFrom.z) };
+      const from = this.shown.find((d) => Math.hypot(p.x - d.isl.x, p.y - d.isl.y) < d.isl.r * 1.1);
+      const port = s.afloat ? undefined : from;
+      const start = s.afloat ? this.onWater(p.x, p.y) : (port?.port.badge ?? p);
+      const keeps = this.shown.map((d) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r * 1.3 }));
+      const pts = chartWay(start, keeps, s.routeTo!.island, { badge: end.port.badge, out: end.out, gap: end.port.badgeR + 1.5 * u, lead: 16 * u }, port?.out);
       way(ctx, pts, s.routeTo!.own ? MARK_TEAL : INK.route, u, t);
     }
     ctx.setLineDash([]);

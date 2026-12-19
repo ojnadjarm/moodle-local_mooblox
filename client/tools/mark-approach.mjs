@@ -1,4 +1,4 @@
-// Next-mark approach probe (as a student): node tools/mark-approach.mjs <outdir> --live <site> --user <u> [--course 90] [--rigs medium,low] [--dist <dir>]
+// Next-mark approach probe (as a student): node tools/mark-approach.mjs <outdir> --live <site> --user <u> [--course 90, guide on] [--rigs medium,low] [--dist <dir>]
 // Per rig: the pennant's x, text and edge every frame while the kid walks up to the marked activity (keys, the guide's walk,
 // circling close by, walking off) and while the boat sails up to the marked port. Counts jumps (> JUMP px in a frame, teleports aside), edge
 // flips and text flips (a label back to the one it showed under a second ago); writes samples.json, results.json and a frame strip per case. Password: MOOBLOX_PASSWORD.
@@ -144,7 +144,12 @@ async function rig(name) {
   // Afloat: sail up to the marked port from 140 m out, bow on its mouth, throttle held past the mouth.
   const port = await page.evaluate(() => {
     const m = window.mooblox;
-    const k = m.islands.find((s) => s.section && s.section.available && s.section.activities?.length).index;
+    // The island of the guide's Next (the course needs Guide to activities on): ashore there the pennant names it.
+    const w = m.store.world;
+    const done = (c) => c.state === 1 || c.state === 2 || (c.state === 3 && c.done === true);
+    const acts = w.sections.flatMap((s) => s.activities);
+    const next = !w.guide ? undefined : w.guide.source === 'flow' ? w.guide.next : acts.find((a) => a.available && a.completion.tracking !== 0 && !done(a.completion))?.id;
+    const k = (m.islands.find((s) => s.section?.activities?.some((a) => a.id === next)) ?? m.islands.find((s) => s.section && s.section.available && s.section.activities?.length)).index;
     const h = m.ports[k];
     const back = 140;
     (typeof m.place === 'function' ? m.place : Object.getPrototypeOf(m).place)(h.mouth.x + Math.sin(h.mouth.yaw) * back, h.mouth.z + Math.cos(h.mouth.yaw) * back, h.mouth.yaw + Math.PI);
@@ -191,7 +196,12 @@ async function rig(name) {
     // On foot by keys: from 22 m in front straight at it, camera behind.
     await stand(land);
     await settle(page, 1200);
-    const keys = await run('foot-keys', 7000, hold(['KeyW'], 7000));
+    // Keys up at the activity: an open plot (no building to stop at) would walk the kid on past it, off a small island.
+    const keys = await run('foot-keys', 7000, async () => {
+      await page.keyboard.down('KeyW');
+      await page.waitForFunction((p) => Math.hypot(window.mooblox.player.body.position.x - p.x, window.mooblox.player.body.position.z - p.z) < 2.5, plot, { timeout: 7000 }).catch(() => undefined);
+      await page.keyboard.up('KeyW');
+    });
     check('on foot by keys up to the activity: pennant calm', ok(keys), JSON.stringify(keys));
 
     // Arrived: turn away from it and walk off, the activity behind the kid.

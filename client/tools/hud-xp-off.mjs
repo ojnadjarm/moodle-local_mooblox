@@ -1,6 +1,6 @@
 // HUD with XP off on a live course (as a student): node tools/hud-xp-off.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--dist <dir>]
 // Per rig and sea memory (none: no finds yet; some: 2 fish caught, 3 things spotted), served in place of the stored one, saves blocked:
-// ready (no finds: nothing shows), island, boat, chart, logbook and a new catch (the pill pops); fails when a counter shows 0 or a star/gem/chest counter shows, or a HUD box overlaps
+// ready (no finds: nothing shows), island, boat, chart, logbook and a new catch (no count shows: T2764 dropped the finds count); fails when a counter shows 0 or a star/gem/chest counter shows, or a HUD box overlaps
 // another (Book, finds, rewards, hub, sound, avatar, next strip, sea buttons, touch stick and jump). Writes results.json and shots.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -140,7 +140,7 @@ async function rig(name, memory) {
     check(`${state}: no counter shows 0`, zero.length === 0, zero.map((c) => c.id).join(','));
     check(`${state}: no star/gem/chest counter`, xp.length === 0, xp.map((c) => c.id).join(','));
     check(`${state}: no HUD overlap`, a.overlaps.length === 0, a.overlaps.join('; '));
-    if (memory === 'some' && state !== 'chart' && state !== 'logbook') check(`${state}: finds shown`, a.counters.length > 0, a.counters.map((c) => `${c.id}=${c.text}`).join(','));
+    check(`${state}: no finds count`, a.counters.length === 0, a.counters.map((c) => `${c.id}=${c.text}`).join(','));
   };
   await look('island');
   await page.evaluate(() => {
@@ -156,15 +156,11 @@ async function rig(name, memory) {
   await page.evaluate(() => window.mooblox.openJournal(true));
   await look('logbook');
   await page.evaluate(() => window.mooblox.openJournal(false));
-  // A new catch: the pill shows it and pops.
-  const caught = await page.evaluate(() => {
-    const before = document.querySelector('.mooblox-sea-hud .finds [data-id="fish"] b')?.textContent ?? '';
-    window.mooblox.events.emit({ kind: 'catch', fish: 'Probe fish', size: 12 });
-    const pill = document.querySelector('.mooblox-sea-hud .finds');
-    return { before, after: pill.querySelector('[data-id="fish"] b').textContent, pop: pill.classList.contains('pop'), shown: !pill.hidden };
-  });
-  check('new find: pill shows it and pops', caught.shown && caught.pop && Number(caught.after) === Number(caught.before || 0) + 1, JSON.stringify(caught));
+  // A new catch: still no count on the HUD.
+  await page.evaluate(() => window.mooblox.events.emit({ kind: 'catch', fish: 'Probe fish', size: 12 }));
   await settle(page, 150);
+  const caught = await page.evaluate(audit, HUD);
+  check('new find: no count shows', caught.counters.length === 0, caught.counters.map((c) => `${c.id}=${c.text}`).join(','));
   await page.screenshot({ path: join(out, `${label}-pop.png`) });
   const mb = await page.evaluate(heap);
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

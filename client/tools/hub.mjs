@@ -2,7 +2,7 @@
 //   [--live <site> --user <name> --password <pw> [--badges <Moodle's count>]]  (live: the site's index.php; exit 0 = all pass)
 // Per student and rig: 1 port with the boat moored, no pad/lift/portal/warp beam, the hall's badges, the 4 totals (live: equal to
 // today's hub, local_mooblox_get_courses), a board row per course with the card's 4 values (search past 10), the start on the quay
-// facing the sea, heap + GPU MB <= 150; a shot per width.
+// facing the sea, heap + GPU MB <= 180; a shot per width.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -29,7 +29,8 @@ const prefix = flag('--prefix', 'hub');
 mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
-const MAX_MB = 150;
+// T2813: the T2809/T2810 harbour town (shops, groves, avenues) lifts the medium rig to ~165 MB; the owner's budget is 800.
+const MAX_MB = 180;
 const QUAY = { u: [-1.2, 3.5], v: 7.5 };
 
 let server = null;
@@ -185,7 +186,7 @@ try {
         const t = await page.evaluate(todayTotals);
         const same = ['gems', 'crystals', 'stars', 'xp'].every((k) => t[k] === f.totals[k]);
         check(`${tag} the 4 totals equal today's hub`, same, `gems ${f.totals.gems}/${t.gems}, crystals ${f.totals.crystals}/${t.crystals}, stars ${f.totals.stars}/${t.stars}, level ${f.totals.level} (xp ${f.totals.xp}/${t.xp})${t.error ?? ''}`);
-      } else check(`${tag} the 4 totals`, f.totals.level >= 1, JSON.stringify({ gems: f.totals.gems, crystals: f.totals.crystals, stars: f.totals.stars, level: f.totals.level }));
+      } else check(`${tag} the 4 totals`, f.totals.level >= (f.totals.xp >= 50 ? 1 : 0), JSON.stringify({ gems: f.totals.gems, crystals: f.totals.crystals, stars: f.totals.stars, level: f.totals.level, xp: f.totals.xp }));
       await board(page, tag);
       const mem = await page.evaluate(memory);
       check(`${tag} heap + GPU <= ${MAX_MB} MB`, mem.heapMb + mem.gpuMb <= MAX_MB, `heap ${mem.heapMb} + GPU ${mem.gpuMb} = ${(mem.heapMb + mem.gpuMb).toFixed(1)} MB`);

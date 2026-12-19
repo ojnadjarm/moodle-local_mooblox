@@ -26,7 +26,8 @@ describe('the hub island', () => {
 
   it('stands every fixture on the island, behind the quay', () => {
     for (const s of all) {
-      expect(onIsland(local(s), 2)).toBe(true);
+      // T2764: the board stands on the promenade at the quay's side, nearer the coast than the town.
+      expect(onIsland(local(s), s === spots.board ? 0 : 2)).toBe(true);
       expect(local(s).u).toBeLessThan(-1.2);
     }
   });

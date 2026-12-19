@@ -79,7 +79,7 @@ import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { portArt } from '../sea/port-art';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
-import { ashoreLead, departureRoute, onLand } from '../sea/ashore';
+import { ashoreLead, departureRoute, onLand, quayLead } from '../sea/ashore';
 import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
@@ -1466,7 +1466,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const p = player.body.position;
     const plot = ownSpot?.pad && aimed?.kind === 'activity' ? plotOf(aimed.activity) : null;
     let legs: readonly { x: number; z: number }[] | null = null;
-    if (plot) legs = plotRoute(walkGridOf(view), p, plot);
+    if (plot) legs = plotRoute(walkGridOf(view), p, plot, quayLead(ports[sea.current]!, p));
     else if (moored && (!ownSpot || ownSpot.island !== sea.current)) legs = departureRoute(walkGridOf(view), moored, p);
     else return null;
     const way = legs ?? [ownGoal];
@@ -1535,7 +1535,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (plot.activityId === nextAct?.id) markNext(plot.activityId);
     const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
     if (island < layout.hubs.length) return false;
-    if (mode === 'walk' && island === sea.current) return undefined;
+    if (mode === 'walk' && island === sea.current) {
+      // From a quay wing (the keeper's counter) the walk crosses to the slip axis first, clear of the stand.
+      const p = player.body.position;
+      const lead = quayLead(ports[island]!, p);
+      const route = lead.length ? plotRoute(walkGridOf(view), p, plot, lead) : null;
+      if (!route) return undefined;
+      guided.start(route);
+      return true;
+    }
     return sailToIsland(island, plot);
   };
   /** A voyage to island `island`'s port, walking to this island's port first; `plot`: the activity to walk to on landing. */

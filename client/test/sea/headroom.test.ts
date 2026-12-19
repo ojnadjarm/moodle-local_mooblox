@@ -10,7 +10,7 @@ import { CAMPUS } from '../../src/world/look';
 import { makeStair } from '../../src/world/stair';
 import { toPort } from '../../src/sea/harbour';
 import { ARCH, HEADROOM, portArt } from '../../src/sea/port-art';
-import { harbours, PORT, portPoint, type Harbour } from '../../src/sea/ports';
+import { harbours, PORT, portPoint, quayHalf, type Harbour } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 
 /** The tallest hat in cosmetics/hats.glb (m above the head top), read from its accessors' bounds. */
@@ -54,7 +54,7 @@ function lowOverheads(h: Harbour, clear: number): string[] {
   // The painted name boards on the arch (harbour-life.ts) hang where the board frame does.
   const p = portPoint(h, 0.15, 0);
   boxes.push(frameBox(h, paintPlace(new PlaneGeometry(ARCH.board.w - 0.08, ARCH.board.h - 0.08), 0, p.x, DECK_Y + ARCH.board.y, p.z, h.yaw), false));
-  const half = h.big ? 7.5 : 4.5;
+  const half = quayHalf(h.big);
   const stair = makeStair(0, 0, 0, PORT.stageY, DECK_Y, 2.4);
   const stageHalf = PORT.finger + 0.6;
   const walks = [

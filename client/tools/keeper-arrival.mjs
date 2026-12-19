@@ -1,6 +1,7 @@
 // Rainbow keeper on arrival (as a student): node tools/keeper-arrival.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--dist <dir>] [--islands 1,2]
 // Per rig and island: sail in and dock; the keeper is on screen and not hidden from the camera; walking up to the island's
-// landing offers the keeper's Hop (E on PC, the prompt's button on touch) and it opens his menu. Writes results.json and shots.
+// island's entry does not offer his Hop (he keeps his stand on the quay, T2807); at his counter it shows (E on PC, the prompt's
+// button on touch) and opens his menu. Writes results.json and shots.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -90,7 +91,7 @@ async function rig(name) {
     await page.evaluate((i) => {
       const m = window.mooblox;
       const h = m.ports[i];
-      m.place(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
+      Object.getPrototypeOf(m).place(h.mouth.x + Math.sin(h.mouth.yaw) * 6, h.mouth.z + Math.cos(h.mouth.yaw) * 6, h.mouth.yaw + Math.PI);
     }, k);
     await settle(page, 2500);
     await page.keyboard.press('KeyE');
@@ -101,12 +102,13 @@ async function rig(name) {
     await page.screenshot({ path: join(out, `${name}-island${k}-arrival.png`) });
     check(`island ${k}: on arrival the keeper is on screen`, arrive.found && arrive.shown && arrive.onScreen, JSON.stringify(arrive));
 
-    // Up the stair onto the quay, then on to the island's landing (the ashore walk's end), and ask for the keeper.
-    const walkTo = (u) => page.evaluate(([i, at]) => {
+    // Up the stair onto the quay, on to the island's entry (the ashore walk's end), then to his counter (KEEPER.land) and ask.
+    const walkTo = (u, v = 0) => page.evaluate(([i, at, side]) => {
       const m = window.mooblox;
       const h = m.ports[i];
-      m.player.teleport(h.x + Math.sin(h.yaw) * at, h.z + Math.cos(h.yaw) * at, h.yaw + Math.PI);
-    }, [k, u]);
+      m.player.teleport(h.x + Math.sin(h.yaw) * at + Math.cos(h.yaw) * side, h.z + Math.cos(h.yaw) * at - Math.sin(h.yaw) * side, h.yaw + Math.PI);
+    }, [k, u, v]);
+    const prompts = () => page.evaluate(() => [...document.querySelectorAll('.mooblox-prompt')].filter((p) => !p.hidden).map((p) => p.textContent).join(' | '));
     await walkTo(2.6);
     await settle(page, 1200);
     const quay = await page.evaluate(seen, k);
@@ -114,7 +116,11 @@ async function rig(name) {
     check(`island ${k}: from the stair head the keeper is on screen`, quay.found && quay.shown && quay.onScreen, JSON.stringify(quay));
     await walkTo(-3);
     await settle(page, 1200);
-    const prompt = await page.evaluate(() => [...document.querySelectorAll('.mooblox-prompt')].filter((p) => !p.hidden).map((p) => p.textContent).join(' | '));
+    const entry = await prompts();
+    check(`island ${k}: the island's entry is free of the keeper (no Hop there)`, !/hop/i.test(entry), `prompt "${entry}"`);
+    await walkTo(2.0, -2.8);
+    await settle(page, 1200);
+    const prompt = await prompts();
     await page.screenshot({ path: join(out, `${name}-island${k}-prompt.png`) });
     if (name === 'low') await page.click('.mooblox-prompt:not([hidden]) .mooblox-prompt-go').catch(() => undefined);
     else {
@@ -124,7 +130,7 @@ async function rig(name) {
     await settle(page, 800);
     const menu = await page.evaluate(() => !!document.querySelector('.mooblox-keeper-say') && document.querySelector('.mooblox-keeper-say').offsetParent !== null);
     await page.screenshot({ path: join(out, `${name}-island${k}-talk.png`) });
-    check(`island ${k}: from the landing the keeper's Hop shows and opens his menu (${name === 'low' ? 'tap' : 'E'})`, /hop/i.test(prompt) && menu, `prompt "${prompt}"`);
+    check(`island ${k}: at his counter the keeper's Hop shows and opens his menu (${name === 'low' ? 'tap' : 'E'})`, /hop/i.test(prompt) && menu, `prompt "${prompt}"`);
     await page.keyboard.press('Escape');
     await settle(page, 600);
   }

@@ -1160,3 +1160,9 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   section, merges dressing by spot (`mergeDressing`) and updates the water's shore list. A newly open section is told as an
   island card. Crossing into another course still swaps the place behind the portal veil; a restored GPU context still
   reloads. e2e `tools/no-reload.mjs --steps reveal,unlock,shape --where land,sea` (fixture `--cove=hidden|shown`).
+- T2807 B, 2026-12-19, version 2026121901 (0.3.53), the keeper's hop stand: island quays wider (`quayHalf`: 6 m, plaza 7.5),
+  planters, a bench and cargo on the right wing; on the left wing (`STAND`, port space u 0.4, v -2.8) a plank floor, a counter
+  with a rainbow front, a lamp, and a rainbow on a post over HEADROOM. The keeper stands behind it facing the sea (his umbrella
+  swings outward, off the arch), out of the island's entry; a hop lands the kid at the counter facing him. A kid on a quay wing
+  walks to the slip axis first (`quayLead`, Go there and the trail), `departureRoute`/`onLand` follow the wider quay.
+  `keeper-place.test.ts` (stand, entry free, counter walk clear), `keeper-arrival.mjs` (entry offers no Hop, counter does).

@@ -1,4 +1,4 @@
-import { PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
+import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { routeAround } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 
@@ -18,6 +18,14 @@ export const PORT = {
   stageY: WATER_Y + 0.5,
   light: { u: 19.5, v: -7.5 },
 } as const;
+
+/** Half the quay's width (m): the plaza ports are the wider ones. */
+export function quayHalf(big: boolean): number {
+  return big ? 7.5 : 6;
+}
+
+/** The keeper's hop stand on the quay's left wing (port space): his spot at the counter's inner end (his umbrella swings outward, off the arch), the floor's centre and rise. */
+export const STAND = { u: 0.4, v: -2.8, floor: -3.275, rise: 0.1 } as const;
 
 /** Hull clearance past a solid's own reach (the boat's half beam and a little). */
 const HULL = 1.2;
@@ -108,7 +116,8 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
     const big = p.island < l.hubs.length;
     const solids: Circle[] = [];
     const ring = (u: number, v: number, r: number) => solids.push({ ...at(u, v), radius: r + HULL });
-    for (const v of [-4, -1.4, 1.4, 4]) ring(PORT.quay - 1, v, 1.6);
+    const edge = quayHalf(big) - 0.5;
+    for (const v of [-edge, -edge / 2 - 0.7, -1.4, 1.4, edge / 2 + 0.7, edge]) ring(PORT.quay - 1, v, 1.6);
     for (const v of [-2.4, 0, 2.4]) ring((PORT.stage + PORT.stageEnd) / 2, v, 1.1);
     for (const side of [-1, 1]) for (let u = PORT.stageEnd + 0.4; u <= PORT.tip; u += 1.6) ring(u, side * PORT.finger, 0.6);
     for (const b of breakwater(c.radius)) ring(b.u, b.v, b.r);
@@ -157,13 +166,12 @@ export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[]): { x: num
   return [{ x: a.x, z: a.z }, ...routeAround(a2, b2, islands, []), { x: b.x, z: b.z }];
 }
 
-/** The rainbow keeper's spot in port space: onshore at the quay's root, beside the walk up from the stair and in sight from the stage; `y` the island's ground, `land` where a hop sets the kid down. */
-export const KEEPER = { u: -1.8, v: 1.0, y: 0, land: { u: -1.9, v: -0.3 } } as const;
+/** The rainbow keeper's spot in port space: behind his stand's counter, in sight from the stage; `y` the stand's floor, `land` where a hop sets the kid down (at the counter). */
+export const KEEPER = { u: STAND.u, v: STAND.v, y: DECK_Y + STAND.rise, land: { u: STAND.u + 1.6, v: STAND.v } } as const;
 
-/** Where port `h`'s keeper stands and faces (toward the stair head, the arrival), and where a hop to it lands the kid, facing inland. */
+/** Where port `h`'s keeper stands and faces (out to sea, over his counter), and where a hop to it lands the kid, facing inland (him). */
 export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>): { x: number; y: number; z: number; yaw: number; land: { x: number; z: number; yaw: number } } {
   const k = portPoint(h, KEEPER.u, KEEPER.v);
-  const look = portPoint(h, PORT.quay, 0);
   const land = portPoint(h, KEEPER.land.u, KEEPER.land.v);
-  return { ...k, y: KEEPER.y, yaw: Math.atan2(look.x - k.x, look.z - k.z), land: { ...land, yaw: wrap(h.yaw + Math.PI) } };
+  return { ...k, y: KEEPER.y, yaw: h.yaw, land: { ...land, yaw: wrap(h.yaw + Math.PI) } };
 }

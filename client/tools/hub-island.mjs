@@ -1,6 +1,6 @@
 // Hub island vs a course's central island, shot from the same cameras: node tools/hub-island.mjs <outdir> <target>...
-//   target: dev:<n> (hub.html with n courses) | hub:<user> (live index.php) | course:<id>:<user> (live play.php)
-//   [--live <site> --password <pw>] [--widths 1366] [--rigs medium,low] [--shots quay,aerial,top]
+//   target: dev:<n> (hub.html with n courses) | sea (sea.html, the demo course) | hub:<user> (live index.php) | course:<id>:<user> (live play.php)
+//   [--live <site> --password <pw>] [--widths 1366] [--rigs medium,low] [--shots quay,aerial,top,front,shops]
 // Per target, width and rig: the start view, an aerial (H m up, D m out, 40° off the harbour axis, aimed at island 0) and a
 // top view at the same height for every target; prints island 0's radius, heap + GPU MB, page errors.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -28,10 +28,14 @@ const HEIGHT = { 400: 800, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 /** Aerial: metres up and out from island 0's centre, turned off the harbour axis; top: straight over it. */
 const AERIAL = { up: 58, out: 96, turn: 0.7 };
 const TOP = { up: 120 };
+/** Front: from the sea on the harbour axis, as a kid sailing in sees the island (metres out past the port, up). */
+const FRONT = { up: 24, out: 48 };
+/** Shops: from over the quay looking up the walk at the main island's two small shops and its name gateway (m past the rim, up; m short of the rim looked at). */
+const SHOPS = { out: 7, up: 9.5, at: 9 };
 
 let server = null;
 let base = '';
-if (targets.some((t) => t.startsWith('dev:'))) {
+if (targets.some((t) => t.startsWith('dev:') || t === 'sea')) {
   server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
   await server.listen();
   base = server.resolvedUrls.local[0];
@@ -57,7 +61,7 @@ async function open(target, w, rig) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
-  const url = kind === 'dev' ? `${base}hub.html?n=${a}${mobile ? '&touch=1' : ''}` : kind === 'hub' ? `${live}/local/mooblox/index.php` : `${live}/local/mooblox/play.php?id=${a}`;
+  const url = kind === 'dev' ? `${base}hub.html?n=${a}${mobile ? '&touch=1' : ''}` : kind === 'sea' ? `${base}sea.html${mobile ? '?touch=1' : ''}` : kind === 'hub' ? `${live}/local/mooblox/index.php` : `${live}/local/mooblox/play.php?id=${a}`;
   await page.goto(url);
   await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 180000 });
   await page.waitForTimeout(2500);
@@ -75,8 +79,14 @@ function frame(pose) {
   if (pose.kind === 'aerial') {
     const a = p.yaw + pose.turn;
     cam.position.set(c.x + Math.sin(a) * pose.out, pose.up, c.z + Math.cos(a) * pose.out);
+  } else if (pose.kind === 'front') cam.position.set(p.x + Math.sin(p.yaw) * pose.out, pose.up, p.z + Math.cos(p.yaw) * pose.out);
+  else if (pose.kind === 'shops') {
+    const d = Math.hypot(p.x - c.x, p.z - c.z);
+    const [ux, uz] = [(p.x - c.x) / d, (p.z - c.z) / d];
+    cam.position.set(c.x + ux * (c.radius + pose.out), pose.up, c.z + uz * (c.radius + pose.out));
+    cam.lookAt(c.x + ux * (c.radius - pose.at), 1.6, c.z + uz * (c.radius - pose.at));
   } else cam.position.set(c.x + Math.sin(p.yaw) * 0.01, pose.up, c.z + Math.cos(p.yaw) * 0.01);
-  cam.lookAt(c.x, 0, c.z);
+  if (pose.kind !== 'shops') cam.lookAt(pose.kind === 'front' ? (c.x + p.x) / 2 : c.x, 0, pose.kind === 'front' ? (c.z + p.z) / 2 : c.z);
   cam.updateMatrixWorld(true);
   const fog = stage.scene.fog;
   if (fog) {
@@ -118,8 +128,8 @@ try {
         const mem = await page.evaluate(memory);
         if (shots.includes('quay')) await page.screenshot({ path: join(out, `${name}-quay.png`) });
         let island = null;
-        for (const kind of ['aerial', 'top'].filter((k) => shots.includes(k))) {
-          island = await page.evaluate(frame, kind === 'aerial' ? { kind, ...AERIAL } : { kind, ...TOP });
+        for (const kind of ['aerial', 'top', 'front', 'shops'].filter((k) => shots.includes(k))) {
+          island = await page.evaluate(frame, kind === 'aerial' ? { kind, ...AERIAL } : kind === 'front' ? { kind, ...FRONT } : kind === 'shops' ? { kind, ...SHOPS } : { kind, ...TOP });
           await page.waitForTimeout(150);
           await page.screenshot({ path: join(out, `${name}-${kind}.png`) });
         }

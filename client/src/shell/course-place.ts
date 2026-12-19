@@ -14,7 +14,9 @@ import { startSea, type SeaRig, type SeaStay } from '../boot/sea';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_HUB_BUTTON_STRINGS, hubButton } from '../ui/hub-button';
-import { dropEKey } from '../ui/e-key';
+import { dropEKey, eKey } from '../ui/e-key';
+import { ActivityPrompt } from '../ui/prompt';
+import { REACH } from '../hub/hub-layout';
 import { MARK_PREFERENCE } from '../domain/destination';
 import type { HubData } from '../hub/courses';
 import { CourseGate } from '../hub/course-gate';
@@ -124,6 +126,7 @@ export class CoursePlace implements Place {
       tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
       chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null, where: () => marking?.where() ?? null }),
       ...(stay ? { stay } : {}),
+      homeSigns: { name: store.world!.courseName, yard: s.hub_boatyard, tailor: s.hub_tailor },
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
       ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
       rocks: () => rocks,
@@ -153,6 +156,23 @@ export class CoursePlace implements Place {
     const keep = (l: typeof look) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l));
     const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings });
     scope.defer(() => picker.preview.dispose());
+    // The main island's small shops: the tailor's kiosk opens the look, the boat-repair hut the boatyard (as the hub's shops do).
+    for (const shop of sea.home ? [{ at: sea.home.tailor.door, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
+      const near = (): number | null => {
+        const b = player.body.position;
+        const d = Math.hypot(b.x - shop.at.x, b.z - shop.at.z);
+        return d <= REACH && !picker.isOpen && sea.mode === 'walk' ? d : null;
+      };
+      const run = (): void => void (near() !== null && shop.run());
+      const prompt = new ActivityPrompt(root, run, s.hub_open);
+      prompt.element.dataset['fixture'] = shop.name;
+      let shown = false;
+      eKey().add({ distance: near, run });
+      view.onFrame(() => {
+        const on = near() !== null;
+        if (on !== shown) prompt.show((shown = on) ? { name: shop.name, locked: null, openable: true } : null);
+      });
+    }
     const rewards = await startRewards(view, interaction, { gateway, courseId: courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store });
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();

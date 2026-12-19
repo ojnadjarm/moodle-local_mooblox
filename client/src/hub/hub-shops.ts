@@ -35,7 +35,7 @@ const CREAM = 0xfff4e0;
 const RAINBOW = [RED, 0xf6a833, YELLOW, GREEN, BLUE, PURPLE] as const;
 
 /** Tags every vertex with surface layer `s` (wood grain, roof tiles, plaster, cloth; metal = smooth paint). */
-function tag(g: BufferGeometry, s: SurfaceId): BufferGeometry {
+export function tag(g: BufferGeometry, s: SurfaceId): BufferGeometry {
   g.setAttribute('surface', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(s), 1));
   return g;
 }
@@ -43,7 +43,7 @@ function tag(g: BufferGeometry, s: SurfaceId): BufferGeometry {
 const UP = new Vector3(0, 1, 0);
 
 /** A square-section beam (t thick) from `a` to `b`. */
-function beam(a: P3, b: P3, t: number, colour: number): BufferGeometry {
+export function beam(a: P3, b: P3, t: number, colour: number): BufferGeometry {
   const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const g = box(t, d.length(), t, colour);
   g.applyQuaternion(new Quaternion().setFromUnitVectors(UP, d.normalize()));
@@ -51,7 +51,7 @@ function beam(a: P3, b: P3, t: number, colour: number): BufferGeometry {
 }
 
 /** A two-sided triangle. */
-function tri(a: P3, b: P3, c: P3, colour: number): BufferGeometry {
+export function tri(a: P3, b: P3, c: P3, colour: number): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([...a, ...b, ...c, ...a, ...c, ...b]), 3));
   return facet(g, colour);
@@ -63,7 +63,7 @@ function slab(len: number, t: number, depth: number, colour: number, tilt: numbe
 }
 
 /** A pitched roof with its ridge along z: two tiled slabs from `ridge` down to `eave` at ±`half`, over z0..z1, and a ridge cap. */
-function roof(half: number, eave: number, ridge: number, z0: number, z1: number, colour: number, cap: number): BufferGeometry[] {
+export function roof(half: number, eave: number, ridge: number, z0: number, z1: number, colour: number, cap: number): BufferGeometry[] {
   const rise = ridge - eave;
   const len = Math.hypot(half, rise) + 0.12;
   const tilt = Math.atan2(rise, half);
@@ -73,7 +73,7 @@ function roof(half: number, eave: number, ridge: number, z0: number, z1: number,
 }
 
 /** A weatherboard wall `len` along x, `h` high, `t` thick, centred on x 0 and z 0: boards in two tones, every other one standing a little proud. */
-function boards(len: number, h: number, t: number, a: number, b: number, board = 0.48): BufferGeometry[] {
+export function boards(len: number, h: number, t: number, a: number, b: number, board = 0.48): BufferGeometry[] {
   const n = Math.max(1, Math.round(h / board));
   const step = h / n;
   return Array.from({ length: n }, (_, k) => tag(box(len, step, t + (k % 2) * 0.04, k % 2 ? b : a, 0, k * step, 0), Surface.wood));
@@ -146,14 +146,14 @@ function face(a: P3, b: P3, c: P3): BufferGeometry {
 }
 
 /** A flat ring (rope coil, life ring) lying on y or standing facing +z. */
-function ring(r: number, tube: number, colour: number, x: number, y: number, z: number, standing = false): BufferGeometry {
+export function ring(r: number, tube: number, colour: number, x: number, y: number, z: number, standing = false): BufferGeometry {
   const g = facet(new TorusGeometry(r, tube, 5, 12), colour);
   if (!standing) g.rotateX(Math.PI / 2);
   return g.translate(x, y, z);
 }
 
 /** Pennants hanging along a line from `a` to `b`, sagging `sag` in the middle, in the Mooblox rainbow. */
-function bunting(a: P3, b: P3, sag: number, flags: number): BufferGeometry[] {
+export function bunting(a: P3, b: P3, sag: number, flags: number): BufferGeometry[] {
   const pt = (t: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
   const out: BufferGeometry[] = [];
   for (let k = 0; k < 8; k++) out.push(beam(pt(k / 8), pt((k + 1) / 8), 0.035, ROPE));
@@ -297,7 +297,7 @@ export const TAILOR_NAME: NameBoard = { y: 5.05, z: 2.4, w: 2.8, h: 1.4 };
 const SHOP = { half: 3.3, back: -2.4, front: 2.0, plinth: 0.35, floor: 3.85, jetty: 0.22, eave: 6.2, ridge: 8.3 } as const;
 
 /** A blocky mannequin (the kids' own avatar shape, faceless) in an outfit, on a round stand at `y`, `k` its scale. */
-function mannequin(shirt: number, legs: number, hat: 'cap' | 'crown' | 'beanie', x: number, y: number, z: number, k: number): BufferGeometry[] {
+export function mannequin(shirt: number, legs: number, hat: 'cap' | 'crown' | 'beanie', x: number, y: number, z: number, k: number): BufferGeometry[] {
   const skin = 0xe8d5b5;
   const out = [prism(0.36, 0.4, 0.08, 10, BRASS, 0, 0, 0)];
   for (const s of [-1, 1]) out.push(box(0.26, 0.86, 0.3, legs, s * 0.15, 0.08, 0));

@@ -32,7 +32,8 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { designWorld, WATER_Y, type Dressing } from '../world/dressing';
+import { designWorld, WATER_Y, type Dressing, type HomeFixtures } from '../world/dressing';
+import { HomeSigns, type HomeSignText } from '../world/home-sign';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
@@ -148,6 +149,8 @@ export interface SeaDeps {
   readonly quay?: boolean;
   /** The home island's name on its arch and in the toasts ('Home' when left out). */
   readonly homeName?: string;
+  /** The course main island's signs: the course's name over its gateway, its two small shops' names (none: no signs). */
+  readonly homeSigns?: HomeSignText;
   /** The first toast ashore (the course's "walk down to the harbour" when left out). */
   readonly greeting?: string;
   /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
@@ -263,6 +266,8 @@ export interface SeaView {
   readonly marker: { readonly activity: number | null; readonly shown: boolean; mark(id: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
+  /** The course main island's name gateway and small shops (their door spots open the customisers), or null. */
+  readonly home: HomeFixtures | null;
   /** The chart (probes). */
   readonly chart: SeaMap;
   /** The far isles, null under `?farisles=0` (probes). */
@@ -357,6 +362,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   for (const b of builds) scenery.add(b.group);
   let glow = buildGlow(dressing, kit.glow);
   scenery.add(glow);
+  // The course main island's name over its gateway and its shops' names: shown while its district is.
+  const homeSigns = dressing.home && deps.homeSigns ? new HomeSigns(dressing.home, () => 0, deps.homeSigns) : null;
+  if (homeSigns) scenery.add(homeSigns.mesh);
   islandGroup.add(scenery);
   stage.add(islandGroup);
   const water = ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial).isShaderMaterial ? ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial) : null;
@@ -1263,6 +1271,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         if (isPop(s.reveal)) pops++;
       }
     }
+    if (homeSigns) homeSigns.mesh.visible = builds[0]!.isBuilt && builds[0]!.group.visible;
     for (const i of ghosts) if (!landParts[i]!.visible && !(mode === 'walk' && sea.current === i)) sink(i);
     props.cull(eye.x, eye.z, lod.near, lod.far, 0);
     for (const p of props.all) {
@@ -1884,6 +1893,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       },
       mark: (id: number) => markNext(id),
     },
+    home: dressing.home ?? null,
     get show() {
       return { sky: weather.running, sea: phenomena.running, swell: phenomena.swell.amp, demo: demo ? { phase: demo.phase, index: demo.index } : null };
     },

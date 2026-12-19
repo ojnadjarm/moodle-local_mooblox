@@ -12,7 +12,7 @@ import type { SmokeSource } from '../world/smoke';
 import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { buildHill } from './hub-island-hill';
 import { beachDepth, hubLand } from './hub-island-land';
-import { APRON, CAMP, coastRadius, fromPolar, GARDEN, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from './hub-island-plan';
+import { APRON, AVENUE, CAMP, coastRadius, fromPolar, GARDEN, GROVES, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from './hub-island-plan';
 import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
@@ -28,6 +28,8 @@ const CROWN = 2.1;
 /** The lighthouse's plinth reach (m) and its top over the hill (the pennant's foot). */
 const LIGHT_FOOT = 3.3;
 const LIGHT_TOP = 18.9;
+/** The golden angle: a grove's trees on a sunflower spiral, evenly spread at any count. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 /** Seats (m) of a bench. */
 const SEAT = 0.55;
 
@@ -271,15 +273,17 @@ class Town {
     }
   }
 
-  /** Trees: thick on the hill and the back lawns, a few between the houses, none on the paving or in the views to the lighthouse. */
+  /** Trees by plan: the groves filled from the middle out, then street trees along the streets; none on the paving or in the view up to the lighthouse. */
   private trees(): void {
-    for (let tries = 0, placed = 0; tries < 2400 && placed < 46; tries++) {
-      const theta = this.random() * 2 * Math.PI;
-      const q = fromPolar(theta, HUB_ISLAND_R * Math.sqrt(this.random()));
-      const back = Math.abs(polar(q).theta) > 100 * DEG;
-      const hill = groundY(q) > 0;
-      if (this.random() > (hill ? 0.9 : back ? 0.75 : 0.18)) continue;
-      if (this.tree(q)) placed++;
+    for (const g of GROVES) {
+      const tries = g.n * 4;
+      for (let k = 0, placed = 0; k < tries && placed < g.n; k++) if (this.tree(at(g, k * GOLDEN, g.r * Math.sqrt((k + 0.5) / tries)))) placed++;
+    }
+    for (const [a, b] of STREETS) {
+      const len = Math.hypot(b.u - a.u, b.v - a.v);
+      const du = (b.u - a.u) / len;
+      const dv = (b.v - a.v) / len;
+      for (let t = AVENUE.step / 2; t < len; t += AVENUE.step) for (const side of [-1, 1]) this.tree({ u: a.u + du * t - dv * side * AVENUE.off, v: a.v + dv * t + du * side * AVENUE.off });
     }
   }
 
@@ -294,15 +298,24 @@ class Town {
     return true;
   }
 
-  /** Flower clumps and bushes: along house fronts, round the plaza's rim, on the hill; butterflies over a few beds. */
+  /** Flower beds by plan: either side of every house's and shop's door, round the plaza's rim, ringing the lighthouse, along the promenade's inland edge; every third with a bush. */
   private flowers(): void {
-    for (let tries = 0, placed = 0; tries < 1600 && placed < 70; tries++) {
-      const q = fromPolar(this.random() * 2 * Math.PI, HUB_ISLAND_R * Math.sqrt(this.random()));
-      if (!this.free(q, 0.6, true)) continue;
-      const bush = this.random() < 0.3;
-      const id = bush ? BUSHES[Math.floor(this.random() * BUSHES.length)]! : FLOWERS[Math.floor(this.random() * FLOWERS.length)]!;
-      if (this.model(id, q, bush ? 0.9 : 0.55, this.random() * 6, { detail: true, minor: !bush, sway: true, reach: 0.35 })) placed++;
-    }
+    let k = 0;
+    const bed = (q: UV): void => {
+      if (!this.free(q, 0.6, true)) return;
+      const bush = k % 3 === 2;
+      this.model(bush ? BUSHES[k % BUSHES.length]! : FLOWERS[k % FLOWERS.length]!, q, bush ? 0.9 : 0.55, k, { detail: true, minor: !bush, sway: true, reach: 0.2 });
+      for (const a of [0.7, 2.8]) this.model(FLOWERS[(k + 1) % FLOWERS.length]!, at(q, a + k, 0.5), 0.5, k + a, { detail: true, minor: true, sway: true, reach: 0.2 });
+      k++;
+    };
+    const beside = (q: UV, face: number, out: number, side: number): void => {
+      for (const s of [-1, 1]) bed(at(at(q, face, out), face + Math.PI / 2, s * side));
+    };
+    for (const h of HOUSES) beside(h, h.face, (FOOT[h.id]!.r * h.h) / FOOT[h.id]!.h + 1, 1.8);
+    for (const shop of Object.values(SHOPS)) beside(shopDoor(shop), shop.turn, -0.4, 2.1);
+    for (const a of [40, -40, 130, -130]) bed(at(PLAZA, a * DEG, PLAZA.r + 1.5));
+    for (let a = 30; a < 360; a += 60) bed(at(LIGHTHOUSE, a * DEG, LIGHT_FOOT + 1));
+    for (let t = PROMENADE.from + 8.5 * DEG; t < PROMENADE.to; t += 9 * DEG) bed(fromPolar(t, coastRadius(t) - PROMENADE.depth - 1.4));
   }
 
   /** Pennants waving at the promenade's ends and over the lighthouse. */

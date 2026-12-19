@@ -53,13 +53,13 @@ interface Shop extends UV {
 }
 
 /**
- * The boatyard and the tailor's shop on the two house plots right of the walk in from the quay (T2809), both seen from the
- * harbour gate with their fronts turned to the walk in: the yard nearest the water, the hull on its slip out of the shed's
- * door; the shop past it, its window displays to the plaza. The door spot is where the kid walks up to and E opens the customiser.
+ * The boatyard and the tailor's shop at the harbour square's two front corners, either side of the walk in from the quay and
+ * mirrored across it, their fronts turned to the kids coming up from the boat: the yard on the beach side, its hull on the slip
+ * out of the shed's door; the tailor's on the market side. The door spot is where the kid walks up to and E opens the customiser.
  */
 export const SHOPS = {
-  boatyard: { u: -6.3, v: 10.6, turn: -1.1, door: 4.3, discs: [[-2.2, -2.1, 1.7], [0, -2.1, 1.7], [2.2, -2.1, 1.7], [-2.2, 0.1, 1.7], [0, 0.1, 1.7], [2.2, 0.1, 1.7], [0, 1.8, 1.25], [3.65, 0.5, 0.55], [-2.0, 2.9, 0.7]] },
-  tailor: { u: -15.7, v: 17.2, turn: -1.3, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
+  boatyard: { u: -14.5, v: 14.8, turn: -0.7, door: 4.3, discs: [[-2.2, -2.1, 1.7], [0, -2.1, 1.7], [2.2, -2.1, 1.7], [-2.2, 0.1, 1.7], [0, 0.1, 1.7], [2.2, 0.1, 1.7], [0, 1.8, 1.25], [3.65, 0.5, 0.55], [-2.0, 2.9, 0.7]] },
+  tailor: { u: -14.5, v: -14.8, turn: 0.7, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
 } as const satisfies Record<string, Shop>;
 
 /** Ground (m) kept free in front of a shop's door. */

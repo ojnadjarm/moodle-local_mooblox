@@ -18,6 +18,8 @@ export interface RayHit {
 
 /** Triangles whose normal rises less than this are walls. */
 const WALL_NORMAL_Y = 0.05;
+/** Closer than this (m) a capsule lies on the triangle. */
+const ON_FACE = 1e-5;
 
 /** Static world collision over a three-mesh-bvh tree (the library's characterMovement approach). */
 export class BvhCollider implements Collider {
@@ -46,9 +48,10 @@ export class BvhCollider implements Collider {
         tri.needsUpdate = true;
         const distance = tri.closestPointToSegment(seg, this.triPoint, this.capPoint);
         if (distance < this.radius) {
-          const dir = this.dir.subVectors(this.capPoint, this.triPoint);
-          // Below its top edge a wall pushes sideways only: a parallel capsule gets arbitrary closest-point heights.
           tri.getNormal(this.normal);
+          // On the face itself the closest-point direction is float noise: it leaves along the face's normal.
+          const dir = distance > ON_FACE ? this.dir.subVectors(this.capPoint, this.triPoint) : this.dir.copy(this.normal);
+          // Below its top edge a wall pushes sideways only: a parallel capsule gets arbitrary closest-point heights.
           if (Math.abs(this.normal.y) < WALL_NORMAL_Y && this.triPoint.y < Math.max(tri.a.y, tri.b.y, tri.c.y) - 1e-3 && Math.abs(dir.x) + Math.abs(dir.z) > 1e-9) dir.y = 0;
           dir.normalize();
           const depth = this.radius - distance;

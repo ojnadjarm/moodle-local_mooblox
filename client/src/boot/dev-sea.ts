@@ -39,10 +39,11 @@ async function boot(): Promise<void> {
     boat: params.get('boat') ?? '',
     savePreference: async () => undefined,
     fresh: params.has('fresh'),
+    homeSigns: { name: params.get('name') ?? world.courseName, yard: 'Boatyard', tailor: 'Tailor' },
     ...(params.has('chart') ? { chart: devChart(Number(params.get('chart')), world.courseId, root, () => world) } : {}),
     ...(to !== null || params.has('autosail') ? { start: { to: Number(to ?? 2), autopilot: params.has('autosail') } } : {}),
   });
-  Object.assign(window, { mooblox: rig.sea });
+  Object.assign(window, { mooblox: Object.assign(Object.create(rig.sea) as object, { view: rig.view, player: rig.player }) });
 }
 
 boot().catch((e: unknown) => console.error('mooblox: sea failed', e));

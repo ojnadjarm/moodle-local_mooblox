@@ -1,3 +1,5 @@
+import { HOME_R } from './home-plan';
+
 /** World colours a look paints the island with (sRGB hex). */
 export interface LookPalette {
   readonly grass: number;
@@ -97,5 +99,5 @@ export const CAMPUS: Look = {
   exposure: 1.02,
   water: { shallow: 0x5ed8d2, mid: 0x54b6db, deep: 0x4688d2, foam: 0xffffff, glint: 0xfff4e0 },
   post: { bloom: 0.08, saturation: 1.04, contrast: 1.04, warmth: 0.03, vignette: 0.18 },
-  size: { hubRadius: 22, zoneMargin: 10 },
+  size: { hubRadius: HOME_R, zoneMargin: 10 },
 };

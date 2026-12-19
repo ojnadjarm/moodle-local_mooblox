@@ -22,6 +22,9 @@ import { lookoutParts, lookoutReach, lookouts, type Lookout } from './lookouts';
 import { pathPoints, SIGHT_IDS, wayStops } from './path-stops';
 import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier, type Stair, type StairBox, type StairColours } from './stair';
 import type { SmokeSource } from './smoke';
+import { ARCH, BEDS, COAST, COTTAGES, GROVES, HALL, homePoint, homeYaw, LAMPS, MARKET, PARK, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
+import { ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
+import type { ShopParts } from '../hub/hub-shops';
 
 export const WATER_Y = -3;
 /** Height of the bridge deck's walking surface. */
@@ -244,6 +247,22 @@ export interface Dressing {
   readonly portal: HallSite | null;
   /** At sea: one walkable point per island, by its port (islands without bridges are reached by boat). */
   readonly landings?: readonly { readonly x: number; readonly z: number }[];
+  /** At sea: the course main island's name gateway and small shops (`home-plan.ts`), or none. */
+  readonly home?: HomeFixtures;
+}
+
+/** A fixture's ground spot and the yaw its front faces. */
+export interface HomeFixture {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
+/** The course main island's name gateway, boat-repair hut and tailor's kiosk, the shops with the spot in front of their doors. */
+export interface HomeFixtures {
+  readonly arch: HomeFixture;
+  readonly yard: HomeFixture & { readonly door: { readonly x: number; readonly z: number } };
+  readonly tailor: HomeFixture & { readonly door: { readonly x: number; readonly z: number } };
 }
 
 /** A round site and the yaw its open side faces (the hub centre). */
@@ -390,6 +409,7 @@ class Designer {
   private hall: HallSite | null = null;
   private monument: HallSite | null = null;
   private portal: HallSite | null = null;
+  private homeFixtures: HomeFixtures | null = null;
   private frame: FrameArc[] = [];
   /** Waterline rocks of the current island's cliff, laid in `shore` once its bridges and dock are known. */
   private toes: CliffToe[] = [];
@@ -458,6 +478,11 @@ class Designer {
       this.theme = HUB_THEME;
       this.islandCliff(hub);
       this.hubWalks(hub, i === 0 ? PLAZA : SMALL_PLAZA);
+      if (i === 0 && this.ports) {
+        this.home(hub, this.bearingsAt(0)[0]!);
+        this.shore(hub);
+        return;
+      }
       if (i === 0) this.hub(hub);
       else this.plaza(hub, i);
       this.themed(hub, i === 0 ? HUB_THEME.corners : ['plaza'], i === 0 ? 2 : 1);
@@ -499,6 +524,7 @@ class Designer {
       hall: this.hall,
       monument: this.monument,
       portal: this.portal,
+      ...(this.homeFixtures ? { home: this.homeFixtures } : {}),
     };
   }
 
@@ -658,6 +684,120 @@ class Designer {
       this.building(id, h, x, z, Math.atan2(-x, -z), HUB_ROOFS[i % HUB_ROOFS.length]);
     });
     this.dock(hub, true);
+  }
+
+  /**
+   * The course's main island at sea, laid by hand (`home-plan.ts`): the walk from the quay between the boat-repair hut and the
+   * tailor's kiosk, under the name gateway to the fountain plaza, on to the stair and the clock tower straight across from the
+   * port; side walks to the hall's lawn and the market, a playground, two cottages, groves and flower beds framing it all.
+   */
+  private home(hub: Circle, b: number): void {
+    const at = (u: number, v: number): { x: number; z: number } => homePoint(hub, b, u, v);
+    const inward = (p: { x: number; z: number }): number => Math.atan2(hub.x - p.x, hub.z - p.z);
+    const colour = this.p.path[1] ?? this.p.stone;
+    this.homeFixtures = this.homeShops(hub, b);
+    // The clock tower across the plaza from the port, on its shelf, and the avenue up to it.
+    const back = b + Math.PI;
+    const lr = hub.radius - 4.5;
+    const lx = hub.x + Math.cos(back) * lr;
+    const lz = hub.z + Math.sin(back) * lr;
+    const face = Math.atan2(hub.x - lx, hub.z - lz);
+    const lm = buildLandmark(HUB_THEME.landmark, this.p, HUB_THEME.accent, HUB_THEME.accentShade);
+    const above = landmarkSolid(lm, lx, 1.6, lz, face, 1);
+    const shelf = this.shelf(hub, back, SHELF_NEAR, lr - 4, 1.6, above);
+    if (!shelf) this.terrace(lx, lz, 3.8, 1.6, face, above);
+    this.placeLandmark(lm, lx, 1.6, lz, face, 1);
+    this.focus = { x: lx, z: lz };
+    this.fountain(hub);
+    if (shelf) this.shelfTop(hub, shelf, 1.6, { x: lx, z: lz, r: 3.8 });
+    const end = shelf ? shelf.edge + 0.2 : lr - 3.6;
+    this.avenue(hub, Math.cos(back), Math.sin(back), PLAZA, end, colour, 2.4);
+    this.walks.push({ ax: hub.x, az: hub.z, bx: hub.x + Math.cos(back) * end, bz: hub.z + Math.sin(back) * end });
+    // Side walks to the hall's lawn and the market; the plaza frame opens on all four walks.
+    const entries = [b, back];
+    for (const w of SIDE_WALKS) {
+      const e = at(Math.cos(w.at), Math.sin(w.at));
+      const ux = e.x - hub.x;
+      const uz = e.z - hub.z;
+      this.avenue(hub, ux, uz, PLAZA, w.to, colour, w.half * 2);
+      this.walks.push({ ax: hub.x, az: hub.z, bx: hub.x + ux * w.to, bz: hub.z + uz * w.to });
+      entries.push(Math.atan2(uz, ux));
+    }
+    this.plazaFrame(hub, entries);
+    const hall = at(HALL.u, HALL.v);
+    this.reserve(hall.x, hall.z, HALL.r + 0.4);
+    this.hall = { x: hall.x, z: hall.z, r: HALL.r, face: homeYaw(b, HALL.turn) };
+    const a = back - 0.8;
+    const mx = hub.x + Math.cos(a) * MONUMENT_D;
+    const mz = hub.z + Math.sin(a) * MONUMENT_D;
+    this.reserve(mx, mz, MONUMENT_R);
+    this.monument = { x: mx, z: mz, r: MONUMENT_R, face: Math.atan2(hub.x - mx, hub.z - mz) };
+    this.plazaBenches(hub);
+    for (const l of LAMPS) for (const side of [-1, 1]) {
+      const p = at(l.u, l.v * side);
+      this.lamp(p.x, p.z, 2.8);
+    }
+    // The market at the end of the left walk, the playground on the front-right lawn, the cottages on the back diagonals.
+    const market = at(MARKET.u, MARKET.v);
+    this.vignette('market', market.x, market.z, inward(market));
+    const park = at(PARK.u, PARK.v);
+    this.vignette('park', park.x, park.z, inward(park));
+    for (const c of COTTAGES) {
+      const p = at(c.u, c.v);
+      this.building(c.id, c.h, p.x, p.z, homeYaw(b, c.turn), c.roof);
+    }
+    for (const g of GROVES) {
+      const p = at(g.u, g.v);
+      const rec = recipe('treeClump', this.random);
+      if (!this.near(p.x, p.z, rec.radius - 1)) this.stamp(rec, p.x, 0, p.z, inward(p), true);
+    }
+    for (const t of COAST) {
+      const p = at(Math.cos(t.at) * (hub.radius - t.in), Math.sin(t.at) * (hub.radius - t.in));
+      this.tree(p.x, p.z, 0.5);
+    }
+    for (const bed of BEDS) {
+      const p = at(bed.u, bed.v);
+      this.flowerBed(p.x, p.z);
+    }
+    this.pets(hub);
+  }
+
+  /** A small round bed of flowers round a bush, its blooms in two colours (decor: nothing blocks). */
+  private flowerBed(x: number, z: number): void {
+    if (this.near(x, z, 0.9)) return;
+    this.reserve(x, z, 0.9);
+    this.model('nature/plant_bushDetailed', x, 0, z, this.random() * 6, 0.7, { sway: true, detail: true, rich: true, tint: LEAF_TINT });
+    const pair = [this.pick(FLOWERS), this.pick(FLOWERS)];
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + this.random() * 0.3;
+      this.model(pair[k % 2]!, x + Math.cos(a) * 0.7, 0, z + Math.sin(a) * 0.7, this.random() * 6, 0.45, { sway: true, detail: true, rich: true });
+    }
+  }
+
+  /** The name gateway, the boat-repair hut and the tailor's kiosk at their spots: solid parts collide, light trim does not. */
+  private homeShops(hub: Circle, b: number): HomeFixtures {
+    const lay = (s: HomeSpot, parts: ShopParts, discs: readonly (readonly [number, number, number])[]): HomeFixture => {
+      const p = homePoint(hub, b, s.u, s.v);
+      const yaw = homeYaw(b, s.turn);
+      for (const g of parts.solid) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: true, detail: false });
+      for (const g of parts.trim) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: false, detail: true });
+      for (const [x, z, r] of discs) {
+        const q = shopPoint(s, x, z);
+        const w = homePoint(hub, b, q.u, q.v);
+        this.reserve(w.x, w.z, r + 0.2);
+        this.obstacles.push({ x: w.x, z: w.z, r });
+      }
+      return { x: p.x, z: p.z, yaw };
+    };
+    const door = (s: typeof SHOPS.yard | typeof SHOPS.tailor): { x: number; z: number } => {
+      const d = shopDoor(s);
+      return homePoint(hub, b, d.u, d.v);
+    };
+    return {
+      arch: lay(ARCH, archParts(this.p), ARCH_DISCS),
+      yard: { ...lay(SHOPS.yard, hutParts(this.p), SHOPS.yard.discs), door: door(SHOPS.yard) },
+      tailor: { ...lay(SHOPS.tailor, kioskParts(this.p), SHOPS.tailor.discs), door: door(SHOPS.tailor) },
+    };
   }
 
   /**

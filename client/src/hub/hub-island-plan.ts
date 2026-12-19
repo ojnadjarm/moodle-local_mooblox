@@ -192,12 +192,14 @@ export interface House extends UV {
 const facing = (from: UV, to: UV): number => Math.atan2(to.v - from.v, to.u - from.u);
 const house = (u: number, v: number, id: string, h: number, roof: number, face?: number): House => ({ u, v, id, h, roof, face: face ?? facing({ u, v }, PLAZA) });
 
-/** The houses: one on the plaza's right past the shops (`hub-layout.ts` SHOPS, on the two plots nearest the quay), one each side of the left street, two by the hill's foot. */
+/**
+ * The houses, each fronting a street: one on the beach lane (STREETS[2]) and one by the hall's right street, one on the market
+ * street (STREETS[3]) past the market, one on the lawn under the hill's right flank.
+ */
 export const HOUSES: readonly House[] = [
-  house(-28, 11.5, 'suburb/building-type-h', 4, 0xf6a833),
-  house(-24.5, -16, 'suburb/building-type-a', 3.8, 0x8e5ad8),
-  house(-31, -20.5, 'suburb/building-type-a', 3.4, 0x2fa39a),
+  house(-27.6, 12.8, 'suburb/building-type-h', 4, 0xf6a833, 0.333),
   house(-38, 11, 'suburb/building-type-h', 3.8, 0xe0844f, -Math.PI / 2),
+  house(-31.8, -19.4, 'suburb/building-type-a', 3.6, 0x2fa39a, 2.124),
   house(-46.5, 16, 'suburb/building-type-h', 4, 0x5db761, -2.2),
 ];
 
@@ -205,12 +207,26 @@ export const HOUSES: readonly House[] = [
 export const CAMP = { fire: { u: -27, v: 22 }, tent: { u: -31.5, v: 20.5 }, beached: { u: -24, v: 25.5 }, boat: { u: -30.5, v: 30.5 } } as const;
 /** The park by the left inlet: its centre and radius (a swing and a slide, flower beds, a sign, benches, a ring of trees). */
 export const PARK: Disc = { u: -41, v: -20, r: 6 };
-/** The harbour market on the lawn left of the plaza: two stalls, a cart and goods, its front to the walk up from the quay. */
-export const MARKET: Disc = { u: -15.5, v: -21.5, r: 3.6 };
-/** Where the market's stalls face: the promenade's walk from the quay. */
-export const MARKET_FACE: UV = { u: -2, v: -14 };
+/** The harbour market on the market street (STREETS[3]) out of the plaza's left: two stalls, a cart and goods, fronts to the street. */
+export const MARKET: Disc = { u: -25, v: -13.3, r: 3.6 };
+/** Where the market's stalls face: across the street. */
+export const MARKET_FACE: UV = { u: -30.3, v: -4.8 };
 /** The vegetable garden at the hill's left foot: three crop rows behind a fence. */
 export const GARDEN: Disc = { u: -50, v: -20, r: 2.8 };
+
+/** Street trees either side of the beach lane and the market street and outside the hall's streets: `off` m off their middle lines, every `step` m. */
+export const AVENUE = { off: 3.1, step: 4.6 } as const;
+
+/** Groves (up to `n` trees each, filled from the middle out): the hill's two crowns, behind the lighthouse and on its terrace, the right back lawn, the green between the market street and the hall. */
+export const GROVES: readonly (Disc & { readonly n: number })[] = [
+  { u: -57.7, v: -12.5, r: 6, n: 7 },
+  { u: -56.8, v: 12, r: 6, n: 7 },
+  { u: -63, v: 0, r: 4, n: 4 },
+  { u: -58.5, v: -8.5, r: 2.5, n: 2 },
+  { u: -59, v: 2.5, r: 2.5, n: 2 },
+  { u: -48.5, v: 21.7, r: 4.5, n: 5 },
+  { u: -33.5, v: -9.8, r: 1.5, n: 2 },
+];
 
 /** Angles wrapped to (-π, π]. */
 export function wrap(a: number): number {

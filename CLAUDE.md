@@ -1174,3 +1174,19 @@ world client in `client/`. Design: `ARCHITECTURE.md`. Plan and tickets:
   fabric bolts, a dress form). Name cards sit on their facades; `spots.tailor`/`spots.boatyard` are the doors (same prompts),
   `spots.shops` the buildings; footprint discs feed `clearGround` and the town's obstacles. `hub-shops.test.ts`,
   e2e `tools/hub-shops.mjs` (walk up, E/tap opens the customiser, walls, camera, Go there from the door, MB, approach shots).
+- T2810, 2026-12-19, version 2026121905 (0.3.56), town layouts (owner 12-19: the Lobby's spread was bad, the course island
+  not laid out). Lobby: the boatyard and tailor flank the harbour square either side of the walk in, mirrored (`SHOPS`
+  u -14.5, v ±14.8, turn ∓0.7); the market moved onto its street (`MARKET_FACE`); four houses re-planned (`HOUSES`); trees in
+  planned groves on a sunflower spiral (`GROVES`) plus avenue trees along every street (`AVENUE`); flower beds by doors, the
+  plaza rim, the lighthouse and the promenade (deterministic). Course main island (island 0, `designWorld` with ports):
+  bigger (`HOME_R` 26, was 22) and hand-laid in `world/home-plan.ts` (frame u to the port, v across): quay -> small
+  Boatyard hut and Tailor kiosk facing across the walk -> name gateway -> fountain plaza with four walks -> clock tower on
+  its shelf; cottages on the back diagonals, market left, park right, groves, coast trees, beds, lamps. `home-shops.ts`
+  (`hutParts`: weatherboard hut, rowboat on trestles, bench; `kioskParts`: teal kiosk, lit hatch, striped trim awning, button
+  gable, mannequin; `archParts`: stone posts, lanterns, rainbow on the beam), `home-sign.ts` (`HomeSigns`: one canvas for
+  the course name and both cards; `fitHomeName` wraps then shrinks, never cuts). Same customisers as the Lobby
+  (`course-place.ts`: door prompts open the picker and the yard). `Dressing.home` / `SeaView.home` give the fixtures.
+  `collider.ts`: a capsule lying on a face is pushed along its normal (float noise used to push it in: the camera clipped
+  into the Lobby tailor). Tests `test/world/home-island.test.ts`, `test/player/collider-face.test.ts`, `hub-shops.test.ts`;
+  e2e `tools/course-shops.mjs` (live course, `--dist`: prompts, customisers, walls, camera, MB, shots); `no-reload.mjs
+  --dist`; `hub-island.mjs` target `sea` and shots `front`, `shops`.

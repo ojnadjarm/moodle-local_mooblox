@@ -18,9 +18,6 @@ const town = home.design(layout, port, CAMPUS.palette);
 const spots = hubSpots(port);
 const shops = Object.entries(SHOPS);
 const parts: Record<string, ShopParts> = { boatyard: boatyardParts(CAMPUS.palette), tailor: tailorParts(CAMPUS.palette) };
-/** Where the old houses stood on these plots (before T2809). */
-const PLOTS: Record<string, UV> = { boatyard: { u: -9, v: 12.8 }, tailor: { u: -16.5, v: 15.5 } };
-
 const segment = (q: UV, a: UV, b: UV): number => {
   const du = b.u - a.u;
   const dv = b.v - a.v;
@@ -29,14 +26,21 @@ const segment = (q: UV, a: UV, b: UV): number => {
 };
 
 describe('the hub shops (T2809)', () => {
-  it('stand on two house plots, seen from the harbour gate on the walk in', () => {
-    for (const [id, s] of shops) {
-      expect(Math.hypot(s.u - PLOTS[id]!.u, s.v - PLOTS[id]!.v)).toBeLessThan(3.5);
+  it('flank the harbour square, one each side of the walk in, mirrored, fronts to the kids coming up from the quay (T2810)', () => {
+    const { boatyard, tailor } = SHOPS;
+    expect(boatyard.v).toBeGreaterThan(0);
+    expect(tailor.v).toBeLessThan(0);
+    expect(Math.abs(boatyard.u - tailor.u)).toBeLessThan(0.5);
+    expect(Math.abs(boatyard.v + tailor.v)).toBeLessThan(0.5);
+    expect(Math.abs(boatyard.turn + tailor.turn)).toBeLessThan(0.05);
+    for (const [, s] of shops) {
       expect(HOUSES.some((h) => Math.hypot(h.u - s.u, h.v - s.v) < 8)).toBe(false);
-      // From the gate (u -2) the shop is in front, within 70° of the walk in, and under 22 m away.
+      // From the gate (u -2) the shop is in front, within 70° of the walk in, and under 22 m away; its front turns to the quay and the walk.
       const gate = { u: -2, v: 0 };
       expect(Math.abs(Math.atan2(s.v - gate.v, -(s.u - gate.u)))).toBeLessThan((70 * Math.PI) / 180);
       expect(Math.hypot(s.u - gate.u, s.v - gate.v)).toBeLessThan(22);
+      expect(Math.cos(s.turn)).toBeGreaterThan(0.5);
+      expect(Math.sign(Math.sin(s.turn))).toBe(-Math.sign(s.v));
     }
   });
 

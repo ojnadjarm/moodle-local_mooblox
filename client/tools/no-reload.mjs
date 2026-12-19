@@ -1,6 +1,6 @@
 // Live load (T2806, T2807), on the sandbox as the Path flow student: node tools/no-reload.mjs <outdir> --live <site>
 //   --user agent-fx-path --password <pw> --course <Voyage 1 id> [--rigs medium,low] [--steps reveal,unlock,shape] [--where land,sea]
-//   [--fixtures <sandbox-fixtures>]
+//   [--fixtures <sandbox-fixtures>] [--dist <dir>] (a local client build served in place of the site's)
 // Needs the sandbox fixture (tools/sandbox-fixtures, enrol lock). Each change runs with the kid standing on the home island (land)
 // or sailing (sea, W held), and passes only when its one visible sign is the in-game notification: no page reload (window
 // marker), no veil, white-out, loading or fallback screen, no blank canvas frame, the same canvas, player and audio context,
@@ -10,8 +10,8 @@
 // unlock: the cove shown locked: the tick opens it in place (its activity appears) and finishes the course.
 // shape: an open section added to the course (--bonus=add) and taken away again: a new island, then one less.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadChromium, noPointerLock } from './playwright.mjs';
 
@@ -28,6 +28,7 @@ const course = Number(flag('--course', 0));
 const rigs = flag('--rigs', 'medium,low').split(',').filter(Boolean);
 const steps = flag('--steps', 'reveal,unlock,shape').split(',').filter(Boolean);
 const wheres = flag('--where', 'land,sea').split(',').filter(Boolean);
+const dist = flag('--dist', '');
 const fixtures = flag('--fixtures', join(dirname(fileURLToPath(import.meta.url)), '../../tools/sandbox-fixtures/sandbox-fixtures'));
 if (!out || !live || !user || !course) {
   console.error('usage: node tools/no-reload.mjs <outdir> --live site --user u --password p --course id [--rigs ..] [--steps ..] [--where ..]');
@@ -50,6 +51,16 @@ const fixture = (...a) => execFileSync(fixtures, a, { stdio: ['ignore', 'ignore'
 async function context(rig) {
   const ctx = await browser.newContext({ deviceScaleFactor: 1, ...RIGS[rig] });
   await noPointerLock(ctx);
+  if (dist) {
+    await ctx.route('**/local/mooblox/client/dist/**', (route) => {
+      const path = new URL(route.request().url()).pathname.split('/client/dist/')[1];
+      try {
+        route.fulfill({ body: readFileSync(join(dist, path)), contentType: extname(path) === '.js' ? 'text/javascript' : 'application/octet-stream' });
+      } catch {
+        route.fulfill({ status: 404, body: '' });
+      }
+    });
+  }
   const page = await ctx.newPage();
   await page.goto(`${live}/login/index.php`);
   await page.fill('#username', user);

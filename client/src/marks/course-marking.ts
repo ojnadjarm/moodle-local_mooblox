@@ -43,6 +43,12 @@ export interface CourseMarkingDeps {
 /** How often (s) arrival at the mark is checked. */
 const ARRIVAL_EVERY = 0.25;
 
+/** A mark set underfoot, kept for the tab: a reload does not count as arriving there. */
+const TAB_HELD = {
+  get: (): string | null => sessionStorage.getItem('mooblox-mark-here'),
+  set: (v: string | null): void => (v === null ? sessionStorage.removeItem('mooblox-mark-here') : sessionStorage.setItem('mooblox-mark-here', v)),
+};
+
 /** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the compass shows the mark, arriving clears it. */
 export class CourseMarking {
   readonly marks: Marks;
@@ -52,7 +58,7 @@ export class CourseMarking {
   private readonly offArrive: () => void;
 
   constructor(private readonly d: CourseMarkingDeps) {
-    const store = new MarkStore(d.stored, d.save);
+    const store = new MarkStore(d.stored, d.save, TAB_HELD);
     const here = (dest: Destination): boolean => legFor(dest, this.where())?.kind === 'arrived';
     this.marks = new Marks(store, d.root, (dest) => markName(dest, (id) => this.courseName(id), (id) => (id === d.course ? d.world() : null)), here);
     this.offArrive = store.onArrive(d.arrived);

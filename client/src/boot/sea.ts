@@ -1855,7 +1855,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     arrived: () => {
       const p = mode === 'walk' ? player.body.position : { x: state.x, y: WATER_Y + 1, z: state.z };
       sparkles.kick(p.x, p.y + 1.2, p.z, 30, 1.2);
-      hud.toast(keeperStrings.teleport_arrived);
+      hud.toast(keeperStrings.teleport_arrived, true);
       gate.invalidate();
     },
     hoist: () => ownFlag.hoist(),

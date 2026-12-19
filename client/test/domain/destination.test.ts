@@ -96,6 +96,29 @@ describe('MarkStore', () => {
     expect(store.leg(ashore(20, 300))).toBeNull();
   });
 
+  it('a mark set where the student stands still waits for leaving after a reload (T2777)', () => {
+    let held: string | null = null;
+    const tab = { get: () => held, set: (v: string | null) => void (held = v) };
+    const first = new MarkStore('', async () => undefined, tab);
+    first.set(ACTIVITY, true);
+    const again = new MarkStore(encodeMark(ACTIVITY), async () => undefined, tab);
+    expect(again.leg(ashore(20, 300))).toEqual({ kind: 'arrived' });
+    expect(again.mark).toEqual(ACTIVITY);
+    again.leg(ashore(20));
+    expect(held).toBeNull();
+    expect(again.leg(ashore(20, 300))).toEqual({ kind: 'arrived' });
+    expect(again.mark).toBeNull();
+  });
+
+  it('a mark set elsewhere still clears on arrival after a reload', () => {
+    let held: string | null = null;
+    const tab = { get: () => held, set: (v: string | null) => void (held = v) };
+    new MarkStore('', async () => undefined, tab).set(ACTIVITY);
+    const again = new MarkStore(encodeMark(ACTIVITY), async () => undefined, tab);
+    again.leg(ashore(20, 300));
+    expect(again.mark).toBeNull();
+  });
+
   it('clear empties it; unsubscribe stops the calls', () => {
     const store = new MarkStore(encodeMark(HUB), async () => undefined);
     const fn = vi.fn();

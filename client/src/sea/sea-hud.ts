@@ -164,9 +164,14 @@ export class SeaHud {
     this.row.hidden = shownCounts(this.values, this.rewards).length === 0;
   }
 
-  /** Shows `text` once the one on screen has had its time; repeats and overflow are dropped. */
-  toast(text: string): void {
+  /** Shows `text` once the one on screen has had its time (`now`: cuts it short and goes first); repeats and overflow are dropped. */
+  toast(text: string, now = false): void {
     if (text === this.showing || this.waiting.includes(text)) return;
+    if (now && this.showing !== null) {
+      this.waiting.unshift(text);
+      this.untoast(this.showing);
+      return;
+    }
     if (this.showing !== null) {
       if (this.waiting.length < TOAST.queue) this.waiting.push(text);
       return;

@@ -62,6 +62,12 @@ export function decodeMark(value: string | null | undefined): Destination | null
   return null;
 }
 
+/** Where a mark set underfoot is remembered for the tab (sessionStorage), so a reload does not clear it on the spot. */
+export interface HeldMark {
+  get(): string | null;
+  set(value: string | null): void;
+}
+
 /** The student's one mark, kept in `local_mooblox_mark`: setting another replaces it (D25), arriving clears it. */
 export class MarkStore {
   private current: Destination | null;
@@ -73,8 +79,10 @@ export class MarkStore {
   constructor(
     stored: string | null | undefined,
     private readonly save: (value: string) => Promise<void>,
+    private readonly held?: HeldMark,
   ) {
     this.current = decodeMark(stored);
+    this.armed = !this.current || held?.get() !== encodeMark(this.current);
   }
 
   get mark(): Destination | null {
@@ -84,6 +92,7 @@ export class MarkStore {
   /** Marks `dest`, replacing any earlier mark; `here`: the student stands there now, so it clears only once they leave and come back. */
   set(dest: Destination, here = false): void {
     this.armed = !here;
+    this.held?.set(here ? encodeMark(dest) : null);
     this.replace(dest);
   }
 
@@ -96,8 +105,10 @@ export class MarkStore {
     const dest = this.current;
     const leg = legFor(dest, where);
     if (!dest || !leg) return leg;
-    if (leg.kind !== 'arrived') this.armed = true;
-    else if (this.armed) {
+    if (leg.kind !== 'arrived') {
+      if (!this.armed) this.held?.set(null);
+      this.armed = true;
+    } else if (this.armed) {
       this.clear();
       for (const fn of this.arrivals) fn(dest);
     }

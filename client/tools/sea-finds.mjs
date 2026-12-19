@@ -98,7 +98,7 @@ async function sailInto({ i, back, touch, budgetMs, side = 0 }) {
       const clear = Math.min(...m.islands.map((s) => Math.hypot(s.x - (f.x + Math.sin(a) * back), s.z - (f.z + Math.cos(a) * back)) - s.radius));
       if (clear > best.clear) best = { a, clear };
     }
-    m.place(f.x + Math.sin(best.a) * back + Math.cos(best.a) * side, f.z + Math.cos(best.a) * back - Math.sin(best.a) * side, best.a + Math.PI);
+    (typeof m.place === 'function' ? m.place : Object.getPrototypeOf(m).place)(f.x + Math.sin(best.a) * back + Math.cos(best.a) * side, f.z + Math.cos(best.a) * back - Math.sin(best.a) * side, best.a + Math.PI);
   }
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   for (let k = 0; k < 8; k++) await frame();

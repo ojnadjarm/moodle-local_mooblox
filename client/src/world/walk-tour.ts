@@ -7,39 +7,56 @@ export interface GroundPoint {
   readonly z: number;
 }
 
+/** A turn of a walk, and how close to it counts as reached (m). */
+interface Turn extends GroundPoint {
+  readonly r: number;
+}
+
 const CLEAR = 2;
 const STEP = 0.25;
+/** Cells a dry way counts for one in the water, and how much longer than wading it may be: so many times, and metres more. */
+const WADE = 50;
+const ROUND = { times: 1.5, more: 8 } as const;
+/** Metres from a turn at which it counts as reached, and by a stream or on its bridge, where a cut corner ends in the water or a parapet. */
+const TURN = 1.2;
+const TIGHT = 0.5;
 
-/** Walkable cells at least CLEAR cells from any unwalkable one (a margin round solids, rims and deck edges). */
+/** Walkable cells at least CLEAR cells from any unwalkable one (a margin round solids, rims and deck edges), and all of those by a stream's bridge. */
 function clearCells(grid: WalkGrid): Uint8Array {
   const { w, h } = grid;
   const out = new Uint8Array(w * h);
   for (let j = CLEAR; j < h - CLEAR; j++) {
     for (let i = CLEAR; i < w - CLEAR; i++) {
+      const m = grid.near[j * w + i] ? 0 : CLEAR;
       let ok = 1;
-      for (let dj = -CLEAR; ok && dj <= CLEAR; dj++) for (let di = -CLEAR; ok && di <= CLEAR; di++) ok = grid.grid[(j + dj) * w + i + di]!;
+      for (let dj = -m; ok && dj <= m; dj++) for (let di = -m; ok && di <= m; di++) ok = grid.grid[(j + dj) * w + i + di]!;
       out[j * w + i] = ok;
     }
   }
   return out;
 }
 
-/** 8-way BFS over `cells` from `start`: the previous cell of each reached cell (-1 at the start, -2 unreached). */
-function search(cells: Uint8Array, w: number, start: number): Int32Array {
+/** 8-way search over `cells` from `start`, a cell in the water counting as `wade`: the previous cell of each reached cell (-1 at the start, -2 unreached). */
+function search({ w, wet }: WalkGrid, cells: Uint8Array, start: number, wade = 1): Int32Array {
   const prev = new Int32Array(cells.length).fill(-2);
+  const cost = new Int32Array(cells.length);
+  // Each queue stays in order of cost on its own; the cheaper head goes first.
   const queue = new Int32Array(cells.length);
-  let [head, tail] = [0, 0];
+  const wading: number[] = [];
+  let [head, tail, waded] = [0, 0, 0];
   prev[start] = -1;
   queue[tail++] = start;
-  while (head < tail) {
-    const c = queue[head++]!;
+  while (head < tail || waded < wading.length) {
+    const c = head < tail && !(waded < wading.length && cost[wading[waded]!]! < cost[queue[head]!]!) ? queue[head++]! : wading[waded++]!;
     const x = c % w;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = c + dz * w + dx;
         if ((dx || dz) && x + dx >= 0 && x + dx < w && n >= 0 && n < cells.length && cells[n] && prev[n] === -2) {
           prev[n] = c;
-          queue[tail++] = n;
+          cost[n] = cost[c]! + (wet[n] ? wade : 1);
+          if (wet[n]) wading.push(n);
+          else queue[tail++] = n;
         }
       }
     }
@@ -61,44 +78,81 @@ function nearestOpen(grid: WalkGrid, c: number): number {
   return c;
 }
 
-/** Whether the straight line a-b stays on `cells`. */
-function clearLine(grid: WalkGrid, cells: Uint8Array, a: GroundPoint, b: GroundPoint): boolean {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / STEP);
-  for (let k = 1; k < n; k++) if (!cells[grid.cell(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n)]) return false;
+/** Whether a turn's reach round `p` touches a stream or the ground by its bridge. */
+function byStream(grid: WalkGrid, p: GroundPoint): boolean {
+  const n = Math.ceil(TURN / grid.cellSize);
+  const c = grid.cell(p.x, p.z);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (grid.wet[c + j * grid.w + i] || grid.near[c + j * grid.w + i]) return true;
+  return false;
+}
+
+/** Whether the straight line a-b stays on `cells`, with at most `wade` metres of it in the water. */
+function clearLine(grid: WalkGrid, cells: Uint8Array, a: GroundPoint, b: GroundPoint, wade: number): boolean {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const n = Math.ceil(d / STEP);
+  let wet = 0;
+  for (let k = 1; k < n; k++) {
+    const c = grid.cell(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n);
+    if (!cells[c] || (grid.wet[c] && (wet += d / n) > wade)) return false;
+  }
   return true;
+}
+
+/** The cell path `chain` from `from` pulled to the fewest straight legs, never deeper into the water than the path itself. */
+function pull(grid: WalkGrid, cells: Uint8Array, from: GroundPoint, chain: readonly GroundPoint[]): { legs: Turn[]; metres: number; wet: boolean } {
+  const legs: Turn[] = [];
+  let [anchor, metres, wade, wet] = [from, 0, 0, false];
+  const turn = (p: GroundPoint, r: number): void => {
+    legs.push({ x: p.x, z: p.z, r });
+    metres += Math.hypot(p.x - anchor.x, p.z - anchor.z);
+    anchor = p;
+  };
+  for (let k = 1; k < chain.length; k++) {
+    const [a, b] = [chain[k - 1]!, chain[k]!];
+    const step = grid.wet[grid.cell(b.x, b.z)] ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
+    wade += step;
+    wet ||= step > 0;
+    if (!clearLine(grid, cells, anchor, b, wade)) {
+      turn(a, byStream(grid, a) ? TIGHT : TURN);
+      wade = step;
+    }
+  }
+  turn(chain.at(-1)!, TURN);
+  return { legs, metres, wet };
 }
 
 /**
  * Waypoints of a walk from `from` through every goal over the walkable cells: shortest cell path kept off solids and rims
- * (plain walkable cells where that margin cuts a goal off), then string-pulled to the fewest straight legs. Throws when a goal
- * is unreachable.
+ * (plain walkable cells where that margin cuts a goal off) and out of a stream where the way over its bridge is not much longer,
+ * then string-pulled to the fewest straight legs. Throws when a goal is unreachable.
  */
-export function walkPath(grid: WalkGrid, from: GroundPoint, goals: readonly GroundPoint[]): GroundPoint[] {
+export function walkPath(grid: WalkGrid, from: GroundPoint, goals: readonly GroundPoint[]): Turn[] {
   const clear = clearCells(grid);
-  const out: GroundPoint[] = [];
+  const out: Turn[] = [];
   let at = from;
   for (const goal of goals) {
-    let cells = clear;
     const start = nearestOpen(grid, grid.cell(at.x, at.z));
     const end = grid.cell(goal.x, goal.z);
-    let prev = cells[start] ? search(cells, grid.w, start) : null;
-    if (!prev || prev[end] === -2) {
-      cells = grid.grid;
-      prev = search(cells, grid.w, start);
-    }
-    if (prev[end] === -2) throw new Error(`no walk to ${goal.x.toFixed(1)}, ${goal.z.toFixed(1)}`);
-    const chain: GroundPoint[] = [];
-    for (let c = end; c >= 0; c = prev[c]!) chain.push(grid.point(c));
-    chain.reverse();
-    chain[chain.length - 1] = goal;
-    let anchor = at;
-    for (let k = 1; k < chain.length; k++) {
-      if (!clearLine(grid, cells, anchor, chain[k]!)) {
-        anchor = chain[k - 1]!;
-        out.push(anchor);
+    const way = (wade: number): { legs: Turn[]; metres: number; wet: boolean } => {
+      let cells = clear;
+      let prev = cells[start] ? search(grid, cells, start, wade) : null;
+      if (!prev || prev[end] === -2) {
+        cells = grid.grid;
+        prev = search(grid, cells, start, wade);
       }
+      if (prev[end] === -2) throw new Error(`no walk to ${goal.x.toFixed(1)}, ${goal.z.toFixed(1)}`);
+      const chain: GroundPoint[] = [];
+      for (let c = end; c >= 0; c = prev[c]!) chain.push(grid.point(c));
+      chain.reverse();
+      chain[chain.length - 1] = goal;
+      return pull(grid, cells, at, chain);
+    };
+    let best = way(1);
+    if (best.wet) {
+      const round = way(WADE);
+      if (round.metres <= best.metres * ROUND.times + ROUND.more) best = round;
     }
-    out.push(goal);
+    out.push(...best.legs);
     at = goal;
   }
   return out;
@@ -116,7 +170,7 @@ export interface TourStop extends GroundPoint {
  * start. On one hub it crosses into and out of each district; on an archipelago the last stop also crosses plaza links.
  */
 export function tourGoals(layout: WorldLayout, grid: WalkGrid, from: GroundPoint, near = 2, reach = 150): TourStop[] {
-  const prev = search(grid.grid, grid.w, grid.cell(from.x, from.z));
+  const prev = search(grid, grid.grid, grid.cell(from.x, from.z));
   const metres = (c: number): number => {
     let n = 0;
     for (; c >= 0; c = prev[c]!) n++;

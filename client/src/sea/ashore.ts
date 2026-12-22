@@ -49,7 +49,7 @@ export function departureRoute(grid: WalkGrid, h: Harbour, from: GroundPoint): L
   if (l.u > -LANDING_IN && Math.abs(l.v) < 1.5) return [quay, step];
   if (onQuay(h, l.u, l.v)) return [{ ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 }, quay, step];
   try {
-    return [...walkPath(grid, from, [portPoint(h, -LANDING_IN, 0)]).map((p) => ({ x: p.x, z: p.z, r: 1.2 })), quay, step];
+    return [...walkPath(grid, from, [portPoint(h, -LANDING_IN, 0)]), quay, step];
   } catch {
     return null;
   }
@@ -97,8 +97,8 @@ export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, to: Gro
   const goal = b ? landing : nearestWalkable(grid, to.x, to.z);
   if (!goal) return null;
   try {
-    const legs = walkPath(grid, up.at(-1) ?? from, [goal]).map((p) => ({ x: p.x, z: p.z, r: 1.2 }));
-    if (!b) legs[legs.length - 1]!.r = 0.5;
+    const legs = walkPath(grid, up.at(-1) ?? from, [goal]);
+    if (!b) legs[legs.length - 1] = { ...goal, r: 0.5 };
     return [...up, ...legs, ...(b ? [...wing(to, b), end] : [])];
   } catch {
     return null;

@@ -46,7 +46,7 @@ describe('autopilot tour over several bridges', () => {
         for (let s = 1; s <= n; s++) expect(grid.grid[grid.cell(at.x + ((p.x - at.x) * s) / n, at.z + ((p.z - at.z) * s) / n)]).toBe(1);
         at = p;
       }
-      expect(path.at(-1)).toBe(goals[2]);
+      expect(path.at(-1)).toMatchObject({ x: goals[2]!.x, z: goals[2]!.z });
       const changes = islandChanges([...layout.hubs, ...layout.zones], [dressing.start, ...path]);
       expect(changes).toBeGreaterThanOrEqual(5);
     }, 30_000);
@@ -60,6 +60,6 @@ describe('a walk from inside a solid margin', () => {
     const from = { x: 11.5, z: 0 };
     expect(grid.grid[grid.cell(from.x, from.z)]).toBe(0);
     const path = walkPath(grid, from, [{ x: 30, z: 0 }]);
-    expect(path.at(-1)).toEqual({ x: 30, z: 0 });
+    expect(path.at(-1)).toMatchObject({ x: 30, z: 0 });
   });
 });

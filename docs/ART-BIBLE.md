@@ -211,7 +211,7 @@ above are what make it premium, and they cost almost nothing to render.
 6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80, a rock 12-40, a flower bed one
    instanced mesh. Merge static scenery per district, instance repeats; distance drops minor dressing, never landmarks.
 7. **Measure every round** on the low tier with all 4 course shapes; draw-call and triangle budgets live in the repo
-   `CLAUDE.md` (set by T1366).
+   (`client/tools/perf.mjs`).
 
 ## 9. Reference board
 

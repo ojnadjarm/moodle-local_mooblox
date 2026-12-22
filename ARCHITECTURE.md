@@ -21,7 +21,7 @@ Moodle target: 5.0+ (`$plugin->requires`). Dev and test site: Moodle 5.2.
 | Need | Call |
 |---|---|
 | World + book data | `local_mooblox_get_world(courseid)` (ajax + mobile service) |
-| Warp hub (the user's courses) | `local_mooblox_get_courses()`: id, name, short summary, image, progress %, completed, last access, play URL, xp, level, gems, crystals, stars, trophies |
+| The user's courses | `local_mooblox_get_courses()`: id, name, short summary, image, progress %, completed, last access, play URL, xp, level, gems, crystals, stars, trophies |
 | Mark viewed (native video) | `local_mooblox_view_activity(cmid)`: allow-list dispatch to the module's own view function |
 | Manual completion | `core_completion_update_activity_completion_status_manually` |
 | Due dates in the book | `core_calendar_get_action_events_by_course` |
@@ -45,29 +45,22 @@ through a `before_http_headers` hook callback, so Moodle chrome disappears insid
 ## Client modules (`client/src`)
 
 `boot/main.ts` is the composition root: it reads the play.php config and wires the adapters. It is the
-only place that instantiates concrete classes. The 10 modules it wires:
+only place that instantiates concrete classes. The first modules it wires (`sea/`, `shell/`, `hub/`, `travel/` and `marks/` came later):
 
 | # | Module | Responsibility |
 |---|---|---|
 | 1 | `domain/` | Course, Section, Activity, Completion types + mapper from DTOs (anti-corruption layer) |
 | 2 | `moodle/` | `MoodleGateway` interface · `AjaxGateway` (session + sesskey) · `FakeGateway` (fixture JSON) · later `RestGateway` |
-| 3 | `state/` | `CourseStore` (Observer: book, props, tutor subscribe to completion and availability) |
+| 3 | `state/` | `CourseStore` (Observer: book and props subscribe to completion and availability) |
 | 4 | `world/` | `LayoutPolicy` (Strategy; `IslandLayout`: plot rings, plaza archipelago past ~12 sections) · `designWorld` (pure dressing data; `Occupancy` grid: every solid claims its footprint) → `buildScenery` (merged district LODs per tier level + collision) · `surfaces` (xhigh detail-texture classes) · `MaterialKit` (Flyweight: one sway material for all scenery) · `PropRegistry` + factories |
 | 5 | `player/` | Avatar (glTF + AnimationMixer) · Controller (BVH capsule, fixed 60 Hz step) · keyboard and touch input · camera |
 | 6 | `interaction/` | Proximity triggers · `OpenerRegistry` (Strategy + fallback chain): `FrameOpener` (default), `VideoOpener` |
 | 7 | `ui/` | Panel (frame/native host, focus trap, Esc) · Book · HUD · Settings; DOM over the canvas |
-| 8 | `tutor/` | `Tutor` interface · `ScriptedTutor` v1 · later `MoodleAiTutor` · NPC (avatar + bubble) |
-| 9 | `net/` | `Presence` interface · `NullPresence` v1 · later a room relay |
-| 10 | `perf/` | `QualityTier` (DPR clamp, shadow toggle) · `FrameGate` (render on demand; idle GPU while a panel is open) |
+| 8 | `perf/` | `QualityTier` (DPR clamp, shadow toggle) · `FrameGate` (render on demand; idle GPU while a panel is open) |
 
-Hub mode (`index.php`, config `mode: 'hub'`), a Crash Bandicoot style warp room: `hub/` (`courses.ts` DTO check, last-access
-order, totals + `CourseListGateway` · `hub-layout.ts` pure spots: 5 pads per floor on the north arc, centre lift, south show-off ·
-`warp.ts` pure `Dwell` trigger + warp-out/in poses · `hub-scene.ts` plaza island through `IslandBuilder`, arches, pads, lift ·
-`portals.ts` instanced swirls, pad gems, finished-arch cups, beam · `showcase.ts` trophy hall + gem/crystal/star/level displays ·
-`hub-signs.ts` one canvas atlas · `hub-hud.ts` DOM) wired by `boot/hub.ts`; it reuses `Player`, `FollowCamera`, `MouseLook`,
-`TouchControls`, the avatar kit, the trophy hall and the sound engine. Walking onto a pad warps to play.php; in a course world
-`ui/hub-button.ts` returns to `index.php?from=<course>`, which lands the kid in front of that pad. SRP: layout and warp timing
-are pure and tested; scene, portals, showcase and HUD each own one part; `boot/hub.ts` only composes (DIP via `HubDeps`).
+Places: `shell/world-shell.ts` keeps the page (gateway, session, models) and hosts one place at a time: `shell/course-place.ts` (a
+course's sea) or `hub/hub-place.ts` (the Lobby, `index.php`, config `mode: 'hub'`: one harbour island, a rainbow arch per course on the
+horizon). Sailing under an arch, or a hop by the keeper, swaps the place in the page (`shell/crossing.ts`). Both run `boot/sea.ts`.
 
 Key interfaces:
 
@@ -78,14 +71,11 @@ interface MoodleGateway { getWorld(courseId: number): Promise<WorldData>; viewAc
 interface LayoutPolicy { layout(world: WorldData): WorldLayout; }
 interface PropFactory { readonly key: string; create(a: Activity, plot: Plot, kit: MaterialKit): Prop; }
 interface ActivityOpener { canOpen(a: Activity): boolean; open(a: Activity, panel: Panel): Promise<void>; }
-interface Tutor { greet(ctx: TutorContext): TutorLine; nextStep(ctx: TutorContext): TutorLine; }
-interface Presence { join(ticket: string): Promise<void>; publish(s: AvatarState): void;
-  onPeers(cb: (p: Peer[]) => void): () => void; leave(): void; }
 ```
 
 ## Plugin (`moodle/local/mooblox`)
 
-Entry points: `index.php` (the warp hub: require_login + site switch, the same bundle in hub mode), `play.php` (require_login + capability + site switch, then the mustache shell with the
+Entry points: `index.php` (the Lobby: require_login + site switch, the same bundle in hub mode), `play.php` (require_login + capability + site switch, then the mustache shell with the
 client bundle and a JSON config), `db/access.php` (`local/mooblox:play`), `db/services.php`,
 `db/hooks.php`, `lib.php` (`local_mooblox_user_preferences()`).
 
@@ -105,24 +95,23 @@ The 8 classes:
 ## Data flow
 
 ```
-Student → "Mooblox" (primary navigation) → index.php → boot (hub mode) → AjaxGateway.getCourses → byLastAccess → hub scene
-  → walk onto a pad → warp → play.php?id=<course>; in the world the "Hub" button returns to index.php?from=<course>
+Student → "Mooblox" (primary navigation) → index.php → boot (hub mode) → HubPlace → arches
+  → pick a course, sail under its arch → `local_mooblox_enter_course` → CoursePlace, same page (`pushState`); the "Hub" button raises the way back
 Student in course → "MOOBLOX" tab → play.php (session, cap) → HTML shell + config {wwwroot, courseid, sesskey, firstname, avatar, rev}
   → boot → AjaxGateway.getWorld → CourseStore → IslandLayout → scene (props per activity) + Book
   → walk to a prop → Proximity → OpenerRegistry → FrameOpener → <iframe src=cm url> (embedded layout)
-  → Moodle runs the activity → panel closed → getWorld → store notifies → Book tick + prop flag + tutor line
+  → Moodle runs the activity → panel closed → getWorld → store notifies → Book tick + prop flag
 ```
 
 ## Patterns and SOLID
 
 - Adapter: gateways. Strategy: layout, openers. Factory + Registry: props, openers. Observer: `CourseStore`.
-  Facade: `get_world`, `view_activity`. Flyweight: one palette material. Null Object: `NullPresence`,
-  `ScriptedTutor`. Composition Root: `main.ts`.
+  Facade: `get_world`, `view_activity`. Flyweight: one palette material. Composition Root: `main.ts`.
 - S: transport, DTO mapping, layout, scene, DOM UI, PHP builder and external functions are separate modules.
 - O: a new activity type is a new `PropFactory` plus an optional `ActivityOpener`, registered at boot.
 - L: Ajax, Rest and Fake gateways are interchangeable; tests run on Fake with JSON captured from Moodle 5.2.
-- I: small interfaces (Gateway, Tutor, Presence, Opener); the plugin's service lists only the functions used.
-- D: world, UI and tutor depend on interfaces; only `main.ts` knows the concrete classes.
+- I: small interfaces (Gateway, Opener); the plugin's service lists only the functions used.
+- D: world and UI depend on interfaces; only `main.ts` knows the concrete classes.
 
 ## Rewards (gamification)
 

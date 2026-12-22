@@ -79,6 +79,8 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
       for (const [name, run] of Object.entries(RUNS)) {
         const swell = new SwellField([], null, { deep: 0x4688d2, foam: 0xffffff, sun: [0.6, 0.62, 0.5] }, true);
         swell.yaw = 0.3;
+        // Only shades the water, and takes most of the time.
+        swell.mesh.geometry.computeVertexNormals = () => undefined;
         const s = boatAt(0, 0, 0);
         let t = 0;
         let low = Infinity;

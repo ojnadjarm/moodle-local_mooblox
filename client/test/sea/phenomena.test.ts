@@ -27,6 +27,8 @@ function sea(level: WeatherLevel = 'lots', at = { x: 400, z: 400 }) {
   const boat = boatAt(at.x, at.z, 0.6);
   const spins: number[] = [];
   const ph = new Phenomena(env, weather.plan, world, weather, { boat, spin: (s) => spins.push(s) }, null, { deep: 0x4688d2, foam: 0xffffff, sun: [0.6, 0.62, 0.5] });
+  // Only shades the water, and takes most of the time.
+  ph.swell.mesh.geometry.computeVertexNormals = () => undefined;
   const ctx = { boat, afloat: true, time: 0, quiet: false, next: null, camera: new PerspectiveCamera(55, 1366 / 768) } as unknown as SeaContext & { time: number; afloat: boolean };
   return { events, heard, scene, pacer, weather, boat, spins, ph, ctx };
 }

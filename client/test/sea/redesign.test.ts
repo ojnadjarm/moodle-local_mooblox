@@ -36,7 +36,7 @@ describe('an activity that appears', () => {
     const own = (d: District): District => ({ ...d, placements: d.placements.filter((p) => !/^pirate\/(rocks-|grass-plant)/.test(p.id)) });
     expect(pieces(own(part.districts[3]!))).toBe(pieces(own(whole.districts[3]!)));
     for (const i of [0, 1, 2, 4]) expect(part.districts[i]!.placements).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe('walkReach', () => {

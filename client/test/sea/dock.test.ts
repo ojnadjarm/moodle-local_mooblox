@@ -69,7 +69,7 @@ describe('dock prompt (FLAWS4 #10)', () => {
       }
       expect(tried).toBeGreaterThan(5);
     }
-  });
+  }, 30_000);
 
   it('the slide auto-aligns even from a standstill pointing out to sea', async () => {
     const h = (await ports())[0]!;

@@ -4,7 +4,7 @@ The world shows exactly what the course page shows the student. `local_mooblox_g
 per activity (`classes/local/world_builder.php`); the client draws the result (zones, gates, props, book).
 Tests: `tests/local/world_builder_access_test.php` (one data row per line below), client vitest
 `test/world/access-fence.test.ts`, `test/ui/book-model.test.ts`, `test/boot/go-to-plot.test.ts`, live e2e
-`node tools/moodle.mjs gates`.
+`node tools/no-reload.mjs`.
 
 ## Moodle semantics (5.2, paths under `public/`)
 

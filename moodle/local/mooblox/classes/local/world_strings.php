@@ -37,6 +37,7 @@ final class world_strings {
         $strings = [
             'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
+            'do_offto' => get_string('do_offto', 'local_mooblox', '{name}'),
             'do_sailing' => get_string('do_sailing', 'local_mooblox', '{name}'),
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
         ];

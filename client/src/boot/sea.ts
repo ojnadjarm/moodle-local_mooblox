@@ -36,7 +36,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { BEASTS, designWorld, WATER_Y, type Dressing, type HomeFixtures } from '../world/dressing';
+import { BEASTS, designWorld, WATER_Y, type Dressing, type HomeFixtures, type Redesign } from '../world/dressing';
 import { HomeSigns, type HomeSignText } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { Fireworks } from '../world/fireworks';
@@ -366,12 +366,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const arts: PortArt[] = [];
   // Each island keeps the theme it was first given (a course that changes shape restyles none of the others).
   const themeOf = new Map<number, ThemeId>();
-  const dress = (w: WorldData, l: WorldLayout): Dressing => {
+  const dress = (w: WorldData, l: WorldLayout, part?: Redesign): Dressing => {
     const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
     const themes = pickThemes(l.zones.map((z) => z.plots.map((p) => purposes.get(p.activityId) ?? ''))).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
     l.zones.forEach((z, i) => themeOf.set(z.sectionId, themes[i]!));
     ports.forEach((h, i) => (arts[i] ??= portArt(h, look.palette, !(gateway && i === 0), BEASTS[themes[i - l.hubs.length]!])));
-    const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), sites, themes);
+    const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), sites, themes, part);
     return clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
   };
   let dressing = dress(world, layout);
@@ -540,6 +540,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return world.sections.find((s) => s.id === layout.zones[i - layout.hubs.length]!.sectionId) ?? null;
   }
   const nameOf = (i: number): string => (i === 0 ? (deps.homeName ?? deps.homeSigns?.name ?? 'Home') : (sectionOf(i)?.name ?? `Island ${i}`));
+  const offTo = (name: string): string => words.do_offto.replace('{name}', name);
   const boardOf = (i: number): string => (gateway && i === 0 ? '' : nameOf(i));
   const finished = (s: Section | null): boolean => !!s && s.activities.every((a) => a.completion.tracking === CompletionTracking.None || isDone(a.completion));
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
@@ -641,9 +642,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     mouse?.panel(open);
   });
   let saving = 0;
-  const pickups = new Pickups(env, lanes, world.courseId, (id) => save.has('taken', id));
+  /** The finds and the sights: a first set of each, then one per batch of islands that came into the course. */
+  const isTaken = (id: number): boolean => save.has('taken', id);
+  const pickupSets = [new Pickups(env, lanes, world.courseId, isTaken)];
   const schools = new FishSchools(env);
-  const sights = new Sights(env, lanes, models);
+  const sightSets = [new Sights(env, lanes, models)];
   const isLit = (l: Light): boolean => l.sectionId !== null && save.has('lit', l.sectionId);
   const lighthouses = new Lighthouses(env, [...lights], isLit, lightReady);
   /** The lighthouses: the first set, then one per batch of islands that came into the course. */
@@ -689,11 +692,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
-    new Gulls(env, (x, z) => pickups.nearest(x, z)),
+    new Gulls(env, (x, z) => pickupSets.map((p) => p.nearest(x, z)).find((f) => f) ?? null),
     surprises,
     new Turtles(env),
-    pickups,
-    sights,
+    ...pickupSets,
+    ...sightSets,
     lighthouses,
     treasureRings,
     new SeaGarden(env, seaIslands, reefClear),
@@ -811,7 +814,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       ...isles().flatMap((f) => headlandSolids(f, Sail.shore)),
       ...ports.filter((h) => !sunk.has(h.island)).flatMap((h) => h.solids),
       ...lighthouseSets.flatMap((l) => l.solids.filter((_, k) => !sunk.has(l.lights[k]!.island))).map((c) => ({ ...c, radius: c.radius + 1.6 })),
-      ...sights.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
+      ...sightSets.flatMap((s) => s.solids).map((c) => ({ ...c, radius: c.radius + 1.6 })),
     );
     fixedSolids = boatSolids.length;
   };
@@ -1204,15 +1207,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       sunk.delete(i);
       circles[i] = l.zones[i - hubs]!;
       sites[i] = nextSites[i]!;
-      if (ports[i]) Object.assign(ports[i]!, nextPorts[i]!);
-      else ports[i] = nextPorts[i]!;
+      const [was, now] = [ports[i], nextPorts[i]!];
+      if (was && was.x === now.x && was.z === now.z && was.yaw === now.yaw && was.radius === now.radius) continue;
+      if (was) Object.assign(was, now);
+      else ports[i] = now;
       delete arts[i];
     }
     layout = l;
-    const d = dress(next, l);
+    const d = dress(next, l, { zones: new Set(fresh.map((i) => i - hubs)), draws: dressing.draws });
     const near = (x: number, z: number): boolean => fresh.some((i) => Math.hypot(x - circles[i]!.x, z - circles[i]!.z) <= circles[i]!.radius + PORT_ROOM);
-    const kept = dressing.districts;
-    dressing = { ...mergeDressing(dressing, d, near), districts: d.districts.map((x, i) => (fresh.includes(i) ? x : (kept[i] ?? x))) };
+    const was = dressing;
+    const kept = was.districts;
+    dressing = { ...mergeDressing(dressing, d, near), districts: d.districts.map((x, i) => (fresh.includes(i) ? x : (kept[i] ?? x))), draws: d.draws, occupancy: { hits: (x, z, r) => (near(x, z) ? d : was).occupancy.hits(x, z, r) } };
     viewDressing = { ...dressing, start };
     const parts = islandBuilder.zoneParts(next, l, fresh);
     for (const i of fresh) {
@@ -1250,6 +1256,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
       lighthouseSets.push(more);
       systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
+      const newLanes = added.map((i) => laneTo(Math.max(0, l.hubs.indexOf(l.zones[i - hubs]!.anchor)), i));
+      const finds = new Pickups(env, newLanes, world.courseId, isTaken, lanes.length);
+      const sights = new Sights(env, newLanes, models, lanes.length);
+      lanes.push(...newLanes);
+      pickupSets.push(finds);
+      sightSets.push(sights);
+      systems.push(finds, sights);
       void teleporter.more(avatars, newPorts, kit.plastic, (k) => {
         k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
         stage.add(k.avatar.root);
@@ -1377,7 +1390,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (mode === 'sail' && voyage && takesHelm(raw)) {
       // The kid steers: the autopilot lets go where the boat is; the button and chart fall back to the own mark or the Next.
       const trip = voyage.to ? nameOf(voyage.to.island) : voyageName;
-      hud.untoast(`Off to ${trip}!`);
+      hud.untoast(offTo(trip));
       voyage = null;
       goPlot = null;
       hud.toast('Autopilot off: the helm is yours!');
@@ -1576,7 +1589,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           track,
           currents: [],
           treasures: treasures.map((t) => ({ x: t.x, z: t.z, claimed: save.has('hauled', t.sectionId) })),
-          sights: sights.list,
+          sights: sightSets.flatMap((s) => s.list),
           path: coursePath(world, islandOfSection),
         },
         ctx.time,
@@ -1785,14 +1798,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (route) {
         departing = { h, to: island, plan: (from) => planVoyage(from, ports[island]!, circles) };
         guided.start(route);
-        hud.toast(`Off to ${nameOf(island)}!`);
+        hud.toast(offTo(nameOf(island)));
         return true;
       }
       player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
       board(h);
     }
     voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles);
-    hud.toast(`Off to ${nameOf(island)}!`);
+    hud.toast(offTo(nameOf(island)));
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
@@ -1811,7 +1824,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     };
     if (mode === 'sail') {
       voyage = plan({ x: state.x, z: state.z, yaw: state.yaw });
-      hud.toast(`Off to ${name}!`);
+      hud.toast(offTo(name));
       return true;
     }
     const h = ports[sea.current]!;
@@ -1829,7 +1842,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       board(h);
       voyage = plan(h.mouth);
     }
-    hud.toast(`Off to ${name}!`);
+    hud.toast(offTo(name));
     return true;
   };
   /** During a voyage E (or the tap) skips it: the kid lands by the activity at once. */
@@ -1997,7 +2010,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
   // The greeting is a walking hint: it goes once the kid is afloat.
-  let greeting: string | null = deps.start ? `Off to ${nameOf(deps.start.to)}!` : (deps.greeting ?? null);
+  let greeting: string | null = deps.start ? offTo(nameOf(deps.start.to)) : (deps.greeting ?? null);
   if (greeting) hud.toast(greeting);
   if (deps.start) greeting = null;
 
@@ -2079,7 +2092,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     fish: () => fishing.start(),
     treasures,
-    finds: pickups.finds,
+    get finds() {
+      return pickupSets.flatMap((p) => p.finds);
+    },
     surprise: (name: string) => surprises.force(name),
     weather: (kind: string) => weather.force(kind, ctx),
     phenomenon: (kind: PhenomenonKind) => phenomena.force(kind, ctx),

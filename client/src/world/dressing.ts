@@ -19,7 +19,7 @@ import FOOTPRINTS from './model-footprints.json';
 import { Occupancy, type GroundQuery } from './occupancy';
 import { SegmentIndex } from './segment-index';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
-import { seededRandom } from './random';
+import { randomFrom, seededRandom } from './random';
 import { recipe, WAYSIDE, type Recipe, type RecipeKind } from './recipes';
 import { centrepieces } from './centrepieces';
 import { lookoutParts, lookoutReach, lookouts, type Lookout } from './lookouts';
@@ -239,6 +239,14 @@ export interface Dressing {
   readonly streams?: readonly { readonly water: readonly Obstacle[]; readonly bridge: Segment }[];
   /** At sea: the course main island's name gateway and small shops (`home-plan.ts`), or none. */
   readonly home?: HomeFixtures;
+  /** How many random numbers were drawn before each zone, so that `Redesign` lays a zone out as the whole design would. */
+  readonly draws: readonly number[];
+}
+
+/** Part of a world to design again: the zones to lay out (the other districts come back empty) and the first design's `draws`. */
+export interface Redesign {
+  readonly zones: ReadonlySet<number>;
+  readonly draws: readonly number[];
 }
 
 /** A fixture's ground spot and the yaw its front faces. */
@@ -358,9 +366,13 @@ export const PORT_REACH = 30;
  * bridges; `purposeOf` (activity id to Moodle purpose) picks each district's theme, else themes go in order. With `ports`
  * (the sea) no bridge is built: each island keeps clear of its one port, and a plaza's only avenue leads to it.
  */
-export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined, ports?: readonly PortSite[], themes?: readonly (ThemeId | undefined)[]): Dressing {
-  return new Designer(layout, seed, palette, purposeOf, ports, themes).build();
+export function designWorld(layout: WorldLayout, seed: number, palette: LookPalette, purposeOf?: (activityId: number) => string | undefined, ports?: readonly PortSite[], themes?: readonly (ThemeId | undefined)[], part?: Redesign): Dressing {
+  return new Designer(layout, seed, palette, purposeOf, ports, themes).build(part);
 }
+
+const WORLD_SEED = 0x2545f491;
+/** Draws put aside for each zone that came after the first design. */
+const ZONE_DRAWS = 100_000;
 
 class Designer {
   private readonly life: LifeSpot[] = [];
@@ -412,21 +424,23 @@ class Designer {
   private readonly stairKeep: StairBox[] = [];
   /** The keep boxes' bounding circles, for a cheap first test. */
   private readonly keepIndex = new Occupancy();
-  private readonly random: () => number;
+  private draw: () => number;
+  private drawn = 0;
+  private readonly random = (): number => (this.drawn++, this.draw());
   /** Wayside stops draw from their own stream so the rest of the world keeps its seeded layout. */
   private readonly wayRandom: () => number;
   private district!: District;
 
   constructor(
     private readonly layout: WorldLayout,
-    seed: number,
+    private readonly seed: number,
     private readonly p: LookPalette,
     purposeOf?: (activityId: number) => string | undefined,
     private readonly ports?: readonly PortSite[],
     /** Each zone's theme where it is already set (a running sea keeps its islands' looks). */
     themes?: readonly (ThemeId | undefined)[],
   ) {
-    this.random = seededRandom(seed ^ 0x2545f491);
+    this.draw = seededRandom(seed ^ WORLD_SEED);
     this.wayRandom = seededRandom(seed ^ 0x5eed57a1);
     this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t, i) => DISTRICT_THEMES[themes?.[i] ?? t]);
     if (ports) {
@@ -449,11 +463,13 @@ class Designer {
     for (const s of this.spans) this.landings.push(extend(s, 3));
   }
 
-  build(): Dressing {
+  build(part?: Redesign): Dressing {
     const { hubs, zones } = this.layout;
     const districts: District[] = [];
+    const draws: number[] = [];
     hubs.forEach((hub, i) => {
       districts.push(this.open(hub));
+      if (part) return;
       this.theme = HUB_THEME;
       this.islandCliff(hub);
       this.hubWalks(hub, i === 0 ? PLAZA : SMALL_PLAZA);
@@ -478,9 +494,15 @@ class Designer {
       this.district = districts[l.to]!;
       this.bridge(hubs[l.from]!, hubs[l.to]!);
     }
-    zones.forEach((z) => this.layPaths(z));
+    zones.forEach((z, i) => (!part || part.zones.has(i)) && this.layPaths(z));
     zones.forEach((z, i) => {
       districts.push(this.open(z));
+      if (part) {
+        draws.push(part.draws[i] ?? ZONE_DRAWS * (i + 1));
+        if (!part.zones.has(i)) return;
+        this.drawn = draws[i]!;
+        this.draw = randomFrom(this.seed ^ WORLD_SEED, this.drawn);
+      } else draws.push(this.drawn);
       this.theme = this.themes[i]!;
       this.paintPaths(z);
       this.district.terrain.push({ geometry: join(coast(zoneFrame(z), this.p)), solid: true, detail: false });
@@ -489,7 +511,7 @@ class Designer {
       this.calm(z);
       this.shore(z);
     });
-    const sails = this.sea(districts);
+    const sails = part ? [] : this.sea(districts);
     return {
       districts, life: this.life, paths: this.paths, obstacles: this.obstacles, bridges: this.bridges, streams: this.streams, spans: this.bridgeParts,
       critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, sails, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lawns: this.lawns, lookouts: this.lookouts, kerbs: this.kerbPieces,
@@ -498,6 +520,7 @@ class Designer {
       hall: this.hall,
       monument: this.monument,
       ...(this.homeFixtures ? { home: this.homeFixtures } : {}),
+      draws,
     };
   }
 

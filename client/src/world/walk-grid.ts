@@ -11,6 +11,9 @@ const BANK = 0.25;
 const FEET = [4, 3] as const;
 const LANE = 0.4;
 
+/** What of a dressing a walk grid reads. */
+type Ground = Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>;
+
 /** Cells the player's centre can stand on (island discs and bridge decks minus solid footprints) and those reached from the start. */
 export class WalkGrid {
   readonly grid: Uint8Array;
@@ -28,7 +31,7 @@ export class WalkGrid {
 
   private readonly landings: readonly { readonly x: number; readonly z: number }[];
 
-  constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>, private readonly spawn = dressing.start ?? layout.spawn) {
+  constructor(layout: WorldLayout, dressing: Ground, private readonly spawn = dressing.start ?? layout.spawn) {
     this.landings = dressing.landings ?? [];
     const islands = [...layout.hubs, ...layout.zones];
     this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - OUT;
@@ -135,4 +138,25 @@ export class WalkGrid {
       }
     }
   }
+}
+
+/** The walk grid of island `i` (hubs, then zones) alone: at sea no walk leaves it. */
+export function islandGrid(layout: WorldLayout, dressing: Ground, i: number): WalkGrid {
+  const hubs = layout.hubs.length;
+  return new WalkGrid({ ...layout, hubs: layout.hubs.filter((_, k) => k === i), zones: layout.zones.filter((_, k) => hubs + k === i) }, dressing);
+}
+
+/** Where a walk gets to: the course's one grid, or at sea a grid per island, made when first asked for. */
+export function walkReach(layout: WorldLayout, dressing: Ground): Pick<WalkGrid, 'reachable'> {
+  if (!dressing.landings) return new WalkGrid(layout, dressing);
+  const islands = [...layout.hubs, ...layout.zones];
+  const grids = new Map<number, WalkGrid>();
+  return {
+    reachable: (x, z) => {
+      const i = islands.findIndex((c) => Math.hypot(x - c.x, z - c.z) <= c.radius + OUT);
+      if (i < 0) return false;
+      if (!grids.has(i)) grids.set(i, islandGrid(layout, dressing, i));
+      return grids.get(i)!.reachable(x, z);
+    },
+  };
 }

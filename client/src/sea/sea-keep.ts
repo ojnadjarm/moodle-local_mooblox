@@ -15,6 +15,7 @@ export function keepSea(prev: WorldLayout, fresh: WorldLayout): WorldLayout {
   const byId = new Map(fresh.zones.map((z) => [z.sectionId, z]));
   const zones: Zone[] = prev.zones.map((z) => {
     const f = byId.get(z.sectionId);
+    if (f && f.plots.length === z.plots.length && f.plots.every((p, i) => p.activityId === z.plots[i]!.activityId)) return z;
     // An island keeps its size too (its port, keeper and lighthouse stay put); a few more activities fit in its building band.
     return f ? { ...moveZone(f, z, z.angle, z.anchor), radius: z.radius } : { ...z, plots: [] };
   });
@@ -76,11 +77,12 @@ function freeSpot(hub: Circle, radius: number, want: number, free: (x: number, z
   }
 }
 
-/** Where a piece of dressing stands: its spot, a segment's start, or its island's centre. */
+/** Where a piece of dressing stands: its spot, a segment's start, its bridge, or its island's centre. */
 function spotOf(item: unknown): { x: number; z: number } | null {
-  const o = item as { x?: number; z?: number; ax?: number; az?: number; island?: { x: number; z: number } };
+  const o = item as { x?: number; z?: number; ax?: number; az?: number; island?: { x: number; z: number }; bridge?: { ax: number; az: number } };
   if (typeof o.x === 'number' && typeof o.z === 'number') return { x: o.x, z: o.z };
   if (typeof o.ax === 'number' && typeof o.az === 'number') return { x: o.ax, z: o.az };
+  if (o.bridge) return { x: o.bridge.ax, z: o.bridge.az };
   return o.island ?? null;
 }
 

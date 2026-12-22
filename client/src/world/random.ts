@@ -9,3 +9,8 @@ export function seededRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** The stream of `seed` as it is after `draws` numbers were taken. */
+export function randomFrom(seed: number, draws: number): () => number {
+  return seededRandom((seed + Math.imul(draws, 0x6d2b79f5)) >>> 0);
+}

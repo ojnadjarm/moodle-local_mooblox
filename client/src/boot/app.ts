@@ -62,7 +62,7 @@ import { Controls } from '../player/controls';
 import { RANK, type Step } from '../interaction/next-target';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
-import { WalkGrid } from '../world/walk-grid';
+import { islandGrid, WalkGrid } from '../world/walk-grid';
 import { Stage } from '../world/stage';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
 
@@ -879,11 +879,15 @@ export function goToPlot(view: WorldView, player: Player, activityId: number): b
   return true;
 }
 
-let walkGrid: { layout: WorldLayout; grid: WalkGrid } | null = null;
+let walkGrid: { layout: WorldLayout; island: number; grid: WalkGrid } | null = null;
 
-/** The walk grid of the view's layout, built once per layout. */
+/** The walk grid under the player, built once per layout: at sea of the island they are on alone (no walk leaves it), else of the whole course. */
 export function walkGridOf(view: WorldView): WalkGrid {
-  if (walkGrid?.layout !== view.layout) walkGrid = { layout: view.layout, grid: new WalkGrid(view.layout, view.dressing) };
+  const { layout, dressing } = view;
+  const island = dressing.landings ? view.island : -1;
+  if (walkGrid?.layout !== layout || walkGrid.island !== island) {
+    walkGrid = { layout, island, grid: island < 0 ? new WalkGrid(layout, dressing) : islandGrid(layout, dressing, island) };
+  }
   return walkGrid.grid;
 }
 

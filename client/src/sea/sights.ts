@@ -26,11 +26,12 @@ export interface Sight {
   seen: boolean;
 }
 
-/** One sight per lane, off to alternating sides at its middle, and the hull's clearance circles round them. */
-export function placeSights(lanes: readonly Lane[]): { list: Sight[]; solids: Circle[] } {
+/** One sight per lane, off to alternating sides at its middle, and the hull's clearance circles round them (`first`: the first lane's number). */
+export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[]; solids: Circle[] } {
   const list: Sight[] = [];
   const solids: Circle[] = [];
-  lanes.forEach((l, i) => {
+  lanes.forEach((l, n) => {
+    const i = first + n;
     const kind = KINDS[i % KINDS.length]!;
     const mid = alongLane(l, 0.5, (i % 2 ? 1 : -1) * OFF_LANE);
     const { x, z } = mid;
@@ -54,9 +55,10 @@ export class Sights implements SeaSystem {
     private readonly env: SeaEnv,
     lanes: readonly Lane[],
     models: ModelLibrary,
+    first = 0,
   ) {
     const parts: BufferGeometry[] = [];
-    const placed = placeSights(lanes);
+    const placed = placeSights(lanes, first);
     this.list.push(...placed.list);
     this.solids.push(...placed.solids);
     for (const { name, x, z, yaw } of placed.list) {

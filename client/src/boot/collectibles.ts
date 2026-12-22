@@ -6,7 +6,7 @@ import { CollectToast } from '../ui/collect-toast';
 import { fill } from '../ui/hud-model';
 import { CollectibleLayer } from '../world/collectible-layer';
 import { placeCollectibles, type CollectibleSpot } from '../world/collectibles';
-import { WalkGrid } from '../world/walk-grid';
+import { walkReach } from '../world/walk-grid';
 import type { WorldView } from './app';
 
 /** Pick-up texts; `{found}` and `{total}` are filled in. */
@@ -45,7 +45,7 @@ export function startCollectibles(view: WorldView, player: Player, store: Reward
   const layer = new CollectibleLayer(view.kit.time);
   view.stage.add(layer.group);
   const toast = new CollectToast(view.stage.canvasHost);
-  let walk: WalkGrid | null = null;
+  let walk: ReturnType<typeof walkReach> | null = null;
   let all: CollectibleSpot[] = [];
   const pending = new Set<string>();
   let placedFor = '';
@@ -55,7 +55,7 @@ export function startCollectibles(view: WorldView, player: Player, store: Reward
     const key = `${view.layout.extent}|${unlocked.map((c) => c.key).join(',')}`;
     if (key !== placedFor) {
       placedFor = key;
-      walk ??= new WalkGrid(view.layout, view.dressing);
+      walk ??= walkReach(view.layout, view.dressing);
       all = placeCollectibles(view.layout, view.dressing.occupancy, walk, courseId, unlocked);
     }
     const found = new Set(rewards.collectibles.filter((c) => c.found).map((c) => c.key));

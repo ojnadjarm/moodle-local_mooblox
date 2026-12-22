@@ -46,13 +46,17 @@ export class PropsLayer {
     return this;
   }
 
-  /** Brings the props in step with `layout` in place: a prop whose plot went or moved goes, a new plot gets its prop; the rest stay. */
+  /** Brings the props in step with `layout` in place: a prop goes with its plot or moves with it, a new plot gets its prop. */
   sync(world: WorldData, layout: WorldLayout): void {
     const activities = activityMap(world);
     const plots = new Map(layout.zones.flatMap((z) => z.plots).map((p) => [p.activityId, p]));
     for (const [id, prop] of this.props) {
       const p = plots.get(id);
-      if (p && activities.has(id) && p.x === prop.root.position.x && p.z === prop.root.position.z) continue;
+      if (p && activities.has(id)) {
+        prop.root.position.setX(p.x).setZ(p.z);
+        prop.root.rotation.y = p.facing;
+        continue;
+      }
       prop.root.removeFromParent();
       prop.dispose();
       this.props.delete(id);

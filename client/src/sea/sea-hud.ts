@@ -11,7 +11,6 @@ const CSS = `
 .mooblox-sea-hud .toast { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translate(-50%, -8px); width: max-content; max-width: min(440px, calc(100% - 172px)); box-sizing: border-box; padding: 12px 18px;
   border-radius: 18px; background: #fff; box-shadow: 0 6px 16px rgba(28,43,69,.22); opacity: 0; transition: opacity .25s, transform .25s; text-align: center; }
 .mooblox-sea-hud .toast.on { opacity: 1; transform: translate(-50%, 0); }
-@media (max-width: 560px) { .mooblox-sea-hud .toast { left: 14px; max-width: calc(100% - 98px); transform: translateY(-8px); text-align: left; } .mooblox-sea-hud .toast.on { transform: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .mooblox-sea-hud .full-sail { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px 0 10px; border: 0; border-radius: 999px; background: #fff; color: #1c2b45; font: 800 16px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(28,43,69,.18), 0 6px 16px rgba(28,43,69,.22); touch-action: manipulation; }

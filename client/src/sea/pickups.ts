@@ -74,11 +74,13 @@ export const FINDS_PER_LANE = 6;
 /**
  * Seeded finds along each lane, few and spaced: one arc of five stars past the middle (raised for a hop on every other
  * lane), and one find further on: a gem chest off the route when the far section has an open step, else a bottle.
+ * `first` is the first lane's number, for lanes that join a running sea.
  */
-export function layFinds(lanes: readonly Lane[], seed: number): Find[] {
-  const rand = seededRandom(seed);
+export function layFinds(lanes: readonly Lane[], seed: number, first = 0): Find[] {
+  const rand = seededRandom(seed + first);
   const out: Find[] = [];
-  lanes.forEach((l, k) => {
+  lanes.forEach((l, i) => {
+    const k = first + i;
     const id = (j: number): number => k * FINDS_PER_LANE + j;
     const len = laneLength(l);
     const u = 0.42 + rand() * 0.12;
@@ -110,8 +112,9 @@ export class Pickups implements SeaSystem {
     lanes: readonly Lane[],
     seed: number,
     taken: (id: number) => boolean = () => false,
+    first = 0,
   ) {
-    this.finds = layFinds(lanes, seed);
+    this.finds = layFinds(lanes, seed, first);
     for (const f of this.finds) f.taken = taken(f.id);
     const count = (w: Find['what']) => this.finds.filter((f) => f.what === w).length;
     this.herds = {

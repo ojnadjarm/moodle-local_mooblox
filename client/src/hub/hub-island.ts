@@ -109,6 +109,7 @@ class Town {
       occupancy: this.occ,
       hall: null,
       monument: null,
+      draws: [],
     };
   }
 

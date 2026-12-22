@@ -112,6 +112,7 @@ $string['do_go'] = 'Go to';
 $string['do_haul'] = 'Haul up the treasure';
 $string['do_light'] = 'Light the lighthouse';
 $string['do_locked'] = 'Locked';
+$string['do_offto'] = 'Off to {$a}!';
 $string['do_open'] = 'Open';
 $string['do_pickcourse'] = 'Pick a course';
 $string['do_sail'] = 'Sail to';

@@ -163,14 +163,17 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   }
   const footfall = new Footfall();
 
-  const backdrop = view.stage.canvasHost.querySelector<HTMLElement>('.mooblox-panel-backdrop');
-  if (backdrop) {
+  // The activities' and the book's panel, and at sea the rainbow keeper's.
+  const panels = [...view.stage.canvasHost.querySelectorAll<HTMLElement>('.mooblox-panel-backdrop')];
+  for (const backdrop of panels) {
+    let was = !backdrop.hidden;
     new MutationObserver(() => {
       const open = !backdrop.hidden;
-      if (open === mix.panel || (open && mix.video)) return;
+      if (open === was) return;
+      was = open;
       const video = open && backdrop.querySelector('.mooblox-video') !== null;
       if (open && !video) engine.play(backdrop.querySelector('.mooblox-book') ? 'book' : 'open');
-      remix({ panel: open, video });
+      remix({ panel: panels.some((p) => !p.hidden), video });
       if (!open) engine.play('close');
     }).observe(backdrop, { attributes: true, attributeFilter: ['hidden'] });
   }

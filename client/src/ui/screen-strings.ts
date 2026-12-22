@@ -26,6 +26,7 @@ export interface ScreenStrings {
   readonly do_locked: string;
   readonly do_open: string;
   readonly do_pickcourse: string;
+  readonly do_offto: string;
   readonly do_sail: string;
   readonly do_sailing: string;
   readonly do_setsail: string;
@@ -80,6 +81,7 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_locked: 'Locked',
   do_open: 'Open',
   do_pickcourse: 'Pick a course',
+  do_offto: 'Off to {name}!',
   do_sail: 'Sail to',
   do_sailing: 'Sailing to {name}',
   do_setsail: 'Set sail',

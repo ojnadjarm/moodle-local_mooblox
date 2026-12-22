@@ -235,6 +235,8 @@ export interface Dressing {
   readonly monument: HallSite | null;
   /** At sea: one walkable point per island, by its port (islands without bridges are reached by boat). */
   readonly landings?: readonly { readonly x: number; readonly z: number }[];
+  /** Each island's stream: its water as discs along the line, and the bridge over it, foot to foot. */
+  readonly streams?: readonly { readonly water: readonly Obstacle[]; readonly bridge: Segment }[];
   /** At sea: the course main island's name gateway and small shops (`home-plan.ts`), or none. */
   readonly home?: HomeFixtures;
 }
@@ -370,6 +372,7 @@ class Designer {
   private readonly landings: Segment[] = [];
   private readonly obstacles: Obstacle[] = [];
   private readonly bridges: Segment[] = [];
+  private readonly streams: { water: Obstacle[]; bridge: Segment }[] = [];
   private readonly spans: Segment[] = [];
   private readonly bridgeParts: District[] = [];
   /** Grounding patches stamped so far (centre, ground height, radius). */
@@ -488,7 +491,7 @@ class Designer {
     });
     const sails = this.sea(districts);
     return {
-      districts, life: this.life, paths: this.paths, obstacles: this.obstacles, bridges: this.bridges, spans: this.bridgeParts,
+      districts, life: this.life, paths: this.paths, obstacles: this.obstacles, bridges: this.bridges, streams: this.streams, spans: this.bridgeParts,
       critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, sails, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lawns: this.lawns, lookouts: this.lookouts, kerbs: this.kerbPieces,
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
@@ -912,6 +915,8 @@ class Designer {
         this.obstacles.push({ x: q.x, z: q.z, r: 0.2 });
       }
     }
+    const [a, b] = [f.at(st.bridge - BRIDGE.half, 0), f.at(st.bridge + BRIDGE.half, 0)];
+    this.streams.push({ water: st.line.map(([u, v, r]) => ({ x: f.at(u, v).x, z: f.at(u, v).z, r })), bridge: { ax: a.x, az: a.z, bx: b.x, bz: b.z } });
     const pond = f.at(st.pond.u, st.pond.v);
     this.critters.push({ kind: 'duck', x: pond.x, y: 0.05, z: pond.z, r: 1.15 });
     for (const [kind, u, v, r] of [['cat', st.pond.u + 1.4, st.pond.v - 3.4, 0.5], ['dog', z.radius - 3.6, 3, 0.6]] as const) {

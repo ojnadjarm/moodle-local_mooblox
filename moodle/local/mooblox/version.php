@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.67 (a settings gear, the turning speed, Enter for the bag)';
-$plugin->version = 2026122213;
+$plugin->release = '0.3.68 (a click across the stream goes over the bridge)';
+$plugin->version = 2026122214;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

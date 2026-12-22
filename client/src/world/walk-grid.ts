@@ -1,15 +1,23 @@
 import { DECK_HALF, type Dressing } from './dressing';
-import { landReach } from './land-plan';
+import { BRIDGE, landReach } from './land-plan';
 import type { WorldLayout } from './layout';
 
 const PLAYER = 0.5;
 const CELL = 0.5;
 /** Room past an island's rim for its headlands (m). */
 const OUT = 12;
+/** A stream's bank (m); half the width and the reach past the deck's ends of the ground by its bridge; half the lane along the deck. */
+const BANK = 0.25;
+const FEET = [4, 3] as const;
+const LANE = 0.4;
 
 /** Cells the player's centre can stand on (island discs and bridge decks minus solid footprints) and those reached from the start. */
 export class WalkGrid {
   readonly grid: Uint8Array;
+  /** Cells in a stream's water: walkable, but a walk goes round by the bridge when that is near. */
+  readonly wet: Uint8Array;
+  /** Cells by a stream's bridge and along the middle of its deck: a walk needs no margin there, between lamps and parapets. */
+  readonly near: Uint8Array;
   readonly w: number;
   readonly h: number;
   /** Cell edge (m). */
@@ -20,7 +28,7 @@ export class WalkGrid {
 
   private readonly landings: readonly { readonly x: number; readonly z: number }[];
 
-  constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings'>>, private readonly spawn = dressing.start ?? layout.spawn) {
+  constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>, private readonly spawn = dressing.start ?? layout.spawn) {
     this.landings = dressing.landings ?? [];
     const islands = [...layout.hubs, ...layout.zones];
     this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - OUT;
@@ -28,6 +36,8 @@ export class WalkGrid {
     this.w = Math.ceil((Math.max(...islands.map((c) => c.x + c.radius)) + OUT - this.minX) / CELL);
     this.h = Math.ceil((Math.max(...islands.map((c) => c.z + c.radius)) + OUT - this.minZ) / CELL);
     this.grid = new Uint8Array(this.w * this.h);
+    this.wet = new Uint8Array(this.w * this.h);
+    this.near = new Uint8Array(this.w * this.h);
     for (const c of islands) {
       const r = c.radius + OUT;
       this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => Math.hypot(x - c.x, z - c.z) <= landReach(c, x, z) - PLAYER, 1);
@@ -44,6 +54,29 @@ export class WalkGrid {
     for (const o of dressing.obstacles) {
       const r = o.r + PLAYER;
       this.paint(o.x - r, o.z - r, o.x + r, o.z + r, (x, z) => Math.hypot(x - o.x, z - o.z) < r, 0);
+    }
+    for (const { water, bridge: b } of dressing.streams ?? []) {
+      for (let k = 1; k < water.length; k++) {
+        const [p, q] = [water[k - 1]!, water[k]!];
+        const [dx, dz, r] = [q.x - p.x, q.z - p.z, Math.max(p.r, q.r) + BANK];
+        this.paint(Math.min(p.x, q.x) - r, Math.min(p.z, q.z) - r, Math.max(p.x, q.x) + r, Math.max(p.z, q.z) + r, (x, z) => {
+          const t = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz)));
+          return Math.hypot(x - p.x - dx * t, z - p.z - dz * t) <= p.r + (q.r - p.r) * t + BANK;
+        }, 1, this.wet);
+      }
+      const len = Math.hypot(b.bx - b.ax, b.bz - b.az);
+      const [ux, uz] = [(b.bx - b.ax) / len, (b.bz - b.az) / len];
+      const along = (cells: Uint8Array, half: number, past: number, value: number): void => {
+        const m = half + past;
+        this.paint(Math.min(b.ax, b.bx) - m, Math.min(b.az, b.bz) - m, Math.max(b.ax, b.bx) + m, Math.max(b.az, b.bz) + m, (x, z) => {
+          const t = (x - b.ax) * ux + (z - b.az) * uz;
+          return t >= -past && t <= len + past && Math.abs((x - b.ax) * uz - (z - b.az) * ux) <= half;
+        }, value, cells);
+      };
+      along(this.wet, BRIDGE.wide, 0, 0);
+      along(this.near, ...FEET, 1);
+      along(this.near, BRIDGE.wide, 1, 0);
+      along(this.near, LANE, 1, 1);
     }
   }
 
@@ -91,11 +124,11 @@ export class WalkGrid {
     return (this.seen = seen);
   }
 
-  private paint(x0: number, z0: number, x1: number, z1: number, test: (x: number, z: number) => boolean, value: number): void {
+  private paint(x0: number, z0: number, x1: number, z1: number, test: (x: number, z: number) => boolean, value: number, cells = this.grid): void {
     const { w, h, minX, minZ } = this;
     for (let j = Math.max(0, Math.floor((z0 - minZ) / CELL)); j <= Math.min(h - 1, Math.ceil((z1 - minZ) / CELL)); j++) {
       for (let i = Math.max(0, Math.floor((x0 - minX) / CELL)); i <= Math.min(w - 1, Math.ceil((x1 - minX) / CELL)); i++) {
-        if (test(minX + i * CELL, minZ + j * CELL)) this.grid[j * w + i] = value;
+        if (test(minX + i * CELL, minZ + j * CELL)) cells[j * w + i] = value;
       }
     }
   }

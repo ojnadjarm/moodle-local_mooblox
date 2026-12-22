@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.60 (every activity is a thing you know, calm islands, sights on the horizon)';
-$plugin->version = 2026122203;
+$plugin->release = '0.3.61 (islands with a sleeping stone beast, a bigger dock, a dragon boat)';
+$plugin->version = 2026122204;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

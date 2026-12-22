@@ -67,7 +67,7 @@ export class FlyingFish implements Surprise {
     }
     const over = !ctx.afloat || this.t > RACE || this.lead > AWAY;
     if (over && !this.won && ctx.afloat) this.env.events.emit({ kind: 'toast', text: 'The flying fish got away! Boost next time.' });
-    const n = this.herd.mesh.count;
+    const n = this.herd.size;
     for (let i = 0; i < n; i++) {
       if (over) {
         this.herd.hide(i);

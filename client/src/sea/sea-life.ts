@@ -88,16 +88,25 @@ export function tierCount(c: TierCount, tier: QualityTier): number {
   return c[['low', 'medium', 'high', 'xhigh'].indexOf(tier)] ?? c[1];
 }
 
-/** A fixed pool of instances in one draw; unused slots are parked at scale 0. */
+/** A fixed pool of instances in one draw; `commit` sends the slots that show, and a pool with none is not drawn. */
 export class Herd {
   readonly mesh: InstancedMesh;
   private readonly o = new Object3D();
+  private readonly slots: Float32Array;
+  private readonly shown: Uint8Array;
+  /** Drawn once even when empty: that links its shader while the world loads. */
+  private drawn = false;
 
   constructor(geometry: BufferGeometry, material: Material, readonly size: number) {
     this.mesh = new InstancedMesh(geometry, material, Math.max(1, size));
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
-    for (let i = 0; i < this.mesh.count; i++) this.hide(i);
+    this.mesh.count = 0;
+    this.mesh.onAfterRender = () => {
+      this.drawn = true;
+    };
+    this.slots = new Float32Array(Math.max(1, size) * 16);
+    this.shown = new Uint8Array(Math.max(1, size));
   }
 
   set(i: number, x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx): void {
@@ -106,15 +115,26 @@ export class Herd {
     o.rotation.set(pitch, yaw, roll, 'YXZ');
     o.scale.set(sx, sy, sz);
     o.updateMatrix();
-    this.mesh.setMatrixAt(i, o.matrix);
+    o.matrix.toArray(this.slots, i * 16);
+    this.shown[i] = sx === 0 ? 0 : 1;
   }
 
   hide(i: number): void {
-    this.set(i, 0, -1000, 0, 0, 0, 0, 0);
+    this.shown[i] = 0;
   }
 
   commit(): void {
-    this.mesh.instanceMatrix.needsUpdate = true;
+    const { mesh, slots } = this;
+    const to = mesh.instanceMatrix.array;
+    let n = 0;
+    for (let i = 0; i < this.shown.length; i++) {
+      if (!this.shown[i]) continue;
+      for (let k = 0; k < 16; k++) to[n * 16 + k] = slots[i * 16 + k]!;
+      n++;
+    }
+    mesh.count = n;
+    mesh.visible = n > 0 || !this.drawn;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {

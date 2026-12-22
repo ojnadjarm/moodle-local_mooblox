@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Shape, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
 import { WATER_Y } from './dressing';
 import { facet, rock } from './landmarks/shapes';
 import { beachAt, BRIDGE, headland, HEADLANDS, HILL, seaArch, seaArchFeet, type Frame, type Stream } from './land-plan';
@@ -8,10 +8,12 @@ import { limb, painted, skin, tag, type Paint } from './loft';
 import type { LookPalette } from './look';
 import { seededRandom } from './random';
 import { Surface } from './surfaces';
-import { rippleCode, splashCode, streamCode } from './water-motion';
+import { brookCode, codeEach, LIP, SPRAY } from './water-motion';
 
-const WATER = 0x4fbfd4;
-const FALL = 0xc4f0f2;
+/** The stream's water at the banks and in the middle (the sea's shallow and deeper blue), and its foam. */
+const SHALLOW = 0x7fe0dc;
+const DEEP = 0x42b0dc;
+const FOAM = 0xeefcfd;
 
 /** Discs the water's shore follows besides the island's own. */
 export function headlandDiscs(f: Frame): Circle[] {
@@ -85,59 +87,116 @@ export function coast(f: Frame, p: LookPalette): BufferGeometry[] {
   return [tag(turf, Surface.grass), tag(wall, Surface.rock), tag(sand, Surface.sand)];
 }
 
-/** The stream lying on the lawn: a stone lip, shallow water, and its fall over the rim with a foam foot. */
+/** A cut across the stream: metres along its course (`LIP` at the rim), half its width, and its points `k` half widths to the side at height `y`. */
+interface Cut {
+  readonly along: number;
+  readonly w: number;
+  at(k: number, y: number): Vector3;
+}
+
+/**
+ * The stream as one skin with nothing stacked: turf runs down sandy banks into water that deepens to the middle, slides over the
+ * rim and falls to the sea; foam where it parts round the bank stones and where it lands. The scenery shader makes it flow (`brookCode`).
+ */
 export function streamParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry[] {
-  const side = s.line.map((_, i) => {
-    const a = s.line[Math.max(0, i - 1)]!;
-    const b = s.line[Math.min(s.line.length - 1, i + 1)]!;
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as const;
-  });
-  const at = (i: number, k: number, y: number): Vector3 => f.at(s.line[i]![0] + side[i]![0] * k, s.line[i]![1] + side[i]![1] * k, y);
-  const flat = (k0: number, k1: number, add: number, y: number, colour: number): BufferGeometry => {
-    const pos: number[] = [];
-    const col: number[] = [];
-    const c = new Color(colour);
-    for (let i = 0; i + 1 < s.line.length; i++) {
-      const [w0, w1] = [s.line[i]![2] + add, s.line[i + 1]![2] + add];
-      const [a, b, d, e] = [at(i, k0 * w0, y), at(i, k1 * w0, y), at(i + 1, k1 * w1, y), at(i + 1, k0 * w1, y)];
-      for (const t of [[a, b, d], [a, d, e]]) {
-        const up = (t[1]!.x - t[0]!.x) * (t[2]!.z - t[0]!.z) - (t[1]!.z - t[0]!.z) * (t[2]!.x - t[0]!.x);
-        for (const q of up > 0 ? [t[0]!, t[2]!, t[1]!] : t) pos.push(q.x, q.y, q.z), col.push(c.r, c.g, c.b);
-      }
-    }
-    return painted(pos, col);
-  };
-  const out: BufferGeometry[] = [tag(flat(-1, 1, 0.34, 0.035, p.sand), Surface.sand), tag(flat(-1, 1, 0, 0.05, 0x86dbe0), Surface.plain)];
-  const pondAt = f.at(s.pond.u, s.pond.v);
-  const deep = flat(-0.62, 0.62, 0, 0.058, WATER);
-  out.push(rippleCode(tag(deep, Surface.plain), pondAt.x, pondAt.z, 0));
-  // Bank stones, never a row: pairs and singles.
   const rand = seededRandom(Math.round(f.c.x * 7 + f.c.z * 3));
-  for (let i = 2; i < s.line.length - 1; i++) {
+  const n = s.line.length;
+  const run = s.line.map((q, i) => (i ? Math.hypot(q[0] - s.line[i - 1]![0], q[1] - s.line[i - 1]![1]) : 0));
+  let along = LIP - run.reduce((a, b) => a + b, 0);
+  const cuts = s.line.map(([u, v, w], i): Cut => {
+    const [a, b] = [s.line[Math.max(0, i - 1)]!, s.line[Math.min(n - 1, i + 1)]!];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [su, sv] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    return { along: (along += run[i]!), w, at: (k, y) => f.at(u + su * k * w, v + sv * k * w, y) };
+  });
+  const [eu, ev, ew] = s.line[n - 1]!;
+  const l = Math.hypot(eu, ev);
+  /** The fall `o` metres out from the rim; its sides tuck in behind it. */
+  const falling = (o: number, y: number, down: number): Cut => ({ along: LIP + down, w: ew, at: (k, dy) => {
+    const out = o - (k * k * o) / 7;
+    return f.at(eu + (eu / l) * out - (ev / l) * k * ew, ev + (ev / l) * out + (eu / l) * k * ew, y + dy);
+  } });
+  cuts[n - 1] = falling(0, 0, 0);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const code: number[] = [];
+  const tri = (a: Point, b: Point, d: Point, tone = 1): void => {
+    const up = (b.at.z - a.at.z) * (d.at.x - a.at.x) - (b.at.x - a.at.x) * (d.at.z - a.at.z);
+    for (const q of up < 0 ? [a, d, b] : [a, b, d]) pos.push(q.at.x, q.at.y, q.at.z), col.push(q.colour.r * tone, q.colour.g * tone, q.colour.b * tone), code.push(q.code);
+  };
+  const quad = (a: Point, b: Point, d: Point, e: Point, tone = 1): void => (tri(a, b, d, tone), tri(a, d, e, tone));
+  const [shallow, deep, foam, sand] = [SHALLOW, DEEP, FOAM, p.sand].map((c) => new Color(c)) as [Color, Color, Color, Color];
+  const water = (c: Cut, k: number, y: number, white = 0): Point => ({ at: c.at(k, y), colour: deep.clone().lerp(shallow, Math.abs(k)).lerp(foam, white), code: brookCode(c.along, k) });
+
+  // The banks, their outer edge the lawn's own colour, wandering a little so that the stream is no ribbon.
+  const bank = cuts.map((c, i) => [-1, 1].map((k) => {
+    const free = i < n - 1 && (Math.abs(s.line[i]![0] - s.bridge) > 2.6 || Math.abs(s.line[i]![1]) > 3.6);
+    const [shore, crest] = [1 + (free ? (rand() - 0.5) * 0.2 : 0), 0.14 + (free ? rand() * 0.14 : 0)];
+    const edge = c.at(k * (shore + (crest + 0.24) / c.w), -0.02);
+    return [{ at: edge, colour: lawnColour(p, edge.x, edge.z), code: 0 }, { at: c.at(k * (shore + crest / c.w), 0.062), colour: sand, code: 0 }, { ...water(c, k, 0, rand() * 0.5), at: c.at(k * shore, 0.04) }] as const;
+  }));
+  const dry = (q: Point): Point => ({ ...q, colour: sand, code: 0 });
+  for (let i = 0; i + 1 < n; i++) {
+    const [[a, b], [d, e]] = [bank[i]!, bank[i + 1]!] as [[Bank, Bank], [Bank, Bank]];
+    quad(a[0], a[1], d[1], d[0]), quad(b[1], b[0], e[0], e[1]);
+    quad(a[1], dry(a[2]), dry(d[2]), d[1], 0.86), quad(dry(b[2]), b[1], e[1], dry(e[2]), 0.86);
+  }
+  const banks = pos.length / 3;
+  for (let i = 0; i + 1 < n; i++) {
+    const [[a, b], [d, e]] = [bank[i]!, bank[i + 1]!] as [[Bank, Bank], [Bank, Bank]];
+    const [m, o] = [water(cuts[i]!, 0, 0.04), water(cuts[i + 1]!, 0, 0.04)];
+    quad(a[2], m, o, d[2], 0.95 + rand() * 0.1), quad(m, b[2], e[2], o, 0.95 + rand() * 0.1);
+  }
+  const drop = [[0, 0.04, 0, 0], [0.75, 0.02, 0.7, 0], [1.35, -0.4, 1.1, 0.1], [1.8, -1.3, 1.5, 0.2], [2.1, -2.2, 1.9, 0.3], [2.3, WATER_Y - 0.05, 2.2, 0.5]] as const;
+  for (let j = -3; j < 3; j++) {
+    const pale = rand() * 0.45;
+    const [a, b] = [j, j + 1].map((q) => drop.map(([o, y, down, white]) => water(falling(o, y, down), q / 3, 0, white + pale * Math.min(1, down)))) as [Point[], Point[]];
+    for (let i = 0; i + 1 < drop.length; i++) quad(a[i]!, b[i]!, b[i + 1]!, a[i + 1]!);
+  }
+
+  /** Foam standing a little proud of the water round `mid`, ragged and thinning out to `rim`. */
+  const froth = (along: number, mid: Vector3, side: number, rim: readonly { readonly down: number; readonly at: Vector3; readonly colour: Color }[]): void => {
+    const top = { at: mid, colour: foam, code: brookCode(along, side * 1.6) };
+    const edge = rim.map(({ down, at, colour }, i): Point => ({ at, colour, code: brookCode(along + down, side * (i % 2 ? 0.6 : 0.1)) }));
+    edge.forEach((q, i) => tri(top, q, edge[(i + 1) % edge.length]!));
+  };
+  const round = (sides: number): number[] => Array.from({ length: sides }, (_, i) => ((i + 0.5) / sides) * Math.PI * 2);
+  const out: BufferGeometry[] = [];
+  // Bank stones, never a row: pairs and singles, their feet in the water, which trails foam behind them.
+  for (let i = 2; i < n - 1; i++) {
     if (rand() < 0.45) continue;
     const k = rand() < 0.5 ? -1 : 1;
-    const q = at(i, k * (s.line[i]![2] + 0.3), 0.08);
+    const c = cuts[i]!;
+    const r = 0.22 + rand() * 0.24;
     if (Math.abs(s.line[i]![0] - s.bridge) < 2.6 && Math.abs(s.line[i]![1]) < 2.4) continue;
-    out.push(tag(rock(0.22 + rand() * 0.24, rand() < 0.5 ? p.rock : p.stoneDark, q.x, q.y, q.z, 0.65), Surface.rock));
+    const q = c.at(k * (1 - 0.1 / c.w), 0.08);
+    out.push(tag(rock(r, rand() < 0.5 ? p.rock : p.stoneDark, q.x, q.y, q.z, 0.65), Surface.rock));
+    const flow = cuts[i + 1]!.at(0, 0).sub(cuts[i - 1]!.at(0, 0)).normalize();
+    froth(c.along, c.at(k * (1 - 0.2 / c.w), 0.09), k, round(8).map((a) => {
+      const down = Math.cos(a) * r * (Math.cos(a) > 0 ? 3 : 1.6);
+      const to = Math.min(1, 1 - (0.1 + Math.sin(a) * r * 1.7) / c.w);
+      return { down, at: c.at(k * to, 0.02).addScaledVector(flow, down), colour: water(c, to, 0).colour };
+    }));
   }
-  // The fall: from the lip out and down to the sea.
-  const last = s.line.length - 1;
-  const w = s.line[last]![2];
-  const drop = [[0, 0.05], [0.8, -0.02], [1.35, -0.5], [1.75, -1.6], [2.0, WATER_Y]] as const;
-  const d = [s.line[last]![0], s.line[last]![1]] as const;
-  const l = Math.hypot(...d);
-  const row = (k: number, [o, y]: readonly [number, number]): Vector3 => f.at(d[0] + (d[0] / l) * o + (-d[1] / l) * k, d[1] + (d[1] / l) * o + (d[0] / l) * k, y);
-  for (const [k0, k1, colour, o] of [[-w, w, 0x86dbe0, 0], [-w * 0.55, -w * 0.05, FALL, 0.05], [w * 0.2, w * 0.7, 0xf2fdfd, 0.05]] as const) {
-    const rings = drop.map(([a, y]) => [row(k0, [a + o, y]), row(k1, [a + o, y]), row(k1, [a + o - 0.04, y - 0.02]), row(k0, [a + o - 0.04, y - 0.02])]);
-    out.push(streamCode(tag(skin(rings, colour), Surface.plain), 0.05, WATER_Y));
+  // Where it lands: foam running out over the sea, and drops thrown up.
+  const foot = (o: number, side: number, y: number): Vector3 => falling(o, y, 0).at(0, 0).addScaledVector(falling(0, 0, 0).at(1, 0).sub(falling(0, 0, 0).at(0, 0)).normalize(), side);
+  froth(LIP + 2.2, foot(2.2, 0, WATER_Y + 0.14), 1, round(10).map((a) => ({ down: 1.4, at: foot(2.2 + Math.cos(a) * 1.5, Math.sin(a) * ew * 1.5, WATER_Y - 0.04), colour: shallow.clone().lerp(foam, 0.35) })));
+  for (let i = 0; i < 7; i++) {
+    const q = foot(2.35 + rand() * 0.7, (i / 3 - 1) * ew * 0.95, WATER_Y - 0.35);
+    out.push(codeEach(tag(facet(new OctahedronGeometry(0.07 + rand() * 0.08), FOAM, q.x, q.y, q.z), Surface.metal), () => SPRAY + ((i * 0.37) % 1) * 0.98));
   }
-  for (const [k, o, r] of [[-0.9, 2.2, 0.5], [0.1, 2.5, 0.65], [1.0, 2.15, 0.45]] as const) {
-    const q = row(k, [o, 0]);
-    out.push(splashCode(tag(rock(r, 0xf2fdfd, q.x, WATER_Y + 0.02, q.z, 0.45), Surface.plain), WATER_Y, WATER_Y + 0.4));
-  }
-  return out;
+  const skinned = painted(pos, col);
+  skinned.setAttribute('surface', new BufferAttribute(new Float32Array(pos.length / 3).fill(Surface.metal).fill(Surface.sand, 0, banks), 1));
+  return [codeEach(skinned, (i) => code[i]!), ...out];
 }
+
+interface Point {
+  readonly at: Vector3;
+  readonly colour: Color;
+  readonly code: number;
+}
+/** One bank at a cut: its edge on the lawn, its crest, the water's edge. */
+type Bank = readonly [Point, Point, Point];
 
 /** A small humpback stone bridge over the stream, along the entry walk. */
 export function bridgeParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry[] {

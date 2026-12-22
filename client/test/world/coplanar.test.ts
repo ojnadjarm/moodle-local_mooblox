@@ -5,9 +5,17 @@ import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
-import { designWorld } from '../../src/world/dressing';
-import { IslandBuilder } from '../../src/world/island-builder';
+import type { HomeIsland } from '../../src/boot/sea';
+import { hubIsland } from '../../src/hub/hub-island';
+import { HUB_WORLD } from '../../src/hub/hub-layout';
+import { portArt } from '../../src/sea/port-art';
+import { harbours, portSites } from '../../src/sea/ports';
+import { seaDressing } from '../../src/sea/sea-dressing';
+import { SeaLayout } from '../../src/sea/sea-layout';
+import { designWorld, type Dressing } from '../../src/world/dressing';
+import { IslandBuilder, type HomeLand } from '../../src/world/island-builder';
 import { IslandLayout } from '../../src/world/island-layout';
+import type { WorldLayout } from '../../src/world/layout';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { sealedModel } from '../../src/world/model-seal';
@@ -31,6 +39,7 @@ interface Face {
   readonly d: number;
   readonly v: readonly Vector3[];
   readonly part: number;
+  readonly paint: string;
 }
 
 /** Sea level: faces wholly under it are hidden by the water. */
@@ -40,6 +49,7 @@ const WATER = -3;
 function faces(g: BufferGeometry, part: number, out: Face[]): void {
   const pos = g.getAttribute('position');
   const idx = g.index;
+  const paint = (i: number): string => (g.hasAttribute('color') ? `${[0, 1, 2].map((k) => g.getAttribute('color').getComponent(i, k).toFixed(3))}|${g.getAttribute('surface')?.getX(i)}` : `part ${part}`);
   const n = idx ? idx.count : pos.count;
   for (let t = 0; t + 2 < n; t += 3) {
     const v = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k));
@@ -48,7 +58,7 @@ function faces(g: BufferGeometry, part: number, out: Face[]): void {
     if (nn.length() < 2e-6 || top < WATER + 1e-3) continue;
     nn.normalize();
     if (nn.y < -0.5 && top <= 0.02) continue;
-    out.push({ n: nn, d: nn.dot(v[0]!), v, part });
+    out.push({ n: nn, d: nn.dot(v[0]!), v, part, paint: paint(idx ? idx.getX(t) : t) });
   }
 }
 
@@ -113,6 +123,8 @@ interface Fight {
   readonly dy: number;
   readonly area: number;
   readonly parts: readonly [number, number];
+  /** Two floors in different paint: the same paint draws the same either way. */
+  readonly floors: boolean;
 }
 
 /**
@@ -160,7 +172,7 @@ function fights(all: readonly Face[]): Fight[] {
         });
         const c = u.clone().multiplyScalar(x).addScaledVector(w, z).addScaledVector(fa.n, fa.d);
         if (hidden || inSolid(bvh, c, fa.n)) continue;
-        out.push({ x: +c.x.toFixed(1), y: +c.y.toFixed(3), z: +c.z.toFixed(1), dy: +Math.abs(fb.d - fa.d).toFixed(4), area: +area.toFixed(4), parts: [fa.part, fb.part] });
+        out.push({ x: +c.x.toFixed(1), y: +c.y.toFixed(3), z: +c.z.toFixed(1), dy: +Math.abs(fb.d - fa.d).toFixed(4), area: +area.toFixed(4), parts: [fa.part, fb.part], floors: fa.n.y > 0.9 && c.y < 3 && fa.paint !== fb.paint });
       }
     }
   }
@@ -186,10 +198,23 @@ function inSolid(bvh: MeshBVH, c: Vector3, n: Vector3): boolean {
 /** Every terrain surface of a course: island land, rims, beaches, decals, pads, plaza; district terrain; bridge spans. */
 function audit(world: WorldData): Fight[] {
   const layout = new IslandLayout(CAMPUS.size).layout(world);
+  return auditOf(world, layout, designWorld(layout, world.courseId, CAMPUS.palette));
+}
+
+/** The same at sea, each island with its port; `home` swaps the main island for the Lobby's. */
+function seaAudit(world: WorldData, home?: HomeIsland): Fight[] {
+  const layout = new SeaLayout(new IslandLayout(home ? { ...CAMPUS.size, hubRadius: home.radius } : CAMPUS.size)).layout(world);
+  const sites = portSites(layout);
+  const ports = harbours(layout, sites);
+  const designed = home ? home.design(layout, ports[0]!, CAMPUS.palette) : designWorld(layout, world.courseId, CAMPUS.palette, undefined, sites);
+  return auditOf(world, layout, seaDressing(designed, ports.map((h) => portArt(h, CAMPUS.palette)), [...layout.hubs, ...layout.zones], ports), home?.land(ports[0]!));
+}
+
+function auditOf(world: WorldData, layout: WorldLayout, dressing: Dressing, land?: HomeLand): Fight[] {
   const all: Face[] = [];
   let part = 0;
   // Island builder meshes are merged from many parts; each triangle is its own part (pieces of one surface never overlap).
-  const group = new IslandBuilder(new MaterialKit('standard'), CAMPUS).build(world, layout);
+  const group = new IslandBuilder(new MaterialKit('standard'), CAMPUS).build(world, layout, land);
   group.updateMatrixWorld(true);
   group.traverse((o) => {
     const m = o as Mesh;
@@ -200,7 +225,6 @@ function audit(world: WorldData): Fight[] {
     faces(g, 0, all);
     for (let i = before; i < all.length; i++) (all[i] as { part: number }).part = part++;
   });
-  const dressing = designWorld(layout, world.courseId, CAMPUS.palette);
   for (const d of [...dressing.districts, ...dressing.spans]) {
     for (const t of d.terrain) faces(t.geometry, part++, all);
   }
@@ -213,6 +237,14 @@ describe('coplanar surfaces', () => {
     const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(300, parseShape(shape));
     const all = audit(world);
     expect(all.slice(0, 5)).toEqual([]);
+  }, 120_000);
+
+  it.each(['demo', '1,3,8,14', '8x12'])('%s at sea: no two floors of an island and its port share a plane (T2897)', (shape) => {
+    expect(seaAudit(shape === 'demo' ? toWorld(fixture) : shapeWorld(300, parseShape(shape))).filter((f) => f.floors).slice(0, 5)).toEqual([]);
+  }, 120_000);
+
+  it('the Lobby: no two floors of the town and its port share a plane (T2897)', () => {
+    expect(seaAudit(HUB_WORLD, hubIsland()).filter((f) => f.floors).slice(0, 5)).toEqual([]);
   }, 120_000);
 });
 

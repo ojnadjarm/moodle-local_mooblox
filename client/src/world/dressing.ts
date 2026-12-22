@@ -33,6 +33,8 @@ import type { ShopParts } from '../hub/hub-shops';
 export const WATER_Y = -3;
 /** Height of the bridge deck's walking surface. */
 export const DECK_Y = 0.08;
+/** The top of a section's avenue (m). */
+const AVENUE_Y = DECK_Y + 0.005;
 /** Half the walkable width between the bridge rails. */
 export const DECK_HALF = 1.35;
 const DECK_W = 3.2;
@@ -568,7 +570,8 @@ class Designer {
     const kerbed = back.to > back.from ? meet(back.r - ROW_WALK - off) + KERB.w / 2 : inner + WALK_HALF + 0.1;
     strip(inner, z.radius - 0.4, [bridge!], (u, len) => {
       const m = f.at(u, 0);
-      this.terrain(dropUndersides(new BoxGeometry(WALK_HALF * 2, 0.08, len)), colour, m.x, 0.04, m.z, f.yaw, false, false);
+      // 5 mm over the quay's stone it runs onto (`DECK_Y`): level with it the two z-fight.
+      this.terrain(dropUndersides(new BoxGeometry(WALK_HALF * 2, AVENUE_Y, len)), colour, m.x, AVENUE_Y / 2, m.z, f.yaw, false, false);
     });
     strip(kerbed, z.radius - 0.4, [bridge!, ...bands], (u, len) => {
       const m = f.at(u, 0);

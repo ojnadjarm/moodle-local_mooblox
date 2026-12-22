@@ -1,5 +1,6 @@
 // T1376 e2e: plays the mooblox_e2e_* courses as a student in play.php and writes matrix rows.
-// node tools/e2e-courses.mjs <spec.json> <manifest.json> <outdir> [shortname,..]   (inside `mfixture with 5.2 moodle/local/mooblox -- ...`)
+// node tools/e2e-courses.mjs <spec.json> <manifest.json> <outdir> [shortname,..]
+// On the sandbox, never on 5.2 (the live site): MOOBLOX_ENV=52sandbox MOOBLOX_MOODLE=http://<host>:8054
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -27,7 +28,7 @@ function row(mod, flow, result, severity, repro, evidence = '') {
 }
 
 function sql(query, ...params) {
-  const rows = execFileSync(mdb, ['--env', '5.2', query, ...params.map(String)], { encoding: 'utf8' }).trim().split('\n');
+  const rows = execFileSync(mdb, ['--env', process.env.MOOBLOX_ENV ?? '5.2', query, ...params.map(String)], { encoding: 'utf8' }).trim().split('\n');
   return rows.length > 1 ? rows[1].split('\t')[0] : null;
 }
 const completionOf = (cmid, uid) => sql('SELECT completionstate FROM {course_modules_completion} WHERE coursemoduleid = ? AND userid = ?', cmid, uid);
@@ -401,7 +402,7 @@ async function rewards(page, courseid) {
 }
 
 function runTask(name) {
-  execFileSync('bash', ['-c', `cd ~/moodle-envs/5.2/www && ${homedir()}/.claude/skills/moodle-ci/scripts/mexec admin/cli/scheduled_task.php --execute='${name}' >/dev/null 2>&1; ${homedir()}/.claude/skills/moodle-ci/scripts/mexec admin/cli/adhoc_task.php --execute >/dev/null 2>&1 || true`]);
+  execFileSync('bash', ['-c', `cd ~/moodle-envs/${process.env.MOOBLOX_ENV ?? '5.2'}/www && ${homedir()}/.claude/skills/moodle-ci/scripts/mexec admin/cli/scheduled_task.php --execute='${name}' >/dev/null 2>&1; ${homedir()}/.claude/skills/moodle-ci/scripts/mexec admin/cli/adhoc_task.php --execute >/dev/null 2>&1 || true`]);
 }
 
 async function course(c, cs) {

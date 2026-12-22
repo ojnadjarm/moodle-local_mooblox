@@ -1,5 +1,5 @@
-// Live e2e on the 5.2 dev site with local_mooblox installed: node tools/moodle.mjs <video|quiz|avatar|gates|rewards> [outdir]
-// Run inside `mfixture with 5.2 moodle/local/mooblox -- ...` after the demo reset; rewards after rewards_reset.php (see CLAUDE.md).
+// Live e2e on the sandbox, never on 5.2 (the live site): MOOBLOX_ENV=52sandbox MOOBLOX_MOODLE=http://<host>:8054 node tools/moodle.mjs <video|quiz|avatar|gates|rewards> [outdir]
+// Plugin and demo courses are already there; reset the demo student first (.research/testdata). `gates` predates the sea and fails.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';

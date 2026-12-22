@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { RIPPLE, RIPPLE_REACH, SPLASH, STREAM, WATER_CODE, aimRipples, kitPools, rippleCode, splashCode, streamCode } from '../../src/world/water-motion';
+import { BROOK, LIP, RIPPLE, RIPPLE_REACH, SPLASH, SPRAY, STREAM, WATER_CODE, aimRipples, brookCode, kitPools, rippleCode, splashCode, streamCode } from '../../src/world/water-motion';
 
 function tris(points: readonly number[], colour = 0.5): BufferGeometry {
   const g = new BufferGeometry();
@@ -17,6 +17,18 @@ describe('water codes', () => {
     expect(RIPPLE).toBeGreaterThan(WATER_CODE);
     expect(RIPPLE + RIPPLE_REACH).toBeLessThan(STREAM - 0.5);
     expect(STREAM + 1).toBeLessThan(SPLASH - 0.5);
+    expect(SPLASH + 1).toBeLessThan(SPRAY - 0.5);
+    expect(SPRAY + 1).toBeLessThan(BROOK - 0.5);
+  });
+
+  it('a brook packs metres along and place across into one float the shader can take apart again', () => {
+    for (const along of [0, 41.3, LIP, LIP + 4]) {
+      for (const across of [-1.6, -1, 0, 0.55, 1, 2]) {
+        const v = Math.fround(brookCode(along, across)) - BROOK;
+        expect(Math.abs(Math.floor(v) / 32 - along)).toBeLessThan(0.02);
+        expect(((v % 1) / 0.98) * 4 - 2).toBeCloseTo(across, 2);
+      }
+    }
   });
 
   it('ripples by distance from the ring where they start, capped', () => {

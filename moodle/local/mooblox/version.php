@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.62 (a calm screen: one bag, one big button, controls to choose)';
-$plugin->version = 2026122206;
+$plugin->version = 2026122207;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

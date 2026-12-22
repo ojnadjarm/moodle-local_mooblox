@@ -13,8 +13,8 @@ const CSS = `
 .mooblox-point-tag.left:after, .mooblox-point-tag.right:after { bottom: auto; top: 50%; border: 7px solid transparent; transform: translateY(-50%); }
 .mooblox-point-tag.left:after { left: -10px; border-left: 0; border-right-color: #ff9a2e; }
 .mooblox-point-tag.right:after { left: auto; right: -10px; border-right: 0; border-left-color: #ff9a2e; }
-.mooblox-point-tag:hover { background: #1e88e5; color: #fff; }
-.mooblox-point-tag:hover svg { fill: #fff; }
+@media (hover: hover) { .mooblox-point-tag:hover { background: #1e88e5; color: #fff; }
+  .mooblox-point-tag:hover svg { fill: #fff; } }
 .mooblox-point-tag[hidden] { display: none; }
 .mooblox-point-tag svg { flex: none; width: 18px; height: 18px; fill: #1e88e5; }
 .mooblox-point-tag span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: left; }

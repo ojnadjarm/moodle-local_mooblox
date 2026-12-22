@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.58 (post-L12 fix pass: suites green, parked gaps)';
-$plugin->version = 2026121907;
+$plugin->release = '0.3.59 (plays with only a mouse or a finger)';
+$plugin->version = 2026122200;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

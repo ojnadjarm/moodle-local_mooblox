@@ -40,7 +40,7 @@ const LEAD = 0.15;
 /** Third-person camera behind the player: drag (or locked mouse travel) turns and tilts it, the wheel zooms, it looks ahead and stays out of walls. */
 export class FollowCamera {
   yaw = 0;
-  /** Whether a mouse drag turns it (off under PC mouse-look: clicks are for actions); touch drags always do. */
+  /** Whether a mouse drag turns it (off under PC mouse-look); touch drags always do. */
   mouseDrags = true;
   /** Whether mouse-look steers it, which ends the narrow-view swing. */
   manual = false;
@@ -95,6 +95,7 @@ export class FollowCamera {
       if (lastX !== null) {
         this.yaw -= (e.clientX - lastX) * DRAG_SPEED;
         this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + (e.clientY - lastY) * DRAG_SPEED * 0.5));
+        if (e.clientX !== lastX) this.sinceTurn = 0;
         lastX = e.clientX;
         lastY = e.clientY;
       }
@@ -105,6 +106,7 @@ export class FollowCamera {
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener(
       'wheel',
       (e) => {

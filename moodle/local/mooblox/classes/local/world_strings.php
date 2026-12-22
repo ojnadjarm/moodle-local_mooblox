@@ -38,11 +38,13 @@ final class world_strings {
             'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
             'avatar' => get_string('avatar', 'local_mooblox'),
-            'look_click' => get_string('look_click', 'local_mooblox'),
-            'look_ctrl' => get_string('look_ctrl', 'local_mooblox', '{ctrl}'),
-            'look_release' => get_string('look_release', 'local_mooblox', '{ctrl}'),
+            'look_on' => get_string('look_on', 'local_mooblox', '{key}'),
+            'look_off' => get_string('look_off', 'local_mooblox', '{key}'),
+            'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
         ];
-        foreach (['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label', 'hub_nextcourse'] as $key) {
+        $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label', 'hub_nextcourse',
+            'point_click', 'point_tap', 'point_boat', 'point_boat_hint'];
+        foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
         $chart = ['world', 'course', 'title', 'find', 'marked', 'here', 'cant', 'none', 'activities', 'locked', 'finished', 'open',

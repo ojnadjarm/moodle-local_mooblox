@@ -49,6 +49,56 @@ export function departureRoute(grid: WalkGrid, h: Harbour, from: GroundPoint): L
   }
 }
 
+/** Metres round a clicked spot a walkable one is looked for (a click on a house walks up to it). */
+const SNAP = 9;
+
+/** The walkable spot nearest (x, z) that a walk reaches, itself when it is one; null when none is near. */
+export function nearestWalkable(grid: WalkGrid, x: number, z: number): GroundPoint | null {
+  if (grid.reachable(x, z)) return { x, z };
+  for (let r = grid.cellSize; r <= SNAP; r += grid.cellSize) {
+    const n = Math.ceil((Math.PI * 2 * r) / grid.cellSize);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const p = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
+      if (grid.reachable(p.x, p.z)) return p;
+    }
+  }
+  return null;
+}
+
+/** The walk from `from` to a clicked spot, both on an island or on port `h`'s quay, stage and finger piers, by the port's stair where it takes one; null when none gets there. */
+export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, to: GroundPoint): Leg[] | null {
+  const quay = { ...portPoint(h, PORT.quay - 0.8, 0), r: 0.6 };
+  const foot = { ...portPoint(h, PORT.stage + 0.5, 0), r: 0.6 };
+  const roots = [-1, 1].map((side) => ({ ...portPoint(h, PORT.stageEnd - 0.6, side * PORT.finger), r: 0.4 }));
+  const landing = { ...portPoint(h, -LANDING_IN, 0), r: 1.2 };
+  // The turns from the quay out to a spot on the port; null on the island itself.
+  const out = (p: GroundPoint): Leg[] | null => {
+    const l = toPort(h, p.x, p.z);
+    if (l.u < -1.2 || l.u > PORT.tip + 0.5 || Math.abs(l.v) > quayHalf(h.big) + 0.3) return null;
+    if (l.u <= PORT.quay) return [];
+    return l.u <= PORT.stageEnd ? [quay, foot] : [quay, foot, roots[l.v < 0 ? 0 : 1]!];
+  };
+  const wing = (p: GroundPoint, turns: Leg[]): Leg[] => (turns.length || Math.abs(toPort(h, p.x, p.z).v) < 1.5 ? turns : [quay]);
+  const [a, b] = [out(from), out(to)];
+  const end = { x: to.x, z: to.z, r: 0.5 };
+  if (a && b) {
+    let same = 0;
+    while (same < a.length && a[same] === b[same]) same++;
+    return [...a.slice(same).reverse(), ...b.slice(same), end];
+  }
+  const up = a ? [...wing(from, a).reverse(), landing] : [];
+  const goal = b ? landing : nearestWalkable(grid, to.x, to.z);
+  if (!goal) return null;
+  try {
+    const legs = walkPath(grid, up.at(-1) ?? from, [goal]).map((p) => ({ x: p.x, z: p.z, r: 1.2 }));
+    if (!b) legs[legs.length - 1]!.r = 0.5;
+    return [...up, ...legs, ...(b ? [...wing(to, b), end] : [])];
+  } catch {
+    return null;
+  }
+}
+
 /** Metres past an island's rim its beach still counts as land. */
 const RIM = 2;
 

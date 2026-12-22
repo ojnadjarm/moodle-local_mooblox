@@ -8,7 +8,8 @@ const CSS = `
   background: rgba(255, 252, 244, .97); color: #2b2f3a; font: 800 15px ${UI_FONT}; box-shadow: 0 6px 18px rgba(0, 40, 80, .32);
   display: grid; grid-template-columns: 52px 1fr 30px; gap: 2px 10px; align-items: center; overflow: hidden;
   opacity: 0; transform: translateX(-24px) scale(.96); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
-.mooblox-unlock.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.mooblox-unlock.is-on { opacity: 1; transform: none; }
+.mooblox-unlock.is-on button { pointer-events: auto; }
 .mooblox-unlock[hidden] { display: none; }
 .mooblox-unlock .badge { grid-row: 1 / 3; width: 52px; height: 52px; border-radius: 50%; background: #ffc21a; display: grid; place-items: center;
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }

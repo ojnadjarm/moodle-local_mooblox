@@ -15,7 +15,7 @@ import { pickable } from './course-pick';
 import { nextCourseRow } from './departure-board';
 import { pathOrder } from './path-order';
 import { gateSpot, gateTo } from './course-gate-plan';
-import type { HubStrings } from './hub-strings';
+import { fill, type HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
 import { ARCH, feet } from './rainbow-arch-plan';
 import { MarkBeam } from './mark-beam';
@@ -30,8 +30,11 @@ import { ARCH_CLEAR } from '../travel/voyage-moments';
 const HUB = 0;
 /** Where Go there hands the helm back: this far short of the arch, the arch just ahead (m), as the hub's book does. */
 const GO_STOP = 30;
-/** Metres past the arch an autopilot crossing heads for (probes). */
+/** Metres past the arch a voyage under it heads for. */
 const THROUGH = 30;
+
+/** Metres within which the arch shows its tag. */
+const TAG_RANGE = 500;
 
 /** What the gate needs from the course it stands in. */
 export interface CourseGateDeps {
@@ -63,6 +66,7 @@ export class CourseGate {
   private hubData: HubData | null = null;
   private crossed = false;
   private readonly off: () => void;
+  private readonly offTaps: () => void;
   private beam: MarkBeam | null = null;
   private readonly far = new FarBeam();
   private first = true;
@@ -79,6 +83,12 @@ export class CourseGate {
     this.off = d.marks.store.onChange(() => this.sync());
     d.book.addPage({ id: 'courses', label: d.strings.hub_board_title, render: () => this.coursesPage() });
     d.view.stage.add(this.far.group);
+    // A click or tap on the raised arch sails under it.
+    this.offTaps = d.sea.pointing.add(() => {
+      const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
+      if (!a) return [];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, next: true, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+    });
     this.sync();
     this.first = false;
   }
@@ -157,6 +167,7 @@ export class CourseGate {
 
   dispose(): void {
     this.off();
+    this.offTaps();
     this.drop();
     this.far.dispose();
     this.d.loader.want(null);
@@ -169,6 +180,11 @@ export class CourseGate {
   /** The voyage the pick stands for ('hub' or 'course:<id>'). */
   private get voyage(): string | null {
     return this.to === null ? null : this.to === 'hub' ? 'hub' : `course:${this.to}`;
+  }
+
+  /** The pick's name. */
+  private get name(): string {
+    return this.to === 'hub' ? this.d.strings.hub_port : (this.hubData?.courses.find((c) => c.id === this.to)?.fullname ?? '');
   }
 
   /** Crosses to the pick now (under the arch, or Skip). */
@@ -227,8 +243,7 @@ export class CourseGate {
   private sail(past = 0, stop = GO_STOP): boolean {
     const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
     if (!a) return false;
-    const name = this.to === 'hub' ? this.d.strings.hub_port : (this.hubData?.courses.find((c) => c.id === this.to)?.fullname ?? '');
-    return this.d.sea.sailTo(a.x - Math.sin(a.yaw) * past, a.z - Math.cos(a.yaw) * past, stop, name, this.skip);
+    return this.d.sea.sailTo(a.x - Math.sin(a.yaw) * past, a.z - Math.cos(a.yaw) * past, stop, this.name, this.skip);
   }
 
   private drop(): void {

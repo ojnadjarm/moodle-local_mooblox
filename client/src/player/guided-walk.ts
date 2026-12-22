@@ -21,6 +21,8 @@ const UNSTICK = { metres: 0.5, after: 750, side: 500, giveUp: 8000 } as const;
 /** Player input that walks a route on its own until it arrives or any movement key takes over. */
 export class GuidedWalk implements InputSource {
   private route: Waypoint[] = [];
+  /** Whether the camera's swing is this walk's (afloat it is the boat's). */
+  private steers = false;
   private readonly state: MutableInput = { x: 0, z: 0, run: true, jump: false, emote: -1 };
   private readonly mark = { x: 0, z: 0, t: 0, side: 1, until: 0 };
 
@@ -35,17 +37,19 @@ export class GuidedWalk implements InputSource {
     return this.route.length > 0;
   }
 
-  /** Starts walking `route` from where the player stands. */
-  start(route: readonly Waypoint[]): void {
+  /** Starts walking `route` from where the player stands; `behind`: the camera swings round behind the kid. */
+  start(route: readonly Waypoint[], behind = true): void {
     this.route = [...route];
     const p = this.at();
     Object.assign(this.mark, { x: p.x, z: p.z, t: this.now(), until: 0 });
-    this.camera.behind = this.route.length > 0;
+    this.steers = this.route.length > 0;
+    if (this.steers) this.camera.behind = behind;
   }
 
   cancel(): void {
     this.route.length = 0;
-    this.camera.behind = false;
+    if (this.steers) this.camera.behind = false;
+    this.steers = false;
   }
 
   read(): InputState {

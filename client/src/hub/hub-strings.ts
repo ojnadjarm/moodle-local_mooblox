@@ -2,6 +2,8 @@
 export interface HubStrings {
   readonly hub_title: string;
   readonly hub_hint: string;
+  readonly hub_hint_arch: string;
+  readonly hub_sail_to: string;
   readonly hub_port: string;
   readonly hub_progress: string;
   readonly hub_done: string;
@@ -39,7 +41,9 @@ export interface HubStrings {
 
 export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_title: 'Your worlds',
-  hub_hint: 'Walk to the departure board to pick a course',
+  hub_hint: 'Go to the departure board to pick a course',
+  hub_hint_arch: 'Pick a rainbow to sail to its course',
+  hub_sail_to: 'Sail to {course}',
   hub_port: 'Mooblox Harbour',
   hub_progress: '{progress}% done',
   hub_done: 'Finished!',

@@ -1,4 +1,4 @@
-import { Box3, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { Footfall } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -65,11 +65,11 @@ const ISLET_REACH = 16;
 const GO_STOP = 30;
 /** How fast (1/s) the camera eases into and out of looking up at an arch ahead. */
 const LOOK_RATE = 1.4;
-/** A tap: at most this long (ms) and this far (px) between press and release. */
-const TAP = { ms: 450, px: 10 } as const;
+/** Metres within which an arch shows its tag. */
+const TAG_RANGE = 500;
 /** How far (m) the boat sails from the arch it came back through before that arch may sink (over 10 courses). */
 const KEEP_R = 110;
-/** Metres past the marked arch an autopilot crossing heads for (probes). */
+/** Metres past an arch a voyage under it heads for. */
 const THROUGH = 30;
 /** On a portrait view the compass steps aside for the marked arch's own name inside this far (m) ahead, where it would cover it. */
 const NAME_AHEAD = 175;
@@ -129,7 +129,7 @@ export class HubPlace implements Place {
       course: true,
       quay: true,
       homeName: s.hub_port,
-      greeting: s.hub_hint,
+      greeting: hub.courses.length <= ALL_ARCHES ? s.hub_hint_arch : s.hub_hint,
       yardButton: false,
       clear: clearGround,
       home: hubIsland(),
@@ -245,6 +245,7 @@ export class HubPlace implements Place {
       prompt.element.dataset['fixture'] = f.name;
       let shown = false;
       eKey().add({ distance: () => near(f), run: f.run });
+      sea.pointing.add(() => (sea.mode === 'walk' ? [{ key: `fixture:${f.name}`, name: f.name, x: f.spot.x, y: 1.8, z: f.spot.z, r: 2.4, tagY: 5, range: 24, run: () => void view.goUse?.(f.spot, REACH - 0.6, f.run) }] : []));
       view.onFrame(() => {
         const on = near(f) !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: f.name, locked: null, openable: true } : null);
@@ -325,8 +326,8 @@ export class HubPlace implements Place {
 }
 
 /**
- * The horizon: a rainbow arch per course on `slots` (all up to 10, over 10 the picked one), and the pick rules at sea: tap
- * or E on an arch, the bow held on one (up to 10 courses), the "Pick a course" chip over 10. Afloat, the camera looks up
+ * The horizon: a rainbow arch per course on `slots` (all up to 10, over 10 the picked one), and the ways to one: a tap on an
+ * arch sails there, E alongside picks it, the bow held on one (up to 10 courses), the "Pick a course" chip over 10. Afloat, the camera looks up
  * as the boat heads for an arch, so the arch, its clouds and the name frame the boat.
  */
 function startHorizon(
@@ -403,6 +404,8 @@ function startHorizon(
     beats.cross();
     travel({ kind: 'course', course, entry: loader.take(course) });
   };
+  /** Skip for a voyage to `course`'s arch: offered once its beat is told, it crosses at once. */
+  const skip = (course: number): GateSkip => ({ ready: () => beats.has('skip') && beats.to === `course:${course}`, run: () => cross(course) });
   arches.onCross = (course, way) => {
     if (way === 1) cross(course);
   };
@@ -416,30 +419,27 @@ function startHorizon(
     arches.portal.set(back, ARRIVE.glow);
   }
 
-  // Tap (or a click; under mouse-look the centre of view) on an arch, its clouds or its name picks its course.
-  const canvas = view.stage.renderer.domElement;
-  const ray = new Raycaster();
-  const ndc = new Vector2();
-  const tapAt = (x: number, y: number): number | null => {
-    const box = canvas.getBoundingClientRect();
-    ray.setFromCamera(ndc.set((x / box.width) * 2 - 1, 1 - (y / box.height) * 2), view.stage.camera);
-    return arches.hit(ray)?.course ?? null;
+  // A click or tap on an arch (its clouds, its name or its tag) marks its course and sails there, the boat boarded first from the shore.
+  const sailUnder = (course: number): void => {
+    const a = arches.spot(course);
+    if (!open(course)) return ways.refuse(course);
+    if (picked() !== course) pick(course);
+    if (a) sea.sailTo(a.x - Math.sin(a.yaw) * THROUGH, a.z - Math.cos(a.yaw) * THROUGH, 0, rowOf.get(course)?.name ?? '', skip(course));
   };
-  let down: { x: number; y: number; t: number } | null = null;
-  const onDown = (e: PointerEvent): void => {
-    down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
-  };
-  const onUp = (e: PointerEvent): void => {
-    const d = down;
-    down = null;
-    if (!d || performance.now() - d.t > TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP.px) return;
-    const box = canvas.getBoundingClientRect();
-    const locked = document.pointerLockElement === canvas;
-    const course = tapAt(locked ? box.width / 2 : e.clientX - box.left, locked ? box.height / 2 : e.clientY - box.top);
-    if (course !== null) pick(course);
-  };
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointerup', onUp);
+  const offTaps = sea.pointing.add(() =>
+    arches.standing.map((a) => ({
+      key: `course:${a.course}`,
+      name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
+      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7,
+      range: open(a.course) ? TAG_RANGE : 0,
+      next: a.course === (picked() ?? ways.path.next[0]),
+      hit: (ray) => {
+        const h = arches.hit(ray);
+        return h?.course === a.course ? h.distance : null;
+      },
+      run: () => sailUnder(a.course),
+    })),
+  );
 
   // From the boat: E or the prompt picks the arch alongside.
   const alongside = (): { course: number; d: number } | null => {
@@ -509,8 +509,7 @@ function startHorizon(
   });
 
   return {
-    /** Skip for a Go there to `course`'s arch: offered once its beat is told, it crosses at once. */
-    skip: (course: number): GateSkip => ({ ready: () => beats.has('skip') && beats.to === `course:${course}`, run: () => cross(course) }),
+    skip,
     /** The far lighthouse's light (probes). */
     far,
     gate: {
@@ -563,8 +562,7 @@ function startHorizon(
     dispose: (): void => {
       offMark();
       offE();
-      canvas.removeEventListener('pointerdown', onDown);
-      canvas.removeEventListener('pointerup', onUp);
+      offTaps();
       islet.element.remove();
       chip.element.remove();
       root.classList.remove('mooblox-arch-ahead');

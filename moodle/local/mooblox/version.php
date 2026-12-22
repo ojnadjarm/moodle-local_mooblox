@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.71 (why an island is locked, and what you found)';
-$plugin->version = 2026122219;
+$plugin->version = 2026122220;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

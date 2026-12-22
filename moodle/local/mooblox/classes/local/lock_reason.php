@@ -60,7 +60,7 @@ class lock_reason {
             }
         }
         $html = $availableinfo ? info::format_info($availableinfo, $modinfo->get_course()) : '';
-        $list = preg_replace('~</li>\s*<li\b[^>]*>~', ', ', $html);
+        $list = preg_replace('~\s*</li>\s*<li\b[^>]*>~', ', ', $html);
         $plain = trim(preg_replace('/\s+/u', ' ', plain::text($list)));
         return $plain !== '' ? $plain : get_string('lock_notyet', 'local_mooblox');
     }

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.64 (the keyboard keys in the bag)';
-$plugin->version = 2026122210;
+$plugin->release = '0.3.65 (the stream runs to the sea)';
+$plugin->version = 2026122211;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

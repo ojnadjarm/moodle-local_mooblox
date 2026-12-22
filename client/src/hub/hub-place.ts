@@ -49,7 +49,6 @@ import { RainbowArches } from './rainbow-arch';
 import { ALL_ARCHES, ARCH, archSpot, feet, LOOK_UP_TILT, LOOK_UP_TILT_TALL, lookUp } from './rainbow-arch-plan';
 import { ARRIVE } from './portal-gate';
 import { awayHops } from '../travel/away';
-import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
 import { Showcase } from './showcase';
 import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
@@ -129,7 +128,7 @@ export class HubPlace implements Place {
       controls: ctx.controls,
       clear: clearGround,
       home: hubIsland(),
-      ...(this.foot ? { keeper: 0, greeting: config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived } : {}),
+      ...(this.foot ? { keeper: 0 } : {}),
       away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
       rocks: (home) => {
         mouth = home.mouth;

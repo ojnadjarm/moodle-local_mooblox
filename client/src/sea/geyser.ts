@@ -116,7 +116,6 @@ export class Geyser implements PhenomenonArt {
       hooks.boat.vy = this.calm ? HOP.calm : HOP.lots;
       env.splash(b.x, WATER_Y, b.z, 12, 0.8);
       env.play('jump');
-      env.events.emit({ kind: 'toast', text: 'Whee! The sea geyser popped you up!' });
     }
   }
 

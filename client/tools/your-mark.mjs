@@ -3,7 +3,7 @@
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
 //   activity again in turn: always 1 mark (1 own flag or 1 arch, the preference holds the newest); the own flag stands on the
 //   island's port, the trail leads there; ashore on its island the flag moves onto the activity; standing at the pad clears it
-//   (flag, trail, big button, preference ''; "You made it!"), still empty after a reload. Holding E at the pad underfoot plants a
+//   (flag, trail, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
 //   mark that stays until the student walks away and comes back (T2745). --shots: own flag beside the guide's orange Next, and
 //   the spot just arrived.
 // hub (the Path flow student): a locked voyage refuses the mark with Path flow's reason; marking a voyage raises its arch and the
@@ -76,13 +76,6 @@ async function open(ctx, url, errors) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebGL|GPU stall/.test(m.text()) && errors.push(m.text().slice(0, 300)));
-  await page.addInitScript(() => {
-    // Every toast the sea HUD shows, in order (one slot: a later toast replaces an earlier one).
-    window.__toasts = [];
-    new MutationObserver(() => {
-      for (const t of document.querySelectorAll('.mooblox-sea-hud .toast')) if (t.textContent && window.__toasts.at(-1) !== t.textContent.trim()) window.__toasts.push(t.textContent.trim());
-    }).observe(document, { subtree: true, childList: true, characterData: true });
-  });
   await page.goto(url);
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
@@ -122,7 +115,6 @@ function signs() {
     to: v.out ? v.out().to : (v.gate?.course ?? null),
     beam: v.hub?.horizon?.beam ?? null,
     pennant: step?.rank === 0 ? step.name : null,
-    toast: (window.__toasts ?? []).join('|'),
   };
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -204,19 +196,15 @@ async function inCourse(rig) {
   }, plan.act.id);
   if (shots && rig === 'medium' && plan.guide) await sideBySide(page, plan, pad);
   // Standing at the pad: arrival clears everything.
-  await page.evaluate(() => (window.__toasts.length = 0));
   await page.evaluate((p) => window.mooblox.player.teleport(p.x + Math.sin(p.facing) * 1.4, p.z + Math.cos(p.facing) * 1.4, p.facing + Math.PI), pad);
   s = await until(page, (x) => x.mark === null);
-  // "You made it!" waits its turn behind a toast already up (one toast slot).
-  await until(page, (x) => /You made it/.test(x.toast), 10000);
   if (shots) {
-    await page.waitForFunction(() => /You made it/.test(document.querySelector('.mooblox-sea-hud .toast.on')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => undefined);
     await settle(page, 350);
     await shot(page, 'arrived', rig);
   }
   const after = await pref(page);
   s = await page.evaluate(signs);
-  check(`${t}: arriving clears flag, trail, big button and the preference, with "You made it!"`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '' && /You made it/.test(s.toast), `${JSON.stringify(s)} pref '${after}'`);
+  check(`${t}: arriving clears flag, trail, big button and the preference`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
@@ -340,20 +328,18 @@ async function inHub(rig) {
   // The keeper's hop into the voyage with the voyage marked: arriving clears it.
   await offer(page, { dest: { kind: 'course', course: go.id }, name: go.fullname, locked: '' });
   await settle(page, 600);
-  await page.evaluate(() => (window.__toasts.length = 0));
   await page.evaluate((id) => window.moobloxShell.travel({ kind: 'course', course: id, foot: true }), go.id);
   await page.waitForFunction((id) => window.mooblox?.place === `course:${id}` && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', go.id, { timeout: 120000 });
-  s = await until(page, (x) => x.mark === null && /You made it/.test(x.toast), 12000);
-  check(`${t}: the hop into the marked voyage clears the mark on arriving, "You made it!"`, s.mark === null && (await pref(page)) === '' && /You made it/.test(s.toast), JSON.stringify(s));
+  s = await until(page, (x) => x.mark === null, 12000);
+  check(`${t}: the hop into the marked voyage clears the mark on arriving`, s.mark === null && (await pref(page)) === '', JSON.stringify(s));
   // The hub marked from the course: its arch; the hop back clears it.
   await offer(page, { dest: { kind: 'hub' }, name: 'Hub', locked: '' });
   s = await until(page, (x) => x.to === 'hub');
   check(`${t}: in the voyage, marking the hub raises its arch`, s.gate === 1 && s.to === 'hub' && (await pref(page)) === '{"kind":"hub"}', JSON.stringify(s));
-  await page.evaluate(() => (window.__toasts.length = 0));
   await page.evaluate(() => window.moobloxShell.travel({ kind: 'hub', foot: true }));
   await page.waitForFunction(() => window.mooblox?.place === 'hub' && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 });
-  s = await until(page, (x) => x.mark === null && /You made it/.test(x.toast), 12000);
-  check(`${t}: back at the hub the hub mark is cleared: no arch picked, no beam, preference '', "You made it!"`, s.mark === null && s.to === null && !s.beam && (await pref(page)) === '' && /You made it/.test(s.toast), JSON.stringify(s));
+  s = await until(page, (x) => x.mark === null, 12000);
+  check(`${t}: back at the hub the hub mark is cleared: no arch picked, no beam, preference ''`, s.mark === null && s.to === null && !s.beam && (await pref(page)) === '', JSON.stringify(s));
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);

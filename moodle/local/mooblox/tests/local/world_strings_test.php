@@ -42,9 +42,9 @@ final class world_strings_test extends \advanced_testcase {
     public function test_get(): void {
         $strings = world_strings::get();
         $this->assertSame(get_string('gate_open', 'local_mooblox'), $strings['gate_open']);
-        $this->assertStringContainsString('{island}', $strings['teleport_casting']);
+        $this->assertStringContainsString('{island}', $strings['teleport_nexton']);
         $this->assertStringContainsString('{name}', $strings['do_sailing']);
-        $this->assertStringContainsString('{name}', $strings['do_offto']);
+        $this->assertStringContainsString('{name}', $strings['sea_closed']);
         $this->assertArrayHasKey('bag', $strings);
         $this->assertArrayHasKey('creator_title', $strings);
         $this->assertArrayHasKey('fallback_title', $strings);

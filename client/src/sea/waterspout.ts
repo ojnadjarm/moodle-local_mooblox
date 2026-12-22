@@ -109,13 +109,11 @@ export class Waterspout implements PhenomenonArt {
       env.splash(b.x, WATER_Y, b.z, 14, 0.9);
       env.play('warp', b);
       // One whirl per waterspout; after that only its spray.
-      const whirl = !this.calm && !this.spun;
-      if (whirl) {
+      if (!this.calm && !this.spun) {
         this.spun = true;
         hooks.spin(1.1);
         if (hooks.boat.hop === 0 && hooks.boat.vy === 0) hooks.boat.vy = 4;
       }
-      env.events.emit({ kind: 'toast', text: whirl ? 'Whoosh! The waterspout spun you round!' : 'Splash! Spray from the waterspout!' });
     }
     return aheadOf(b, g.position.x, g.position.z) > -70;
   }

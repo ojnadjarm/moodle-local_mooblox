@@ -262,11 +262,11 @@ async function rig(name) {
     for (let k = 1; k <= 4; k++) await finger('touchMove', [{ x: x + k * 3, y: y - k * 14 }]);
   } else await page.keyboard.down('KeyW');
   await settle(page, 2500);
-  const helm = await page.evaluate(([f, n]) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), flag: new Function(`return (${n})()`)(), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '' }), [fullSail.toString(), flagName.toString()]);
+  const helm = await page.evaluate(([f, n]) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), flag: new Function(`return (${n})()`)() }), [fullSail.toString(), flagName.toString()]);
   await shot(page, '3d-free-full-sail');
   if (RIGS[name].hasTouch) await finger('touchEnd', []);
   else await page.keyboard.up('KeyW');
-  check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on' && /Autopilot off/.test(helm.toast), JSON.stringify(helm));
+  check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on', JSON.stringify(helm));
   // The Book's Go there marked the activity: the mark stays as a plain mark; cleared so the next checks see the guide's Next alone.
   check('the cancelled trip leaves its mark on the big button', helm.flag === far3?.section, `flag "${helm.flag}", trip to ${far3?.section}`);
   await page.evaluate(() => window.mooblox.marks.marks.clear());

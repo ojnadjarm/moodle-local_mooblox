@@ -22,7 +22,6 @@ class Swell implements PhenomenonArt {
   private calm = false;
   private ride = 0;
   private rest = 0;
-  private told = false;
   private readonly slope = { x: 0, z: 0 };
 
   constructor(private readonly deps: PhenomenonDeps) {}
@@ -31,7 +30,6 @@ class Swell implements PhenomenonArt {
     this.calm = calm;
     this.ride = 0;
     this.rest = 0;
-    this.told = false;
     this.deps.swell.yaw = spot.yaw;
     this.deps.env.play('wave', spot);
   }
@@ -46,10 +44,6 @@ class Swell implements PhenomenonArt {
     this.rest = Math.max(0, this.rest - dt);
     if (this.ride === 0 && this.rest === 0 && withIt && down > 0.06 && b.speed > 4 && b.hop === 0 && ctx.afloat) {
       this.ride = SURF.ride;
-      if (!this.told) {
-        this.told = true;
-        env.events.emit({ kind: 'toast', text: 'Big waves! Ride down a wave for a speed boost.' });
-      }
     }
     if (this.ride > 0) {
       this.ride = Math.max(0, this.ride - dt);

@@ -117,6 +117,21 @@ export const SEA_ICONS = {
     { d: 'M6 3l15 5-15 5z', fill: '#ff9a2e' },
     { d: 'M6 3l15 5H6z', fill: '#ffb75e' },
   ],
+  cloud: [
+    { d: 'M2 15l3-5 4-1 3-4 5 1 2 4 3 2v3z', fill: '#c9d3e0' },
+    { d: 'M9 9l3-4 5 1 2 4-5 1z', fill: '#e6ecf4' },
+    { d: 'M6 17h1.8l-1.4 4H4.6zM11.5 17h1.8l-1.4 4h-1.8zM17 17h1.8l-1.4 4h-1.8z', fill: '#4aa8e0' },
+  ],
+  sun: [
+    { d: 'M12 6.5l4 1.6 1.6 3.9-1.6 3.9-4 1.6-4-1.6L6.4 12 8 8.1z', fill: '#f6c445' },
+    { d: 'M12 6.5l4 1.6L12 12 8 8.1z', fill: '#ffdc72' },
+    { d: 'M11 1.5h2V5h-2zM11 19h2v3.5h-2zM1.5 11H5v2H1.5zM19 11h3.5v2H19zM4 5.4L5.4 4l2.4 2.4-1.4 1.4zM16.2 17.6l1.4-1.4L20 18.6 18.6 20zM4 18.6l2.4-2.4 1.4 1.4L5.4 20zM16.2 6.4L18.6 4 20 5.4l-2.4 2.4z', fill: '#ffb75e' },
+  ],
+  wave: [
+    { d: 'M1 21l3-9 5-6 7-2 5 4-5-.5-3 2.5 1 5 4 3 5 3z', fill: '#2f86c0' },
+    { d: 'M4 12l5-6 7-2 5 4-5-.5-6 1.5z', fill: '#7ed3ee' },
+    { d: 'M1 21l5-3 6 1 5-1 6 3z', fill: '#4aa8e0' },
+  ],
 } as const satisfies Record<string, readonly Facet[]>;
 
 export type SeaIcon = keyof typeof SEA_ICONS;
@@ -161,6 +176,14 @@ export function iconOf(name: string): SeaIcon {
     'Treasure chest': 'chest',
     'Message in a bottle': 'bottle',
     Gem: 'gem',
+    'Rain shower': 'cloud',
+    'Fog bank': 'cloud',
+    Thunderhead: 'cloud',
+    'Storm cell': 'cloud',
+    'Sun rays': 'sun',
+    'Big waves': 'wave',
+    Waterspout: 'wave',
+    'Sea geyser': 'wave',
   };
   return known[name] ?? 'fish';
 }

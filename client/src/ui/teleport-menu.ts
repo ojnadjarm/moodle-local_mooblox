@@ -16,15 +16,10 @@ export interface TeleportStrings {
   /** `{done}` and `{total}` replaced. */
   readonly teleport_progress: string;
   /** `{island}` replaced. */
-  readonly teleport_casting: string;
-  readonly teleport_cancelled: string;
   readonly teleport_show: string;
   /** `{island}` replaced. */
   readonly teleport_nexton: string;
   readonly teleport_nexthere: string;
-  /** `{activity}` replaced. */
-  readonly teleport_marked: string;
-  readonly teleport_arrived: string;
   readonly teleport_courses: string;
   readonly hub_nextcourse: string;
 }
@@ -39,13 +34,9 @@ export const DEFAULT_TELEPORT_STRINGS: TeleportStrings = {
   teleport_hop: 'Hop',
   teleport_locked: 'Locked',
   teleport_progress: '{done} / {total} done',
-  teleport_casting: 'Hold on tight! Off to {island}…',
-  teleport_cancelled: 'Hop cancelled.',
   teleport_show: 'Show me',
   teleport_nexton: 'On {island}: I can hop you there',
   teleport_nexthere: 'On this island',
-  teleport_marked: 'Follow the orange light to {activity}!',
-  teleport_arrived: 'You made it!',
   teleport_courses: 'Other courses',
   hub_nextcourse: 'Next course',
 };

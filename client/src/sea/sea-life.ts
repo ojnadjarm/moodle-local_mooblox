@@ -19,8 +19,7 @@ export type SeaEvent =
   | { readonly kind: 'spot'; readonly what: string; readonly x: number; readonly z: number }
   | { readonly kind: 'catch'; readonly fish: string; readonly size: number }
   | { readonly kind: 'arrive'; readonly island: number; readonly first: boolean }
-  | { readonly kind: 'light'; readonly island: number; readonly payload: SeaPayload }
-  | { readonly kind: 'toast'; readonly text: string };
+  | { readonly kind: 'light'; readonly island: number; readonly payload: SeaPayload };
 
 /** The sea's event bus: systems emit, the scene listens. */
 export class SeaEvents {

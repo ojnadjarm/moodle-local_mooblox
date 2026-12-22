@@ -8,9 +8,15 @@ const CSS = `
 .mooblox-sea-counts[hidden] { display: none; }
 .mooblox-sea-counts .count { display: flex; gap: 5px; align-items: center; }
 .mooblox-sea-counts i, .mooblox-sea-counts svg { width: 24px; height: 24px; display: block; }
-.mooblox-sea-hud .toast { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translate(-50%, -8px); width: max-content; max-width: min(440px, calc(100% - 172px)); box-sizing: border-box; padding: 12px 18px;
-  border-radius: 18px; background: #fff; box-shadow: 0 6px 16px rgba(28,43,69,.22); opacity: 0; transition: opacity .25s, transform .25s; text-align: center; }
-.mooblox-sea-hud .toast.on { opacity: 1; transform: translate(-50%, 0); }
+.mooblox-sea-note { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translate(-50%, -8px); width: max-content; max-width: min(440px, calc(100% - 156px)); box-sizing: border-box; padding: 12px 18px 12px 14px;
+  border-radius: 24px; background: #fff; box-shadow: 0 8px 22px rgba(28,43,69,.3); display: flex; align-items: center; gap: 12px; opacity: 0; transition: opacity .25s, transform .25s; }
+.mooblox-sea-note.is-on { opacity: 1; transform: translate(-50%, 0); }
+.mooblox-sea-note svg { display: block; width: 38px; height: 38px; }
+.mooblox-sea-note > span { min-width: 0; }
+.mooblox-sea-note small { display: block; font: 700 15px/1.2 ${UI_FONT}; }
+.mooblox-sea-note b { display: block; font: 900 20px/1.15 ${UI_FONT}; overflow-wrap: anywhere; }
+@media (max-width: 500px) { .mooblox-sea-note { gap: 8px; padding: 10px 14px 10px 10px; } .mooblox-sea-note svg { width: 30px; height: 30px; } .mooblox-sea-note b { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { .mooblox-sea-note { transition: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .mooblox-sea-hud .full-sail { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px 0 10px; border: 0; border-radius: 999px; background: #fff; color: #1c2b45; font: 800 16px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(28,43,69,.18), 0 6px 16px rgba(28,43,69,.22); touch-action: manipulation; }
@@ -29,23 +35,33 @@ export type CountId = keyof typeof ICONS;
 export function shownCounts(values: Readonly<Partial<Record<CountId, number>>>, rewards: boolean | null): { readonly id: CountId; readonly n: number }[] {
   return rewards ? (Object.keys(ICONS) as CountId[]).map((id) => ({ id, n: values[id] ?? 0 })) : [];
 }
-/** How long a toast shows, and the pause before the next one (ms); at most this many wait. */
-const TOAST = { show: 2800, gap: 450, queue: 3 } as const;
+/** A note stays this long, plus some for each word (ms), then a pause before the next one; at most this many wait. */
+const NOTE = { show: 2200, word: 350, most: 10000, gap: 450, queue: 3 } as const;
 
-/** What the sea says over the world: toasts one at a time, Full sail and the white flash; the finds are counted in the bag. */
+/** A closed padlock, for a locked island. */
+export const PADLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="#7b8799" stroke-width="2.6"/><path d="M4.5 10.5h15v11h-15z" fill="#ffb224"/><path d="M4.5 17.5h15v4h-15z" fill="#e08c00"/><path d="M11 13.5h2v4h-2z" fill="#1c2b45"/></svg>';
+
+/** What a note says: a picture (SVG), a small line and the words under it. */
+export interface SeaNote {
+  readonly picture: string;
+  readonly line: string;
+  readonly text: string;
+}
+
+/** What the sea says over the world: notes one at a time, Full sail and the white flash; the finds are counted in the bag. */
 export class SeaHud {
   readonly element: HTMLElement;
   private readonly counts = new Map<CountId, HTMLElement>();
   private readonly row: HTMLElement;
   private readonly values: Partial<Record<CountId, number>> = {};
-  private readonly toastEl: HTMLElement;
+  private readonly noteEl: HTMLElement;
   private readonly flashEl: HTMLElement;
   private readonly sailBtn: HTMLButtonElement;
   /** What a tap on Full sail does. */
   onFullSail: (() => void) | null = null;
-  private toastTimer = 0;
-  private showing: string | null = null;
-  private readonly waiting: string[] = [];
+  private noteTimer = 0;
+  private showing: SeaNote | null = null;
+  private readonly waiting: SeaNote[] = [];
 
   /** `rewards`: whether the course's rewards are on, null until known (no counter shows). */
   constructor(
@@ -71,8 +87,8 @@ export class SeaHud {
       this.counts.set(id, n);
     }
     this.row = counts;
-    this.toastEl = div('toast');
-    this.toastEl.setAttribute('role', 'status');
+    this.noteEl = div('mooblox-sea-note');
+    this.noteEl.setAttribute('role', 'status');
     this.flashEl = div('flash');
     this.sailBtn = document.createElement('button');
     this.sailBtn.type = 'button';
@@ -86,7 +102,7 @@ export class SeaHud {
       this.onFullSail?.();
     });
     status.append(counts);
-    el.append(this.flashEl, this.sailBtn, this.toastEl);
+    el.append(this.flashEl, this.sailBtn, this.noteEl);
     host.append(el);
     this.render();
   }
@@ -114,44 +130,28 @@ export class SeaHud {
     this.row.hidden = shownCounts(this.values, this.rewards).length === 0;
   }
 
-  /** Shows `text` once the one on screen has had its time (`now`: cuts it short and goes first); repeats and overflow are dropped. */
-  toast(text: string, now = false): void {
-    if (text === this.showing || this.waiting.includes(text)) return;
-    if (now && this.showing !== null) {
-      this.waiting.unshift(text);
-      this.untoast(this.showing);
+  /** Shows `n` once the one on screen has had its time (`now`: in its place); repeats and overflow are dropped. */
+  note(n: SeaNote, now = false): void {
+    const same = (o: SeaNote): boolean => o.line === n.line && o.text === n.text;
+    if (this.showing && !now) {
+      if (!same(this.showing) && !this.waiting.some(same) && this.waiting.length < NOTE.queue) this.waiting.push(n);
       return;
     }
-    if (this.showing !== null) {
-      if (this.waiting.length < TOAST.queue) this.waiting.push(text);
-      return;
-    }
-    this.showing = text;
-    this.toastEl.textContent = text;
-    this.toastEl.classList.add('on');
-    window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => {
-      this.toastEl.classList.remove('on');
-      this.toastTimer = window.setTimeout(() => {
+    this.showing = n;
+    const words = document.createElement('span');
+    words.append(Object.assign(document.createElement('small'), { textContent: n.line }), Object.assign(document.createElement('b'), { textContent: n.text }));
+    this.noteEl.innerHTML = n.picture;
+    this.noteEl.append(words);
+    this.noteEl.classList.add('is-on');
+    window.clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => {
+      this.noteEl.classList.remove('is-on');
+      this.noteTimer = window.setTimeout(() => {
         this.showing = null;
         const next = this.waiting.shift();
-        if (next) this.toast(next);
-      }, TOAST.gap);
-    }, TOAST.show);
-  }
-
-  /** Takes `text` off the screen now (or out of the queue). */
-  untoast(text: string): void {
-    const i = this.waiting.indexOf(text);
-    if (i >= 0) this.waiting.splice(i, 1);
-    if (this.showing !== text) return;
-    window.clearTimeout(this.toastTimer);
-    this.toastEl.classList.remove('on');
-    this.toastTimer = window.setTimeout(() => {
-      this.showing = null;
-      const next = this.waiting.shift();
-      if (next) this.toast(next);
-    }, TOAST.gap);
+        if (next) this.note(next);
+      }, NOTE.gap);
+    }, Math.min(NOTE.most, NOTE.show + NOTE.word * `${n.line} ${n.text}`.split(' ').length));
   }
 
   flash(a: number): void {

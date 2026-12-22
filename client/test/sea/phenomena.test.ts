@@ -18,7 +18,7 @@ const DT = 1 / 60;
 function sea(level: WeatherLevel = 'lots', at = { x: 400, z: 400 }) {
   const events = new SeaEvents();
   const heard: string[] = [];
-  events.on((e) => heard.push(e.kind === 'spot' ? `spot ${e.what}` : e.kind === 'toast' ? `toast ${e.text}` : e.kind));
+  events.on((e) => heard.push(e.kind === 'spot' ? `spot ${e.what}` : e.kind));
   const scene = new Group();
   const pacer = new Pacer(PACE.medium);
   const env = { kit: {} as SeaEnv['kit'], tier: 'medium', events, pacer, add: (o: Object3D) => scene.add(o), splash: () => undefined, sparkle: () => undefined, play: (id: string) => heard.push(`play ${id}`) } as SeaEnv;
@@ -176,7 +176,7 @@ describe('sea phenomena (FLAWS4 #15, T2683)', { timeout: 60_000 }, () => {
         expect(Math.hypot(spout.position.x - s.boat.x, spout.position.z - s.boat.z)).toBeGreaterThan(0);
       }
       expect(s.spins.length).toBe(level === 'lots' ? 1 : 0);
-      expect(s.heard.some((h) => h.startsWith('toast') && h.includes('waterspout'))).toBe(true);
+      expect(s.heard).toContain('play warp');
     }
   });
 

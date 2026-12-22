@@ -45,7 +45,6 @@ export class FlyingFish implements Surprise {
     this.won = false;
     const p = besideBoat(ctx.boat, 8, 0);
     this.env.events.emit({ kind: 'spot', what: 'Flying fish', x: p.x, z: p.z });
-    this.env.events.emit({ kind: 'toast', text: 'Flying fish! Boost to keep up with them!' });
     this.env.play('wave', p);
   }
 
@@ -63,10 +62,8 @@ export class FlyingFish implements Surprise {
         this.env.sparkle(p.x, WATER_Y + 2.5, p.z);
       }
       this.env.play('star');
-      this.env.events.emit({ kind: 'toast', text: `You kept up with the flying fish! +${STARS} ★` });
     }
     const over = !ctx.afloat || this.t > RACE || this.lead > AWAY;
-    if (over && !this.won && ctx.afloat) this.env.events.emit({ kind: 'toast', text: 'The flying fish got away! Boost next time.' });
     const n = this.herd.size;
     for (let i = 0; i < n; i++) {
       if (over) {

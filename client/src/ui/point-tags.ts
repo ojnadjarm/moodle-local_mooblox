@@ -34,7 +34,7 @@ const DROP = { step: 24, most: 192 } as const;
 const NAME = { line: 18, most: 170, letter: 8.5, lift: 14 } as const;
 /** What is on the screen already, which the dots keep off. */
 const HUD =
-  '.mooblox-corner-button, .mooblox-prompt, .mooblox-look-tip, .full-sail, .mooblox-sea-hud .toast.on, .mooblox-touch.on .mooblox-stick, .mooblox-touch.rest .mooblox-stick, .mooblox-touch.on .mooblox-jump, .mooblox-touch.rest .mooblox-jump, .mooblox-mark, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
+  '.mooblox-corner-button, .mooblox-prompt, .mooblox-look-tip, .full-sail, .mooblox-sea-note.is-on, .mooblox-touch.on .mooblox-stick, .mooblox-touch.rest .mooblox-stick, .mooblox-touch.on .mooblox-jump, .mooblox-touch.rest .mooblox-jump, .mooblox-mark, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
 
 /** A box on the screen (px). */
 export interface Rect {

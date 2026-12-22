@@ -37,21 +37,29 @@ final class world_strings {
         $strings = [
             'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
-            'do_offto' => get_string('do_offto', 'local_mooblox', '{name}'),
             'do_sailing' => get_string('do_sailing', 'local_mooblox', '{name}'),
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
+            'sea_closed' => get_string('sea_closed', 'local_mooblox', '{name}'),
+            'sea_gem_of' => get_string('sea_gem_of', 'local_mooblox', '{activity}'),
         ];
-        $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_nextcourse', 'point_boat', 'point_boat_hint',
+        $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_nextcourse', 'point_boat',
             'bag', 'bag_book', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
             'controls_both', 'controls_both_help', 'controls_keys', 'controls_keys_help', 'controls_mouse', 'controls_mouse_help',
             'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_go', 'do_haul',
             'do_light', 'do_locked', 'do_open', 'do_pickcourse', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
             'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
             'key_cheer', 'key_close', 'key_faster', 'key_jump', 'key_move', 'key_no', 'key_stretch', 'key_use', 'key_wave',
-            'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn',
+            'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn', 'sea_found', 'sea_gem', 'sea_spotted',
+            'sea_sticker',
         ];
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
+        }
+        $finds = ['berrypuffer', 'bigwaves', 'bottle', 'dolphins', 'flyingfish', 'fogbank', 'gem', 'goldenguppy', 'mintmackerel',
+            'oldboot', 'oldwreck', 'palmsandbar', 'rainbow', 'rainshower', 'rockarch', 'seageyser', 'seaturtle', 'stormcell',
+            'stripysnapper', 'sunnysprat', 'sunrays', 'thunderhead', 'treasurechest', 'waterspout', 'whale'];
+        foreach ($finds as $key) {
+            $strings['find_' . $key] = get_string('find_' . $key, 'local_mooblox');
         }
         $chart = ['world', 'course', 'title', 'find', 'marked', 'here', 'cant', 'none', 'activities', 'locked', 'finished', 'open',
             'path', 'you', 'mark', 'clear', 'cleared'];
@@ -101,16 +109,12 @@ final class world_strings {
             'levelup_tailor' => null,
             'levelup_title' => '{level}',
             'levelup_unlocked' => '{item}',
-            'teleport_arrived' => null,
-            'teleport_cancelled' => null,
-            'teleport_casting' => '{island}',
             'teleport_course' => null,
             'teleport_courses' => null,
             'teleport_hello' => null,
             'teleport_here' => null,
             'teleport_hop' => null,
             'teleport_locked' => null,
-            'teleport_marked' => '{activity}',
             'teleport_mark' => null,
             'teleport_next' => null,
             'teleport_nexthere' => null,

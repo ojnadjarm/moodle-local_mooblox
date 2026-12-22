@@ -90,7 +90,6 @@ export class Squall implements Surprise {
     this.bowT = -1;
     this.wet = false;
     for (let i = 0; i < this.drops.length / 6; i++) this.drop(i, Math.random() * HIGH);
-    this.env.events.emit({ kind: 'toast', text: 'A rain squall! Sail through it or around it.' });
   }
 
   update(ctx: SeaContext, dt: number): boolean {
@@ -99,7 +98,6 @@ export class Squall implements Surprise {
     const near = Math.hypot(b.x - this.at.x, b.z - this.at.z);
     if (!this.wet && near < RAIN_R + 2) {
       this.wet = true;
-      this.env.events.emit({ kind: 'toast', text: 'Splash! Rain on the sails!' });
       this.env.play('wave', b);
     }
     const passed = (b.x - this.at.x) * Math.sin(b.yaw) + (b.z - this.at.z) * Math.cos(b.yaw) > 15;
@@ -133,7 +131,6 @@ export class Squall implements Surprise {
       for (let i = 0; i < STARS; i++) this.env.events.emit({ kind: 'pickup', what: 'star', x: b.x, z: b.z, payload: { key: 'surprise:rainbow' } });
       this.env.sparkle(b.x, WATER_Y + 4, b.z);
       this.env.play('star');
-      this.env.events.emit({ kind: 'toast', text: `You sailed under the rainbow! +${STARS} ★` });
     }
     this.side = side;
     const over = !ctx.afloat || this.bowT > BOW;
@@ -164,7 +161,6 @@ export class Squall implements Surprise {
     this.bow.position.set(this.bowAt.x, WATER_Y, this.bowAt.z);
     this.bow.rotation.set(0, this.bowAt.yaw, 0);
     this.env.events.emit({ kind: 'spot', what: 'Rainbow', x: this.bowAt.x, z: this.bowAt.z });
-    this.env.events.emit({ kind: 'toast', text: next ? 'A rainbow! It points to your next island.' : 'A rainbow!' });
   }
 
   private drop(i: number, y: number): void {

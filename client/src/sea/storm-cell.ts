@@ -76,7 +76,6 @@ export class StormCell implements PhenomenonArt {
     opacity(this.veil, 0.6 * fade * (1 - 0.6 * inside));
     if (inside > 0.5 && !this.told && ctx.afloat) {
       this.told = true;
-      this.deps.env.events.emit({ kind: 'toast', text: 'Into the storm! Hold on, it will pass.' });
       this.deps.env.play('wave', b);
     }
     this.fall(ctx, dt, fade * inside * (this.calm ? 0.45 : 0.8));

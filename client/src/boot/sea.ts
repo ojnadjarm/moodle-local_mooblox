@@ -72,7 +72,7 @@ import { Gulls } from '../sea/gulls';
 import { Lighthouses, type Light } from '../sea/lighthouses';
 import { laneEnds, Pickups, type Find, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
-import { SeaHud } from '../sea/sea-hud';
+import { PADLOCK, SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
@@ -98,11 +98,13 @@ import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
 import { MarkTrail, type TrailPoint } from '../sea/mark-trail';
 import { KEEPER_REACH, Teleporter } from '../travel/teleporter';
 import type { AwayHops, AwayLoad } from '../travel/away';
+import { htmlToText } from '../ui/style';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
 import { WhiteOut } from '../ui/white-out';
 import { SeaMap } from '../sea/sea-map';
 import type { ChartLink } from '../sea/chart-world';
-import { JournalView } from '../sea/journal-view';
+import { DEFAULT_SEA_STRINGS, findName } from '../sea/find-words';
+import { findArt, JournalView } from '../sea/journal-view';
 import { Logbook } from '../sea/logbook';
 import { markGoal, ownTrip } from '../sea/next-goal';
 import type { Destination } from '../domain/destination';
@@ -152,12 +154,10 @@ export interface SeaDeps {
   readonly course?: boolean;
   /** Start on the home port's quay facing the sea, the boat moored below (the hub). */
   readonly quay?: boolean;
-  /** The home island's name on its arch and in the toasts (the course's name from `homeSigns`, else 'Home', when left out). */
+  /** The home island's name on its arch (the course's name from `homeSigns`, else 'Home', when left out). */
   readonly homeName?: string;
   /** The course main island's signs: the course's name over its gateway, its two small shops' names (none: no signs). */
   readonly homeSigns?: HomeSignText;
-  /** The first toast ashore, if any. */
-  readonly greeting?: string;
   /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
   readonly clear?: (home: Harbour) => readonly Circle[];
   /** The arches the horizon makes way for, read every frame. */
@@ -540,7 +540,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return world.sections.find((s) => s.id === layout.zones[i - layout.hubs.length]!.sectionId) ?? null;
   }
   const nameOf = (i: number): string => (i === 0 ? (deps.homeName ?? deps.homeSigns?.name ?? 'Home') : (sectionOf(i)?.name ?? `Island ${i}`));
-  const offTo = (name: string): string => words.do_offto.replace('{name}', name);
+  /** Why island `i` is closed, as plain text; null when it is open. */
+  const shutOf = (i: number): string | null => {
+    const s = sectionOf(i);
+    return s && !s.available ? s.lock || htmlToText(s.availableInfo) : null;
+  };
   const boardOf = (i: number): string => (gateway && i === 0 ? '' : nameOf(i));
   const finished = (s: Section | null): boolean => !!s && s.activities.every((a) => a.completion.tracking === CompletionTracking.None || isDone(a.completion));
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
@@ -718,6 +722,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const spotted = new Set<string>();
   // The spot counter is the logbook's: different things ever spotted.
   hud.count('spot', logbook.spotted);
+  const seaWords = { ...DEFAULT_SEA_STRINGS, ...deps.strings };
+  const tellFind = (sticker: boolean, name: string, line: string): void => hud.note({ picture: findArt(name), line: sticker ? seaWords.sea_sticker : line, text: findName(name, deps.strings) });
   let crossing = 0;
   events.on((e) => {
     if (e.kind === 'pickup') {
@@ -727,24 +733,25 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         bump('gem');
         logbook.note('find', 'Gem');
         const act = world.sections.flatMap((s) => s.activities).find((a) => a.id === e.payload.cmid);
-        hud.toast(act ? `A gem! It belongs to “${act.name}”.` : 'A gem!');
+        if (act) hud.note({ picture: findArt('Gem'), line: seaWords.sea_gem, text: seaWords.sea_gem_of.replace('{activity}', () => act.name) });
+        else tellFind(false, 'Gem', seaWords.sea_found);
       } else if (e.what === 'chest') {
         bump('chest');
         save.add('hauled', e.payload.sectionId!);
-        hud.toast(logbook.note('find', 'Treasure chest') ? 'New sticker: Treasure chest! And a new boat part.' : 'Treasure! A new boat part for your collection.');
+        tellFind(logbook.note('find', 'Treasure chest'), 'Treasure chest', seaWords.sea_found);
         fireworks(e.x, e.z);
-      } else if (e.what === 'bottle') hud.toast(logbook.note('find', 'Message in a bottle') ? 'New sticker: Message in a bottle!' : 'A message in a bottle!');
+      } else if (e.what === 'bottle') tellFind(logbook.note('find', 'Message in a bottle'), 'Message in a bottle', seaWords.sea_found);
     } else if (e.kind === 'spot') {
       if (spotted.has(`${crossing}:${e.what}`)) return;
       spotted.add(`${crossing}:${e.what}`);
       const first = logbook.note('spot', e.what);
       hud.count('spot', logbook.spotted);
-      hud.toast(first ? `New sticker: ${e.what}!` : `You spotted: ${e.what}!`);
+      tellFind(first, e.what, seaWords.sea_spotted);
     } else if (e.kind === 'catch') {
       bump('fish');
-      if (logbook.note('catch', e.fish, e.size)) hud.toast(`New sticker: ${e.fish}!`);
+      if (logbook.note('catch', e.fish, e.size)) tellFind(true, e.fish, '');
       engine.play('gem');
-    } else if (e.kind === 'toast') hud.toast(e.text);
+    }
     journal.refresh();
   });
 
@@ -847,7 +854,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     glideT = 0;
     mode = 'dock';
     fishing.close();
-    hud.toast(`Coming in to ${nameOf(h.island)}…`);
   };
   const goAshore = (): void => {
     moored = port;
@@ -905,13 +911,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     logbook.note('light', `${nameOf(l.island)}'s lighthouse`);
     engine.play('complete');
     fireworks(l.x, l.z);
-    hud.toast(`${nameOf(l.island)}'s lighthouse is shining! Everyone at sea can see it.`);
     events.emit({ kind: 'light', island: l.island, payload: { sectionId: l.sectionId! } });
   };
 
   // Go there (and the dev start): the autopilot sails the route to a port, docks and goes ashore, then walks to `goPlot`.
   let voyage: Voyage | null = null;
-  /** What a voyage to open water heads for (its toasts). */
+  /** What a voyage to open water heads for. */
   let voyageName = '';
   /** The Skip of a voyage to an arch. */
   const gateSkips = new WeakMap<Voyage, GateSkip>();
@@ -964,17 +969,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     water: (p) => {
       const h = ports.find((q) => !sunk.has(q.island) && q.island !== leaving?.island && Math.hypot(q.berth.x - p.x, q.berth.z - p.z) < POINT.port);
-      if (mode === 'walk') {
-        hud.toast(boatHint);
-        return false;
-      }
+      if (mode === 'walk') return !!h && shutOf(h.island) !== null && sailIn(h.island);
       if (h) return sailIn(h.island);
       helm = { x: p.x, z: p.z };
       return true;
     },
   });
   stage.add(pointing.marker);
-  const boatHint = deps.strings?.['point_boat_hint'] ?? 'Pick your boat to set sail!';
   const boatName = deps.strings?.['point_boat'] ?? 'Your boat';
   const walkTo = (p: { x: number; z: number }): boolean => {
     const from = player.body.position;
@@ -1004,9 +1005,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   /** Sails to island `i` and docks; a closed one says why it is. */
   const sailIn = (i: number): boolean => {
-    const shut = sectionOf(i);
-    if (shut && !shut.available) {
-      hud.toast(`${nameOf(i)}: ${shut.lock || shut.availableInfo}`);
+    const shut = shutOf(i);
+    if (shut !== null) {
+      hud.note({ picture: PADLOCK, line: seaWords.sea_closed.replace('{name}', () => nameOf(i)), text: shut }, true);
       return false;
     }
     departing = null;
@@ -1056,8 +1057,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     } else if (mode === 'sail') {
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
-        const shut = sectionOf(h.island);
-        const closed = !!shut && !shut.available;
+        const closed = shutOf(h.island) !== null;
         const step = closed ? null : islandStep(h.island);
         out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: closed ? 0 : TAG.island, named: true, ...(step ? { step } : {}), run: () => sailIn(h.island) });
       }
@@ -1389,11 +1389,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     fullSail.offer(mode);
     if (mode === 'sail' && voyage && takesHelm(raw)) {
       // The kid steers: the autopilot lets go where the boat is; the button and chart fall back to the own mark or the Next.
-      const trip = voyage.to ? nameOf(voyage.to.island) : voyageName;
-      hud.untoast(offTo(trip));
       voyage = null;
       goPlot = null;
-      hud.toast('Autopilot off: the helm is yours!');
     }
     if (mode !== 'sail' || voyage) helm = null;
     if (mode === 'sail') {
@@ -1518,7 +1515,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           waking.splice(waking.indexOf(w), 1);
           fireworks(s.x, s.z);
           engine.play('complete');
-          hud.toast(`${nameOf(s.index)} woke up! Look at all the colours.`);
           logbook.note('wake', nameOf(s.index));
           continue;
         }
@@ -1542,10 +1538,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       }
     }
     stepHop(dt);
-    if (greeting && mode === 'sail') {
-      hud.untoast(greeting);
-      greeting = null;
-    }
     teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
     const gateSkip = voyage ? gateSkips.get(voyage) : undefined;
     offer(voyage && !gateSkip ? skipOffer(voyage) : voyage && gateSkip?.ready() ? skipping(voyageName, () => gateSkip.run()) : actionNow());
@@ -1670,9 +1662,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     );
     const h = docking;
     // A closed section's island keeps its port shut, like the course world's gate on its bridge.
-    const shut = h ? sectionOf(h.island) : null;
+    const shut = h ? shutOf(h.island) : null;
     const markHere = h && deps.markIsland ? { hold: () => deps.markIsland!(h.island) } : {};
-    if (h && shut && !shut.available) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), locked: shut.lock || shut.availableInfo, run: () => undefined, ...markHere };
+    if (h && shut !== null) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), locked: shut, run: () => undefined, ...markHere };
     if (h) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), run: () => dock(h), ...markHere };
     const t = treasureRings.here(ctx);
     if (t) return { metres: 0, verb: '', name: words.do_haul, run: () => treasureRings.haul(t) };
@@ -1734,7 +1726,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const p = player.body.position;
       if (nextMarker.reach(id, Math.hypot(p.x - plot.x, p.z - plot.z))) {
         sparkles.kick(plot.x, y + 1.2, plot.z, 24, 1);
-        hud.toast(keeperStrings.teleport_arrived);
       }
     }
     beam.place(nextMarker.activity !== null && plot ? { x: plot.x, y, z: plot.z } : null);
@@ -1798,14 +1789,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (route) {
         departing = { h, to: island, plan: (from) => planVoyage(from, ports[island]!, circles) };
         guided.start(route);
-        hud.toast(offTo(nameOf(island)));
         return true;
       }
       player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
       board(h);
     }
     voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles);
-    hud.toast(offTo(nameOf(island)));
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
@@ -1824,7 +1813,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     };
     if (mode === 'sail') {
       voyage = plan({ x: state.x, z: state.z, yaw: state.yaw });
-      hud.toast(offTo(name));
       return true;
     }
     const h = ports[sea.current]!;
@@ -1842,7 +1830,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       board(h);
       voyage = plan(h.mouth);
     }
-    hud.toast(offTo(name));
     return true;
   };
   /** During a voyage E (or the tap) skips it: the kid lands by the activity at once. */
@@ -1918,7 +1905,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         }
         if (pick.row.activity) markNext(pick.row.activity.id);
         if (pick.act === 'hop') startHop(pick.row.island);
-        else hud.toast(keeperStrings.teleport_marked.replace('{activity}', pick.row.activity?.name ?? ''));
       });
   };
   /** A hop beyond this sea: the keeper twirls while the place loads, and the shell crosses there under the white-out. */
@@ -1932,7 +1918,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop = new Hop(-1, { x: p.x, z: p.z });
     teleporter.casting = k;
     engine.play('prompt');
-    hud.toast(keeperStrings.teleport_casting.replace('{island}', row.name));
     return true;
   };
   /** The keeper by the kid twirls the umbrella; the destination island builds meanwhile. */
@@ -1946,7 +1931,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop = new Hop(to, { x: p.x, z: p.z });
     teleporter.casting = k;
     engine.play('prompt');
-    hud.toast(keeperStrings.teleport_casting.replace('{island}', nameOf(to)));
     return true;
   };
   /** One frame of the hop: cancel on walking away, white out once built, land the kid by the far keeper, clear. */
@@ -1971,7 +1955,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (was === 'cast' && hop.phase === 'white') engine.play('warp');
     whiteOut.set(hop.white);
     if (hop.phase === 'cancelled') {
-      hud.toast(keeperStrings.teleport_cancelled);
       awayLoad?.abort();
       awayLoad = null;
     }
@@ -2009,10 +1992,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
-  // The greeting is a walking hint: it goes once the kid is afloat.
-  let greeting: string | null = deps.start ? offTo(nameOf(deps.start.to)) : (deps.greeting ?? null);
-  if (greeting) hud.toast(greeting);
-  if (deps.start) greeting = null;
 
   const seaView: SeaView = {
     stage,
@@ -2071,7 +2050,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     arrived: () => {
       const p = mode === 'walk' ? player.body.position : { x: state.x, y: WATER_Y + 1, z: state.z };
       sparkles.kick(p.x, p.y + 1.2, p.z, 30, 1.2);
-      hud.toast(keeperStrings.teleport_arrived, true);
       gate.invalidate();
     },
     hoist: () => ownFlag.hoist(),

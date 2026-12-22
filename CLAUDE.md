@@ -62,6 +62,7 @@ new work is told in its commit message).
 - In browser checks click inside the page: a Playwright handle on a button keeps the place you left in memory.
 - Framed activities lose Moodle's header only on https or `localhost`: browsers send `Sec-Fetch-Dest` nowhere else.
 - A video can make Chrome reset the GPU. Canvases painted once need `willReadFrequently`, or they come back blank; the page reloads itself.
+- Class names on our page start with `mooblox-`: Moodle's theme hides a bare `.toast`, and the dev page does not show it.
 - The first animation frame can carry a time before `performance.now()` at setup: clamp `dt` at 0.
 - Bearings: looking along +x, +z is on the right. This once put the courses on the horizon in reverse.
 - `sway` on scenery vertices is a code: 0 to 1.5 wind, below 0 cloth, 2 and up water (`world/water-motion.ts`).

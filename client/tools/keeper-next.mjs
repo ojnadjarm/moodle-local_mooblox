@@ -63,7 +63,7 @@ function state() {
   return {
     guide: w.guide, next: act ? { id: act.id, name: act.name, island: zone < 0 ? -1 : v.view.layout.hubs.length + zone, x: plot?.x, z: plot?.z } : null,
     here: v.view.island, mode: v.mode, marker: v.marker.activity, shown: v.marker.shown, beam: beam ? [beam.position.x, beam.position.y, beam.position.z].map((n) => +n.toFixed(1)) : null,
-    guideNpc, bubble: !!document.querySelector('.mooblox-bubble'), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '',
+    guideNpc, bubble: !!document.querySelector('.mooblox-bubble'),
     at: [v.player.body.position.x, v.player.body.position.z],
   };
 }
@@ -153,7 +153,7 @@ async function rig(name) {
     await settle(page, 900);
     const s2 = await page.evaluate(state);
     await shot(page, '3-arrived');
-    check('arriving clears the marker', s2.marker === null && !s2.shown, JSON.stringify({ marker: s2.marker, toast: s2.toast }));
+    check('arriving clears the marker', s2.marker === null && !s2.shown, JSON.stringify({ marker: s2.marker }));
     // Back where the hop landed, then the Book.
     await page.evaluate(([x, z]) => window.mooblox.player.teleport(x, z, 0), s1.at);
     await settle(page, 600);

@@ -22,7 +22,6 @@ import type { HubData } from '../hub/courses';
 import { CourseGate } from '../hub/course-gate';
 import { hubStrings } from '../hub/hub-strings';
 import { awayHops } from '../travel/away';
-import { DEFAULT_TELEPORT_STRINGS } from '../ui/teleport-menu';
 import type { Circle } from '../world/layout';
 import { CourseMarking } from '../marks/course-marking';
 import { courseChartLink } from '../sea/chart-link';
@@ -127,8 +126,7 @@ export class CoursePlace implements Place {
       chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null, where: () => marking?.where() ?? null }),
       ...(stay ? { stay } : {}),
       homeSigns: { name: store.world!.courseName, yard: s.hub_boatyard, tailor: s.hub_tailor },
-      ...(viaPortal ? { greeting: store.world!.courseName } : {}),
-      ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
+      ...(foot ? { keeper: entry?.sectionid ?? 0 } : {}),
       rocks: () => rocks,
       farClear: () => ({ arches: [gateAt() ?? []].flat(), home: null }),
       away: awayHops({ hub, here: courseid, hubName: s.hub_port, loader, travel: ctx.travel }),

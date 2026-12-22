@@ -33,7 +33,7 @@ describe('WorldShell', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('window', new EventTarget());
-    vi.stubGlobal('document', new EventTarget());
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { documentElement: new EventTarget() }));
     root = { childNodes: [], appendChild: (n) => void root.childNodes.push(n) };
   });
   afterEach(() => {

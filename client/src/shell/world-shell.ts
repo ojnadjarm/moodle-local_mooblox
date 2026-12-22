@@ -65,7 +65,7 @@ export class WorldShell {
   /** Leaves the current place and enters `place`; a failed entry is disposed and rethrown. */
   async enter(place: Place): Promise<void> {
     this.leave();
-    const scope = new PlaceScope([window, document, this.root], this.root);
+    const scope = new PlaceScope([window, document, document.documentElement, this.root], this.root);
     scope.start();
     this.scope = scope;
     this.current = place;

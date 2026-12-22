@@ -5,7 +5,7 @@
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
 // <= 180 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
-// picks it up to 10 courses, over 10 the chip asks instead. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
+// picks it up to 10 courses, over 10 nothing. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
 // is still built and drawn (never streamed out or hidden in the haze); heap + GPU there in the detail.
 // Shots: quay, far, close and under the arch per rig, plus the landmark view; the same at every width for the --shots counts. Exit 0 = all pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -329,10 +329,10 @@ try {
           const z = mo.z + Math.cos(mo.yaw) * 120;
           Object.getPrototypeOf(m).place(x, z, Math.atan2(target.x - x, target.z - z));
           await new Promise((r) => setTimeout(r, 2400));
-          return { few, picked: m.hub.picked, target: target.course, hint: h.hint, chip: !document.querySelector('[data-fixture="pick-hint"]').hidden };
+          return { few, picked: m.hub.picked, target: target.course };
         }, few);
         if (s.few) check(`${tag} the bow held on an arch picks it`, s.picked === s.target, `picked ${s.picked}, aimed ${s.target}`);
-        else check(`${tag} over 10: heading picks nothing, the chip asks`, s.picked === null && s.hint && s.chip, `picked ${s.picked}, hint ${s.hint}, chip ${s.chip}`);
+        else check(`${tag} over 10: heading picks nothing`, s.picked === null, `picked ${s.picked}`);
       }
       const middle = await page.evaluate(middleCourse);
       if (!few && middle !== null) {

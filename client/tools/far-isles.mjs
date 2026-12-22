@@ -207,7 +207,9 @@ async function rig(name) {
       const f = typeof m.far === 'function' ? Object.getPrototypeOf(m).far : m.far;
       for (const s of f.standing) if (s.kind !== 'balloon') least = Math.min(least, Math.hypot(f.centre.x + Math.sin(s.yaw) * s.distance - m.boat.x, f.centre.z + Math.cos(s.yaw) * s.distance - m.boat.z));
       const p = document.querySelector('.mooblox-prompt');
-      if (p && !p.hidden && p.offsetParent !== null && /dock/i.test(p.textContent)) prompt++;
+      // The way may pass a harbour, which offers its own dock.
+      const harbour = m.ports.some((q) => Math.hypot(q.mouth.x - x, q.mouth.z - z) < 30);
+      if (p && !harbour && !p.hidden && p.offsetParent !== null && /dock/i.test(p.textContent)) prompt++;
       modes.add(m.mode);
     }
     return { least: +least.toFixed(1), prompt, modes: [...modes] };

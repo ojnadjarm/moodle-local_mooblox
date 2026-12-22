@@ -20,7 +20,7 @@ export function clientStack(stack: string, client = CLIENT): boolean {
 
 /**
  * What a place leaves on the page while it runs: listeners the client's code adds to the targets that outlive it (window,
- * document, the shell's root; Moodle's own scripts keep theirs), the nodes it adds under the root, and its own teardown
+ * document and its root element, the shell's root; Moodle's own scripts keep theirs), the nodes it adds under the root, and its own teardown
  * steps. `close()` undoes them all.
  */
 export class PlaceScope {

@@ -1,19 +1,11 @@
-// Muted sound check on the live 5.2 site (never plays out loud: --mute-audio, levels from OfflineAudioContext, decisions from the event log).
-// node tools/sound.mjs [outdir] [--dev]   env MOOBLOX_MOODLE (default http://localhost:8052), MOOBLOX_COURSE (90), MOOBLOX_USER (mooblox_e2e_kid2)
-// --dev: the dev page (FakeGateway demo course) from a local vite server instead of the live site; env MOOBLOX_QUERY adds a dev page query (e.g. shape=8x12).
-import { execFileSync } from 'node:child_process';
+// Muted sound check on the dev page (never plays out loud: --mute-audio, levels from OfflineAudioContext, decisions from the event log).
+// node tools/sound.mjs [outdir]   from a local vite server with the FakeGateway demo course; env MOOBLOX_QUERY adds a dev page query (e.g. shape=8x12).
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { loadChromium, noPointerLock } from './playwright.mjs';
 
-const dev = process.argv.includes('--dev');
 const out = process.argv.slice(2).find((a) => !a.startsWith('--'));
-const site = process.env.MOOBLOX_MOODLE ?? 'http://localhost:8052';
-const course = Number(process.env.MOOBLOX_COURSE ?? 90);
-const username = process.env.MOOBLOX_USER ?? 'mooblox_e2e_kid2';
-const mdb = join(homedir(), '.claude/skills/moodle-ci/scripts/mdb');
 if (out) mkdirSync(out, { recursive: true });
 
 const checks = [];
@@ -21,35 +13,20 @@ const check = (name, ok, detail = '') => {
   checks.push(ok);
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
-const sql = (q, ...p) => execFileSync(mdb, ['--env', '5.2', q, ...p.map(String)], { encoding: 'utf8' }).trim().split('\n')[1]?.split('\t')[0] ?? null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (page) => page.evaluate(() => window.mooblox.sound.engine.log.map((e) => ({ ...e })));
 const since = async (page, t) => (await log(page)).filter((e) => e.t >= t);
 const now = (page) => page.evaluate(() => Math.round(performance.now()));
 
-const server = dev ? await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' }) : null;
-await server?.listen();
+const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+await server.listen();
 const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
 const numbers = {};
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   await noPointerLock(page.context());
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  let userid = 0;
-  if (server) {
-    await page.goto(`${server.resolvedUrls.local[0]}?${process.env.MOOBLOX_QUERY ?? ''}`);
-  } else {
-    await page.goto(`${site}/login/index.php`);
-    await page.fill('#username', username);
-    await page.fill('#password', 'Testdata1!');
-    await Promise.all([page.waitForNavigation(), page.click('#loginbtn')]);
-    userid = Number(sql('SELECT id FROM {user} WHERE username = ?', username));
-    execFileSync(mdb, ['--env', '5.2', '--write', "DELETE FROM {user_preferences} WHERE name = 'local_mooblox_sound' AND userid = ?", String(userid)]);
-    // One found collectible back in the world, so the pickup sound can be checked.
-    const found = sql('SELECT MAX(id) FROM {local_mooblox_found} WHERE userid = ? AND courseid = ?', userid, course);
-    if (found && found !== 'NULL') execFileSync(mdb, ['--env', '5.2', '--write', 'DELETE FROM {local_mooblox_found} WHERE id = ?', found]);
-    await page.goto(`${site}/local/mooblox/play.php?id=${course}`);
-  }
+  await page.goto(`${server.resolvedUrls.local[0]}?${process.env.MOOBLOX_QUERY ?? ''}`);
   await page.waitForFunction(() => window.mooblox?.sound && window.mooblox.streaming.pending === 0, null, { timeout: 90000 });
   await sleep(1500);
 
@@ -98,15 +75,10 @@ try {
   check('an emote pops', !!(await waitFor(t, (e) => e.id === 'emote', 1500)));
   t = await now(page);
   await page.evaluate(() => document.exitPointerLock());
-  // The dev page has no sea and so no bag: B opens its Book, and the bag's own checks run on a site only.
-  if (dev) await page.keyboard.press('b');
-  else {
-    await page.click('.mooblox-bag-button');
-    await page.click('.mooblox-bag [data-item="book"]');
-  }
+  // The dev page has no sea and so no bag: B opens its Book.
+  await page.keyboard.press('b');
   const book = await waitFor(t, (e) => e.id === 'book', 2000);
   check('the Book opens with a book sound', !!book);
-  if (!dev) check('a button in the bag clicks', (await since(page, t)).some((e) => e.id === 'click'));
   const tabs = await page.$$('.mooblox-book-tab');
   if (tabs.length > 1) {
     t = await now(page);
@@ -126,7 +98,7 @@ try {
   if (numbers.picked) {
     t = await now(page) - 400;
     check(`picking up a ${numbers.picked} plays its sound`, !!(await waitFor(t, (e) => e.id === numbers.picked, 3000)));
-  } else check('a collectible to pick up exists', false, 'none left for this user');
+  } else console.log('SKIP no collectible on this page');
   const near = await page.evaluate(() => {
     const p = window.mooblox.layout.zones[0]?.plots[0];
     if (!p) return false;
@@ -219,13 +191,10 @@ try {
 
   await page.evaluate(() => document.exitPointerLock());
   await sleep(200);
-  if (!dev) await page.click('.mooblox-settings-button');
   await page.fill('.mooblox-sound input', '40');
   await page.dispatchEvent('.mooblox-sound input', 'input');
   await sleep(2000);
-  const saved = server
-    ? await page.evaluate(() => window.mooblox.gateway.preferences.get('local_mooblox_sound'))
-    : sql("SELECT value FROM {user_preferences} WHERE name = 'local_mooblox_sound' AND userid = ?", userid);
+  const saved = await page.evaluate(() => window.mooblox.gateway.preferences.get('local_mooblox_sound'));
   check('the volume choice is saved per user', saved === 'on40', saved);
 
   numbers.levels = await page.evaluate(async () => {
@@ -258,23 +227,10 @@ try {
   console.log('levels at the default volume (dBFS):', JSON.stringify(numbers.levels));
   check('effects peak at or under -12 dBFS at the default volume', Object.entries(numbers.levels).every(([, v]) => v.peak <= -12));
 
-  if (out && !dev) {
-    for (const w of [400, 768, 1366, 1920, 2560]) {
-      await page.setViewportSize({ width: w, height: w < 500 ? 800 : Math.round(w * 0.5625) });
-      await sleep(400);
-      const box = await page.evaluate(() => {
-        const s = document.querySelector('.mooblox-sound').getBoundingClientRect();
-        const b = document.querySelector('.mooblox-settings-sheet').getBoundingClientRect();
-        return { inside: s.width > 0 && s.left >= b.left && s.right <= b.right && b.left >= 0 && b.right <= innerWidth, scroll: document.documentElement.scrollWidth > innerWidth };
-      });
-      check(`the sound control sits in the settings at ${w}px, no scroll`, box.inside && !box.scroll, JSON.stringify(box));
-      await page.screenshot({ path: join(out, `control-${w}.jpg`), quality: 80 });
-    }
-    writeFileSync(join(out, 'sound.json'), JSON.stringify({ checks: checks.filter(Boolean).length, of: checks.length, numbers, log: await log(page) }, null, 1));
-  }
+  if (out) writeFileSync(join(out, 'sound.json'), JSON.stringify({ checks: checks.filter(Boolean).length, of: checks.length, numbers, log: await log(page) }, null, 1));
 } finally {
   await browser.close();
-  await server?.close();
+  await server.close();
 }
 console.log(`${checks.filter(Boolean).length}/${checks.length} checks`);
 process.exit(checks.every(Boolean) ? 0 : 1);

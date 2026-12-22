@@ -30,7 +30,10 @@ export class WalkGrid {
     this.grid = new Uint8Array(this.w * this.h);
     for (const c of islands) {
       const r = c.radius + OUT;
-      this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => Math.hypot(x - c.x, z - c.z) <= landReach(c, x, z) - PLAYER, 1);
+      this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => {
+        const d = Math.hypot(x - c.x, z - c.z);
+        return d <= c.radius - PLAYER || (d <= r && d <= landReach(c, x, z) - PLAYER);
+      }, 1);
     }
     for (const b of dressing.bridges) {
       const len = Math.hypot(b.bx - b.ax, b.bz - b.az);

@@ -50,7 +50,8 @@ To rebuild it, with Node.js 22 or later:
 
 The build writes `moodle/local/mooblox/client/dist/`. Bundled libraries and asset packs are listed in
 `thirdpartylibs.xml`; every asset with its pack, author and licence is in
-`client/dist/assets/LICENSES.csv`. The page start-up script is the AMD module `amd/src/boot.js`.
+`client/dist/assets/LICENSES.csv`. The page starts the bundle in
+`templates/client.mustache`.
 
 ## Licence
 

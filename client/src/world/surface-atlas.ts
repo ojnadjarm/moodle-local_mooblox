@@ -3,6 +3,8 @@ import { seededRandom } from './random';
 import { ATLAS_LAYERS, Surface } from './surfaces';
 
 type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+/** Every layer is read back: painted in memory, never on the GPU. */
+const READ = { willReadFrequently: true } as const;
 type Painter = (g: Ctx, s: number, rnd: () => number, accent: Ctx) => void;
 
 /**
@@ -17,8 +19,8 @@ export function surfaceAtlas(size: number, cheap = false): DataArrayTexture {
   const base = canvas(size);
   const over = canvas(size);
   for (let i = 0; i < layers; i++) {
-    const g = base.getContext('2d') as Ctx;
-    const a = over.getContext('2d') as Ctx;
+    const g = base.getContext('2d', READ) as Ctx;
+    const a = over.getContext('2d', READ) as Ctx;
     g.fillStyle = grey(0.5);
     g.fillRect(0, 0, size, size);
     a.clearRect(0, 0, size, size);

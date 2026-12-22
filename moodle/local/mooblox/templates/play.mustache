@@ -21,6 +21,8 @@
 
     Context variables required for this template:
     * configjson - JSON config for the client, read by the client bundle
+    * disturl - URL of the built client
+    * rev - plugin version
     * logourl - URL of the Mooblox logo for the loading screen
     * loading - loading screen text
     * creditby - credit line for the author
@@ -29,6 +31,8 @@
     Example context (json):
     {
         "configjson": "{\"wwwroot\":\"https://example.com\",\"courseid\":2,\"sesskey\":\"abc\",\"firstname\":\"Mia\",\"avatar\":\"\",\"rev\":1}",
+        "disturl": "https://example.com/local/mooblox/client/dist",
+        "rev": 1,
         "logourl": "https://example.com/theme/image.php/boost/local_mooblox/1/logo",
         "loading": "Building your world...",
         "creditby": "by Oscar Nadjar",
@@ -44,4 +48,4 @@
     <p class="local-mooblox-loading-text">{{loading}}</p>
     <div class="local-mooblox-loading-bar"></div>
 </div>
-<div id="mooblox-config" hidden>{{configjson}}</div>
+{{> local_mooblox/client}}

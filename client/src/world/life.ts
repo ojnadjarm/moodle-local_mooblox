@@ -440,7 +440,7 @@ function smoke(view: WorldView, sources: readonly SmokeSource[], teardown: (() =
 
 /** Campfire flames and embers on the lamp-glow material, plus a ground glow (the low tier draws no campfire models, so none). */
 function fires(view: WorldView, spots: readonly SmokeSource[], teardown: (() => void)[]): Mover {
-  const glow = view.kit.glow as MeshBasicMaterial;
+  const glow = view.kit.glowInstanced as MeshBasicMaterial;
   const fire = new Campfires(spots, view.quality.tier, glow, glow.color.r);
   view.stage.add(fire.flames);
   if (fire.glow) {

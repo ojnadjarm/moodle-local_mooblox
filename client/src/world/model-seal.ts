@@ -93,14 +93,17 @@ function triangles(g: BufferGeometry): Tri[] {
 }
 
 /** Keys of the quantised-normal cells within 0.05 of normal `n` (times `sign`), so near-equal normals always share one. */
-function normalKeys(n: Vector3, sign = 1): string[] {
-  const span = (c: number) => [...new Set([Math.round(sign * c * 10 - 0.25), Math.round(sign * c * 10 + 0.25)])];
-  return span(n.x).flatMap((x) => span(n.y).flatMap((y) => span(n.z).map((z) => `${x},${y},${z}`)));
+function normalKeys(n: Vector3, sign = 1): number[] {
+  const lo = (c: number): number => Math.round(sign * c * 10 - 0.25) + 16;
+  const hi = (c: number): number => Math.round(sign * c * 10 + 0.25) + 16;
+  const out: number[] = [];
+  for (let x = lo(n.x); x <= hi(n.x); x++) for (let y = lo(n.y); y <= hi(n.y); y++) for (let z = lo(n.z); z <= hi(n.z); z++) out.push((x * 32 + y) * 32 + z);
+  return out;
 }
 
 /** Triangle indices grouped by quantised normal (a triangle can sit in several groups). */
-function byNormal(tris: readonly Tri[]): Map<string, number[]> {
-  const out = new Map<string, number[]>();
+function byNormal(tris: readonly Tri[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
   tris.forEach((t, i) => {
     if (t.area < 1e-12) return;
     for (const k of normalKeys(t.n)) {
@@ -120,7 +123,7 @@ function flat(t: Tri, n: Vector3): (readonly [number, number])[] {
 }
 
 /** How far to lift each triangle along its normal so no two same-facing overlapping triangles lie within `step` of one plane (smaller ones on top). */
-function liftCoplanar(tris: readonly Tri[], buckets: Map<string, number[]>, step: number, size: number): number[] {
+function liftCoplanar(tris: readonly Tri[], buckets: Map<number, number[]>, step: number, size: number): number[] {
   const near = new Map<number, Set<number>>();
   for (const list of buckets.values()) {
     list.sort((a, b) => tris[a]!.d - tris[b]!.d);
@@ -159,7 +162,7 @@ function offset(c: Tri, t: Tri): number {
 }
 
 /** Whether an opposite-facing triangle on the same plane already covers triangle `t`'s back. */
-function backed(tris: readonly Tri[], buckets: Map<string, number[]>, t: number, step: number): boolean {
+function backed(tris: readonly Tri[], buckets: Map<number, number[]>, t: number, step: number): boolean {
   const a = tris[t]!;
   const pts = flat(a, a.n);
   let covered = 0;

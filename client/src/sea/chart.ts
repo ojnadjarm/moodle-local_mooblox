@@ -65,7 +65,7 @@ export class TreasureRings implements SeaSystem {
     readonly list: readonly Treasure[],
     private readonly claimed: (t: Treasure) => boolean,
   ) {
-    this.rings = new Herd(paintPlace(new TorusGeometry(3, 0.16, 4, 24).rotateX(Math.PI / 2), 0xffe07a, 0, 0, 0, 0), env.kit.glow, list.length * 2);
+    this.rings = new Herd(paintPlace(new TorusGeometry(3, 0.16, 4, 24).rotateX(Math.PI / 2), 0xffe07a, 0, 0, 0, 0), env.kit.glowInstanced, list.length * 2);
     this.chests = new Herd(chestGeometry(), env.kit.sceneryInstanced, 1);
     env.add(this.rings.mesh);
     env.add(this.chests.mesh);

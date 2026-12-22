@@ -57,7 +57,7 @@ const GATE_IN = 4;
 /** Half the width a prop takes in a look from the gate (m). */
 const SEEN = 2.2;
 
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const bump = (d: number, at: number, w: number): number => Math.exp(-((wrap(d - at) / w) ** 2));
 
 /** A point `inner` metres inside a row at `t` rad from its middle (positive to the right). */

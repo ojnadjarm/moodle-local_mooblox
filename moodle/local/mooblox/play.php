@@ -55,12 +55,11 @@ $config = [
     'strings' => \local_mooblox\local\world_strings::get(),
 ];
 
-$bundleurl = new moodle_url('/local/mooblox/client/dist/mooblox.js', ['rev' => $rev]);
-$PAGE->requires->js_call_amd('local_mooblox/boot', 'init', [$bundleurl->out(false)]);
-
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_mooblox/play', [
     'configjson' => json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+    'disturl' => (new moodle_url('/local/mooblox/client/dist'))->out(false),
+    'rev' => (int) $rev,
     'logourl' => $OUTPUT->image_url('logo', 'local_mooblox')->out(false),
     'loading' => get_string('loading', 'local_mooblox'),
     'creditby' => get_string('credit_by', 'local_mooblox'),

@@ -446,6 +446,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     unload: () => builds[i]!.unload(),
   });
   const units = builds.map((_, i) => unitFor(i));
+  // The island the kid starts on is built in the worker while the page sets up the rest.
+  const landed = deps.keeper === undefined ? -1 : Math.max(0, deps.keeper ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.keeper) : 0);
+  const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : 0;
+  const resumed = landed >= 0 ? landed : stayed;
+  const startUnit = units[Math.max(0, resumed)]!;
+  if (sharedPrep()) while (!startUnit.step() && !startUnit.busy);
   // A keeper's hop builds its destination island while the umbrella twirls, and keeps it until the kid lands.
   let hop: Hop | null = null;
   const metric = (u: unknown, i: number, x: number, z: number): number => (sunk.has(i) ? Infinity : hop?.pinning && hop.to === i ? 0 : sea.metric(u, i, x, z));
@@ -479,9 +485,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The kid starts out past the fountain on the way to the harbour (the camera behind clears the fountain wall).
   const hub0 = layout.hubs[0]!;
   const out = Math.atan2(ports[0]!.x - hub0.x, ports[0]!.z - hub0.z);
-  const landed = deps.keeper === undefined ? -1 : Math.max(0, deps.keeper ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.keeper) : 0);
-  const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : 0;
-  const resumed = landed >= 0 ? landed : stayed;
   const keeperLand = landed >= 0 ? keeperPoint(ports[landed]!).land : null;
   const stayAt = stayed >= 0 ? { x: circles[stayed]!.x + deps.stay!.dx, z: circles[stayed]!.z + deps.stay!.dz } : null;
   const startAt = keeperLand ? { x: keeperLand.x, z: keeperLand.z } : stayAt ? stayAt : resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
@@ -489,6 +492,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand || stayAt ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
+  while (startUnit.busy) await new Promise((done) => setTimeout(done));
   streamer.finishWanted(spawn.x, spawn.z);
   solids();
   const player = new Player(avatar, collider, spawn, gated, camera);

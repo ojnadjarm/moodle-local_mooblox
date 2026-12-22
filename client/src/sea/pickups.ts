@@ -115,7 +115,7 @@ export class Pickups implements SeaSystem {
     for (const f of this.finds) f.taken = taken(f.id);
     const count = (w: Find['what']) => this.finds.filter((f) => f.what === w).length;
     this.herds = {
-      star: new Herd(collectibleGeometry('star'), env.kit.glow, count('star')),
+      star: new Herd(collectibleGeometry('star'), env.kit.glowInstanced, count('star')),
       chest: new Herd(chestGeometry(), env.kit.sceneryInstanced, count('chest')),
       bottle: new Herd(bottleGeometry(), env.kit.sceneryInstanced, count('bottle')),
     };

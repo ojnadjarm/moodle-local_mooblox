@@ -161,7 +161,6 @@ export class AvatarPicker {
     );
     const stage = this.element.querySelector<HTMLElement>('.mooblox-creator-stage')!;
     this.preview = new CreatorPreview(stage, factory);
-    this.preview.warm(this.keptLook);
     this.tabsElement = this.element.querySelector<HTMLElement>('.mooblox-creator-tabs')!;
     for (const t of TABS) this.tabButton(t.id, strings[`creator_${t.id}`]);
     this.options = this.element.querySelector('.mooblox-creator-options')!;

@@ -5,6 +5,7 @@ import { AjaxGateway } from '../moodle/ajax-gateway';
 import { Controls, CONTROLS_PREFERENCE } from '../player/controls';
 import { keepSessionAlive } from '../moodle/session-keeper';
 import { ProgressStore, SEA_PREFERENCE } from '../sea/progress-store';
+import { sharedPrep } from '../world/build-worker';
 import { modelIds } from '../world/dressing';
 import { ModelLibrary } from '../world/model-library';
 import { CoursePlace } from './course-place';
@@ -39,6 +40,8 @@ export class WorldShell {
     private readonly assets: string,
     readonly gateway: AjaxGateway = new AjaxGateway(config),
   ) {
+    // The build worker's script downloads and starts while the page fetches the world.
+    sharedPrep();
     this.mark = { value: config.mode === 'hub' ? null : config.mark };
     this.controls = new Controls(config.controls, (v) => void this.gateway.savePreference(CONTROLS_PREFERENCE, v).catch((e: unknown) => console.warn('mooblox: saving the controls failed', e)));
     keepSessionAlive(this.gateway, SESSION_TOUCH_MS, (e) => console.error('mooblox: session touch failed', e));

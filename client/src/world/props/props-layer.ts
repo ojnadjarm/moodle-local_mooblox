@@ -10,6 +10,7 @@ const SIGN_AHEAD = 15;
 export class PropsLayer {
   readonly group = new Group();
   private readonly props = new Map<number, Prop>();
+  private readonly motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   constructor(
     private readonly create: CreateProp,
@@ -94,7 +95,7 @@ export class PropsLayer {
 
   /** Moves the prop the player stands at (`near`) and any whose activity was just finished; the rest stay still. */
   play(near: number | null, dt: number): void {
-    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = this.motion?.matches ?? false;
     for (const prop of this.props.values()) prop.play(prop.activityId === near, dt, calm);
   }
 

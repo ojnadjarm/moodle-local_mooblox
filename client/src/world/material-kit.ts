@@ -31,6 +31,8 @@ export class MaterialKit {
   readonly studs: Material;
   /** Unlit, over-bright vertex colour for lamps and lanterns (bloom source on the high tier). */
   readonly glow: Material;
+  /** `glow` for instanced meshes: one material in both kinds changes program at every switch. */
+  readonly glowInstanced: Material;
   /** Kit-model dressing: vertex colours plus a wind sway in the vertex shader, weighted by the `sway` attribute. */
   readonly scenery: Material;
   /** The scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
@@ -50,6 +52,7 @@ export class MaterialKit {
     withAtlas(this.studs, this.atlas, 'mooblox-plastic');
     if (tier === 'rich') withDetail(this.studs as MeshStandardMaterial, this.detail, 'mooblox-studs-rich', false);
     this.glow = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(tier === 'low' ? 1 : 2.5) });
+    this.glowInstanced = this.glow.clone();
     this.scenery = swayMaterial(tier, this.time);
     withAtlas(this.scenery, this.atlas, 'mooblox-sway');
     if (tier === 'rich') withDetail(this.scenery as MeshStandardMaterial, this.detail, 'mooblox-sway-rich', true);
@@ -90,7 +93,7 @@ export class MaterialKit {
   }
 
   dispose(): void {
-    for (const m of [this.plastic, this.studs, this.glow, this.scenery, this.sceneryInstanced]) {
+    for (const m of [this.plastic, this.studs, this.glow, this.glowInstanced, this.scenery, this.sceneryInstanced]) {
       m.dispose();
     }
     this.atlas.value?.dispose();

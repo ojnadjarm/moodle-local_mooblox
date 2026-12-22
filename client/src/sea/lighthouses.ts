@@ -40,7 +40,7 @@ export class Lighthouses implements SeaSystem {
     this.towers = new Mesh(towerGeometry(lights), env.kit.scenery);
     this.towers.castShadow = true;
     env.add(this.towers);
-    this.lamps = new Herd(paintPlace(new SphereGeometry(0.5, 10, 8), 0xffe38a, 0, 0, 0, 0), env.kit.glow, lights.length);
+    this.lamps = new Herd(paintPlace(new SphereGeometry(0.5, 10, 8), 0xffe38a, 0, 0, 0, 0), env.kit.glowInstanced, lights.length);
     env.add(this.lamps.mesh);
     this.beams = new Herd(new CylinderGeometry(3, 0.35, BEAM.length, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, BEAM.length / 2), this.beamMaterial, lights.length * 2);
     env.add(this.beams.mesh);

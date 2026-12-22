@@ -111,7 +111,7 @@ export class ModelLibrary {
       const canvas = document.createElement('canvas');
       canvas.width = img.width;
       canvas.height = img.height;
-      const ctx = canvas.getContext('2d')!;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(img, 0, 0);
       px = { data: ctx.getImageData(0, 0, img.width, img.height).data, w: img.width, h: img.height };
       this.pixels.set(map, px);
@@ -125,6 +125,11 @@ export function tagModel(geometry: BufferGeometry, id: string, materials: readon
   const col = geometry.getAttribute('color');
   const out = new Float32Array(col.count);
   for (let i = 0; i < col.count; i++) {
+    // Neighbours mostly share their paint: the rules run once per run of it.
+    if (i > 0 && materials[i] === materials[i - 1] && col.getX(i) === col.getX(i - 1) && col.getY(i) === col.getY(i - 1) && col.getZ(i) === col.getZ(i - 1)) {
+      out[i] = out[i - 1]!;
+      continue;
+    }
     const family = familyOf(id, materials[i] ?? '', col.getX(i), col.getY(i), col.getZ(i));
     out[i] = family ? FAMILIES[family].tag : 0;
   }

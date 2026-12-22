@@ -9,6 +9,10 @@ const CSS = `
 .mooblox-bag-button { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #1c2b45; display: grid; place-items: center; cursor: pointer;
   box-shadow: 0 3px 0 rgba(28,43,69,.18), 0 6px 16px rgba(28,43,69,.22); touch-action: manipulation; }
 .mooblox-bag-button svg { width: 32px; height: 32px; }
+.mooblox-bag-click { position: absolute; right: 66px; top: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; pointer-events: none; font: 900 15px/1 ${UI_FONT}; color: #fff;
+  -webkit-text-stroke: 4px rgba(28,43,69,.85); paint-order: stroke fill; }
+.mooblox-bag-click[hidden] { display: none; }
+.mooblox-bag-click svg { height: 28px; color: #1c2b45; }
 .mooblox-bag-sheet { margin-top: 10px; width: min(392px, calc(100vw - 28px)); max-height: calc(100dvh - 94px); overflow-y: auto; box-sizing: border-box; padding: 16px; border-radius: 24px; background: #fff;
   box-shadow: 0 10px 30px rgba(28,43,69,.3); }
 .mooblox-bag-sheet[hidden] { display: none; }
@@ -60,6 +64,7 @@ const key = (x: number, y: number, c: string, w = 17): string =>
 const cross = (up: string, left: string, down: string, right: string): string => key(21, 1.5, up) + key(1.5, 21, left) + key(21, 21, down) + key(40.5, 21, right);
 const WASD = cross('W', 'A', 'S', 'D');
 const MOUSE = '<rect x="72" y="4" width="24" height="34" rx="12" fill="#fff" stroke="currentColor" stroke-width="2.4"/><path d="M84 11v6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
+const RIGHT_CLICK = '<svg viewBox="0 0 26 36" aria-hidden="true"><rect x="1.500" y="1.500" width="23" height="33" rx="11.500" fill="#fff"/><path d="M13 1.500a11.500 11.500 0 0 1 11.500 11.500v2H13z" fill="#ffb224"/><path d="M13 1.500V15M1.500 15h23" stroke="currentColor" stroke-width="2.200"/><rect x="1.500" y="1.500" width="23" height="33" rx="11.500" fill="none" stroke="currentColor" stroke-width="2.400"/></svg>';
 const stick = (x: number): string => `<circle cx="${x}" cy="20" r="17" fill="#fff" stroke="currentColor" stroke-width="2.4"/><circle cx="${x + 5}" cy="15" r="8" fill="currentColor"/>`;
 const tap = (x: number): string =>
   `<g transform="translate(${x} 3) scale(1.450)" fill="#fff" stroke="currentColor" stroke-width="1.700" stroke-linejoin="round"><path d="M9 2.500a1.800 1.800 0 0 1 3.600 0V10l5.600 1.200a2.600 2.600 0 0 1 2 3l-.8 4.600a4 4 0 0 1-4 3.200h-4.200a4 4 0 0 1-3-1.400L3.400 15a1.700 1.700 0 0 1 2.400-2.300L9 15z"/></g>`;
@@ -118,6 +123,7 @@ export class Bag {
   private readonly button: HTMLButtonElement;
   private readonly sheet: HTMLElement;
   private readonly items: HTMLElement;
+  private readonly click: HTMLElement;
   private before: HTMLElement | null = null;
   /** Turns to the keys, or back to the bag's things; a phone has no keys to show. */
   private showTab: ((keys: boolean) => void) | null = null;
@@ -126,7 +132,7 @@ export class Bag {
     injectStyle('mooblox-bag-style', CSS);
     const s: ScreenStrings & Readonly<Record<string, string>> = { ...DEFAULT_SCREEN_STRINGS, ...d.strings };
     this.element.className = 'mooblox-bag';
-    this.element.innerHTML = `<button type="button" class="mooblox-bag-button" aria-expanded="false" aria-controls="mooblox-bag-sheet">${BACKPACK}</button>
+    this.element.innerHTML = `<button type="button" class="mooblox-bag-button" aria-expanded="false" aria-controls="mooblox-bag-sheet">${BACKPACK}</button><div class="mooblox-bag-click" hidden>${RIGHT_CLICK}<span></span></div>
       <div class="mooblox-bag-sheet" id="mooblox-bag-sheet" role="dialog" tabindex="-1" hidden><div class="mooblox-bag-main"><div class="mooblox-bag-status"></div><div class="mooblox-bag-items"></div>
       <h3></h3><div class="mooblox-bag-moves"></div><h3></h3><div class="mooblox-bag-sound"></div></div></div>`;
     const q = <T extends HTMLElement>(c: string): T => this.element.querySelector<T>(`.mooblox-bag-${c}`)!;
@@ -138,6 +144,8 @@ export class Bag {
     this.button.title = s.bag;
     this.button.setAttribute('aria-label', s.bag);
     this.sheet.setAttribute('aria-label', s.bag);
+    this.click = q('click');
+    this.click.querySelector('span')!.textContent = s.bag_click;
     const [moves, sound] = this.element.querySelectorAll('h3');
     moves!.textContent = s.controls;
     sound!.textContent = s['sound'] ?? 'Sound';
@@ -176,6 +184,11 @@ export class Bag {
     const after = [...this.items.children].find((e) => ORDER.indexOf((e as HTMLElement).dataset['item'] as BagItemId) > ORDER.indexOf(id));
     this.items.insertBefore(b, after ?? null);
     return { show: (on) => void (b.hidden = !on) };
+  }
+
+  /** Says beside the bag that a right click opens it, while no pointer is in sight. */
+  hint(on: boolean): void {
+    this.click.hidden = !on;
   }
 
   toggle(open = !this.isOpen): void {

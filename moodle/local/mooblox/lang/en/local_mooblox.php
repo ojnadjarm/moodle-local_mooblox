@@ -30,6 +30,7 @@ $string['arrive_welcome'] = 'Welcome to';
 $string['badge_earned'] = 'You earned {$a}!';
 $string['bag'] = 'My bag';
 $string['bag_book'] = 'Book';
+$string['bag_click'] = 'Right click';
 $string['bag_lobby'] = 'Lobby';
 $string['bag_lobby_label'] = 'Back to the Lobby';
 $string['bag_logbook'] = 'Logbook';

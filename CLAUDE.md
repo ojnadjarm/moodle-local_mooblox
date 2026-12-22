@@ -36,9 +36,10 @@ new work is told in its commit message).
 - **A calm screen: the bag, one big button, the world.** Anything new for the screen goes in the bag (`ui/bag.ts`) or on the big button: an
   `eKey()` action with a prompt, or a pointing target with a `step`. Character and boat change only at the Tailor and the Boatyard.
 - **Playable with only a mouse, or only a finger.** A click or tap walks, sails, or goes to a thing and uses it; anything new to use adds
-  itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. The view follows the
-  mouse without a button (`player/pointer-look.ts`) and holds still over anything to click. The player picks the controls in the bag
-  (`player/controls.ts`); "Only WASD" takes no clicks. `tools/point-click.mjs` plays every choice.
+  itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. The mouse turns the
+  view as a drag does, no button held: a first key or click holds the pointer (`player/mouse-look.ts`), the mark in the view aims
+  (`ui/aim-mark.ts`), and whatever opens calls `mouse.panel` to give the pointer back. A right click opens the bag. The player picks the
+  controls in the bag (`player/controls.ts`); "Only WASD" takes no clicks. `tools/point-click.mjs` plays every choice.
 - **Course settings are off until a teacher turns them on**, rewards included.
 - **Path flow never knows Mooblox.** `classes/local/flow_source.php` is the only file that names it, and works without it.
 - **Smoothness first, memory 800 MB (1 GB at most)**, heap plus GPU. Background work runs in slices (`perf/frame-budget.ts`) and islands build in
@@ -54,8 +55,8 @@ new work is told in its commit message).
 - **Never `mfixture rm` or `with` Mooblox on 5.2.** It is his live site: `rm` uninstalls the plugin and its data. Old notes suggest it, from
   before it was live.
 - Deploy: committed HEAD, under `deploy-lock <env>`, version above the live one, `chmod 755` on a `mktemp -d` copy or the site cannot read it.
-- Headless Chrome with pointer lock floods the page with mouse moves until it hangs: call `noPointerLock(context)` (`tools/playwright.mjs`),
-  except in a check of the lock itself. Always `--mute-audio`.
+- Headless Chrome with pointer lock floods the page with mouse moves until it hangs: `loadChromium` (`tools/playwright.mjs`) refuses the
+  lock there. `tools/pointer-hold.mjs` checks the held pointer in a real window under Xvfb. Always `--mute-audio`.
 - In browser checks click inside the page: a Playwright handle on a button keeps the place you left in memory.
 - Framed activities lose Moodle's header only on https or `localhost`: browsers send `Sec-Fetch-Dest` nowhere else.
 - A video can make Chrome reset the GPU. Canvases painted once need `willReadFrequently`, or they come back blank; the page reloads itself.

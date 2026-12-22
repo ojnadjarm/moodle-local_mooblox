@@ -2,6 +2,7 @@
 export interface ScreenStrings {
   readonly bag: string;
   readonly bag_book: string;
+  readonly bag_click: string;
   readonly bag_map: string;
   readonly bag_lobby: string;
   readonly bag_lobby_label: string;
@@ -54,6 +55,7 @@ export interface ScreenStrings {
 export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   bag: 'My bag',
   bag_book: 'Book',
+  bag_click: 'Right click',
   bag_map: 'Map',
   bag_lobby: 'Lobby',
   bag_lobby_label: 'Back to the Lobby',

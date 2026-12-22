@@ -7,12 +7,14 @@ import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { planVoyage, steerVoyage } from '../../src/sea/voyage';
 import { IslandLayout } from '../../src/world/island-layout';
+import { headlandSolids } from '../../src/world/land';
+import { zoneFrame } from '../../src/world/land-plan';
 import { CAMPUS } from '../../src/world/look';
 
 const layout = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(toWorld(e2e));
 const circles = [...layout.hubs, ...layout.zones];
 const ports = harbours(layout, portSites(layout));
-const solids = [...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })), ...ports.flatMap((h) => h.solids)];
+const solids = [...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })), ...layout.zones.flatMap((z) => headlandSolids(zoneFrame(z), Sail.shore)), ...ports.flatMap((h) => h.solids)];
 
 /** Casts off port `a` and sails on autopilot to port `b` until docking starts: seconds taken, shore bumps. */
 function voyage(a: number, b: number): { seconds: number; bumps: number; docked: boolean } {

@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { CompletionTracking, isDone, type WorldData } from '../domain/types';
+import { ARCH, TOTEM } from '../sea/port-art';
 import { PORT, portPoint, type Harbour } from '../sea/ports';
 import { DECK_Y } from '../world/dressing';
 import { mergeParts } from '../sea/creatures';
@@ -41,10 +42,10 @@ export function portDress(share: number): { pennants: number; lanterns: number }
   return { pennants: Math.round(k * PORT_DRESS.pennants * 2), lanterns: Math.round(k * PORT_DRESS.lanterns * 2) };
 }
 
-/** A bunting line on side `side` (-1 left, 1 right): from the quay arch's beam end out to the finger's tip post, sagging. */
+/** A bunting line on side `side` (-1 left, 1 right): from the gate's post out to the pier head's carved post, sagging. */
 function line(h: Harbour, side: number, t: number): Vector3 {
-  const a = { u: 0.15, v: side * 2.35, y: DECK_Y + 5.0 };
-  const b = { u: PORT.tip - 0.3, v: side * PORT.finger, y: PORT.stageY + 1.55 };
+  const a = { u: ARCH.u, v: side * (ARCH.half + 0.2), y: DECK_Y + ARCH.beam - 0.2 };
+  const b = { u: TOTEM.u, v: side * TOTEM.v, y: PORT.stageY + TOTEM.h };
   const u = a.u + (b.u - a.u) * t;
   const v = a.v + (b.v - a.v) * t;
   const p = portPoint(h, u, v);
@@ -106,8 +107,8 @@ export class GrowingPort {
     const posts: BufferGeometry[] = [];
     for (let k = 0; k < PORT_DRESS.lanterns; k++) {
       for (const side of [-1, 1]) {
-        const u = PORT.stageEnd + 1.0 + k * 2.1;
-        const p = portPoint(h, u, side * (PORT.finger + 0.5));
+        const u = PORT.stageEnd + 1.2 + k * 2.2;
+        const p = portPoint(h, u, side * (PORT.finger - PORT.fingerHalf + 0.2));
         posts.push(new CylinderGeometry(0.07, 0.09, 1.7, 5).translate(p.x, PORT.stageY + 0.85, p.z));
         posts.push(new BoxGeometry(0.5, 0.08, 0.5).translate(p.x, PORT.stageY + 1.95, p.z));
         this.lampAt.push(new Vector3(p.x, PORT.stageY + 1.7, p.z));

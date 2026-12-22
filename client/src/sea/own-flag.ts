@@ -8,7 +8,7 @@ import { portPoint, type Harbour } from './ports';
 export const OWN_TEAL = 0x2fa39a;
 
 /** Where the own flag stands on a port's quay: metres out from the rim and to the right of the slip (clear of the stair and the breakwater). */
-const QUAY_SPOT = { u: 1.8, v: 4.6 } as const;
+const QUAY_SPOT = { u: 0.6, v: 5.4 } as const;
 /** Metres in front of an activity's prop, toward where the kid stands to open it. */
 const PAD_SPOT = STAND_OFF + 0.9;
 

@@ -4,7 +4,9 @@ import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { DECK_HALF, designWorld, type Dressing } from '../../src/world/dressing';
+import { FEET } from '../../src/world/beasts';
 import { IslandLayout } from '../../src/world/island-layout';
+import { beastDiscs, zoneFrame } from '../../src/world/land-plan';
 import type { Circle, WorldLayout } from '../../src/world/layout';
 import { CAMPUS } from '../../src/world/look';
 import { seededRandom } from '../../src/world/random';
@@ -85,12 +87,15 @@ describe('campus layout and dressing for any course shape', () => {
       it('never places one solid model inside another (footprint overlap)', () => {
         const solids = [...dressing.obstacles].sort((a, b) => a.x - b.x);
         const maxR = Math.max(0, ...solids.map((o) => o.r));
+        // A beast is one model standing on many circles.
+        const bodies = new Set(layout.zones.flatMap((z) => beastDiscs(z.radius).map(([u, v]) => { const p = zoneFrame(z).at(u, v); return `${p.x},${p.z}`; })));
+        const beast = (o: { x: number; z: number; r: number }) => o.r === FEET.r || bodies.has(`${o.x},${o.z}`);
         const overlaps: string[] = [];
         for (let i = 0; i < solids.length; i++) {
           const a = solids[i]!;
           for (let j = i + 1; j < solids.length && solids[j]!.x - a.x < a.r + maxR; j++) {
             const b = solids[j]!;
-            if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 1e-6) overlaps.push(`${a.x.toFixed(1)},${a.z.toFixed(1)} r${a.r.toFixed(2)} x ${b.x.toFixed(1)},${b.z.toFixed(1)} r${b.r.toFixed(2)}`);
+            if (!(beast(a) && beast(b)) && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 1e-6) overlaps.push(`${a.x.toFixed(1)},${a.z.toFixed(1)} r${a.r.toFixed(2)} x ${b.x.toFixed(1)},${b.z.toFixed(1)} r${b.r.toFixed(2)}`);
           }
         }
         expect(overlaps).toEqual([]);

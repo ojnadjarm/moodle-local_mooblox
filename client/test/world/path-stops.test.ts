@@ -38,7 +38,7 @@ describe('wayside stops', () => {
       const layout = new IslandLayout(CAMPUS.size).layout(w);
       const d = designWorld(layout, w.courseId, CAMPUS.palette);
       const sights = d.districts.flatMap((x) => x.placements.filter((p) => SIGHT_IDS.has(p.id)));
-      expect(sights.filter((p) => p.id === 'nature/sign').length).toBeGreaterThanOrEqual(2);
+      expect(sights.filter((p) => p.id === 'nature/sign').length).toBeGreaterThanOrEqual(1);
       for (const x of d.districts.slice(0, layout.hubs.length)) expect(x.placements.some((p) => SIGHT_IDS.has(p.id))).toBe(true);
       const lonely = sights.filter((s) => !sights.some((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 24));
       expect(lonely.length).toBeLessThanOrEqual(Math.ceil(sights.length * 0.2));

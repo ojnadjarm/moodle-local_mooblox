@@ -1,8 +1,11 @@
 import { DECK_HALF, type Dressing } from './dressing';
+import { landReach } from './land-plan';
 import type { WorldLayout } from './layout';
 
 const PLAYER = 0.5;
 const CELL = 0.5;
+/** Room past an island's rim for its headlands (m). */
+const OUT = 12;
 
 /** Cells the player's centre can stand on (island discs and bridge decks minus solid footprints) and those reached from the start. */
 export class WalkGrid {
@@ -20,14 +23,14 @@ export class WalkGrid {
   constructor(layout: WorldLayout, dressing: Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings'>>, private readonly spawn = dressing.start ?? layout.spawn) {
     this.landings = dressing.landings ?? [];
     const islands = [...layout.hubs, ...layout.zones];
-    this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - 2;
-    this.minZ = Math.min(...islands.map((c) => c.z - c.radius)) - 2;
-    this.w = Math.ceil((Math.max(...islands.map((c) => c.x + c.radius)) + 2 - this.minX) / CELL);
-    this.h = Math.ceil((Math.max(...islands.map((c) => c.z + c.radius)) + 2 - this.minZ) / CELL);
+    this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - OUT;
+    this.minZ = Math.min(...islands.map((c) => c.z - c.radius)) - OUT;
+    this.w = Math.ceil((Math.max(...islands.map((c) => c.x + c.radius)) + OUT - this.minX) / CELL);
+    this.h = Math.ceil((Math.max(...islands.map((c) => c.z + c.radius)) + OUT - this.minZ) / CELL);
     this.grid = new Uint8Array(this.w * this.h);
     for (const c of islands) {
-      const r = c.radius - PLAYER;
-      this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => Math.hypot(x - c.x, z - c.z) <= r, 1);
+      const r = c.radius + OUT;
+      this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => Math.hypot(x - c.x, z - c.z) <= landReach(c, x, z) - PLAYER, 1);
     }
     for (const b of dressing.bridges) {
       const len = Math.hypot(b.bx - b.ax, b.bz - b.az);

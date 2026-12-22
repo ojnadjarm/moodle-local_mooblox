@@ -72,9 +72,9 @@ export class Gulls implements SeaSystem {
     const find = sortie?.find ?? null;
     for (let i = 0; i < this.n; i++) {
       if (!target && i < 2) {
-        // Perched on the yard and the bow: nothing left to do here.
-        const p = besideBoat(b, i === 0 ? BOAT.mastZ : 2.3, i === 0 ? 0 : 0.2);
-        const y = WATER_Y + (i === 0 ? BOAT.mast + 0.35 : 0.75) + b.hop;
+        // Perched on the masthead and the dragon's head: nothing left to do here.
+        const p = besideBoat(b, i === 0 ? BOAT.mastZ : BOAT.bow, 0);
+        const y = WATER_Y + (i === 0 ? BOAT.mast + 0.4 : BOAT.crown + 0.25) + b.hop;
         this.pose(i, p.x, y, p.z, b.yaw + (i ? 0.4 : -0.3), 0, 0.15);
         continue;
       }

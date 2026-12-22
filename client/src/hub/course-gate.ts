@@ -20,7 +20,7 @@ import { RainbowArches } from './rainbow-arch';
 import { ARCH, feet } from './rainbow-arch-plan';
 import { MarkBeam } from './mark-beam';
 import type { GateSkip } from '../boot/sea';
-import { LIGHTHOUSE } from '../sea/creatures';
+import { LIGHTHOUSE } from '../sea/light-art';
 import { WATER_Y } from '../world/dressing';
 import { FarBeam, farBeamSpot } from '../travel/far-beam';
 import type { VoyageBeats } from '../travel/voyage-beats';

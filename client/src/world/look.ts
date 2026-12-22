@@ -54,7 +54,7 @@ export interface Look {
   readonly exposure: number;
   readonly water: { readonly shallow: number; readonly mid: number; readonly deep: number; readonly foam: number; readonly glint: number };
   readonly post: { readonly bloom: number; readonly saturation: number; readonly contrast: number; readonly warmth: number; readonly vignette: number };
-  readonly size: { readonly hubRadius: number; readonly zoneMargin: number };
+  readonly size: { readonly hubRadius: number };
 }
 
 /** Look B, the owner's pick (T1307), coloured by the T1364 art bible: late-morning light, warm sun, cool teal-violet shade. */
@@ -99,5 +99,5 @@ export const CAMPUS: Look = {
   exposure: 1.02,
   water: { shallow: 0x5ed8d2, mid: 0x54b6db, deep: 0x4688d2, foam: 0xffffff, glint: 0xfff4e0 },
   post: { bloom: 0.08, saturation: 1.04, contrast: 1.04, warmth: 0.03, vignette: 0.18 },
-  size: { hubRadius: HOME_R, zoneMargin: 10 },
+  size: { hubRadius: HOME_R },
 };

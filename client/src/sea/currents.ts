@@ -8,7 +8,7 @@ export interface Current {
 }
 
 /** Ribbon half-width (m), the push at its centre (m/s) and how far a polyline keeps from islands on the way. */
-export const FLOW = { half: 6, push: 6, clear: 26 } as const;
+export const FLOW = { half: 6, push: 6, clear: 36 } as const;
 
 /** Island pairs (index into `circles`) that get a current: from a finished step to the next open one. */
 export function currentEdges(steps: readonly { island: number; finished: boolean; open: boolean }[]): [number, number][] {

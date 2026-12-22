@@ -15,20 +15,16 @@ function painted(kind: 'duck' | 'cat' | 'dog', hex: number): { z: number; y: num
   return out;
 }
 
-describe('animals wear the kid avatar face (play-test round 2, item 10)', () => {
+describe('animals wear a friendly face', () => {
   for (const kind of ['duck', 'cat', 'dog'] as const) {
-    it(`${kind}: two ink eyes with white highlights and rosy cheeks on the front of the head`, () => {
-      const eyes = painted(kind, 0x2b2f3a);
+    it(`${kind}: two ink eyes with white highlights high on the front of the body, a rosy nose or ears on the pets`, () => {
+      const eyes = painted(kind, 0x2b2f3a).filter((p) => (kind === 'duck' ? p.y > 0.3 && p.z > 0 : p.y > 0.75));
       const eyeTop = Math.min(...eyes.map((p) => p.y));
-      const shine = painted(kind, 0xffffff).filter((p) => p.y > eyeTop);
-      const cheeks = painted(kind, 0xff8a9a);
+      const shine = painted(kind, 0xffffff).filter((p) => p.y > eyeTop && p.z > Math.min(...eyes.map((q) => q.z)));
       expect(eyes.length).toBeGreaterThanOrEqual(2 * 36);
       expect(shine.length).toBeGreaterThanOrEqual(2 * 36);
-      expect(cheeks.length).toBeGreaterThanOrEqual(2 * 36);
-      // The face looks forward (+z) from the head, above the body.
-      const z = Math.min(...shine.map((p) => p.z));
-      expect(z).toBeGreaterThan(kind === 'duck' ? 0.29 : 0.51);
-      expect(Math.min(...eyes.map((p) => p.y))).toBeGreaterThan(kind === 'duck' ? 0.3 : 0.45);
+      if (kind !== 'duck') expect(painted(kind, 0xff8a9a).length).toBeGreaterThanOrEqual(36);
+      expect(Math.min(...eyes.map((p) => p.z))).toBeGreaterThan(kind === 'duck' ? 0.2 : 0.51);
     });
   }
 

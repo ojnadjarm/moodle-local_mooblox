@@ -84,7 +84,7 @@ export class FishSchools implements SeaSystem {
     const b = ctx.boat;
     for (let tries = 0; tries < 8; tries++) {
       const p = besideBoat(b, 35 + this.rand() * 45, (this.rand() - 0.5) * 70);
-      if (!openWater(ctx.islands, p.x, p.z, 6)) continue;
+      if (!openWater(ctx.islands, p.x, p.z, 11)) continue;
       s.x = p.x;
       s.z = p.z;
       s.heading = this.rand() * Math.PI * 2;

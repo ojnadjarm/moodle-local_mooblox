@@ -9,7 +9,7 @@ export interface Glide {
 /** Docking speeds (m/s): the least glide speed, the most, and the creep alongside the stage. */
 const DOCK = { min: 5, max: 9, creep: 1.4, slow: 7 } as const;
 /** Casting off: reverse out of the slip, swing the bow round, run out past the mouth (seconds and metres). */
-const CAST = { back: 16.5, reverse: 1.5, swing: 1.3, out: 0.8 } as const;
+const CAST = { back: PORT.tip + 1.5, reverse: 1.5, swing: 1.3, out: 0.8 } as const;
 /** How far in front of the mouth a boat must be to glide straight in; otherwise it rounds this outer point first. */
 const OUTER = 8;
 
@@ -29,8 +29,8 @@ export function dockGlide(from: Pose, speed: number, h: Harbour): Glide {
   return timed(pts, (left) => (left < DOCK.slow ? DOCK.creep + (v0 - DOCK.creep) * (left / DOCK.slow) ** 1.5 : v0));
 }
 
-/** The slide from inside the harbour: creep speed (m/s), the least time, the lane half-width and the way round a finger. */
-const SLIDE = { speed: 3.2, min: 1.8, lane: PORT.finger - 1.2, outU: PORT.tip + 3, left: -5, right: 6 } as const;
+/** The slide from inside the harbour: creep speed (m/s), the least time, the lane half-width and the way round a pier. */
+const SLIDE = { speed: 3.8, min: 1.8, lane: PORT.finger - PORT.fingerHalf - 1, outU: PORT.tip + 3, left: -8.6, right: 8.6 } as const;
 
 /** Docking from where the boat is: a glide in from off the mouth, the berth slide from inside the harbour. */
 export function dockRun(from: Pose, speed: number, h: Harbour): Glide {

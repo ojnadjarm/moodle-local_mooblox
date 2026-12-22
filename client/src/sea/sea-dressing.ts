@@ -38,6 +38,6 @@ export function clearGround(d: Dressing, clear: readonly Circle[]): Dressing {
 export function inAnyHarbour(ports: readonly Harbour[], x: number, z: number): boolean {
   return ports.some((h) => {
     const l = toPort(h, x, z);
-    return l.u > 1.5 && l.u < PORT.mouth + 7 && Math.abs(l.v) < 13;
+    return l.u > 1.5 && l.u < PORT.mouth + 7 && Math.abs(l.v) < 16;
   });
 }

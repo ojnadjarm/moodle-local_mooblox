@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderG
 import { UI_FONT } from '../ui/style';
 import { DECK_Y, paintPlace, WATER_Y } from '../world/dressing';
 import { mergeParts } from './creatures';
-import { ARCH } from './port-art';
+import { ARCH, BOLLARD } from './port-art';
 import { PORT, portPoint, type Harbour } from './ports';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
@@ -11,7 +11,7 @@ const BUOY = { u: PORT.mouth + 5, v: 5.5 } as const;
 /** A buoy's float bottom rides this low: the float half under, the band and all above in the air. */
 export const BUOY_Y = WATER_Y - 0.2;
 /** Bow cleats in the boat's frame (x across, y up, z along the bow). */
-const CLEAT = { x: 0.42, y: 0.55, z: 2.2 } as const;
+const CLEAT = { x: 0.62, y: 0.85, z: 2.1 } as const;
 const BOARD_PX = { w: 512, h: 112 } as const;
 
 /**
@@ -50,7 +50,7 @@ export class HarbourLife implements SeaSystem {
       const plane = new PlaneGeometry(ARCH.board.w - 0.08, ARCH.board.h - 0.08);
       const faces = [0, Math.PI].map((turn) => {
         const m = new Mesh(plane, material);
-        const p = portPoint(h, 0.15 + (turn ? -0.06 : 0.06), 0);
+        const p = portPoint(h, ARCH.u + (turn ? -0.06 : 0.06), 0);
         m.position.set(p.x, DECK_Y + ARCH.board.y, p.z);
         m.rotation.y = h.yaw + turn;
         env.add(m);
@@ -98,7 +98,7 @@ export class HarbourLife implements SeaSystem {
       const k = side < 0 ? 0 : 6;
       const bow = { x: b.x + s * CLEAT.z + c * side * CLEAT.x, z: b.z + c * CLEAT.z - s * side * CLEAT.x };
       // The boat lies bow in: its left cleat goes to the port's right-hand bollard.
-      const post = portPoint(h, PORT.stageEnd - 0.35, -side * 1.9);
+      const post = portPoint(h, PORT.stageEnd - 0.35, -side * BOLLARD);
       this.rope.set([bow.x, WATER_Y + CLEAT.y + Math.sin(t * 1.6) * 0.04, bow.z, post.x, PORT.stageY + 0.4, post.z], k);
     }
     (this.ropes.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;

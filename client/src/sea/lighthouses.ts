@@ -1,7 +1,8 @@
 import { AdditiveBlending, BufferGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import { paintPlace, WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
-import { LIGHTHOUSE, lighthouseParts, mergeParts } from './creatures';
+import { mergeParts } from './creatures';
+import { LIGHTHOUSE, lighthouseParts } from './light-art';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
 /** A harbour light: which island it serves, where it stands, and its section. */

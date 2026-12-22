@@ -4,10 +4,10 @@ import { PlaneGeometry, type BufferGeometry } from 'three';
 import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { BODY } from '../../src/player/character/parts';
+import { Physics } from '../../src/player/controller';
 import { DECK_Y, paintPlace } from '../../src/world/dressing';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
-import { makeStair } from '../../src/world/stair';
 import { toPort } from '../../src/sea/harbour';
 import { ARCH, HEADROOM, portArt } from '../../src/sea/port-art';
 import { harbours, PORT, portPoint, quayHalf, type Harbour } from '../../src/sea/ports';
@@ -31,10 +31,33 @@ interface Box {
   solid: boolean;
 }
 
-function frameBox(h: Harbour, g: BufferGeometry, solid: boolean): Box {
+/** The vertices of each separate piece of a merged part: triangles that share a corner belong together. */
+function pieces(g: BufferGeometry): number[][] {
+  const pos = g.getAttribute('position');
+  const at = (i: number) => (g.index ? g.index.getX(i) : i);
+  const root = new Map<string, string>();
+  const find = (k: string): string => {
+    const up = root.get(k) ?? k;
+    if (up === k) return k;
+    const top = find(up);
+    root.set(k, top);
+    return top;
+  };
+  const key = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((n) => n.toFixed(3)).join();
+  const n = g.index ? g.index.count : pos.count;
+  for (let t = 0; t < n; t += 3) for (const k of [1, 2]) root.set(find(key(at(t + k))), find(key(at(t))));
+  const out = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const k = find(key(at(i)));
+    out.set(k, [...(out.get(k) ?? []), at(i)]);
+  }
+  return [...out.values()];
+}
+
+function frameBox(h: Harbour, g: BufferGeometry, solid: boolean, of?: readonly number[]): Box {
   const pos = g.getAttribute('position');
   const b: Box = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity, y0: Infinity, y1: -Infinity, solid };
-  for (let i = 0; i < pos.count; i++) {
+  for (const i of of ?? Array.from({ length: pos.count }, (_, k) => k)) {
     const l = toPort(h, pos.getX(i), pos.getZ(i));
     const y = pos.getY(i);
     b.u0 = Math.min(b.u0, l.u);
@@ -47,30 +70,31 @@ function frameBox(h: Harbour, g: BufferGeometry, solid: boolean): Box {
   return b;
 }
 
+/** Half the kid's width (m). */
+const BODY_HALF = Physics.radius;
+
 /** Walk cells under a part hanging lower than `clear` over a port's walks (quay, landing stage, finger piers). */
 function lowOverheads(h: Harbour, clear: number): string[] {
   const art = portArt(h, CAMPUS.palette);
-  const boxes = art.district.terrain.map((t) => frameBox(h, t.geometry, t.solid));
+  const boxes = art.district.terrain.flatMap((t) => pieces(t.geometry).map((of) => frameBox(h, t.geometry, t.solid, of)));
   // The painted name boards on the arch (harbour-life.ts) hang where the board frame does.
   const p = portPoint(h, 0.15, 0);
   boxes.push(frameBox(h, paintPlace(new PlaneGeometry(ARCH.board.w - 0.08, ARCH.board.h - 0.08), 0, p.x, DECK_Y + ARCH.board.y, p.z, h.yaw), false));
   const half = quayHalf(h.big);
-  const stair = makeStair(0, 0, 0, PORT.stageY, DECK_Y, 2.4);
-  const stageHalf = PORT.finger + 0.6;
   const walks = [
     { u: [-1.2, PORT.quay], v: [-half, half], y: DECK_Y },
-    { u: [stair.run + PORT.quay, PORT.stageEnd], v: [-stageHalf, stageHalf], y: PORT.stageY },
-    ...[-1, 1].map((s) => ({ u: [PORT.stageEnd, PORT.tip], v: [s * PORT.finger - 0.6, s * PORT.finger + 0.6].sort((a, b) => a - b), y: PORT.stageY })),
+    { u: [PORT.stage, PORT.stageEnd], v: [-PORT.stageHalf, PORT.stageHalf], y: PORT.stageY },
+    ...[-1, 1].map((s) => ({ u: [PORT.stageEnd, PORT.tip], v: [s * PORT.finger - PORT.fingerHalf, s * PORT.finger + PORT.fingerHalf].sort((a, b) => a - b), y: PORT.stageY })),
   ];
   const bad = new Set<string>();
   for (const w of walks) {
     for (let u = w.u[0]! + 0.1; u < w.u[1]!; u += 0.25) {
       for (let v = w.v[0]! + 0.1; v < w.v[1]!; v += 0.25) {
         const over = boxes.filter((b) => u > b.u0 && u < b.u1 && v > b.v0 && v < b.v1);
-        // A cell with a solid thing standing in it (a post, a bollard, a barrel) is not walked through.
-        if (over.some((b) => b.solid && b.y0 < w.y + 1 && b.y1 > w.y + 0.5)) continue;
+        // A cell with a solid thing standing in it (a post, a bollard, a barrel), or within the kid's own half width of one, is not walked through.
+        if (boxes.some((b) => b.solid && b.y0 < w.y + 1 && b.y1 > w.y + 0.5 && u > b.u0 - BODY_HALF && u < b.u1 + BODY_HALF && v > b.v0 - BODY_HALF && v < b.v1 + BODY_HALF)) continue;
         for (const b of over) {
-          if (b.y0 > w.y + 1 && b.y0 < w.y + clear) bad.add(`island ${h.island}: part at u ${b.u0.toFixed(1)}..${b.u1.toFixed(1)} hangs ${(b.y0 - w.y).toFixed(2)} m over the walk`);
+          if (b.y0 > w.y + 1 && b.y0 < w.y + clear) bad.add(`island ${h.island}: part at u ${b.u0.toFixed(1)}..${b.u1.toFixed(1)} v ${b.v0.toFixed(1)}..${b.v1.toFixed(1)} hangs ${(b.y0 - w.y).toFixed(2)} m over the walk`);
         }
       }
     }

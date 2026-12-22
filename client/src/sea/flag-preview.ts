@@ -1,4 +1,8 @@
 import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
+import { BOAT, FRAMES, inTrim, PANELS, TIPS, WRIST } from './boat-model';
+
+/** Drawing units per metre of the 3D boat. */
+const SCALE = 1.26;
 
 /** A side view of the kid's boat in flat low-poly shapes, bobbing, with the flag waving at the masthead; runs only while shown. */
 export class FlagPreview {
@@ -57,23 +61,38 @@ export class FlagPreview {
       ctx.closePath();
       ctx.fill();
     };
-    // Mainsail in six strips from the boom up: stripes colour strips 2 and 4, half the top three (as on the 3D boat).
-    const strips = 6;
-    for (let k = 0; k < strips; k++) {
-      const role = k === 3 ? 'both' : k > 3 ? 'half' : k === 1 ? 'stripe' : 'sail';
-      const on = (role === 'stripe' && pattern === 'stripes') || (role === 'half' && pattern === 'half') || (role === 'both' && pattern !== 'plain');
-      const y0 = -1.4 - (k / strips) * 5.4;
-      const y1 = -1.4 - ((k + 1) / strips) * 5.4;
-      const x0 = -0.15 - 3.4 * (1 - k / strips);
-      const x1 = -0.15 - 3.4 * (1 - (k + 1) / strips);
-      poly(css(on ? trim : sail), [-0.15, y0, x0, y0, x1, y1, -0.15, y1]);
-    }
-    poly(shade(sail, 0.92), [0.15, -1.5, 0.15, -6.2, 2.6, -1.5]);
-    poly('#b97a4a', [-0.12, -0.6, -0.12, -7.2, 0.12, -7.2, 0.12, -0.6]);
-    poly('#7a4e2e', [-3.7, -1.3, -3.7, -1.5, 0, -1.5, 0, -1.3]);
-    poly(css(hull), [-4.6, -1.2, 4.9, -1.2, 3.9, 0.7, -3.9, 0.7]);
-    poly(shade(hull, 0.78), [-3.9, 0.7, 3.9, 0.7, 3.4, 1.1, -3.5, 1.1]);
-    poly(css(trim), [-4.75, -1.45, 5.05, -1.45, 4.9, -1.15, -4.6, -1.15]);
+    // The 3D boat's own lines, bow to the right: the mast stands at x 0.
+    const at = (z: number, y: number): [number, number] => [(z - BOAT.mastZ) * SCALE, -y * SCALE];
+    const spar = (fill: string, a: [number, number], b: [number, number], r: number): void => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const k = r / Math.hypot(dx, dy);
+      poly(fill, [a[0] - dy * k, a[1] + dx * k, b[0] - dy * k, b[1] + dx * k, b[0] + dy * k, b[1] - dx * k, a[0] + dy * k, a[1] - dx * k]);
+    };
+    const [hullTone, trimTone] = [css(hull), css(trim)];
+    const tail = [[-2.9, 0.1], [-3.15, 1.2], [-3.0, 1.95], [-2.45, 2.2]].map(([z, y]) => at(z!, y!));
+    tail.slice(1).forEach((p, i) => spar(hullTone, tail[i]!, p, 0.3 - i * 0.05));
+    poly(trimTone, [...at(-2.6, 2.35), ...at(-1.95, 2.65), ...at(-2.05, 1.95)]);
+    poly('#ffd65a', [...at(-2.4, 1.95), ...at(-2.12, 1.95), ...at(-2.12, 1.6), ...at(-2.4, 1.6)]);
+    const wrist = at(BOAT.mastZ, WRIST);
+    const tips = TIPS.map(([aft, y]) => at(BOAT.mastZ - aft, y));
+    PANELS.forEach((role, k) => {
+      const [p, q] = [tips[k]!, tips[k + 1]!];
+      const m = [(p[0] + q[0]) * 0.42 + wrist[0] * 0.16, (p[1] + q[1]) * 0.42 + wrist[1] * 0.16];
+      poly(css(inTrim(role, pattern) ? trim : sail), [...wrist, ...p, m[0]!, m[1]!, ...q]);
+    });
+    poly(shade(sail, 0.92), [...at(BOAT.mastZ + 0.1, 4), ...at(2.95, 1.75), ...at(2.2, 1.6), ...at(1.95, 1.1), ...at(1.4, 1.35), ...at(0.9, 1.15)]);
+    for (const p of tips.slice(0, 4)) spar('#8a5636', wrist, p, 0.07);
+    spar('#b97a4a', at(BOAT.mastZ, 0.4), at(BOAT.mastZ, BOAT.mast), 0.12);
+    const side = (share: number): number[] => FRAMES.flatMap(([z, , rim, keel]) => at(z, keel + (rim - keel) * share));
+    const back = (share: number): number[] => [...FRAMES].reverse().flatMap(([z, , rim, keel]) => at(z, keel + (rim - keel) * share));
+    poly(hullTone, [...side(0.75), ...back(0)]);
+    poly(shade(hull, 0.78), [...side(0.3), ...back(0)]);
+    poly(trimTone, [...side(1), ...back(0.72)]);
+    // Neck, head, horn and the eye that is awake.
+    poly(hullTone, [2.75, 0, 3.35, 0.4, 3.5, 1.5, 3.5, 2.2, 4.25, 2.15, 4.3, 2.45, 3.6, 2.8, 2.95, 2.75, 2.9, 1.7, 2.6, 0.7].reduce<number[]>((out, _, i, l) => (i % 2 ? out : [...out, ...at(l[i]!, l[i + 1]!)]), []));
+    poly(trimTone, [...at(3.0, 2.7), ...at(3.3, 2.78), ...at(2.85, 3.75)]);
+    poly('#ffffff', [...at(3.35, 2.72), ...at(3.62, 2.72), ...at(3.62, 2.44), ...at(3.35, 2.44)]);
+    poly('#2b2f3a', [...at(3.47, 2.68), ...at(3.6, 2.68), ...at(3.6, 2.48), ...at(3.47, 2.48)]);
 
     // The flag off the masthead (pole on its left, so the drawing reads as drawn), each column lifted by a travelling wave that grows away from the pole.
     const fw = 4.2 * s;

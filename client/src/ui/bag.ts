@@ -208,7 +208,11 @@ export class Bag {
       b.type = 'button';
       b.innerHTML = `${picture}<span></span>`;
       b.querySelector('span')!.textContent = label;
-      b.addEventListener('click', () => show(keys));
+      b.addEventListener('click', () => {
+        show(keys);
+        // What had the focus may be hidden now, and the bag hears keys only from inside.
+        b.focus();
+      });
       bar.append(b);
     }
     main.before(bar);

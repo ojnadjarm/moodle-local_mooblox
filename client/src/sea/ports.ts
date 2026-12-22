@@ -3,32 +3,51 @@ import { routeAround } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 
 /**
- * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. Cut-stone quay to `quay`,
- * a stair down to a landing stage at `stageY`, two finger piers to `tip` with the slip between them, the boat moored bow
- * to the island at `berth`, the glide in and out on the slip axis at `mouth`, a breakwater on the left with the light.
+ * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. A cut-stone quay to `quay`,
+ * a grand stair to a broad landing at `stageY` (`stage` its foot, `stageEnd` its sea edge, `stageHalf` its half width), two
+ * piers `fingerHalf` wide either side of the slip out to round heads at `tip`, the boat moored bow to the island at `berth`,
+ * the kid ashore at `step`, `stepV` aside of the bow,
+ * the glide in and out on the slip axis at `mouth`, a breakwater on the left with the light.
  */
 export const PORT = {
-  quay: 3.5,
-  stage: 6.9,
-  stageEnd: 8.6,
-  tip: 15,
-  finger: 2.8,
-  berth: 11.4,
-  mouth: 21,
+  quay: 5,
+  stage: 8.4,
+  stageEnd: 12.2,
+  stageHalf: 6.6,
+  tip: 20.6,
+  finger: 3.7,
+  fingerHalf: 1.2,
+  step: 10.6,
+  stepV: -1.9,
+  berth: 15.9,
+  mouth: 27,
   stageY: WATER_Y + 0.5,
-  light: { u: 19.5, v: -7.5 },
+  light: { u: 26, v: -13 },
 } as const;
+
+/** The round heads of the piers: their middle and radius. */
+export const PIER_HEAD = { u: PORT.tip - 0.5, v: PORT.finger + 0.7, r: 1.9 } as const;
 
 /** Half the quay's width (m): the plaza ports are the wider ones. */
 export function quayHalf(big: boolean): number {
-  return big ? 7.5 : 6;
+  return big ? 9.6 : 8.6;
 }
 
-/** The keeper's hop stand on the quay's left wing (port space): his spot at the counter's inner end (his umbrella swings outward, off the arch), the floor's centre and rise. */
-export const STAND = { u: 0.4, v: -2.8, floor: -3.275, rise: 0.1 } as const;
+/** Where the quay's back edge lies `v` m aside of the axis of a port on an island of `radius`: under the lawn's rim. */
+export function quayBack(radius: number, v: number): number {
+  return Math.sqrt(radius * radius - v * v) - radius - 0.5;
+}
+
+/** Whether (u, v) in port `h`'s frame is on its quay, off the island's own ground. */
+export function onQuay(h: Pick<Harbour, 'radius' | 'big'>, u: number, v: number): boolean {
+  return u <= PORT.quay && Math.abs(v) <= quayHalf(h.big) + 0.3 && Math.hypot(h.radius + u, v) > h.radius - 0.9;
+}
+
+/** The keeper's hop stand on the quay's left wing (port space): his spot at the counter's inner end (his umbrella swings outward, off the gate), the floor's centre and rise. */
+export const STAND = { u: 1.1, v: -3.95, floor: -4.425, rise: 0.1 } as const;
 
 /** Hull clearance past a solid's own reach (the boat's half beam and a little). */
-const HULL = 1.2;
+const HULL = 1.3;
 /** Least water kept between a port's approach and any other island's rim. */
 const APPROACH_CLEAR = 14;
 /** Turns (rad) tried from a plaza's wanted bearing until its approach is open water. */
@@ -55,13 +74,13 @@ export interface Harbour {
   readonly bearing: number;
   /** The moored boat, bow to the island. */
   readonly berth: Pose;
-  /** Where the kid stands to board and lands ashore (landing stage, by the bow). */
+  /** Where the kid stands to board and lands ashore (on the landing, by the bow). */
   readonly step: { readonly x: number; readonly z: number };
-  /** On the slip axis past the finger tips, facing out: docking starts and casting off ends here. */
+  /** On the slip axis past the pier heads, facing out: docking starts and casting off ends here. */
   readonly mouth: Pose;
   /** The lighthouse on the breakwater head. */
   readonly light: { readonly x: number; readonly z: number };
-  /** Hull clearance circles: quay, stage, fingers, breakwater. */
+  /** Hull clearance circles: quay, landing, piers, breakwater. */
   readonly solids: Circle[];
 }
 
@@ -116,10 +135,16 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
     const big = p.island < l.hubs.length;
     const solids: Circle[] = [];
     const ring = (u: number, v: number, r: number) => solids.push({ ...at(u, v), radius: r + HULL });
-    const edge = quayHalf(big) - 0.5;
-    for (const v of [-edge, -edge / 2 - 0.7, -1.4, 1.4, edge / 2 + 0.7, edge]) ring(PORT.quay - 1, v, 1.6);
-    for (const v of [-2.4, 0, 2.4]) ring((PORT.stage + PORT.stageEnd) / 2, v, 1.1);
-    for (const side of [-1, 1]) for (let u = PORT.stageEnd + 0.4; u <= PORT.tip; u += 1.6) ring(u, side * PORT.finger, 0.6);
+    const row = (u: number, half: number, r: number) => {
+      const n = Math.ceil(half / 1.2);
+      for (let k = 0; k <= n; k++) ring(u, -half + (2 * half * k) / n, r);
+    };
+    row(PORT.quay - 1, quayHalf(big) - 0.5, 1.6);
+    row(PORT.stageEnd - 1.6, PORT.stageHalf - 1.2, 1.6);
+    for (const side of [-1, 1]) {
+      for (let u = PORT.stageEnd + 0.4; u <= PORT.tip - 2; u += 1.6) ring(u, side * PORT.finger, PORT.fingerHalf);
+      ring(PIER_HEAD.u, side * PIER_HEAD.v, PIER_HEAD.r);
+    }
     for (const b of breakwater(c.radius)) ring(b.u, b.v, b.r);
     return {
       island: p.island,
@@ -128,7 +153,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       ...base,
       bearing: p.bearing,
       berth: { ...at(PORT.berth, 0), yaw: wrap(yaw + Math.PI) },
-      step: at(PORT.stageEnd - 0.7, 0),
+      step: at(PORT.step, PORT.stepV),
       mouth: { ...at(PORT.mouth, 0), yaw },
       light: at(PORT.light.u, PORT.light.v),
       solids,
@@ -139,9 +164,9 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
 /** The breakwater's boulders in port space, from the beach of an island of `radius` round to the light's rock. */
 export function breakwater(radius: number): { u: number; v: number; r: number }[] {
   const out: { u: number; v: number; r: number }[] = [];
-  const v0 = -10.5;
-  const u0 = radius > -v0 ? -(radius - Math.sqrt(radius * radius - v0 * v0)) + 1 : 1;
-  const n = 9;
+  const v0 = -Math.min(15.5, radius * 0.92);
+  const u0 = Math.sqrt(radius * radius - v0 * v0) - radius + 1;
+  const n = 11;
   for (let k = 0; k <= n; k++) {
     const t = k / n;
     // A gentle arc out from the beach on the left, bowing towards the slip, ending under the light.
@@ -157,7 +182,7 @@ export function wrap(a: number): number {
 }
 
 /** Open-water lead past a mouth before a route may turn (m). */
-const LEAD = 15;
+const LEAD = 20;
 
 /** A sea route from one port mouth to another: straight out of the first, round the islands in the way, in on the second's axis. */
 export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[]): { x: number; z: number }[] {

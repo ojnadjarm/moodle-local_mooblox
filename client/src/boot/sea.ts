@@ -34,7 +34,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { designWorld, WATER_Y, type Dressing, type HomeFixtures } from '../world/dressing';
+import { BEASTS, designWorld, WATER_Y, type Dressing, type HomeFixtures } from '../world/dressing';
 import { HomeSigns, type HomeSignText } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { Fireworks } from '../world/fireworks';
@@ -75,13 +75,15 @@ import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, ty
 import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
 import { pickThemes, type ThemeId } from '../world/landmarks/themes';
+import { headlandDiscs, headlandSolids } from '../world/land';
+import { zoneFrame, type Frame } from '../world/land-plan';
 import { setWaterIslands } from '../world/water';
 import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
 import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
-import { ARCH, portArt } from '../sea/port-art';
+import { ARCH, portArt, type PortArt } from '../sea/port-art';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
 import { Pointing, type PointTarget } from '../interaction/pointing';
@@ -358,13 +360,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const islandGroup = islandBuilder.build(world, layout, deps.home?.land(ports[0]!));
   // The course main island's one name sign is its gateway's (T2812): its port's arch carries no board.
   const gateway = !deps.home && deps.homeSigns !== undefined;
-  const arts = ports.map((h) => portArt(h, look.palette, !(gateway && h.island === 0)));
+  const arts: PortArt[] = [];
   // Each island keeps the theme it was first given (a course that changes shape restyles none of the others).
   const themeOf = new Map<number, ThemeId>();
   const dress = (w: WorldData, l: WorldLayout): Dressing => {
     const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
     const themes = pickThemes(l.zones.map((z) => z.plots.map((p) => purposes.get(p.activityId) ?? ''))).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
     l.zones.forEach((z, i) => themeOf.set(z.sectionId, themes[i]!));
+    ports.forEach((h, i) => (arts[i] ??= portArt(h, look.palette, !(gateway && i === 0), BEASTS[themes[i - l.hubs.length]!])));
     const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), sites, themes);
     return clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
   };
@@ -396,6 +399,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** Islands whose section left the course: shown while the kid is on one or sees it, then sunk for good (T2807). */
   const ghosts = new Set<number>();
   const sunk = new Set<number>();
+  /** The section islands still on the sea, each in its own frame, and the discs the water's shore follows. */
+  const isles = (): Frame[] => layout.zones.filter((_, k) => !sunk.has(layout.hubs.length + k)).map(zoneFrame);
+  const shores = (): Circle[] => [...circles.filter((_, i) => !sunk.has(i)), ...isles().flatMap(headlandDiscs)];
   const solids = (): void => collider.set([...islandParts.filter((_, i) => !sunk.has(i)), ...builds.filter((b) => b.isBuilt && b.collider).map((b) => ({ collider: b.collider!, bounds: b.bounds }))]);
 
   // Hidden load: the bridge hallway's pieces with an open-sea policy (build near the boat, switch on deep in the haze).
@@ -637,7 +643,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const berthGuide = new BerthGuide(env);
   const landShows = (i: number): boolean => landParts[i]!.visible;
   const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
-  harbourLife.moor(startPort);
+  /** Ties the boat up at `h`, its sails folded, or lets it go with null. */
+  const moor = (h: Harbour | null): void => {
+    harbourLife.moor(h);
+    boat.folded = h !== null;
+  };
+  moor(startPort);
   // The rainbow keepers: one on every quay, hopping the kid to any island of the course, the boat along.
   const teleporter = await Teleporter.create(avatars, ports, kit.plastic, (k) => {
     k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
@@ -664,7 +675,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     });
   // The far isles: scenery on the far horizon, the same 16 in every place (`?farisles=0` leaves them out).
   const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), deps.farClear ?? (() => ({ arches: [], home: null })));
-  const reefClear = (x: number, z: number): boolean => !inAnyHarbour(ports, x, z);
+  const reefClear = (x: number, z: number): boolean => !inAnyHarbour(ports, x, z) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius));
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -782,6 +793,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     boatSolids.length = 0;
     boatSolids.push(
       ...circles.filter((_, i) => !sunk.has(i)).map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
+      ...isles().flatMap((f) => headlandSolids(f, Sail.shore)),
       ...ports.filter((h) => !sunk.has(h.island)).flatMap((h) => h.solids),
       ...lighthouseSets.flatMap((l) => l.solids.filter((_, k) => !sunk.has(l.lights[k]!.island))).map((c) => ({ ...c, radius: c.radius + 1.6 })),
       ...sights.solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
@@ -802,7 +814,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     sit();
     camera.yaw = wrap(state.yaw + Math.PI);
     moored = null;
-    harbourLife.moor(null);
+    moor(null);
     crossing++;
     glide = castOffGlide(port);
     leaving = port;
@@ -821,7 +833,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   const goAshore = (): void => {
     moored = port;
-    harbourLife.moor(port);
+    moor(port);
     engine.play('land');
     mode = 'land';
     tween = 0;
@@ -891,7 +903,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (deps.start.autopilot) voyage = planVoyage(home.mouth, ports[target]!, circles);
     Object.assign(state, boatAt(home.mouth.x, home.mouth.z, home.mouth.yaw));
     moored = null;
-    harbourLife.moor(null);
+    moor(null);
     mode = 'sail';
     gated.frozen = true;
     sit();
@@ -923,7 +935,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     land: (p) => {
       const near = ports.find((h) => !sunk.has(h.island) && Math.hypot(h.berth.x - p.x, h.berth.z - p.z) < POINT.port);
-      const on = circles.findIndex((c, i) => !sunk.has(i) && Math.hypot(c.x - p.x, c.z - p.z) < c.radius + 2);
+      const on = circles.findIndex((c, i) => !sunk.has(i) && Math.hypot(c.x - p.x, c.z - p.z) < c.radius + 10);
       const island = on >= 0 ? on : (near?.island ?? -1);
       if (mode === 'walk' && (island < 0 || island === sea.current)) return walkTo(p);
       return island >= 0 && sailIn(island);
@@ -1011,7 +1023,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 5.2, range: TAG.boat, step: boatStep(h), run: () => goUse(h.step, 1.2, () => board(h)) });
+        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, step: boatStep(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }
@@ -1170,7 +1182,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       sites[i] = nextSites[i]!;
       if (ports[i]) Object.assign(ports[i]!, nextPorts[i]!);
       else ports[i] = nextPorts[i]!;
-      arts[i] = portArt(ports[i]!, look.palette);
+      delete arts[i];
     }
     layout = l;
     const d = dress(next, l);
@@ -1196,7 +1208,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       swapChild(glow, i, lamps.children[0]!);
     }
     for (const i of seen) units[i]!.finish();
-    if (water) setWaterIslands(water, circles.filter((_, i) => !sunk.has(i)));
+    if (water) setWaterIslands(water, shores());
     props.sync(next, l);
     propIsland = propIslands(l);
     fence.setLayout(l);
@@ -1235,7 +1247,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     builds[i]!.group.visible = false;
     for (const set of lighthouseSets) set.drop(i);
     Object.assign(seaIslands[i]!, { awake: true });
-    if (water) setWaterIslands(water, circles.filter((_, k) => !sunk.has(k)));
+    if (water) setWaterIslands(water, shores());
     fixSolids();
     solids();
   };
@@ -1742,7 +1754,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       if (moored !== h) {
         moored = h;
-        harbourLife.moor(h);
+        moor(h);
         Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
       }
       const route = departureRoute(walkGridOf(view), h, player.body.position);
@@ -1781,7 +1793,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const h = ports[sea.current]!;
     if (moored !== h) {
       moored = h;
-      harbourLife.moor(h);
+      moor(h);
       Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
     }
     const route = departureRoute(walkGridOf(view), h, player.body.position);
@@ -1824,7 +1836,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const h = ports[island]!;
     moored = h;
     port = h;
-    harbourLife.moor(h);
+    moor(h);
     Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
     leaving = null;
     docks.clear();
@@ -1940,7 +1952,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     guided.cancel();
     moored = h;
     port = h;
-    harbourLife.moor(h);
+    moor(h);
     Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
     leaving = null;
     docks.clear();
@@ -2000,7 +2012,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       Object.assign(state, { x, z, yaw, speed });
       if (mode === 'walk') {
         moored = null;
-        harbourLife.moor(null);
+        moor(null);
         mode = 'sail';
         gated.frozen = true;
         sit();

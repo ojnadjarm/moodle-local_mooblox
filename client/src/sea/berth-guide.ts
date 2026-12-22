@@ -5,7 +5,7 @@ import { PORT, portPoint, type Harbour } from './ports';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 
 /** The berth's outline (m: half beam, half length) and the chevrons' spots on the slip axis (u, out to in). */
-const BERTH = { half: 1.2, long: 2.8, bar: 0.22 } as const;
+const BERTH = { half: 1.5, long: 3.2, bar: 0.22 } as const;
 const CHEVRONS = [PORT.mouth - 1, PORT.tip + 2.5, PORT.tip - 1] as const;
 const GLOW = 0xffe066;
 /** Fade in/out (per s) and the chevrons' pulse running in (rad/s). */

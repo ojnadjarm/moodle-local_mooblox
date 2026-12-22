@@ -138,8 +138,19 @@ describe('kerbs in the world', () => {
     const d = designWorld(new IslandLayout(CAMPUS.size).layout(w), w.courseId, CAMPUS.palette);
     const arcs = d.kerbs.filter((k) => k.kind === 'arc');
     const rings = arcs.filter((k, i) => arcs.findIndex((o) => o.x === k.x && o.z === k.z && Math.abs(o.r - k.r) < 2 * OFF + 0.01) === i);
-    const circles = rings.map((k) => ({ x: k.x, z: k.z, r: k.r + OFF }));
-    expect(arcs.length).toBe(rings.length * 2);
+    const circles = rings.map((k) => {
+      const all = arcs.filter((o) => o.x === k.x && o.z === k.z && Math.abs(o.r - k.r) < 2 * OFF + 0.01);
+      return { x: k.x, z: k.z, r: k.r + OFF, a0: Math.min(...all.map((o) => o.a0)), a1: Math.max(...all.map((o) => o.a1)) };
+    });
+    const within = (c: (typeof circles)[number], x: number, z: number) => {
+      const turn = Math.atan2(z - c.z, x - c.x) - c.a0;
+      return turn - 2 * Math.PI * Math.floor(turn / (2 * Math.PI)) <= c.a1 - c.a0;
+    };
+    const ringOf = (k: (typeof arcs)[number]) => arcs.filter((o) => o.x === k.x && o.z === k.z && Math.abs(o.r - k.r) < 2 * OFF + 0.01);
+    for (const k of rings) expect(new Set(ringOf(k).map((o) => o.r)).size, 'an inner and an outer kerb').toBe(2);
+    // A plaza's ring closes but for one walk; a section's crescent ends in two tips and parts for the avenue.
+    const closed = (k: (typeof arcs)[number]) => k.a1 - k.a0 > 1.5 * Math.PI;
+    const tip = (k: (typeof arcs)[number], a: number) => !closed(k) && ringOf(k).some((o) => o.r !== k.r && [o.a0, o.a1].some((b) => Math.abs(b - a) < 1e-6));
     const chord = (s: Segment) => circles.some((c) => Math.abs(Math.hypot(s.ax - c.x, s.az - c.z) - c.r) < 0.01 && Math.abs(Math.hypot(s.bx - c.x, s.bz - c.z) - c.r) < 0.01);
     const walks = d.paths.filter((s) => !chord(s));
     let overlaps = 0;
@@ -147,7 +158,7 @@ describe('kerbs in the world', () => {
     for (const k of d.kerbs) {
       for (const p of samples(k, 0.25, 0.1)) {
         if (d.kerbs.some((o) => o !== k && onKerb(o, p.x, p.z, 0.02))) overlaps++;
-        if (walks.some((s) => axisDistance(s, p.x, p.z) < 0.95) || circles.some((c) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - c.r) < 0.95)) crossings++;
+        if (walks.some((s) => axisDistance(s, p.x, p.z) < 0.95) || circles.some((c) => within(c, p.x, p.z) && Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - c.r) < 0.95)) crossings++;
       }
     }
     let gaps = 0;
@@ -155,12 +166,13 @@ describe('kerbs in the world', () => {
       if (k.kind !== 'arc') continue;
       // The opening faces a walk, and each kerb end meets that walk's kerb.
       const mid = (k.a1 + k.a0) / 2 + Math.PI;
-      if (!walks.some((s) => axisDistance(s, k.x + Math.cos(mid) * k.r, k.z + Math.sin(mid) * k.r) < 0.5)) gaps++;
+      if (closed(k) && !walks.some((s) => axisDistance(s, k.x + Math.cos(mid) * k.r, k.z + Math.sin(mid) * k.r) < 0.5)) gaps++;
       for (const a of [k.a0, k.a1]) {
         const x = k.x + Math.cos(a) * k.r;
         const z = k.z + Math.sin(a) * k.r;
         const near = d.kerbs.some((o) => o.kind === 'run' && samples(o, 0.05, 0).some((p) => Math.hypot(p.x - x, p.z - z) < KERB.w / 2 + 0.3));
-        if (!near) gaps++;
+        const head = !closed(k) && walks.some((s) => axisDistance(s, x, z) < OFF + 0.1);
+        if (!near && !tip(k, a) && !head) gaps++;
       }
     }
     expect({ overlaps, crossings, gaps }).toEqual({ overlaps: 0, crossings: 0, gaps: 0 });

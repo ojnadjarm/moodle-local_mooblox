@@ -2,20 +2,13 @@ import type { Section, WorldData } from '../domain/types';
 import type { Circle, HubLink, LayoutPolicy, Plot, WorldLayout, Zone } from './layout';
 import { seededRandom } from './random';
 import { HALLWAY } from './hallway';
+import { landPlan, landRadius, zoneFrame } from './land-plan';
 
 const HUB_RADIUS = 22;
 const PLAZA_RADIUS = 13;
-const ZONE_MARGIN = 10;
 const PLOT_RADIUS = 2.5;
-/** Centre-to-centre distance between neighbouring plots. */
-const PLOT_PITCH = 6.5;
-/** Radius of the first plot ring and the step between rings. */
-const RING_STEP = 7;
-/** How far out on the entry walk the props look, so an arriving kid sees their fronts. */
-const GREET = 9;
-/** Half width kept free through the rings along the entry walk. */
-const ENTRY_CLEAR = 4;
-const MIN_ZONE_RADIUS = 12;
+/** How far inside the rim the kid stands that the props look at. */
+const GREET_IN = 4;
 /** Shortest bridge: the hallway the island across builds and comes out of the haze in (`hallway.ts`). */
 const MIN_BRIDGE = HALLWAY;
 /** Water between two islands (both beaches plus the fence shore). */
@@ -37,10 +30,9 @@ const EXIT_TURNS = [1.1, 0.8, 0.5, 0.2, 0];
 const BEARINGS = 120;
 const DIST_STEP = 1;
 
-/** Sizes of the hub and the building band around each zone's plot rings. */
+/** Size of the hub. */
 export interface IslandSize {
   readonly hubRadius: number;
-  readonly zoneMargin: number;
 }
 
 /** A bridge from a hub's rim (`hub` index) to another island's rim. */
@@ -55,25 +47,21 @@ export interface Span {
 }
 
 /**
- * Procedural layout for any course shape. Plots sit on concentric rings inside each zone with a clear walk from the
- * bridge to the middle; zones are packed around the hub in course order, each with a straight bridge to it that clears
+ * Procedural layout for any course shape. Plots stand in rows open to each zone's port or bridge (`land-plan.ts`); zones are packed around the hub in course order, each with a straight bridge to it that clears
  * every other island. When the hub has no room left, a new plaza island opens further out (bridged to an earlier plaza,
  * never gated) and the next zones gather round it: the large-course fallback is an archipelago of plazas.
  */
 export class IslandLayout implements LayoutPolicy {
-  constructor(private readonly size: IslandSize = { hubRadius: HUB_RADIUS, zoneMargin: ZONE_MARGIN }) {}
+  constructor(private readonly size: IslandSize = { hubRadius: HUB_RADIUS }) {}
 
   layout(world: WorldData): WorldLayout {
     const random = seededRandom(world.courseId);
     const packer = new Packer({ x: 0, z: 0, radius: this.size.hubRadius }, random() * 2 * Math.PI);
     const zones = world.sections.map((section): Zone => {
-      const rings = plotRings(section.activities.length);
       // Sized for every activity the section can come to show, so an island keeps its place and size when a lock opens.
-      const room = plotRings(Math.max(section.activities.length, section.slots ?? 0));
-      const radius = Math.max(MIN_ZONE_RADIUS, (room.at(-1)?.radius ?? 0) + PLOT_RADIUS + this.size.zoneMargin);
+      const radius = landRadius(Math.max(section.activities.length, section.slots ?? 0));
       const { x, z, angle, hub } = packer.zone(radius);
-      const anchor = packer.hubs[hub]!;
-      return { sectionId: section.id, angle, x, z, radius, anchor, plots: placePlots(section, { x, z, angle }, rings) };
+      return { sectionId: section.id, angle, x, z, radius, anchor: packer.hubs[hub]!, plots: placePlots(section, { x, z, radius, angle }) };
     });
     const hubs = packer.hubs;
     return {
@@ -218,34 +206,6 @@ class Packer {
   }
 }
 
-interface Ring {
-  readonly radius: number;
-  readonly count: number;
-}
-
-/** Ring sizes for `count` plots: one plot in the middle, else rings of RING_STEP filled from the inside. */
-export function plotRings(count: number): Ring[] {
-  if (count === 0) return [];
-  if (count === 1) return [{ radius: 0, count: 1 }];
-  const rings: Ring[] = [];
-  let left = count;
-  for (let r = RING_STEP; left > 0; r += RING_STEP) {
-    const take = Math.min(left, ringCapacity(r));
-    rings.push({ radius: r, count: take });
-    left -= take;
-  }
-  return rings;
-}
-
-function ringCapacity(r: number): number {
-  return Math.max(1, Math.floor(ringSpan(r) / (2 * Math.asin(Math.min(1, PLOT_PITCH / 2 / r)))));
-}
-
-/** Arc of a ring left for plots once the entry walk is cut out. */
-function ringSpan(r: number): number {
-  return 2 * Math.PI - 2 * Math.asin(Math.min(1, ENTRY_CLEAR / r));
-}
-
 /** Distance from (px, pz) to a segment. */
 export function segmentDistance(px: number, pz: number, s: { readonly ax: number; readonly az: number; readonly bx: number; readonly bz: number }): number {
   const vx = s.bx - s.ax;
@@ -266,21 +226,12 @@ function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
-/** Plots ring by ring, spread over each ring's arc, leaving the walk from the bridge to the middle free. */
-function placePlots(section: Section, c: { x: number; z: number; angle: number }, rings: readonly Ring[]): Plot[] {
-  const entry = c.angle + Math.PI;
-  const plots: Plot[] = [];
-  let next = 0;
-  for (const ring of rings) {
-    const span = ring.radius === 0 ? 0 : ringSpan(ring.radius);
-    for (let i = 0; i < ring.count; i++) {
-      const a = entry + (2 * Math.PI - span) / 2 + (span * (i + 0.5)) / ring.count;
-      const x = c.x + Math.cos(a) * ring.radius;
-      const z = c.z + Math.sin(a) * ring.radius;
-      const activity = section.activities[next++]!;
-      const facing = ring.radius === 0 ? Math.atan2(-Math.cos(c.angle), -Math.sin(c.angle)) : Math.atan2(c.x + Math.cos(entry) * GREET - x, c.z + Math.sin(entry) * GREET - z);
-      plots.push({ activityId: activity.id, sectionId: section.id, x, z, radius: PLOT_RADIUS, facing });
-    }
-  }
-  return plots;
+/** The section's activities on the spots of its island's plan, each looking at the kid who comes in. */
+function placePlots(section: Section, c: Circle & { readonly angle: number }): Plot[] {
+  const f = zoneFrame(c);
+  const gate = f.at(c.radius - GREET_IN, 0);
+  return landPlan(section.activities.length, c.radius).spots.map((spot, i) => {
+    const { x, z } = f.at(...spot);
+    return { activityId: section.activities[i]!.id, sectionId: section.id, x, z, radius: PLOT_RADIUS, facing: Math.atan2(gate.x - x, gate.z - z) };
+  });
 }

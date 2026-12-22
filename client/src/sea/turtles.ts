@@ -4,7 +4,7 @@ import { Herd, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type Tie
 
 const COUNT: TierCount = [0, 2, 3, 4];
 /** Turtles paddle a ring this far past the nearest island's rim (m), and show while the boat is within `NEAR` of that rim. */
-const RING = 9;
+const RING = 13;
 const NEAR = 90;
 
 /** Sea turtles paddling round the shore of the island nearest the boat, lifting their heads to breathe. */

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Box3, MeshBasicMaterial, Vector3, type Mesh } from 'three';
 import { DEFAULT_BOAT } from '../../src/sea/boat-look';
-import { BOAT, boatGeometry } from '../../src/sea/boat-model';
+import { FRAMES } from '../../src/sea/boat-model';
 import { boatAt, sail, type SailEvents } from '../../src/sea/boat-motion';
 import { WATER_Y } from '../../src/world/dressing';
 import { WATER_ORDER } from '../../src/world/water';
@@ -18,6 +18,9 @@ const RUNS: Record<string, Run> = {
   flip: (i) => [Math.floor(i / 50) % 2 ? 1 : -1, 0.3, true, i % 70 === 0, 1 / 60],
   hitches: (i) => [Math.floor(i / 40) % 2 ? 1 : -1, 0.5, true, i % 90 === 0, i % 7 === 0 ? 0.1 : 1 / 60],
 };
+
+/** The gunwale at every frame, both sides (boat space). */
+const gunwale = () => FRAMES.flatMap(([z, beam, rim]) => [new Vector3(-beam, rim, z), new Vector3(beam, rim, z)]);
 
 async function makeBoat() {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
@@ -38,20 +41,17 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
     for (const m of meshes) if (m !== cap) expect(m.renderOrder).toBeLessThan(cap!.renderOrder);
     expect(cap!.renderOrder).toBeLessThan(WATER_ORDER);
     const top = new Box3().setFromBufferAttribute(cap!.geometry.getAttribute('position') as never);
-    expect(top.min.y).toBeCloseTo(BOAT.rim, 5);
-    expect(top.max.y).toBeCloseTo(BOAT.rim, 5);
-    // The hull outline's full beam and length.
-    [top.min.x, top.max.x, top.min.z, top.max.z].forEach((d, i) => expect(d).toBeCloseTo([-1, 1, -2.25, 2.65][i]!, 5));
+    // From gunwale to gunwale along the whole sheer.
+    const span = (k: 0 | 1 | 2) => [Math.min(...FRAMES.map((f) => f[k])), Math.max(...FRAMES.map((f) => f[k]))] as const;
+    const beam = span(1)[1];
+    [top.min.x, top.max.x, top.min.y, top.max.y, top.min.z, top.max.z].forEach((d, i) => expect(d).toBeCloseTo([-beam, beam, ...span(2), ...span(0)][i]!, 5));
     const src = readFileSync(new URL('../../src/world/island-builder.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/water\.renderOrder = WATER_ORDER;/);
   });
 
   it('the gunwale stays above the water at rest, at speed, in hard turns, on hops and through frame hitches', async () => {
     const boat = await makeBoat();
-    const rim = (boatGeometry().geometry.getAttribute('position') as { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number });
-    const ring: Vector3[] = [];
-    for (let i = 0; i < rim.count; i++) if (Math.abs(rim.getY(i) - BOAT.rim) < 1e-4) ring.push(new Vector3(rim.getX(i), rim.getY(i), rim.getZ(i)));
-    expect(ring.length).toBeGreaterThan(12);
+    const ring = gunwale();
     const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
     const v = new Vector3();
     for (const [name, run] of Object.entries(RUNS)) {
@@ -72,9 +72,7 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
 
   it('riding big waves and a storm swell, the gunwale stays above the lifted sea surface (T2683)', async () => {
     const boat = await makeBoat();
-    const rim = boatGeometry().geometry.getAttribute('position') as { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number };
-    const ring: Vector3[] = [];
-    for (let i = 0; i < rim.count; i++) if (Math.abs(rim.getY(i) - BOAT.rim) < 1e-4) ring.push(new Vector3(rim.getX(i), rim.getY(i), rim.getZ(i)));
+    const ring = gunwale();
     const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
     const v = new Vector3();
     for (const crest of [1.6, 1.7]) {

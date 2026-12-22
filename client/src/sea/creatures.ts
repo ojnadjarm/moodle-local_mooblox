@@ -1,5 +1,6 @@
-import { BoxGeometry, BufferAttribute, ConeGeometry, CylinderGeometry, SphereGeometry, BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, CylinderGeometry, SphereGeometry, BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { dolphin, gullBody as gull, gullWing as wing, turtle, whale } from '../world/animals';
 import { paintPlace } from '../world/dressing';
 import { sceneryGeometry } from '../world/scenery';
 
@@ -59,63 +60,13 @@ export function fishGeometry(species: FishLook): BufferGeometry {
   return mergeParts(p);
 }
 
-/** Dolphin about 2 m long: blue-grey back, pale belly, beak, dorsal fin, flukes, a smile. */
-export function dolphinGeometry(): BufferGeometry {
-  const back = 0x6c9fd6;
-  const belly = 0xe8f1fb;
-  const p = [box(0.5, 0.5, 1.3, back, 0, 0.3, 0), box(0.44, 0.44, 0.45, back, 0, 0.32, 0.8), box(0.2, 0.16, 0.32, back, 0, 0.22, 1.15)];
-  p.push(box(0.46, 0.14, 1.2, belly, 0, 0.1, 0.05), box(0.18, 0.06, 0.3, belly, 0, 0.15, 1.15));
-  p.push(box(0.36, 0.36, 0.4, back, 0, 0.32, -0.8), box(0.24, 0.24, 0.35, back, 0, 0.34, -1.15));
-  p.push(box(0.8, 0.06, 0.28, back, 0, 0.34, -1.4), box(0.06, 0.36, 0.3, back, 0, 0.66, -0.1));
-  for (const s of [-1, 1]) p.push(box(0.36, 0.05, 0.2, back, s * 0.38, 0.12, 0.4, s * 0.5));
-  p.push(...sideEyes(0.22, 0.42, 0.88, 0.08), box(0.21, 0.03, 0.02, INK, 0, 0.2, 1.31));
-  return mergeParts(p);
-}
-
-/** Whale about 9 m long: slate-blue back, cream throat grooves, a blowhole, flukes and a friendly face. */
-export function whaleGeometry(): BufferGeometry {
-  const navy = 0x4d74b0;
-  const cream = 0xf4ead2;
-  const p = [box(2.4, 2.0, 5.2, navy, 0, 1.0, 0.6), box(2.2, 1.8, 1.8, navy, 0, 1.0, 3.9), box(1.6, 1.4, 2.2, navy, 0, 1.0, -2.8)];
-  // A rounded back and a little dorsal hump break the box silhouette.
-  p.push(box(1.7, 0.36, 4.6, navy, 0, 2.16, 0.9), box(1.2, 0.24, 2.4, navy, 0, 1.78, -2.6), box(0.36, 0.42, 0.7, navy, 0, 2.4, -1.4));
-  p.push(box(1.0, 0.9, 1.8, navy, 0, 1.05, -4.6), box(3.4, 0.22, 1.1, navy, 0, 1.1, -5.6));
-  for (let i = 0; i < 4; i++) p.push(box(2.0 - i * 0.1, 0.08, 4.2, cream, 0, 0.02 + i * 0.12, 1.8 - i * 0.05));
-  p.push(box(0.4, 0.2, 0.4, INK, 0, 2.0, 3.6));
-  for (const s of [-1, 1]) p.push(box(1.6, 0.16, 0.7, navy, s * 1.6, 0.4, 2.4, s * 0.6));
-  p.push(...sideEyes(1.1, 1.35, 4.2, 0.28));
-  return mergeParts(p);
-}
-
-/** Sea turtle about 1.2 m: green shell with darker plates, head and four flippers. */
-export function turtleGeometry(): BufferGeometry {
-  const shell = 0x5aa84a;
-  const plate = 0x3f7f37;
-  const skin = 0x9ed27a;
-  const p = [box(0.9, 0.28, 1.0, shell, 0, 0.18, 0), box(0.6, 0.14, 0.7, plate, 0, 0.36, 0), box(0.3, 0.06, 0.3, shell, 0, 0.45, 0)];
-  p.push(box(0.3, 0.24, 0.3, skin, 0, 0.22, 0.62));
-  for (const s of [-1, 1]) {
-    p.push(box(0.5, 0.05, 0.22, skin, s * 0.6, 0.12, 0.25, s * 0.5), box(0.3, 0.05, 0.16, skin, s * 0.45, 0.1, -0.4, -s * 0.4));
-  }
-  p.push(...sideEyes(0.15, 0.28, 0.68, 0.06));
-  return mergeParts(p);
-}
-
-/** Gull body (white, grey back, yellow beak), nose to +z; wings are `gullWings`. */
-export function gullBody(): BufferGeometry {
-  return mergeParts([
-    box(0.22, 0.22, 0.6, WHITE, 0, 0, 0),
-    box(0.2, 0.2, 0.2, WHITE, 0, 0.08, 0.36),
-    box(0.06, 0.05, 0.16, GOLD, 0, 0.06, 0.52),
-    box(0.16, 0.04, 0.24, 0xb8c3cf, 0, 0.1, -0.38),
-    ...sideEyes(0.1, 0.13, 0.4, 0.04),
-  ]);
-}
-
-/** One gull wing from the shoulder (x 0) out to side `s` (flap by rolling it). */
-export function gullWing(s: 1 | -1): BufferGeometry {
-  return mergeParts([box(0.72, 0.03, 0.24, 0xd6dee6, s * 0.36, 0, 0.02), box(0.18, 0.035, 0.2, INK, s * 0.8, 0, 0)]);
-}
+/** The sea's animals ready for the scenery materials. */
+export const dolphinGeometry = (): BufferGeometry => mergeParts([dolphin()]);
+export const whaleGeometry = (): BufferGeometry => mergeParts([whale()]);
+export const turtleGeometry = (): BufferGeometry => mergeParts([turtle()]);
+/** A gull's body, and one wing from the shoulder (x 0) out to side `s` (flap by rolling it). */
+export const gullBody = (): BufferGeometry => mergeParts([gull()]);
+export const gullWing = (s: 1 | -1): BufferGeometry => mergeParts([wing(s)]);
 
 /** Treasure chest: wood with gold bands and lock, lid ajar with a glint inside. */
 export function chestGeometry(): BufferGeometry {
@@ -179,15 +130,4 @@ export function archParts(): BufferGeometry[] {
     box(6.0, 1.0, 2.2, 0x6fbf5a, 0, 10.9, 0.1, 0.05),
     box(1.6, 1.2, 1.6, b, 5.6, -0.2, 1.4, 0.7),
   ];
-}
-
-/** A small lighthouse tower: red and white bands, gallery, lamp room; `lampY` is the lamp's height. */
-export const LIGHTHOUSE = { lampY: 6.6 } as const;
-export function lighthouseParts(): BufferGeometry[] {
-  const p: BufferGeometry[] = [paintPlace(new CylinderGeometry(1.7, 2.0, 0.8, 10), 0x9aa3ad, 0, 0.4, 0, 0)];
-  for (let i = 0; i < 5; i++) p.push(paintPlace(new CylinderGeometry(1.15 - i * 0.08, 1.23 - i * 0.08, 1.0, 10), i % 2 ? WHITE : 0xe23d2b, 0, 1.3 + i, 0, 0));
-  p.push(paintPlace(new CylinderGeometry(1.3, 1.3, 0.16, 10), INK, 0, 5.85, 0, 0));
-  p.push(paintPlace(new CylinderGeometry(0.62, 0.62, 0.9, 8, 1, true), 0xe8f4ff, 0, 6.4, 0, 0));
-  p.push(paintPlace(new ConeGeometry(0.85, 0.8, 8), 0xe23d2b, 0, 7.25, 0, 0), paintPlace(new SphereGeometry(0.14, 6, 4), GOLD, 0, 7.7, 0, 0));
-  return p;
 }

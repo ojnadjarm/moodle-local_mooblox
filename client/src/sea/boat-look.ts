@@ -21,7 +21,7 @@ export interface BoatLook {
 
 const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half'];
 
-export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[0], pattern: 'stripes', flag: presetFlag('star') };
+export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[1], pattern: 'stripes', flag: presetFlag('star') };
 
 /** A ready-made flag to start drawing from. */
 export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes' | 'blank'): Uint8Array {

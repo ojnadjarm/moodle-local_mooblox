@@ -156,8 +156,13 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   stall, sign or fountain stands within 11 m, a stop faces the walk: a signpost with a flower box and bush, a bench by a notice
   post, or a market stall with barrel, crate and banner. Each holds one sight walkers visit; each island gets one lawn nook
   fewer per stop, so the dressing moves to the walks instead of growing.
-- **Section islands are calm** (`calm` in `world/dressing.ts`): open lawn between the activities, trees only round the rim, one
-  group of rocks, a pet. The landmark stands in a gap between the props as a kid coming in sees them, never right behind one.
+- **A section island is one landscape** (`world/land-plan.ts`, `land.ts`): two low headlands and a sea arch around open lawn, a
+  coast of cut rock bands over a beach, a stream from the hill to a waterfall by the quay, one small stone bridge where the
+  avenue crosses it, the activities on crescents behind. Trees only round the rim, one pet.
+- **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
+  and the landmark standing there, its head seen through the port's gate. Its head also sits on the pier's posts.
+- **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
+  the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours.
 - **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the
   way in, its purpose colour on it and its name on a leaning plaque. It moves a little only while a kid stands at it; finishing
   changes it for good (the paper plane flies off, the last jigsaw piece drops in). About 1,300 triangles on average. A plugin
@@ -171,7 +176,7 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   a round teal basin under a rolled cream lip holding rippled water, a fluted pedestal with a wide teal bowl and a small
   top bowl, streams falling from each, a jet on top (2.9 m, about 2k tris). Solid, walled above any jump so no one
   enters the basin; the player starts in front of it, facing it and the tower beyond.
-- **Island cliffs are designed, not a wall** (overview, district and shore concepts; `world/cliff-wall.ts`): columns 2-3.4 m
+- **The Lobby's and main islands' cliffs are designed, not a wall** (overview, district and shore concepts; `world/cliff-wall.ts`): columns 2-3.4 m
   wide of stacked stone in the cliff bands (upper `#ECC193` block under the grass lip, 1-2 lower `#D39A6E` strata each
   stepping out 0.15-0.4 m towards the water), a third of the column tops notched lower, grass tongues hanging from the
   lip on about 60% of columns, lavender toe rocks at the waterline (some with a bush), none under bridges or docks.

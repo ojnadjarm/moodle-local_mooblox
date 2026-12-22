@@ -3,21 +3,27 @@ import type { MaterialKit } from '../world/material-kit';
 import { WATER_Y } from '../world/dressing';
 import { WATER_ORDER } from '../world/water';
 import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
-import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat } from './boat-model';
+import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat, wingGeometry } from './boat-model';
 import { Sail, type BoatState } from './boat-motion';
 import type { SeaSurface } from './swell';
 
 /** Float line: how far the hull sits above the water plane. */
 const FLOAT = -0.06;
+/** How far the folded sails still reach from the mast (share of open). */
+const FOLD = 0.16;
 
-/** The kid's boat in the scene: hull, sails and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
+/** The kid's boat in the scene: hull, sails that fold at the dock and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
 export class Boat {
   readonly group = new Group();
   /** Where a sitting kid goes (stern bench), in the boat's frame. */
   readonly seat = new Object3D();
   private readonly hull: Mesh;
   private readonly cap: Mesh;
-  private readonly roles: Uint8Array;
+  private readonly wing: Mesh;
+  private readonly roles: readonly [Uint8Array, Uint8Array];
+  /** The sails are folded against the mast (moored), and how far they are open now (0..1). */
+  folded = false;
+  private open = 1;
   private readonly flag: Mesh;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
@@ -31,9 +37,12 @@ export class Boat {
 
   constructor(kit: MaterialKit, look: BoatLook) {
     const { geometry, roles } = boatGeometry();
-    this.roles = roles;
+    const sails = wingGeometry();
+    this.roles = [roles, sails.roles];
     this.hull = new Mesh(geometry, kit.plastic);
-    this.hull.castShadow = true;
+    this.wing = new Mesh(sails.geometry, kit.plastic);
+    this.wing.position.z = BOAT.mastZ;
+    this.hull.castShadow = this.wing.castShadow = true;
     this.canvas.width = FLAG_W;
     this.canvas.height = FLAG_H;
     this.texture = new CanvasTexture(this.canvas);
@@ -48,7 +57,7 @@ export class Boat {
     this.cap = new Mesh(hullCap(), new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }));
     this.cap.renderOrder = WATER_ORDER - 0.5;
     this.seat.position.set(0, BOAT.bench, BOAT.benchZ);
-    this.group.add(this.hull, this.flag, this.cap, this.seat);
+    this.group.add(this.hull, this.wing, this.flag, this.cap, this.seat);
     this.setLook(look);
   }
 
@@ -59,7 +68,8 @@ export class Boat {
 
   /** Repaints hull, sails, trim and the flag at once. */
   setLook(look: BoatLook): void {
-    paintBoat(this.hull.geometry, this.roles, look);
+    paintBoat(this.hull.geometry, this.roles[0], look);
+    paintBoat(this.wing.geometry, this.roles[1], look);
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
     for (let i = 0; i < FLAG_W * FLAG_H; i++) {
@@ -89,7 +99,7 @@ export class Boat {
       // On the highest of the hull's ends and sides, so no crest ever reaches over the gunwale (FLAWS4 #14).
       const f = Math.sin(s.yaw);
       const c = Math.cos(s.yaw);
-      lift = Math.max(surface.height(s.x, s.z), surface.height(s.x + f * 2.6, s.z + c * 2.6), surface.height(s.x - f * 2.3, s.z - c * 2.3), surface.height(s.x + c, s.z - f), surface.height(s.x - c, s.z + f));
+      lift = Math.max(surface.height(s.x, s.z), surface.height(s.x + f * 3, s.z + c * 3), surface.height(s.x - f * 3, s.z - c * 3), surface.height(s.x + c * 1.15, s.z - f * 1.15), surface.height(s.x - c * 1.15, s.z + f * 1.15));
       surface.slope(s.x, s.z, this.slope);
       along = this.slope.x * Math.sin(s.yaw) + this.slope.z * Math.cos(s.yaw);
       across = this.slope.x * Math.cos(s.yaw) - this.slope.z * Math.sin(s.yaw);
@@ -103,6 +113,8 @@ export class Boat {
     this.group.position.set(s.x, WATER_Y + FLOAT + bob + lift + s.hop, s.z);
     this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw + spin, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
     this.wave(t, speed);
+    this.open += ((this.folded ? FOLD : 1) - this.open) * (1 - Math.exp(-5 * dt));
+    this.wing.scale.set(this.open, 1, this.open);
   }
 
   /** Flag cloth: a travelling wave, stronger away from the pole and with speed. */
@@ -119,6 +131,7 @@ export class Boat {
 
   dispose(): void {
     this.hull.geometry.dispose();
+    this.wing.geometry.dispose();
     this.cap.geometry.dispose();
     (this.cap.material as Material).dispose();
     this.flag.geometry.dispose();

@@ -4,7 +4,7 @@ import type { Harbour } from './ports';
  * speed under which the port just left is offered again. */
 export const DOCK_REACH = { mouth: 24, slow: 11, keepM: 4, keepSlow: 2, stop: 2 } as const;
 /** Set-sail offer on foot: reach from the landing step or the moored hull (m), and the hysteresis kept once shown. */
-export const BOARD_REACH = { near: 3, keepM: 0.8, hull: 2.4 } as const;
+export const BOARD_REACH = { near: 3.8, keepM: 0.8, hull: 3 } as const;
 
 /** Metres the boat at (x, z) lies outside port `h`'s dock reach (0 or less: inside, from off the mouth to alongside the stage). */
 export function dockDistance(h: Pick<Harbour, 'mouth'>, x: number, z: number): number {

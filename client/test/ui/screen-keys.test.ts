@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screenKeys } from '../../src/ui/screen-keys';
 
 const sheet = () => {
-  const s = { isOpen: false, toggle: (open = !s.isOpen) => void (s.isOpen = open), focusFirst: () => undefined };
+  const s = { isOpen: false, toggle: (open?: boolean): void => void (s.isOpen = open ?? !s.isOpen), focusFirst: (): void => undefined };
   return s;
 };
 

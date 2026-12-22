@@ -692,8 +692,8 @@ function part(collider: BvhCollider, meshes: readonly Object3D[]): ColliderPart 
   return { collider, bounds };
 }
 
-/** Metres within which an activity shows its name tag. */
-const TAG_RANGE = 28;
+/** Metres within which an activity shows its name tag: from the landing stage to the far side of its island. */
+const TAG_RANGE = 80;
 const SPAWN_HEIGHT = 2;
 const SHADOW_RADIUS = 30;
 

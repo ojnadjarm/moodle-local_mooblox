@@ -12,7 +12,8 @@ import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { STAND_OFF } from '../../src/world/plot-route';
 import { WalkGrid } from '../../src/world/walk-grid';
-import { departureRoute } from '../../src/sea/ashore';
+import { departureRoute, spotRoute } from '../../src/sea/ashore';
+import { toPort } from '../../src/sea/harbour';
 import { portArt } from '../../src/sea/port-art';
 import { harbours, PORT, portPoint, portSites } from '../../src/sea/ports';
 import { seaDressing } from '../../src/sea/sea-dressing';
@@ -89,5 +90,40 @@ describe('a Book pick for another island walks the kid to its port, then boards 
         expect(route?.at(-1), `port ${h.island} u ${u}`).toMatchObject({ x: h.step.x, z: h.step.z });
       }
     }
+  }, 60_000);
+});
+
+describe('a click walks to the spot', () => {
+  it('between the lawn, both quay wings, the stage and a finger pier of every island, down and up by the stair only', () => {
+    const { layout, ports, grid } = sea('demo');
+    const circles = [...layout.hubs, ...layout.zones];
+    const bad: string[] = [];
+    for (const h of ports) {
+      const c = circles[h.island]!;
+      const lawn = Array.from({ length: 12 }, (_, k) => ({ x: c.x + Math.sin(k) * c.radius * 0.6, z: c.z + Math.cos(k) * c.radius * 0.6 })).filter((p) => grid.reachable(p.x, p.z));
+      const spots = [...lawn.slice(0, 3), portPoint(h, 2, 4), portPoint(h, 2, -2.8), h.step, portPoint(h, PORT.tip - 2, PORT.finger)];
+      for (const from of spots) {
+        for (const to of spots) {
+          if (from === to) continue;
+          const legs = spotRoute(grid, h, from, to);
+          const where = `island ${h.island} ${spots.indexOf(from)} > ${spots.indexOf(to)}`;
+          const end = legs?.at(-1);
+          if (!end || Math.hypot(end.x - to.x, end.z - to.z) > 1) {
+            bad.push(`${where}: no walk there`);
+            continue;
+          }
+          let at: { x: number; z: number } = from;
+          for (const leg of legs!) {
+            for (let k = 0; k <= 1; k += 0.02) {
+              const l = toPort(h, at.x + (leg.x - at.x) * k, at.z + (leg.z - at.z) * k);
+              const wet = (l.u > PORT.quay && l.u < PORT.stage && Math.abs(l.v) > 1.3) || (l.u > PORT.stageEnd && Math.abs(Math.abs(l.v) - PORT.finger) > 0.6);
+              if (wet) bad.push(`${where}: in the water at u ${l.u.toFixed(1)}, v ${l.v.toFixed(1)}`);
+            }
+            at = leg;
+          }
+        }
+      }
+    }
+    expect([...new Set(bad)]).toEqual([]);
   }, 60_000);
 });

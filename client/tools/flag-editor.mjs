@@ -85,8 +85,8 @@ try {
     'medium-1366',
     { viewport: { width: 1366, height: 768 } },
     async (page) => {
-      // A kid at the keyboard: clicked into the world (mouse-look on), then pressed Y.
-      await page.mouse.click(683, 300);
+      // A kid at the keyboard: mouse-look on, then pressed Y.
+      await page.keyboard.press('Tab');
       await page.waitForTimeout(300);
       await page.keyboard.press('KeyY');
     },

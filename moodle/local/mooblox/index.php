@@ -53,9 +53,9 @@ $config = [
     'rev' => (int) $rev,
     'strings' => \local_mooblox\local\world_strings::get(),
 ];
-$keys = ['board', 'board_title', 'boatyard', 'boatyard_sub', 'continue', 'crystals', 'done', 'empty_text', 'empty_title', 'free', 'gems',
-    'hint', 'later', 'list', 'locked', 'new', 'next', 'open', 'pick', 'picked', 'pickhint', 'port', 'search', 'search_none', 'stars',
-    'tailor', 'tailor_sub', 'title', 'trophies'];
+$keys = ['board', 'board_title', 'boatyard', 'boatyard_sub', 'continue', 'crystals', 'done', 'empty_text', 'empty_title', 'free',
+    'gems', 'hint', 'hint_arch', 'later', 'list', 'locked', 'new', 'next', 'open', 'pick', 'picked', 'pickhint', 'port', 'search',
+    'search_none', 'stars', 'tailor', 'tailor_sub', 'title', 'trophies'];
 foreach ($keys as $key) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox');
 }

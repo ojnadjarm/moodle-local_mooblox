@@ -2,10 +2,12 @@ import { Box3, Fog, Group, Mesh, Vector3, type Object3D, type ShaderMaterial } f
 import type { Activity, WorldData } from '../domain/types';
 import { ActivityInteraction } from '../interaction/activity-interaction';
 import type { OpenerRegistry } from '../interaction/opener';
+import type { Pointing, PointTarget } from '../interaction/pointing';
 import type { MoodleGateway } from '../moodle/gateway';
 import type { CourseStore } from '../state/course-store';
 import { AccessClock } from '../state/access-clock';
 import { CourseSync } from '../state/course-sync';
+import { nextActivity } from '../domain/next-step';
 import { completionToggle } from '../ui/completion-toggle';
 import { watchContext } from '../world/context-watch';
 import { FrameGate } from '../perf/frame-gate';
@@ -100,6 +102,10 @@ export interface WorldView {
   sparkle(x: number, y: number, z: number): void;
   /** Island-change log: background build times, safety-net builds, how hazed each island was when it switched on. */
   readonly hallway: HallwayLog;
+  /** At sea: clicks and taps on the world; places and activities add what they offer. */
+  readonly pointing?: Pointing;
+  /** At sea: walks to a spot on this island and runs `use` once within `reach` m of `at` (any other move lets go of it). */
+  goUse?(at: { readonly x: number; readonly z: number }, reach: number, use: () => void): boolean;
   /** At sea: takes the player to a plot no walk reaches (another island, or afloat); undefined when a walk gets there. */
   travel?(plot: Plot): boolean | undefined;
 }
@@ -686,6 +692,8 @@ function part(collider: BvhCollider, meshes: readonly Object3D[]): ColliderPart 
   return { collider, bounds };
 }
 
+/** Metres within which an activity shows its name tag. */
+const TAG_RANGE = 28;
 const SPAWN_HEIGHT = 2;
 const SHADOW_RADIUS = 30;
 
@@ -714,7 +722,8 @@ export async function startPlayer(
   const gate = new GatedInput(guided);
   const player = new Player(avatar, collider, spawn, gate, camera);
   at = player.body.position;
-  const mouseLook = startMouseLook(view, camera, lookStrings);
+  const { mouse: mouseLook, tip } = startMouseLook(view, camera, lookStrings);
+  tip.used('keys');
   view.follow(player.body.position);
   // The first view frames the fountain and the hub landmark beyond it.
   player.teleport(spawn.x, spawn.z, start.face);
@@ -737,18 +746,21 @@ export async function startPlayer(
   return Object.assign(player, { guided, mouseLook, freeze: gate });
 }
 
-/** PC mouse-look with its corner tip, when the device has a mouse: the panels free the cursor while open. */
-export function startMouseLook(view: WorldView, camera: FollowCamera, strings: LookTipStrings): MouseLook | null {
-  if (!window.matchMedia('(any-pointer: fine)').matches) return null;
+const MOVE_KEYS = /^(Key[WASD]|Arrow)/;
+
+/** The controls tip, and mouse-look when the device has a mouse: the panels free the cursor while open. */
+export function startMouseLook(view: WorldView, camera: FollowCamera, strings: LookTipStrings): { mouse: MouseLook | null; tip: LookTip } {
+  const tip = new LookTip(view.stage.canvasHost, strings, window.matchMedia('(pointer: coarse)').matches);
+  window.addEventListener('keydown', (e) => MOVE_KEYS.test(e.code) && tip.used('keys'));
+  if (!window.matchMedia('(any-pointer: fine)').matches) return { mouse: null, tip };
   const look = new MouseLook(view.stage.renderer.domElement, camera);
-  camera.mouseDrags = false;
-  const tip = new LookTip(view.stage.canvasHost, strings);
   look.onChange((mode) => {
     camera.manual = mode === 'locked';
+    camera.mouseDrags = mode !== 'locked';
     tip.show(mode);
   });
   view.gate.onPause((paused) => look.panel(paused));
-  return look;
+  return { mouse: look, tip };
 }
 
 /** The course the world shows and the gateway that changes it. */
@@ -789,6 +801,21 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
     interaction.update(player.body.position.x, player.body.position.z);
     view.props.swing(interaction.nearId, dt);
   });
+  // A click on an activity walks up to it and opens it; at a locked one its prompt says why.
+  const targets = (): PointTarget[] => {
+    const activities = new Map((course.store.world ?? view.world).sections.flatMap((s) => s.activities).map((a) => [a.id, a]));
+    const next = nextActivity(course.store.world ?? view.world)?.id;
+    return (view.layout.zones[view.island - view.layout.hubs.length]?.plots ?? []).flatMap((plot): PointTarget[] => {
+      const a = activities.get(plot.activityId);
+      const y = view.props.get(plot.activityId)?.root.position.y ?? 0;
+      if (!a) return [];
+      return [{
+        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, next: a.id === next,
+        run: () => void view.goUse?.({ x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF }, 0.9, () => void interaction.open(a)),
+      }];
+    });
+  };
+  view.pointing?.add(targets);
   // The kid's section; -1 on a hub, where no activity stands.
   const here = (): number => view.layout.zones[view.island - view.layout.hubs.length]?.sectionId ?? -1;
   const book = new BookController(host, panel, view.gate, () => course.store.world ?? view.world, (id) => walkToPlot(view, player, id), here);

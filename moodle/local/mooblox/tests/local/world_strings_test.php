@@ -43,7 +43,7 @@ final class world_strings_test extends \advanced_testcase {
         $strings = world_strings::get();
         $this->assertSame(get_string('gate_open', 'local_mooblox'), $strings['gate_open']);
         $this->assertStringContainsString('{island}', $strings['teleport_casting']);
-        $this->assertStringContainsString('{ctrl}', $strings['look_ctrl']);
+        $this->assertStringContainsString('{key}', $strings['look_on']);
         $this->assertArrayHasKey('creator_title', $strings);
         $this->assertArrayHasKey('fallback_title', $strings);
         foreach (\local_mooblox\rewards\catalog::ids() as $id) {

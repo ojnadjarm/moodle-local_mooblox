@@ -168,6 +168,7 @@ export class CoursePlace implements Place {
       prompt.element.dataset['fixture'] = shop.name;
       let shown = false;
       eKey().add({ distance: near, run });
+      sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.at.x, y: 1.6, z: shop.at.z, r: 2.4, tagY: 4.6, range: 26, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
       view.onFrame(() => {
         const on = near() !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: shop.name, locked: null, openable: true } : null);

@@ -8,9 +8,12 @@ export interface Turnable {
   turn(dx: number, dy: number): void;
 }
 
-/** PC mouse-look over the Pointer Lock API: the world has keyboard focus at load, the first key press or a click on the world locks, the mouse turns the camera, Tab held frees the cursor. */
+/** Whether the player has mouse-look turned on in this page: it carries over to the next place. */
+let chosen = false;
+
+/** Opt-in PC mouse-look over the Pointer Lock API: Tab turns it on and off; the world has keyboard focus at load. */
 export class MouseLook {
-  private readonly model = new LookModel();
+  private readonly model = new LookModel(chosen);
   private readonly listeners: ((mode: LookMode) => void)[] = [];
 
   constructor(
@@ -22,22 +25,14 @@ export class MouseLook {
     canvas.tabIndex = -1;
     canvas.style.outline = 'none';
     canvas.focus({ preventScroll: true });
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button === 0) this.send('click');
-    });
-    // A key press is a user gesture, so the first one (not Esc, Tab or a shortcut) can take the lock in Chromium and Firefox.
+    // Inside a panel Tab keeps moving focus.
     win.addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' && e.code !== 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) this.send('key');
+      if (e.code === 'Tab') {
+        if (this.model.mode === 'held') return;
+        e.preventDefault();
+        if (!e.repeat) this.send('toggle');
+      } else if (e.code !== 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) this.send('key');
     });
-    // Tab is the cursor key outside panels (the browser's focus move is stopped); inside one it keeps moving focus.
-    const tab = (e: KeyboardEvent, down: boolean): void => {
-      if (e.code !== 'Tab') return;
-      if (this.model.mode !== 'held') e.preventDefault();
-      if (!e.repeat) this.send(down ? 'hold-down' : 'hold-up');
-    };
-    win.addEventListener('keydown', (e) => tab(e, true));
-    win.addEventListener('keyup', (e) => tab(e, false));
-    win.addEventListener('blur', () => this.send('blur'));
     doc.addEventListener('pointerlockchange', () => this.send(doc.pointerLockElement === canvas ? 'locked' : 'unlocked'));
     doc.addEventListener('pointerlockerror', () => this.send('refused'));
     doc.addEventListener('mousemove', (e) => {
@@ -63,6 +58,7 @@ export class MouseLook {
   private send(e: LookEvent): void {
     const before = this.model.mode;
     this.act(this.model.handle(e));
+    chosen = this.model.chosen;
     if (this.model.mode !== before) for (const fn of this.listeners) fn(this.model.mode);
   }
 

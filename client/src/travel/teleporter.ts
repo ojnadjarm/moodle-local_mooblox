@@ -5,7 +5,7 @@ import { keeperPoint, type Harbour } from '../sea/ports';
 import { makeKeeper, umbrellaGeometry, type Keeper } from './keeper';
 
 /** Metres within which the keeper waves (re-armed past `again`), offers the menu, and animates at all. */
-export const KEEPER_REACH = { wave: 6, again: 10, talk: 2.2, live: 45 } as const;
+export const KEEPER_REACH = { wave: 6, again: 10, talk: 3, live: 45 } as const;
 /** Umbrella spin (rad/s) idle and while casting. */
 const SPIN = { idle: 0.6, cast: 14 } as const;
 

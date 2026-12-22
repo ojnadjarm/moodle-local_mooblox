@@ -1,5 +1,5 @@
-// Mouse-look + guided walk e2e on the dev page: node tools/mouselook.mjs <outdir> [--pre] -> look.webm, walk.webm, numbers.json; --pre records only
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+// Mouse-look + guided walk e2e on the dev page: node tools/mouselook.mjs <outdir> [--pre] -> stills, numbers.json; --pre measures only
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { loadChromium } from './playwright.mjs';
@@ -36,20 +36,30 @@ const nudge = (page, dx, dy, steps = 12) =>
     }
   }, [dx, dy, steps]);
 
-/** Opens the dev page in a recording context; returns the page and a stop() that saves the video as `name`. */
-async function open(name) {
-  const context = await browser.newContext({ viewport: size, recordVideo: { dir: out, size } });
+/** In-page: a pointer lock without the browser's own, under which headless Chrome stops drawing frames. */
+function fakePointerLock() {
+  let on = null;
+  const set = (el) => {
+    on = el;
+    queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
+  };
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => on });
+  Element.prototype.requestPointerLock = async function () {
+    set(this);
+  };
+  Document.prototype.exitPointerLock = () => on && set(null);
+}
+
+/** Opens the dev page; returns the page and a stop() that closes it. */
+async function open() {
+  const context = await browser.newContext({ viewport: size });
+  await context.addInitScript(fakePointerLock);
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()));
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => window.mooblox?.probe?.ready, null, { timeout: 90000 });
   await page.waitForTimeout(800);
-  const stop = async () => {
-    const video = page.video();
-    await context.close();
-    renameSync(await video.path(), join(out, name));
-  };
-  return { page, stop };
+  return { page, stop: () => context.close() };
 }
 
 /** Player positions sampled every 100 ms for `seconds`: the fastest speed over any half second (m/s), metres moved, the end point. */
@@ -76,67 +86,69 @@ async function track(page, seconds, from = null) {
 }
 
 try {
-  // 1. Look: a click, plain mouse travel, a drag, Tab held and released.
+  // 1. Look: a click keeps the cursor, a drag turns, Tab turns mouse-look on and off, Esc frees the cursor.
   {
-    const { page, stop } = await open('look.webm');
+    const { page, stop } = await open();
     const cx = size.width / 2;
     const cy = size.height / 2;
+    const drag = async () => {
+      const from = await yaw(page);
+      await page.mouse.move(cx, cy + 120);
+      await page.mouse.down();
+      for (let i = 1; i <= 12; i++) await page.mouse.move(cx - i * 25, cy + 120);
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+      return (await yaw(page)) - from;
+    };
+    numbers.yawFromDrag = await drag();
     await page.mouse.click(cx, cy + 120);
     await page.waitForTimeout(300);
     numbers.lockedAfterClick = await locked(page);
-    numbers.tipLocked = await tip(page);
-    const y0 = await yaw(page);
-    for (let i = 1; i <= 12; i++) await page.mouse.move(cx + i * 25, cy + 120);
-    await nudge(page, 420, 0);
-    await page.waitForTimeout(600);
-    const y1 = await yaw(page);
-    numbers.yawFromMouseTravel = y1 - y0;
-    await page.mouse.move(cx, cy + 120);
-    await page.mouse.down();
-    for (let i = 1; i <= 12; i++) await page.mouse.move(cx - i * 25, cy + 120);
-    await page.mouse.up();
-    await page.waitForTimeout(600);
-    numbers.yawFromDrag = (await yaw(page)) - y1;
-    await page.keyboard.down('Tab');
+    await page.keyboard.press('KeyW');
+    await page.waitForTimeout(300);
+    numbers.tipKeys = await tip(page);
+    await page.keyboard.press('Tab');
     await page.waitForTimeout(400);
     numbers.lockedWithTab = await locked(page);
-    numbers.tipTab = await tip(page);
+    numbers.tipLocked = await tip(page);
     numbers.focusWithTab = await page.evaluate(() => document.activeElement?.tagName);
-    const y2 = await yaw(page);
-    await nudge(page, 300, 0);
-    numbers.yawWithTab = (await yaw(page)) - y2;
+    const y1 = await yaw(page);
+    await nudge(page, 420, 0);
     await page.waitForTimeout(600);
-    await page.keyboard.up('Tab');
+    numbers.yawFromMouseTravel = (await yaw(page)) - y1;
+    numbers.yawFromLockedDrag = await drag();
+    await page.keyboard.press('Tab');
     await page.waitForTimeout(500);
     numbers.lockedAfterTab = await locked(page);
-    numbers.modeAfterTab = await page.evaluate(() => window.mooblox.player.mouseLook?.mode);
-    await nudge(page, -300, 60);
-    await page.waitForTimeout(600);
+    const y2 = await yaw(page);
+    await nudge(page, 300, 0);
+    numbers.yawAfterTab = (await yaw(page)) - y2;
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(1500);
     await page.evaluate(() => document.exitPointerLock());
     await page.waitForTimeout(400);
-    numbers.tipEscaped = await tip(page);
+    numbers.modeEscaped = await page.evaluate(() => window.mooblox.player.mouseLook?.mode);
     await page.screenshot({ path: join(out, 'look-1366.png') });
     await stop();
     if (!pre) {
-      check('a click locks the pointer', numbers.lockedAfterClick);
+      check('a click keeps the cursor', !numbers.lockedAfterClick);
+      check('a mouse drag turns the camera', Math.abs(numbers.yawFromDrag) > 0.3, numbers.yawFromDrag.toFixed(2));
+      check('Tab takes the pointer and keeps focus put', numbers.lockedWithTab && numbers.focusWithTab === 'CANVAS', `focus ${numbers.focusWithTab}`);
       check('mouse travel turns the camera', Math.abs(numbers.yawFromMouseTravel) > 0.5, numbers.yawFromMouseTravel.toFixed(2));
-      check('a mouse drag does not add a turn of its own', Math.abs(numbers.yawFromDrag) < 0.05, numbers.yawFromDrag.toFixed(3));
-      check('Tab frees the cursor, stops the turning and keeps focus put', !numbers.lockedWithTab && Math.abs(numbers.yawWithTab) < 0.01 && numbers.focusWithTab === 'CANVAS', `${numbers.tipTab}; focus ${numbers.focusWithTab}`);
-      check('releasing Tab locks again', numbers.lockedAfterTab);
-      check('tips: locked, Tab, after Esc', Boolean(numbers.tipLocked && numbers.tipTab && numbers.tipEscaped), `${numbers.tipLocked} | ${numbers.tipEscaped}`);
+      check('under mouse-look a drag does not add a turn of its own', Math.abs(numbers.yawFromLockedDrag + (numbers.yawFromMouseTravel * 300) / 420) < 0.05, numbers.yawFromLockedDrag.toFixed(3));
+      check('Tab again frees the cursor and stops the turning', !numbers.lockedAfterTab && Math.abs(numbers.yawAfterTab) < 0.01);
+      check('Esc frees the cursor', numbers.modeEscaped === 'off', numbers.modeEscaped);
+      check('tips: the Tab key for keyboard players, and how to get the mouse back', Boolean(numbers.tipKeys && numbers.tipLocked), `${numbers.tipKeys} | ${numbers.tipLocked}`);
     }
   }
-  // 2. Book: Go there on the Next row (Tab held on PC), then the trip to the next step.
+  // 2. Book: Go there on the Next row under mouse-look, then the trip to the next step.
   {
-    const { page, stop } = await open('walk.webm');
-    await page.mouse.click(size.width / 2, size.height / 2 + 120);
-    await page.waitForTimeout(300);
-    await page.keyboard.down('Tab');
+    const { page, stop } = await open();
+    await page.keyboard.press('Tab');
     await page.waitForTimeout(300);
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
     await page.keyboard.press('KeyB');
     await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
-    await page.keyboard.up('Tab');
     const trip = await track(page, 14, from);
     const prompt = await page.locator('.mooblox-prompt').innerText().catch(() => '');
     Object.assign(numbers, { fastestMps: trip.jump, walkMetres: trip.metres, walkPrompt: prompt.replace(/\s+/g, ' ') });
@@ -162,7 +174,7 @@ try {
   }
   // 3. Book: Go there walks too.
   {
-    const { page, stop } = await open('book.webm');
+    const { page, stop } = await open();
     await page.keyboard.press('KeyB');
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
     await page.locator('.mooblox-book-row[data-cmid="44"] .mooblox-book-go').click();
@@ -174,7 +186,7 @@ try {
   }
   // 4. A movement key cancels the walk.
   if (!pre) {
-    const { page, stop } = await open('cancel.webm');
+    const { page, stop } = await open();
     await page.keyboard.press('KeyB');
     await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
     await page.waitForTimeout(1500);
@@ -192,7 +204,6 @@ try {
   await browser.close();
   await server.close();
 }
-for (const f of readdirSync(out)) if (/^[0-9a-f]{32}\.webm$/.test(f)) console.warn('stray video', f);
 writeFileSync(join(out, 'numbers.json'), JSON.stringify(numbers, null, 2));
 console.log(JSON.stringify(numbers));
 const ok = pre || (checks.length > 0 && checks.every(Boolean));

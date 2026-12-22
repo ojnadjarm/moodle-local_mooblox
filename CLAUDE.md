@@ -32,6 +32,8 @@ new work is told in its commit message).
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`, and
   there is no suggestion without a guide (Path flow, or the course's own setting). A locked target is refused with its reason.
+- **Playable with only a mouse, or only a finger.** A click or tap walks, sails, or goes to a thing and uses it; anything new to use adds
+  itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. Mouse-look is opt-in (Tab). `tools/point-click.mjs` checks it.
 - **Course settings are off until a teacher turns them on**, rewards included.
 - **Path flow never knows Mooblox.** `classes/local/flow_source.php` is the only file that names it, and works without it.
 - **Smoothness first, memory 800 MB (1 GB at most)**, heap plus GPU. Background work runs in slices (`perf/frame-budget.ts`) and islands build in

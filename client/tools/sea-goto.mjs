@@ -246,6 +246,8 @@ async function rig(name) {
   if (RIGS[name].hasTouch) await page.tap('.mooblox-sea-hud .full-sail').catch(() => undefined);
   else await page.keyboard.press('KeyF');
   const vp = RIGS[name].viewport;
+  const cdp = await ctx.newCDPSession(page);
+  const finger = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   await page.mouse.move(vp.width * 0.6, vp.height * 0.4);
   await page.mouse.down();
   await page.mouse.move(vp.width * 0.8, vp.height * 0.45, { steps: 8 });
@@ -254,15 +256,15 @@ async function rig(name) {
   const dragged = await page.evaluate(() => window.mooblox.autopilot);
   check('a camera drag leaves the voyage sailing', pressed3 && dragged, `autopilot ${dragged}`);
   if (RIGS[name].hasTouch) {
-    const r = await page.evaluate(() => document.querySelector('.mooblox-stick')?.getBoundingClientRect().toJSON());
-    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(r.x + r.width * 0.6, r.y + 2, { steps: 4 });
+    // The stick answers a finger only.
+    const [x, y] = [vp.width * 0.2, vp.height * 0.7];
+    await finger('touchStart', [{ x, y }]);
+    for (let k = 1; k <= 4; k++) await finger('touchMove', [{ x: x + k * 3, y: y - k * 14 }]);
   } else await page.keyboard.down('KeyW');
   await settle(page, 2500);
   const helm = await page.evaluate(([f, n]) => ({ mode: window.mooblox.mode, autopilot: window.mooblox.autopilot, sail: new Function(`return (${f})()`)(), flag: new Function(`return (${n})()`)(), toast: document.querySelector('.mooblox-sea-hud .toast')?.textContent ?? '' }), [fullSail.toString(), flagName.toString()]);
   await shot(page, '3d-free-full-sail');
-  if (RIGS[name].hasTouch) await page.mouse.up();
+  if (RIGS[name].hasTouch) await finger('touchEnd', []);
   else await page.keyboard.up('KeyW');
   check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on' && /Autopilot off/.test(helm.toast), JSON.stringify(helm));
   // The Book's Go there marked the activity: the mark stays as a plain mark; cleared so the next checks see the guide's Next alone.

@@ -181,7 +181,8 @@ async function rig(name) {
   await page.keyboard.down('KeyA');
   await settle(page, 1000);
   await page.keyboard.up('KeyA');
-  await settle(page, 500);
+  // Long enough to be back on the quay when the step went into the sea.
+  await settle(page, 2000);
   const after = await page.evaluate(() => ({ hop: window.mooblox.keepers.running, island: window.mooblox.view.island }));
   check('walking away cancels the cast', started && after.hop === null && after.island === far.i, JSON.stringify(after));
 

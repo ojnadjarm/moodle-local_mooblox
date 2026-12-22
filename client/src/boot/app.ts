@@ -57,6 +57,7 @@ import { BookController } from '../ui/book-controller';
 import { TouchControls } from '../ui/touch-controls';
 import { LookTip } from '../ui/look-tip';
 import type { Bag } from '../ui/bag';
+import type { Settings } from '../ui/settings';
 import { Controls } from '../player/controls';
 import { RANK, type Step } from '../interaction/next-target';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
@@ -112,6 +113,7 @@ export interface WorldView {
   readonly afloat?: boolean;
   /** The student's bag (at sea). */
   readonly bag?: Bag;
+  readonly settings?: Settings;
   /** The activity of the student's own mark, when it stands on this island. */
   readonly marked?: number | null;
   /** At sea: walks to a spot on this island and runs `use` once within `reach` m of `at` (any other move lets go of it). */

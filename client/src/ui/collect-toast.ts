@@ -16,7 +16,7 @@ const CSS = `
 const ICON: Record<string, [string, string]> = { gem: ['#a774f0', '&#9670;'], crystal: ['#1fa4c9', '&#9650;'], star: ['#f6c445', '&#9733;'] };
 const SHOW_MS = 2600;
 /** The HUD the toast must never cover (T2704). */
-const HUD = '.mooblox-bag-button, .mooblox-sea-hud .toast.on';
+const HUD = '.mooblox-corner-button, .mooblox-sea-hud .toast.on';
 /** Gap kept under a HUD box (px). */
 const GAP = 8;
 

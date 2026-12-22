@@ -2,7 +2,6 @@
 export interface ScreenStrings {
   readonly bag: string;
   readonly bag_book: string;
-  readonly bag_click: string;
   readonly bag_map: string;
   readonly bag_lobby: string;
   readonly bag_lobby_label: string;
@@ -45,6 +44,8 @@ export interface ScreenStrings {
   readonly keys: string;
   readonly keys_boat: string;
   readonly keys_land: string;
+  readonly settings: string;
+  readonly settings_turn: string;
   readonly tip_both: string;
   readonly tip_keys: string;
   readonly tip_mouse: string;
@@ -55,7 +56,6 @@ export interface ScreenStrings {
 export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   bag: 'My bag',
   bag_book: 'Book',
-  bag_click: 'Right click',
   bag_map: 'Map',
   bag_lobby: 'Lobby',
   bag_lobby_label: 'Back to the Lobby',
@@ -86,7 +86,7 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_skip: 'Skip the trip',
   fullsail: 'Full sail',
   key_cheer: 'Cheer',
-  key_close: 'Close book',
+  key_close: 'Close, or Settings',
   key_faster: 'Faster',
   key_jump: 'Jump',
   key_move: 'Move',
@@ -98,6 +98,8 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   keys: 'Keys',
   keys_boat: 'On the boat',
   keys_land: 'On land',
+  settings: 'Settings',
+  settings_turn: 'How fast the view turns',
   tip_both: 'Tap where you want to go. Drag to look around.',
   tip_keys: 'Walk with W, A, S and D. Move the mouse to look around.',
   tip_mouse: 'Click where you want to go. Move the mouse to look around.',

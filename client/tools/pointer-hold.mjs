@@ -1,7 +1,8 @@
-// The held pointer in a real browser window, played by a real mouse: xvfb-run -a -s "-screen 0 1366x900x24" node tools/pointer-hold.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--dist <dir>] [--only turn|play|sail]
-// Drag against free mouse, slow and fast; more than a full circle; an activity opened by click, the pointer back in it; one sail. Needs xdotool
+// The held pointer in a real browser window, played by a real mouse: xvfb-run -a -s "-screen 0 1366x900x24" node tools/pointer-hold.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--dist <dir>] [--only turn|play|sail|esc]
+// Drag against free mouse, slow and fast; more than a full circle; an activity opened by click, the pointer back in it; one sail; Escape against
+// another window (python3-tk) taking the pointer. Needs xdotool
 // (a headless browser floods a page that holds the pointer) and a Chromium in CHROME when Playwright's own is not installed.
-import { execSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -15,7 +16,7 @@ const live = flag('--live', '');
 const dist = flag('--dist', '');
 const only = flag('--only', '');
 if (!out || !live) {
-  console.error('usage: node tools/pointer-hold.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--dist dir] [--only turn|play|sail]');
+  console.error('usage: node tools/pointer-hold.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--dist dir] [--only turn|play|sail|esc]');
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -57,7 +58,7 @@ const state = () =>
     const seen = (q) => [...document.querySelectorAll(q)].some((e) => !e.hidden && e.getBoundingClientRect().width > 0);
     return {
       held: !!document.pointerLockElement, yaw: m.player.camera.yaw, mode: m.mode, x: p.x, z: p.z,
-      mark: seen('.mooblox-aim'), on: seen('.mooblox-aim.on'), over: m.view.pointing.over?.key ?? null, bag: seen('.mooblox-bag-sheet'), panel: seen('.mooblox-panel-backdrop'),
+      mark: seen('.mooblox-aim'), on: seen('.mooblox-aim.on'), over: m.view.pointing.over?.key ?? null, bag: seen('.mooblox-bag-sheet'), settings: seen('.mooblox-settings-sheet'), panel: seen('.mooblox-panel-backdrop'),
     };
   });
 /** The hand moves `n` times by (dx, dy) over `ms`; how far the view turned, and how far it still went after the first frame past the last move. */
@@ -112,11 +113,52 @@ const aimAt = async (key) => {
   }
   return false;
 };
-/** Picks "Mouse and keyboard" in the open bag. */
-const clicks = () => page.evaluate(() => document.querySelector('.mooblox-bag-moves [data-choice="mouse"]').click());
+/** Picks "Mouse and keyboard" in the settings. */
+const clicks = () => page.evaluate(() => document.querySelector('.mooblox-settings-moves [data-choice="mouse"]').click());
 const until = async (test, ms) => {
   for (const t = Date.now(); Date.now() - t < ms; await wait(300)) if (test(await state())) return true;
   return false;
+};
+/** Holds the pointer again; the browser refuses for a second after Escape. */
+const hold = async () => {
+  await wait(1500);
+  x('key w');
+  return until((s) => s.held, 3000);
+};
+const escape = async () => {
+  check('the pointer is held', await hold());
+  await page.evaluate(() => {
+    window.heard = [];
+    addEventListener('keydown', (e) => e.key === 'Escape' && window.heard.push(e.isTrusted ? 'browser' : 'page'), true);
+  });
+  x('key Escape');
+  check('one Escape frees the pointer and opens the settings', await until((s) => s.settings && !s.held, 1500), `heard from: ${await page.evaluate(() => window.heard.join())}`);
+  await shot('escape');
+  x('key Escape');
+  await wait(1200);
+  check('the next closes them, and they stay closed', !(await state()).settings);
+  check('a key holds the pointer again', await hold());
+  for (const [key, what] of [['m', '.mooblox-sea-map'], ['b', '.mooblox-panel-backdrop'], ['j', '.mooblox-logbook'], ['q', '.mooblox-spy'], ['Return', '.mooblox-bag-sheet']]) {
+    const shown = () => page.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length > 0), what);
+    x(`key ${key}`);
+    await wait(500);
+    const was = await shown();
+    x('key Escape');
+    await wait(700);
+    check(`Escape closes ${what} and opens nothing`, was && !(await shown()) && !(await state()).settings, `open: ${was}`);
+    if (!(await state()).held) await hold();
+  }
+  check('held before another window', (await state()).held);
+  // Playwright tells the page it always has the focus.
+  await (await ctx.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  const other = spawn('python3', ['-c', "import tkinter as t; r=t.Tk(); r.title('other'); r.geometry('200x100+20+700'); r.mainloop()"]);
+  await wait(1500);
+  const id = execSync('xdotool search --name "^other$"').toString().trim().split('\n').at(-1);
+  x(`windowfocus ${id}`);
+  await wait(1000);
+  const s = await state();
+  check('another window takes the pointer and opens nothing', !s.held && !s.settings, `held ${s.held}, settings ${s.settings}, focus ${await page.evaluate(() => document.hasFocus())}`);
+  other.kill();
 };
 
 try {
@@ -136,26 +178,29 @@ try {
     await wait(2200);
     check('the drag opens nothing', !(await state()).bag);
     await page.evaluate(() => (window.mayHold = true));
+    await clicks();
     x('click 3');
     await wait(500);
-    check('a right click opens the bag', (await state()).bag);
-    await clicks();
-    x('key Escape');
+    check('a right click opens nothing', !(await state()).bag);
+    x('key Return');
     await wait(500);
-    check('closing it holds the pointer', (await state()).held);
+    const s = await state();
+    check('Enter opens the bag, the pointer back', s.bag && !s.held);
+    x('key Return');
+    await wait(500);
+    check('Enter closes it and the pointer is held', (await state()).held);
     const free = [await hand(40, 5, 0, 1200), await hand(10, 20, 0, 120)];
     for (const [i, how] of ['slow', 'fast'].entries()) check(`${how}: the mouse turns as far as the drag, and stops with the hand`, Math.abs(free[i].turned - drag[i].turned) < 0.01 && free[i].glide < 0.01, `drag ${told(drag[i])}; free ${told(free[i])}`);
     const round = await hand(100, 10, 0, 1500);
     check('one sweep goes past a full circle', Math.abs(round.turned) > 2 * Math.PI, told(round));
     await shot('held');
   } else {
-    x('click 3');
-    await wait(400);
     await clicks();
-    x('key Escape');
+    x('click 3');
     await wait(500);
   }
-  const keys = await page.evaluate(() => {
+  if (only === 'esc') await escape();
+  const keys = only === 'esc' ? [] : await page.evaluate(() => {
     const p = window.mooblox.player.body.position;
     const all = window.mooblox.view.layout.zones.flatMap((z) => z.plots).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
     return all.map((q) => `activity:${q.activityId}`).filter((k) => window.mooblox.view.pointing.target(k)?.range);
@@ -197,7 +242,7 @@ try {
     x('key Escape');
     check('closing it goes on where it was', await until((s) => !s.panel && s.held, 5000));
   };
-  if (only !== 'turn') {
+  if (only !== 'turn' && only !== 'esc') {
     if (!keys.length || only === 'sail') await sail();
     if (only !== 'sail') await open();
   }

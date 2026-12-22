@@ -1,6 +1,6 @@
 // A newcomer's way in, by the big button only: node tools/point-click.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rig medium|low|keys] [--dist <dir>]
 // Lobby -> course -> island -> an open activity -> back out, pressing the big button with a click (medium), a finger (low) or E in "Only WASD"
-// (keys); a name tag when there is no button. Each rig first picks its controls in the bag. `--dist` serves a local build in the site's place.
+// (keys); a name tag when there is no button. Each rig first picks its controls in the settings. `--dist` serves a local build in the site's place.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium, noPointerLock } from './playwright.mjs';
@@ -117,20 +117,20 @@ const follow = async (wanted, done) => {
   }
   return done(await state());
 };
-/** Opens the bag, by its key or its button, and picks how to move. */
+/** Opens the settings, by their key or the gear, and picks how to move. */
 const choose = async (id) => {
-  if (touch) await press(size.width - 42, 42);
-  else await page.keyboard.press('Tab');
+  if (touch) await press(38, 38);
+  else await page.keyboard.press('Escape');
   await wait(300);
-  await shot('bag');
+  await shot('settings');
   const at = await page.evaluate((id) => {
-    const r = document.querySelector(`.mooblox-bag-moves [data-choice="${id}"]`)?.getBoundingClientRect();
+    const r = document.querySelector(`.mooblox-settings-moves [data-choice="${id}"]`)?.getBoundingClientRect();
     return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   }, id);
   if (at) await press(at.x, at.y);
   await wait(200);
-  check(`"${id}" is picked in the bag`, await page.evaluate((id) => document.querySelector(`.mooblox-bag-moves [data-choice="${id}"]`)?.getAttribute('aria-pressed') === 'true', id));
-  if (touch) await press(size.width - 42, 42);
+  check(`"${id}" is picked in the settings`, await page.evaluate((id) => document.querySelector(`.mooblox-settings-moves [data-choice="${id}"]`)?.getAttribute('aria-pressed') === 'true', id));
+  if (touch) await press(38, 38);
   else await page.keyboard.press('Escape');
   await wait(300);
 };
@@ -161,7 +161,7 @@ try {
     await page.goto(`${live}/local/mooblox/play.php?id=${course}`);
     await ready();
   }
-  check('the choice is still there after a load', await page.evaluate((id) => document.querySelector(`.mooblox-bag-moves [data-choice="${id}"]`)?.getAttribute('aria-pressed') === 'true', mine));
+  check('the choice is still there after a load', await page.evaluate((id) => document.querySelector(`.mooblox-settings-moves [data-choice="${id}"]`)?.getAttribute('aria-pressed') === 'true', mine));
   await wait(3000);
   await shot('course');
   check('the course leads to an open activity', await follow(/./, (s) => s.panel && s.mode === 'walk'));

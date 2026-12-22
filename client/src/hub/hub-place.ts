@@ -145,7 +145,7 @@ export class HubPlace implements Place {
     this.rig = rig;
     const { view, player, sea } = rig;
     const words = { ...DEFAULT_SCREEN_STRINGS, ...config.strings };
-    sound.control(sea.bag.sound);
+    sound.control(sea.settings.sound);
     scope.defer(() => {
       view.gate.stop();
       if (document.pointerLockElement) document.exitPointerLock();

@@ -33,13 +33,15 @@ new work is told in its commit message).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
   The Book and quests suggest only with a guide (Path flow, or the course's own setting); without one the big button offers the nearest thing
   still to do. A locked target is refused with its reason.
-- **A calm screen: the bag, one big button, the world.** Anything new for the screen goes in the bag (`ui/bag.ts`) or on the big button: an
+- **A calm screen: the bag, the settings gear, one big button, the world.** Anything new for the screen goes in the bag (`ui/bag.ts`, Enter),
+  a choice of the player's in the settings (`ui/settings.ts`, Escape; the keys of both in `ui/screen-keys.ts`), or on the big button: an
   `eKey()` action with a prompt, or a pointing target with a `step`. Character and boat change only at the Tailor and the Boatyard.
 - **Playable with only a mouse, or only a finger.** A click or tap walks, sails, or goes to a thing and uses it; anything new to use adds
   itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. The mouse turns the
   view as a drag does, no button held: a first key or click holds the pointer (`player/mouse-look.ts`), the mark in the view aims
-  (`ui/aim-mark.ts`), and whatever opens calls `mouse.panel` to give the pointer back. A right click opens the bag. The player picks the
-  controls in the bag (`player/controls.ts`); "Only WASD" takes no clicks. `tools/point-click.mjs` plays every choice.
+  (`ui/aim-mark.ts`), and whatever opens calls `mouse.panel` to give the pointer back. Escape with the pointer held never
+  reaches the page: `mouse-look.ts` sends it on. The player picks the controls and the turning speed in the settings
+  (`player/controls.ts`); "Only WASD" takes no clicks. `tools/point-click.mjs` plays every choice.
 - **Course settings are off until a teacher turns them on**, rewards included.
 - **Path flow never knows Mooblox.** `classes/local/flow_source.php` is the only file that names it, and works without it.
 - **Smoothness first, memory 800 MB (1 GB at most)**, heap plus GPU. Background work runs in slices (`perf/frame-budget.ts`) and islands build in

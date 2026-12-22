@@ -199,6 +199,8 @@ export class SeaMap {
     this.find.append(this.list, this.input);
     this.input.addEventListener('input', () => this.search(this.input.value));
     this.input.addEventListener('keydown', (e) => {
+      // Escape with nothing searched closes the chart.
+      if (e.key === 'Escape' && !this.input.value) return;
       e.stopPropagation();
       if (e.key === 'Escape') this.search((this.input.value = ''));
     });

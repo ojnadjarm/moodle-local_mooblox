@@ -21,7 +21,7 @@ const CSS = `
 const ON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const OFF = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
-/** The sound in the bag: on or off, and how loud; M toggles it where M is no map. */
+/** The sound in the settings: on or off, and how loud; M toggles it where M is no map. */
 export class SoundControl {
   readonly element: HTMLElement;
   private readonly toggle: HTMLButtonElement;

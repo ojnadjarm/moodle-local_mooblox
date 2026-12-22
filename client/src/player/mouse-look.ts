@@ -5,10 +5,10 @@ export interface Turnable {
 
 /** A single move beyond this (px) is Chrome on Windows losing count of a held pointer, not a hand. */
 const SPIKE = 250;
-/** A right press that travels less (px) is a click. */
-const TAP = 10;
 /** How long (ms) a key or click goes on asking for the pointer: Chrome refuses for a second after Escape. */
 const ASK = 2000;
+/** How long (ms) after the pointer got away to look why: another window takes the focus a little later. */
+const SETTLE = 80;
 
 /** Whether the player has taken hold of the view, kept across places. */
 let wants = false;
@@ -17,8 +17,6 @@ let wants = false;
 export class MouseLook {
   /** The pointer is held: it is out of sight and the view's own mark aims. */
   held = false;
-  /** A right click with nothing open. */
-  onMenu: (() => void) | null = null;
   /** The pointer was held or let go. */
   onHeld: ((held: boolean) => void) | null = null;
   private open = false;
@@ -26,12 +24,11 @@ export class MouseLook {
   /** When a key or click last asked for the hold. */
   private since = 0;
   private letGo = false;
+  /** When the page last heard Escape. */
+  private escape = -Infinity;
   /** Where a pointer in sight was last over the world. */
   private x = NaN;
   private y = 0;
-  /** Where the right press began, or NaN; a held pointer stays put, so its travel moves this instead. */
-  private pressX = NaN;
-  private pressY = 0;
 
   constructor(private readonly canvas: HTMLElement, camera: Turnable, private readonly doc: Document = document, win: Window = window) {
     canvas.tabIndex = -1;
@@ -42,8 +39,6 @@ export class MouseLook {
       let dx = 0;
       let dy = 0;
       if (this.held) {
-        this.pressX -= e.movementX;
-        this.pressY -= e.movementY;
         for (const m of e.getCoalescedEvents?.() ?? []) if (Math.abs(m.movementX) < SPIKE && Math.abs(m.movementY) < SPIKE) (dx += m.movementX), (dy += m.movementY);
       } else {
         // With a button down the drag turns by itself; over a button of the screen the view holds still.
@@ -54,23 +49,12 @@ export class MouseLook {
       }
       if (!this.open && (dx || dy)) camera.turn(dx, dy);
     });
-    win.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (e.pointerType !== 'mouse') return;
-        this.want();
-        this.pressX = e.button === 2 && !this.open ? e.clientX : NaN;
-        this.pressY = e.clientY;
-      },
-      true,
-    );
-    win.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'mouse' && e.button === 2 && Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) < TAP) this.onMenu?.();
-    });
+    win.addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && this.want(), true);
     win.addEventListener('contextmenu', (e) => !this.open && e.preventDefault());
     win.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) this.want();
     });
+    win.addEventListener('keydown', (e) => e.code === 'Escape' && (this.escape = performance.now()), true);
     const lost = (): void => void (this.x = NaN);
     doc.documentElement.addEventListener('pointerleave', lost);
     win.addEventListener('blur', lost);
@@ -109,11 +93,20 @@ export class MouseLook {
     this.held = this.doc.pointerLockElement === this.canvas;
     this.asked = false;
     // Escape, or another window: the pointer stays free until the next key or click.
-    if (was && !this.held && !this.letGo) wants = false;
+    if (was && !this.held && !this.letGo) {
+      wants = false;
+      setTimeout(() => this.escaped(), SETTLE);
+    }
     this.letGo = false;
     this.x = NaN;
     if (this.open) this.release();
     if (was !== this.held) this.onHeld?.(this.held);
+  }
+
+  /** The browser keeps the Escape that frees the pointer to itself: the page hears it from here, unless it was another window or the page did hear it. */
+  private escaped(): void {
+    if (!this.doc.hasFocus() || performance.now() - this.escape < 2 * SETTLE) return;
+    this.canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
   }
 
   private refused(): void {

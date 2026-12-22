@@ -4,16 +4,21 @@ type Fire = (type: string, e?: object) => void;
 
 /** A page whose browser grants or refuses the pointer. */
 async function page(grants = true) {
+  vi.stubGlobal('KeyboardEvent', class { code: string; constructor(_: string, o: { code: string }) { this.code = o.code; } });
   vi.resetModules();
   const { MouseLook } = await import('../../src/player/mouse-look');
   const on = new Map<string, ((e: object) => void)[]>();
   const target = { addEventListener: (t: string, f: (e: object) => void) => void on.set(t, [...(on.get(t) ?? []), f]) };
   const fire: Fire = (type, e = {}) => on.get(type)?.forEach((f) => f({ pointerType: 'mouse', buttons: 0, button: 0, target: canvas, ...e }));
-  const doc = { ...target, documentElement: target, pointerLockElement: null as unknown, exitPointerLock: () => ((doc.pointerLockElement = null), fire('pointerlockchange')) };
+  const doc = { ...target, focused: true, hasFocus: () => doc.focused as boolean, documentElement: target, pointerLockElement: null as unknown, exitPointerLock: () => ((doc.pointerLockElement = null), fire('pointerlockchange')) };
   const canvas = {
     style: {},
     focus: () => undefined,
     asks: 0,
+    escapes: 0,
+    dispatchEvent(e: { code: string }) {
+      if (e.code === 'Escape') this.escapes++;
+    },
     requestPointerLock() {
       this.asks++;
       if (!grants) return Promise.reject(new Error('no'));
@@ -88,22 +93,28 @@ describe('MouseLook', () => {
     expect(p.look.held).toBe(true);
   });
 
-  it('a right click asks for the menu, a right drag does not', () => {
-    const menu = vi.fn();
-    p.look.onMenu = menu;
-    const at = (clientX: number) => ({ button: 2, clientX, clientY: 50 });
-    p.fire('pointerdown', at(100));
-    p.fire('pointermove', { ...at(400), buttons: 2 });
-    p.fire('pointerup', at(400));
-    p.fire('pointerdown', at(400));
+  it('the Escape that frees the pointer is told to the page once; another window taking it is not', () => {
+    vi.useFakeTimers();
+    const taken = (away = false, heard = false): number => {
+      p.fire('pointerdown');
+      p.look.step();
+      p.canvas.escapes = 0;
+      p.doc.focused = !away;
+      p.doc.exitPointerLock();
+      if (heard) p.fire('keydown', { code: 'Escape' });
+      vi.advanceTimersByTime(200);
+      return p.canvas.escapes;
+    };
+    expect(taken()).toBe(1);
+    expect(taken(true)).toBe(0);
+    expect(taken(false, true)).toBe(0);
+    vi.advanceTimersByTime(1000);
+    p.fire('pointerdown');
     p.look.step();
-    p.hand(60);
-    p.fire('pointerup', at(400));
-    expect(menu).not.toHaveBeenCalled();
-    p.fire('pointerdown', at(400));
-    p.hand(3);
-    p.fire('pointerup', at(400));
-    expect(menu).toHaveBeenCalledOnce();
+    p.look.panel(true);
+    vi.advanceTimersByTime(200);
+    expect(p.canvas.escapes).toBe(0);
+    vi.useRealTimers();
   });
 
   it('a browser that refuses is asked for a moment, then left alone', async () => {

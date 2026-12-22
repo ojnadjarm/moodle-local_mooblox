@@ -34,7 +34,10 @@ final class controls_test extends \advanced_testcase {
     public function test_clean(): void {
         $this->assertSame('keys-both', controls::clean('keys-both'));
         $this->assertSame('mouse-stick', controls::clean('mouse-stick'));
-        foreach (['', 'keys', 'keys-both ', "keys-both\n", 'pad-both', '<b>keys</b>-tap', null] as $bad) {
+        $this->assertSame('mouse-both-0-20', controls::clean('mouse-both-0-20'));
+        $wrong = ['', 'keys', 'keys-both ', "keys-both\n", 'pad-both', '<b>keys</b>-tap', null,
+            'mouse-both-21-10', 'mouse-both-5', 'mouse-both-5-5-5'];
+        foreach ($wrong as $bad) {
             $this->assertSame('', controls::clean($bad));
         }
     }

@@ -219,7 +219,7 @@ try {
 
   await page.evaluate(() => document.exitPointerLock());
   await sleep(200);
-  if (!dev) await page.click('.mooblox-bag-button');
+  if (!dev) await page.click('.mooblox-settings-button');
   await page.fill('.mooblox-sound input', '40');
   await page.dispatchEvent('.mooblox-sound input', 'input');
   await sleep(2000);
@@ -264,10 +264,10 @@ try {
       await sleep(400);
       const box = await page.evaluate(() => {
         const s = document.querySelector('.mooblox-sound').getBoundingClientRect();
-        const b = document.querySelector('.mooblox-bag-sheet').getBoundingClientRect();
+        const b = document.querySelector('.mooblox-settings-sheet').getBoundingClientRect();
         return { inside: s.width > 0 && s.left >= b.left && s.right <= b.right && b.left >= 0 && b.right <= innerWidth, scroll: document.documentElement.scrollWidth > innerWidth };
       });
-      check(`the sound control sits in the bag at ${w}px, no scroll`, box.inside && !box.scroll, JSON.stringify(box));
+      check(`the sound control sits in the settings at ${w}px, no scroll`, box.inside && !box.scroll, JSON.stringify(box));
       await page.screenshot({ path: join(out, `control-${w}.jpg`), quality: 80 });
     }
     writeFileSync(join(out, 'sound.json'), JSON.stringify({ checks: checks.filter(Boolean).length, of: checks.length, numbers, log: await log(page) }, null, 1));

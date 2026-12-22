@@ -40,6 +40,8 @@ export class FollowCamera {
   yaw = 0;
   /** Whether it swings round behind the player's run (a guided walk). */
   behind = false;
+  /** The player's own turning speed, times the usual one. */
+  speed = 1;
   private sinceTurn = Infinity;
   private distance = DISTANCE;
   private pitch = HEIGHT / DISTANCE;
@@ -90,8 +92,8 @@ export class FollowCamera {
     });
     canvas.addEventListener('pointermove', (e) => {
       if (lastX !== null && e.pointerId === id) {
-        this.yaw -= (e.clientX - lastX) * DRAG_SPEED;
-        this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + (e.clientY - lastY) * DRAG_SPEED * 0.5));
+        this.yaw -= (e.clientX - lastX) * DRAG_SPEED * this.speed;
+        this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + (e.clientY - lastY) * DRAG_SPEED * this.speed * 0.5));
         if (e.clientX !== lastX) this.sinceTurn = 0;
         lastX = e.clientX;
         lastY = e.clientY;
@@ -127,10 +129,10 @@ export class FollowCamera {
 
   /** Turns and tilts by the mouse's travel (px), as far as a drag does; the camera goes round at once instead of easing after. */
   turn(dx: number, dy: number): void {
-    const a = -dx * DRAG_SPEED;
+    const a = -dx * DRAG_SPEED * this.speed;
     const was = this.pitch;
     this.yaw += a;
-    this.tilt = was + dy * DRAG_SPEED * 0.5;
+    this.tilt = was + dy * DRAG_SPEED * this.speed * 0.5;
     this.sinceTurn = 0;
     // A quick turn meets a wall sooner than the next probe would.
     this.sinceProbe += Math.abs(a);

@@ -93,7 +93,7 @@ export interface UnlockNotice {
 }
 
 /** The HUD the card keeps clear of, as shown when it comes up. */
-const HUD = '.mooblox-bag-button, .mooblox-sea-hud .toast.on, .mooblox-mark, .mooblox-collect-toast.is-on';
+const HUD = '.mooblox-corner-button, .mooblox-sea-hud .toast.on, .mooblox-mark, .mooblox-collect-toast.is-on';
 const GAP = 8;
 
 /** The card's top: `top` unless a HUD box overlaps its column there, else just under the lowest one in the way. */

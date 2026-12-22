@@ -20,6 +20,14 @@ describe('FollowCamera', () => {
     expect(cam.position.distanceTo(at)).toBeLessThan(0.01);
   });
 
+  it("turns faster or slower at the player's own speed", () => {
+    const f = new FollowCamera(new PerspectiveCamera(), canvas);
+    f.speed = 0.5;
+    f.turn(100, 20);
+    expect(f.yaw).toBeCloseTo(-0.4, 6);
+    expect(f.tilt).toBeCloseTo(0.38 + 0.04, 6);
+  });
+
   it('sits behind the player in the open and pulls in in front of a wall', () => {
     const open = new PerspectiveCamera();
     new FollowCamera(open, canvas).follow(new Vector3(), 0, true);

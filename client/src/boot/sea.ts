@@ -11,6 +11,8 @@ import { AccessFence, closedSections } from '../world/access-fence';
 import { structureKey } from '../world/rebuild';
 import type { Plot } from '../world/layout';
 import { Bag } from '../ui/bag';
+import { screenKeys } from '../ui/screen-keys';
+import { Settings } from '../ui/settings';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { Controls } from '../player/controls';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
@@ -247,6 +249,7 @@ export interface SeaView {
   openYard(open: boolean): void;
   /** The student's bag. */
   readonly bag: Bag;
+  readonly settings: Settings;
   openMap(open: boolean): void;
   openJournal(open: boolean): void;
   /** Clicks and taps on the world (probes). */
@@ -578,16 +581,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     chart.toggle(false);
     journal.toggle(o);
   };
-  const bag = new Bag(root, {
+  const corner = {
     ...(deps.strings ? { strings: deps.strings } : {}),
     controls,
     touch: finger,
     busy: () => paused.frozen || chart.open || journal.open || yard.open || keeperMenu.isOpen || fishing.open || gate.isPaused || (hop !== null && !hop.over),
-    opened: (open) => {
+    opened: (open: boolean) => {
       paused.frozen = open;
       mouse?.panel(open);
     },
-  });
+  };
+  const bag = new Bag(root, corner);
+  const gear = new Settings(root, corner);
+  screenKeys(root, bag, gear, corner.busy);
   bag.add('map', words.bag_map, () => openMap(true));
   bag.add('logbook', words.bag_logbook, () => openJournal(true));
   const hud = new SeaHud(root, bag.status, words.fullsail, deps.course ? null : true);
@@ -767,6 +773,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
   });
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && !e.repeat) {
+      if (chart.open) openMap(false);
+      else if (journal.open) openJournal(false);
+      else if (fishing.open) fishing.close();
+    }
     if (e.repeat || e.target instanceof HTMLInputElement) return;
     if (yard.open) {
       if (e.code === 'Escape' || e.code === YARD_KEY) yard.toggle(false);
@@ -1128,6 +1139,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     travel: (plot: Plot) => travel(plot),
     pointing,
     bag,
+    settings: gear,
     get marked() {
       const dest = aim?.mark()?.dest;
       return dest?.kind === 'activity' && dest.course === world.courseId ? dest.activity : null;
@@ -1139,13 +1151,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   } as unknown as WorldView;
   const { mouse: turning, tip } = startMouseLook(view, camera, words, controls);
   mouse = turning;
-  if (mouse) {
-    mouse.onMenu = () => bag.toggle(true);
-    mouse.onHeld = (held) => bag.hint(held);
-  }
+  if (mouse) mouse.onHeld = (held) => bag.hint(held);
   pointing.onUsed = () => tip.used();
   touch.onUsed = () => tip.used();
-  controls.changed = () => touch.refresh();
+  controls.changed = () => {
+    touch.refresh();
+    camera.speed = controls.turnSpeed(finger);
+  };
+  controls.changed();
   const rig: PlayerRig = Object.assign(player, { guided, mouseLook: mouse, freeze: gated });
   /** Puts `o` at child index `i` of `group` in place of what stood there (freed), or appends it. */
   const swapChild = (group: Object3D, i: number, o: Object3D): void => {
@@ -2051,6 +2064,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     openYard: (o) => yard.toggle(o),
     bag,
+    settings: gear,
     openMap: (o) => openMap(o),
     openJournal: (o) => openJournal(o),
     pointing,

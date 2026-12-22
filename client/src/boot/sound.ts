@@ -125,7 +125,7 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   document.addEventListener('visibilitychange', () => remix({ hidden: document.hidden }));
 
   let saving = 0;
-  new SoundControl(view.bag?.sound ?? view.stage.canvasHost, settings, { ...DEFAULT_SOUND_STRINGS, ...deps.strings }, (next) => {
+  new SoundControl(view.settings?.sound ?? view.stage.canvasHost, settings, { ...DEFAULT_SOUND_STRINGS, ...deps.strings }, (next) => {
     settings = next;
     remix({ on: next.on, volume: next.volume });
     window.clearTimeout(saving);

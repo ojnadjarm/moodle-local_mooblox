@@ -31,7 +31,7 @@ const MEMORY = {
     [`mooblox-sea-log-${course}`]: { entries: [{ kind: 'spot', name: 'Dolphins' }, { kind: 'spot', name: 'Turtle' }, { kind: 'spot', name: 'Whale' }, { kind: 'catch', name: 'Sunfish', size: 30 }] },
   },
 };
-const HUD = ['.mooblox-bag-button', '.mooblox-hud-rewards', '.mooblox-prompt', '.mooblox-sea-hud .full-sail', '.mooblox-bag .count', '.mooblox-bag .finds', '.mooblox-touch.on .mooblox-stick', '.mooblox-touch.on .mooblox-jump'];
+const HUD = ['.mooblox-bag-button', '.mooblox-settings-button', '.mooblox-hud-rewards', '.mooblox-prompt', '.mooblox-sea-hud .full-sail', '.mooblox-bag .count', '.mooblox-bag .finds', '.mooblox-touch.on .mooblox-stick', '.mooblox-touch.on .mooblox-jump'];
 const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = {};
 const play = `${live}/local/mooblox/play.php?id=${course}`;

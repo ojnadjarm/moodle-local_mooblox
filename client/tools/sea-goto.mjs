@@ -98,7 +98,7 @@ function flagName() {
 function tagClash() {
   for (const tag of document.querySelectorAll('.mooblox-point-tag.named:not([hidden]) span')) {
     const t = tag.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.mooblox-bag-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .full-sail')) {
+    for (const el of document.querySelectorAll('.mooblox-corner-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .full-sail')) {
       const r = el.getBoundingClientRect();
       if (r.width && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.textContent} under ${el.className}`;
     }

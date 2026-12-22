@@ -25,19 +25,19 @@
 namespace local_mooblox\local;
 
 /**
- * The user's choice of controls, one for a computer and one for a touch screen.
+ * The user's choice of controls and how fast the view turns, for a computer and for a touch screen.
  */
 final class controls {
     /** Preference name. */
     const NAME = 'local_mooblox_controls';
 
     /**
-     * Keeps a choice the world knows, as `<computer>-<touch>`; anything else becomes no choice.
+     * Keeps a choice the world knows, `<computer>-<touch>` and both turning speeds (0 to 20); anything else becomes no choice.
      *
      * @param mixed $value submitted value
      * @return string
      */
     public static function clean($value): string {
-        return preg_match('/^(mouse|keys)-(both|stick|tap)$/D', (string) $value) ? (string) $value : '';
+        return preg_match('/^(mouse|keys)-(both|stick|tap)((-(1?\d|20)){2})?$/D', (string) $value) ? (string) $value : '';
     }
 }

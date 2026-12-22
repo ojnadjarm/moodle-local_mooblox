@@ -16,7 +16,7 @@ const CSS = `
 .mooblox-sea-hud .full-sail { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px 0 10px; border: 0; border-radius: 999px; background: #fff; color: #1c2b45; font: 800 16px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(28,43,69,.18), 0 6px 16px rgba(28,43,69,.22); touch-action: manipulation; }
 .mooblox-sea-hud .full-sail svg { width: 28px; height: 28px; }
-.mooblox-sea-hud .full-sail kbd { font: inherit; background: rgba(28,43,69,.1); border-radius: 6px; padding: 0 7px; }
+.mooblox-sea-hud .full-sail kbd { font: inherit; background: rgba(28,43,69,.1); color: inherit; border-radius: 6px; padding: 0 7px; }
 .mooblox-sea-hud .full-sail[aria-pressed="true"] { background: #ffb224; }
 .mooblox-sea-hud .full-sail[hidden] { display: none; }
 .mooblox-sea-hud .full-sail:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }

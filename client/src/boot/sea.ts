@@ -36,6 +36,7 @@ import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
 import { designWorld, WATER_Y, type Dressing, type HomeFixtures } from '../world/dressing';
 import { HomeSigns, type HomeSignText } from '../world/home-sign';
+import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
@@ -914,7 +915,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     busy: () => guided.active || departing !== null,
     signs: () => {
       const eye = stage.camera.position;
-      return ports.filter((h) => boardOf(h.island) && Math.hypot(h.x - eye.x, h.z - eye.z) < SIGN_NEAR).map((h) => ({ x: h.x, y: PORT.stageY + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
+      const boards = ports.filter((h) => boardOf(h.island)).map((h) => ({ x: h.x, y: PORT.stageY + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
+      const name = homeSigns && dressing.home ? [{ x: dressing.home.arch.x, y: HOME_ARCH.board.y, z: dressing.home.arch.z, w: HOME_ARCH.board.w, h: HOME_ARCH.board.h }] : [];
+      return [...name, ...boards].filter((s) => Math.hypot(s.x - eye.x, s.z - eye.z) < SIGN_NEAR);
     },
     land: (p) => {
       const near = ports.find((h) => !sunk.has(h.island) && Math.hypot(h.berth.x - p.x, h.berth.z - p.z) < POINT.port);

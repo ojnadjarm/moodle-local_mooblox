@@ -36,6 +36,22 @@ describe('PointerLook', () => {
     expect(l.step(DT).dx).toBe(0);
   });
 
+  it('the tilt goes with the pointer and never adds up, however unevenly it goes up and down', () => {
+    const l = new PointerLook();
+    let tilt = 0;
+    const go = (from: number, to: number, s: number): void => {
+      for (let i = 1, n = Math.round(s / DT); i <= n; i++) {
+        l.move(683, from + ((to - from) * i) / n, W, H, 'world');
+        tilt += l.step(DT).dy;
+      }
+    };
+    for (let k = 0; k < 20; k++) {
+      go(100, 700, 0.2);
+      go(700, 100, 6);
+      expect(Math.abs(tilt)).toBeLessThan(61);
+    }
+  });
+
   it('slow aiming leaves the view still', () => {
     expect(sweep(new PointerLook(), 600, 660, 0.8)).toBe(0);
   });

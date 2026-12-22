@@ -1,6 +1,6 @@
 /** Turn for a sweep across the whole window (px of camera travel, `FollowCamera.turn`): about 65 degrees, less than the view is wide, so what the pointer heads for comes to meet it. */
 const SWEEP = 350;
-/** Tilt for a sweep over the whole height, in the same px. */
+/** Tilt between the pointer at the top and at the bottom, in the same px; it goes with the pointer's height, so it never adds up. */
 const NOD = 120;
 /** Window widths per second under which the pointer is aiming and turns nothing, and over which it turns in full. */
 const AIM = { still: 0.12, full: 0.55 } as const;
@@ -24,7 +24,8 @@ export class PointerLook {
   private x = NaN;
   private y = 0;
   private dx = 0;
-  private dy = 0;
+  /** The tilt given so far. */
+  private tilt = 0;
   /** Sideways travel since the last frame. */
   private travel = 0;
   private w = 1;
@@ -46,7 +47,6 @@ export class PointerLook {
     if (!Number.isNaN(this.x) && !this.down) {
       this.dx += x - this.x;
       this.travel += Math.abs(x - this.x);
-      this.dy += y - this.y;
       if (Math.abs(x - this.x) + Math.abs(y - this.y) > 1) this.spun = 0;
     }
     this.x = x;
@@ -62,14 +62,14 @@ export class PointerLook {
   /** A mouse button went down or up: a press never turns the view (a drag turns it by itself). */
   press(down: boolean): void {
     this.down = down;
-    this.dx = this.dy = 0;
+    this.dx = 0;
     if (down) this.spent = true;
   }
 
   /** The pointer left the window: nothing turns until it is back. */
   leave(): void {
     this.x = NaN;
-    this.dx = this.dy = 0;
+    this.dx = 0;
     this.down = false;
   }
 
@@ -83,14 +83,14 @@ export class PointerLook {
     this.speed += (swept - this.speed) * (1 - Math.exp(-20 * dt));
     const fast = Math.min(1, Math.max(0, (this.speed - AIM.still) / (AIM.full - AIM.still)));
     if (this.held || this.down || Number.isNaN(this.x) || this.over === 'button' || (this.over === 'target' && fast < 1)) {
-      this.dx = this.dy = this.spin = 0;
+      this.dx = this.spin = 0;
       return o;
     }
     const k = 1 - Math.exp(-EASE * dt);
     o.dx = this.dx * k * fast * (SWEEP / this.w);
-    o.dy = this.dy * k * fast * (NOD / this.h);
+    o.dy = ((this.y / this.h - 0.5) * NOD - this.tilt) * k * fast;
+    this.tilt += o.dy;
     this.dx -= this.dx * k;
-    this.dy -= this.dy * k;
     const side = this.spent || this.spun >= SPIN_MOST ? 0 : this.side();
     const want = side * Math.abs(side) * SPIN;
     this.spin += (want - this.spin) * Math.min(1, dt / SPIN_UP);

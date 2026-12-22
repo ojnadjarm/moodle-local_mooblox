@@ -16,6 +16,8 @@
 
 namespace local_mooblox\rewards;
 
+use local_mooblox\local\plain;
+
 /**
  * Everything the world shows about one user's rewards in one course, synced from Moodle on read.
  *

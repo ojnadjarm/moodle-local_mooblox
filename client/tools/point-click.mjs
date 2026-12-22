@@ -53,7 +53,7 @@ const state = () =>
     const panel = [...document.querySelectorAll('.mooblox-panel-backdrop')].some((b) => !b.hidden && b.getBoundingClientRect().width > 0);
     const tags = [...document.querySelectorAll('.mooblox-point-tag:not([hidden])')].map((e) => {
       const r = e.getBoundingClientRect();
-      return { name: e.textContent, next: e.classList.contains('next'), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      return { name: e.textContent, named: getComputedStyle(e.querySelector('span')).opacity > 0, next: e.classList.contains('next'), x: r.x + r.width / 2, y: r.y + r.height / 2 };
     });
     const big = [...document.querySelectorAll('.mooblox-prompt:not([hidden]):not(.aside) .mooblox-prompt-go')].filter((e) => e.offsetParent !== null);
     const r = big[0]?.getBoundingClientRect();
@@ -184,7 +184,7 @@ try {
     await wait(1200);
     const r = await state();
     check('a click walks nobody', Math.hypot(r.x - q.x, r.z - q.z) < 0.5);
-    check('no name tags', r.tags.length === 0, String(r.tags.length));
+    check('no names in the air', !r.tags.some((t) => t.named), r.tags.map((t) => t.name).join(', '));
   }
 } catch (e) {
   check('runs to the end', false, String(e).split('\n')[0]);

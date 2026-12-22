@@ -200,7 +200,13 @@ async function hub(rig) {
   const closed = await page.evaluate(() => !document.querySelector('.mooblox-gbook'));
   const dest = { kind: 'course', course };
   check(`${t}: Go there marks the course and closes the book`, s.mark?.kind === 'course' && s.mark.course === course && closed, JSON.stringify(s.mark));
-  check(`${t}: the big button names it`, !!s.flag, s.flag);
+  // The way there goes by itself with the button quiet; a step of the kid's own takes over and brings the button back.
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
+  await settle(page, 400);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
+  await settle(page, 1200);
+  s = await page.evaluate(state);
+  check(`${t}: the kid takes over and the big button names it`, !!s.flag, s.flag);
   check(`${t}: legFor from the hub = gate to the course`, same(s.leg, { kind: 'gate', to: course }), JSON.stringify(s.leg));
   await page.screenshot({ path: join(out, `compass-hub-${rig}.png`) });
   // A reload keeps it.
@@ -279,7 +285,7 @@ async function inCourse(rig, page) {
   await page.click(`.mooblox-book-row[data-cmid="${pick.cmid}"] .mooblox-book-go`);
   await settle(page, 1200);
   let s = await page.evaluate(state);
-  check(`${t}: Go there marks the activity and the big button leads to it`, s.mark?.kind === 'activity' && s.mark.activity === pick.cmid && !!s.flag, JSON.stringify(s));
+  check(`${t}: Go there marks the activity, the button quiet on the way`, s.mark?.kind === 'activity' && s.mark.activity === pick.cmid && s.flag === null, JSON.stringify(s));
   const seen = [];
   const t0 = Date.now();
   while (Date.now() - t0 < 150000) {

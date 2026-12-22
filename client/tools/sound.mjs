@@ -98,9 +98,15 @@ try {
   check('an emote pops', !!(await waitFor(t, (e) => e.id === 'emote', 1500)));
   t = await now(page);
   await page.evaluate(() => document.exitPointerLock());
-  await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="book"]').click());
+  // The dev page has no sea and so no bag: B opens its Book, and the bag's own checks run on a site only.
+  if (dev) await page.keyboard.press('b');
+  else {
+    await page.click('.mooblox-bag-button');
+    await page.click('.mooblox-bag [data-item="book"]');
+  }
   const book = await waitFor(t, (e) => e.id === 'book', 2000);
-  check('a HUD button clicks and the Book opens with a book sound', !!book && (await since(page, t)).some((e) => e.id === 'click'));
+  check('the Book opens with a book sound', !!book);
+  if (!dev) check('a button in the bag clicks', (await since(page, t)).some((e) => e.id === 'click'));
   const tabs = await page.$$('.mooblox-book-tab');
   if (tabs.length > 1) {
     t = await now(page);
@@ -213,7 +219,7 @@ try {
 
   await page.evaluate(() => document.exitPointerLock());
   await sleep(200);
-  await page.click('.mooblox-bag-button');
+  if (!dev) await page.click('.mooblox-bag-button');
   await page.fill('.mooblox-sound input', '40');
   await page.dispatchEvent('.mooblox-sound input', 'input');
   await sleep(2000);
@@ -252,7 +258,7 @@ try {
   console.log('levels at the default volume (dBFS):', JSON.stringify(numbers.levels));
   check('effects peak at or under -12 dBFS at the default volume', Object.entries(numbers.levels).every(([, v]) => v.peak <= -12));
 
-  if (out) {
+  if (out && !dev) {
     for (const w of [400, 768, 1366, 1920, 2560]) {
       await page.setViewportSize({ width: w, height: w < 500 ? 800 : Math.round(w * 0.5625) });
       await sleep(400);

@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.63 (the mouse turns the view as a drag does)';
-$plugin->version = 2026122209;
+$plugin->version = 2026122210;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

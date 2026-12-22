@@ -134,6 +134,7 @@ try {
     const drag = [await hand(40, 5, 0, 1200), await hand(10, 20, 0, 120)];
     x('mouseup 3');
     await wait(2200);
+    check('the drag opens nothing', !(await state()).bag);
     await page.evaluate(() => (window.mayHold = true));
     x('click 3');
     await wait(500);

@@ -29,7 +29,7 @@ export class MouseLook {
   /** Where a pointer in sight was last over the world. */
   private x = NaN;
   private y = 0;
-  /** Travel of the right press so far, or NaN. */
+  /** Where the right press began, or NaN; a held pointer stays put, so its travel moves this instead. */
   private pressX = NaN;
   private pressY = 0;
 
@@ -42,6 +42,8 @@ export class MouseLook {
       let dx = 0;
       let dy = 0;
       if (this.held) {
+        this.pressX -= e.movementX;
+        this.pressY -= e.movementY;
         for (const m of e.getCoalescedEvents?.() ?? []) if (Math.abs(m.movementX) < SPIKE && Math.abs(m.movementY) < SPIKE) (dx += m.movementX), (dy += m.movementY);
       } else {
         // With a button down the drag turns by itself; over a button of the screen the view holds still.
@@ -50,8 +52,6 @@ export class MouseLook {
         this.x = free ? e.clientX : NaN;
         this.y = e.clientY;
       }
-      this.pressX += dx;
-      this.pressY += dy;
       if (!this.open && (dx || dy)) camera.turn(dx, dy);
     });
     win.addEventListener(
@@ -59,13 +59,13 @@ export class MouseLook {
       (e) => {
         if (e.pointerType !== 'mouse') return;
         this.want();
-        this.pressX = e.button === 2 && !this.open ? 0 : NaN;
-        this.pressY = 0;
+        this.pressX = e.button === 2 && !this.open ? e.clientX : NaN;
+        this.pressY = e.clientY;
       },
       true,
     );
     win.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'mouse' && e.button === 2 && Math.hypot(this.pressX, this.pressY) < TAP) this.onMenu?.();
+      if (e.pointerType === 'mouse' && e.button === 2 && Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) < TAP) this.onMenu?.();
     });
     win.addEventListener('contextmenu', (e) => !this.open && e.preventDefault());
     win.addEventListener('keydown', (e) => {

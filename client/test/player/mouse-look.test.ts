@@ -91,14 +91,18 @@ describe('MouseLook', () => {
   it('a right click asks for the menu, a right drag does not', () => {
     const menu = vi.fn();
     p.look.onMenu = menu;
-    p.fire('pointerdown', { button: 2 });
+    const at = (clientX: number) => ({ button: 2, clientX, clientY: 50 });
+    p.fire('pointerdown', at(100));
+    p.fire('pointermove', { ...at(400), buttons: 2 });
+    p.fire('pointerup', at(400));
+    p.fire('pointerdown', at(400));
     p.look.step();
     p.hand(60);
-    p.fire('pointerup', { button: 2 });
+    p.fire('pointerup', at(400));
     expect(menu).not.toHaveBeenCalled();
-    p.fire('pointerdown', { button: 2 });
+    p.fire('pointerdown', at(400));
     p.hand(3);
-    p.fire('pointerup', { button: 2 });
+    p.fire('pointerup', at(400));
     expect(menu).toHaveBeenCalledOnce();
   });
 

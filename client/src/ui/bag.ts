@@ -29,6 +29,17 @@ const CSS = `
 .mooblox-bag-moves button[aria-pressed="true"] { border-color: #1c2b45; background: #eef3f9; }
 .mooblox-bag-moves svg { display: block; height: 40px; max-width: 100%; margin: 0 auto 8px; }
 .mooblox-bag-moves small { display: block; margin-top: 4px; font: 700 13px/1.25 ${UI_FONT}; color: #5a6880; }
+.mooblox-bag-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 16px; background: #eef3f9; }
+.mooblox-bag-tabs button { height: 38px; padding: 0; border: 0; border-radius: 12px; background: none; color: #5a6880; display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 15px ${UI_FONT}; cursor: pointer; }
+.mooblox-bag-tabs button[aria-pressed="true"] { background: #fff; color: #1c2b45; box-shadow: 0 1px 3px rgba(28,43,69,.2); }
+.mooblox-bag-tabs svg { width: 22px; height: 22px; }
+.mooblox-bag-keys dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; }
+.mooblox-bag-keys dl > div { display: flex; align-items: center; gap: 10px; }
+.mooblox-bag-keys .wide { grid-column: 1 / -1; }
+.mooblox-bag-keys dt { display: flex; gap: 10px; }
+.mooblox-bag-keys dd { margin: 0; }
+.mooblox-bag-keys svg { display: block; height: 30px; }
+.mooblox-bag-keys .wide svg { height: 52px; }
 @media (hover: hover) { .mooblox-bag-items button:hover, .mooblox-bag-moves button:hover { background: #dfe8f3; } }
 .mooblox-bag :focus-visible { outline: 3px solid #ffb224; outline-offset: 2px; }
 `;
@@ -48,9 +59,10 @@ const PICTURES = {
 export type BagItemId = keyof typeof PICTURES;
 const ORDER = Object.keys(PICTURES) as BagItemId[];
 
-const key = (x: number, y: number, c: string): string =>
-  `<rect x="${x}" y="${y}" width="17" height="17" rx="4" fill="#fff" stroke="currentColor" stroke-width="2.4"/><text x="${x + 8.5}" y="${y + 12.8}" text-anchor="middle" font-size="11" font-weight="900" fill="currentColor">${c}</text>`;
-const WASD = key(21, 1.5, 'W') + key(1.5, 21, 'A') + key(21, 21, 'S') + key(40.5, 21, 'D');
+const key = (x: number, y: number, c: string, w = 17): string =>
+  `<rect x="${x}" y="${y}" width="${w}" height="17" rx="4" fill="#fff" stroke="currentColor" stroke-width="2.4"/><text x="${x + w / 2}" y="${y + 12.8}" text-anchor="middle" font-size="11" font-weight="900" fill="currentColor">${c}</text>`;
+const cross = (up: string, left: string, down: string, right: string): string => key(21, 1.5, up) + key(1.5, 21, left) + key(21, 21, down) + key(40.5, 21, right);
+const WASD = cross('W', 'A', 'S', 'D');
 const MOUSE = '<rect x="72" y="4" width="24" height="34" rx="12" fill="#fff" stroke="currentColor" stroke-width="2.4"/><path d="M84 11v6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
 const RIGHT_CLICK = '<svg viewBox="0 0 26 36" aria-hidden="true"><rect x="1.500" y="1.500" width="23" height="33" rx="11.500" fill="#fff"/><path d="M13 1.500a11.500 11.500 0 0 1 11.500 11.500v2H13z" fill="#ffb224"/><path d="M13 1.500V15M1.500 15h23" stroke="currentColor" stroke-width="2.200"/><rect x="1.500" y="1.500" width="23" height="33" rx="11.500" fill="none" stroke="currentColor" stroke-width="2.400"/></svg>';
 const stick = (x: number): string => `<circle cx="${x}" cy="20" r="17" fill="#fff" stroke="currentColor" stroke-width="2.4"/><circle cx="${x + 5}" cy="15" r="8" fill="currentColor"/>`;
@@ -64,6 +76,29 @@ const MOVES = {
   stick: art(40, stick(20)),
   tap: art(36, tap(0)),
 } as const;
+
+const KEYBOARD = svg('<rect x="2" y="6" width="20" height="12.500" rx="2.500"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.500h8"/>');
+const cap = (c: string): string => {
+  const w = c.length > 1 ? 10 + c.length * 7 : 17;
+  return `<svg viewBox="0 0 ${w + 3} 20" aria-hidden="true">${key(1.5, 1.5, c, w)}</svg>`;
+};
+/** The keys and what each does, by where they work; one that does what a thing in the bag does shows only where the bag has it. */
+const KEYS: readonly { readonly where?: keyof ScreenStrings; readonly keys: readonly (readonly [cap: string, does: keyof ScreenStrings, item?: BagItemId])[] }[] = [
+  {
+    keys: [
+      ['Space', 'key_jump'],
+      ['Shift', 'key_faster'],
+      ['E', 'key_use'],
+      ['Tab', 'bag'],
+      ['B', 'bag_book', 'book'],
+      ['M', 'bag_map', 'map'],
+      ['J', 'bag_logbook', 'logbook'],
+      ['Esc', 'key_close'],
+    ],
+  },
+  { where: 'keys_boat', keys: [['F', 'fullsail'], ['Q', 'bag_spyglass', 'spyglass']] },
+  { where: 'keys_land', keys: [['1', 'key_wave'], ['2', 'key_cheer'], ['3', 'key_yes'], ['4', 'key_no'], ['5', 'key_stretch']] },
+];
 
 /** Keys that still do their own work while the bag is open; they close it first. */
 const PASS = /^Key[BMJQ]$/;
@@ -79,7 +114,7 @@ export interface BagDeps {
   readonly opened: (open: boolean) => void;
 }
 
-/** The one button always on screen: the student's bag (Tab), with the book, the map, how they are doing, how they move, and the sound. */
+/** The one button always on screen: the student's bag (Tab), with the book, the map, how they are doing, how they move, and the sound; on a PC a second tab shows the keys. */
 export class Bag {
   readonly element = document.createElement('div');
   /** Where the course's progress and the sound control go. */
@@ -90,14 +125,16 @@ export class Bag {
   private readonly items: HTMLElement;
   private readonly click: HTMLElement;
   private before: HTMLElement | null = null;
+  /** Turns to the keys, or back to the bag's things; a phone has no keys to show. */
+  private showTab: ((keys: boolean) => void) | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly d: BagDeps) {
     injectStyle('mooblox-bag-style', CSS);
     const s: ScreenStrings & Readonly<Record<string, string>> = { ...DEFAULT_SCREEN_STRINGS, ...d.strings };
     this.element.className = 'mooblox-bag';
     this.element.innerHTML = `<button type="button" class="mooblox-bag-button" aria-expanded="false" aria-controls="mooblox-bag-sheet">${BACKPACK}</button><div class="mooblox-bag-click" hidden>${RIGHT_CLICK}<span></span></div>
-      <div class="mooblox-bag-sheet" id="mooblox-bag-sheet" role="dialog" tabindex="-1" hidden><div class="mooblox-bag-status"></div><div class="mooblox-bag-items"></div>
-      <h3></h3><div class="mooblox-bag-moves"></div><h3></h3><div class="mooblox-bag-sound"></div></div>`;
+      <div class="mooblox-bag-sheet" id="mooblox-bag-sheet" role="dialog" tabindex="-1" hidden><div class="mooblox-bag-main"><div class="mooblox-bag-status"></div><div class="mooblox-bag-items"></div>
+      <h3></h3><div class="mooblox-bag-moves"></div><h3></h3><div class="mooblox-bag-sound"></div></div></div>`;
     const q = <T extends HTMLElement>(c: string): T => this.element.querySelector<T>(`.mooblox-bag-${c}`)!;
     this.button = q('button');
     this.sheet = q('sheet');
@@ -113,6 +150,7 @@ export class Bag {
     moves!.textContent = s.controls;
     sound!.textContent = s['sound'] ?? 'Sound';
     this.moves(q('moves'), s);
+    if (!d.touch) this.showTab = this.tabs(q('main'), s);
     this.button.addEventListener('click', () => this.toggle());
     document.addEventListener('pointerdown', (e) => this.isOpen && !this.element.contains(e.target as Node) && this.toggle(false));
     this.element.addEventListener('keydown', (e) => this.isOpen && this.key(e));
@@ -161,8 +199,61 @@ export class Bag {
     this.d.opened(open);
     if (open) {
       this.before = focused instanceof HTMLElement && !this.element.contains(focused) ? focused : null;
-      this.stops()[1]?.focus({ preventScroll: true });
+      this.showTab?.(false);
+      this.stops().find((e) => e !== this.button && !e.closest('.mooblox-bag-tabs'))?.focus({ preventScroll: true });
     } else (this.before?.isConnected ? this.before : this.host.querySelector('canvas'))?.focus({ preventScroll: true });
+  }
+
+  /** Puts the two tabs over `main`, the bag's things, with the keys beside them; returns what turns to one. */
+  private tabs(main: HTMLElement, s: ScreenStrings): (keys: boolean) => void {
+    const bar = document.createElement('div');
+    bar.className = 'mooblox-bag-tabs';
+    const page = document.createElement('div');
+    page.className = 'mooblox-bag-keys';
+    const show = (keys: boolean): void => {
+      main.hidden = keys;
+      page.hidden = !keys;
+      [...bar.children].forEach((b, i) => b.setAttribute('aria-pressed', String(keys === (i === 1))));
+      if (keys) page.replaceChildren(...this.keys(s));
+    };
+    for (const [picture, label, keys] of [[BACKPACK, s.bag, false], [KEYBOARD, s.keys, true]] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = `${picture}<span></span>`;
+      b.querySelector('span')!.textContent = label;
+      b.addEventListener('click', () => {
+        show(keys);
+        // What had the focus may be hidden now, and the bag hears keys only from inside.
+        b.focus();
+      });
+      bar.append(b);
+    }
+    main.before(bar);
+    main.after(page);
+    show(false);
+    return show;
+  }
+
+  /** The keys that work here, each drawn beside what it does. */
+  private keys(s: ScreenStrings): HTMLElement[] {
+    const row = (picture: string, name: string, does: string): HTMLElement => {
+      const e = document.createElement('div');
+      e.innerHTML = `<dt>${picture}</dt><dd></dd>`;
+      e.querySelector('dt')!.setAttribute('aria-label', name);
+      e.querySelector('dd')!.textContent = does;
+      return e;
+    };
+    const move = row(art(59, WASD) + art(59, cross('↑', '←', '↓', '→')), 'W A S D', s.key_move);
+    move.className = 'wide';
+    return KEYS.flatMap(({ where, keys }) => {
+      const list = document.createElement('dl');
+      if (!where) list.append(move);
+      for (const [name, does, item] of keys) if (!item || this.items.querySelector(`[data-item="${item}"]`)) list.append(row(cap(name), name, s[does]));
+      if (!where) return [list];
+      const title = document.createElement('h3');
+      title.textContent = s[where];
+      return [title, list];
+    });
   }
 
   private moves(at: HTMLElement, s: Readonly<Record<string, string>>): void {

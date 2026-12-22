@@ -1,77 +1,43 @@
-import { LookModel, type LookAction, type LookEvent, type LookMode } from './look-mode';
+import { PointerLook } from './pointer-look';
 
-/** A single mousemove beyond this (px) is a browser glitch (Chrome on Windows reports lock jumps), not a flick. */
-const SPIKE = 250;
-
-/** What mouse-look turns. */
+/** What the pointer turns. */
 export interface Turnable {
   turn(dx: number, dy: number): void;
 }
 
-/** Whether the player has mouse-look turned on in this page: it carries over to the next place. */
-let chosen = false;
-
-/** Opt-in PC mouse-look over the Pointer Lock API: Tab turns it on and off; the world has keyboard focus at load. */
+/** The mouse turns the view just by moving, the pointer in sight; the world has keyboard focus at load. */
 export class MouseLook {
-  private readonly model = new LookModel(chosen);
-  private readonly listeners: ((mode: LookMode) => void)[] = [];
+  private readonly look = new PointerLook();
+  /** Whether something to click in the world is under the pointer; set by what knows. */
+  aims: (() => boolean) | null = null;
+  private onWorld = false;
 
-  constructor(
-    private readonly canvas: HTMLElement,
-    camera: Turnable,
-    private readonly doc: Document = document,
-    win: Window = window,
-  ) {
+  constructor(canvas: HTMLElement, private readonly camera: Turnable, doc: Document = document, win: Window = window) {
     canvas.tabIndex = -1;
     canvas.style.outline = 'none';
     canvas.focus({ preventScroll: true });
-    // Inside a panel Tab keeps moving focus.
-    win.addEventListener('keydown', (e) => {
-      if (e.code === 'Tab') {
-        if (this.model.mode === 'held') return;
-        e.preventDefault();
-        if (!e.repeat) this.send('toggle');
-      } else if (e.code !== 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) this.send('key');
+    const mouse = (e: PointerEvent): boolean => e.pointerType === 'mouse';
+    win.addEventListener('pointermove', (e) => {
+      if (!mouse(e)) return;
+      this.onWorld = e.target === canvas;
+      this.look.move(e.clientX, e.clientY, win.innerWidth, win.innerHeight, this.onWorld ? 'world' : 'button');
     });
-    doc.addEventListener('pointerlockchange', () => this.send(doc.pointerLockElement === canvas ? 'locked' : 'unlocked'));
-    doc.addEventListener('pointerlockerror', () => this.send('refused'));
-    doc.addEventListener('mousemove', (e) => {
-      if (this.model.mode === 'locked' && Math.abs(e.movementX) < SPIKE && Math.abs(e.movementY) < SPIKE) camera.turn(e.movementX, e.movementY);
-    });
+    win.addEventListener('pointerdown', (e) => mouse(e) && this.look.press(true), true);
+    win.addEventListener('pointerup', (e) => mouse(e) && this.look.press(false), true);
+    win.addEventListener('pointercancel', (e) => mouse(e) && this.look.press(false), true);
+    doc.documentElement.addEventListener('pointerleave', () => this.look.leave());
+    win.addEventListener('blur', () => this.look.leave());
   }
 
-  get mode(): LookMode {
-    return this.model.mode;
-  }
-
-  /** Calls `fn` with the mode now and after every change. */
-  onChange(fn: (mode: LookMode) => void): void {
-    this.listeners.push(fn);
-    fn(this.model.mode);
-  }
-
-  /** A panel opened or closed over the world. */
+  /** Something opened or closed over the world: the view holds still while it is open. */
   panel(open: boolean): void {
-    this.send(open ? 'panel-open' : 'panel-close');
+    this.look.held = open;
   }
 
-  private send(e: LookEvent): void {
-    const before = this.model.mode;
-    this.act(this.model.handle(e));
-    chosen = this.model.chosen;
-    if (this.model.mode !== before) for (const fn of this.listeners) fn(this.model.mode);
-  }
-
-  private act(action: LookAction): void {
-    if (action === 'unlock') {
-      if (this.doc.pointerLockElement === this.canvas) this.doc.exitPointerLock();
-    } else if (action === 'lock') {
-      try {
-        const pending = this.canvas.requestPointerLock() as Promise<void> | undefined;
-        pending?.catch(() => this.send('refused'));
-      } catch {
-        this.send('refused');
-      }
-    }
+  /** One frame. */
+  step(dt: number): void {
+    if (this.onWorld && this.aims) this.look.under = this.aims() ? 'target' : 'world';
+    const t = this.look.step(dt);
+    if (t.dx || t.dy) this.camera.turn(t.dx, t.dy);
   }
 }

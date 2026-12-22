@@ -73,7 +73,7 @@ final class course_list_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $half = $generator->create_course(['fullname' => 'Volcanoes', 'summary' => '<p>Hot <b>rocks</b></p>',
             'enablecompletion' => 1]);
-        $done = $generator->create_course(['fullname' => 'Oceans', 'enablecompletion' => 1]);
+        $done = $generator->create_course(['fullname' => 'Seas & oceans', 'enablecompletion' => 1]);
         $free = $generator->create_course(['fullname' => 'Free play']);
         $locked = $generator->create_course(['fullname' => 'No world']);
         $hidden = $generator->create_course(['fullname' => 'Hidden', 'visible' => 0]);
@@ -104,6 +104,7 @@ final class course_list_test extends \advanced_testcase {
         $this->assertFalse($rows[$half->id]['completed']);
         $this->assertSame(12345, $rows[$half->id]['lastaccess']);
         $this->assertStringContainsString('/local/mooblox/play.php?id=' . $half->id, $rows[$half->id]['url']);
+        $this->assertSame('Seas & oceans', $rows[$done->id]['fullname']);
         $this->assertSame(100, $rows[$done->id]['progress']);
         $this->assertTrue($rows[$done->id]['completed']);
         $this->assertSame(0, $rows[$done->id]['lastaccess']);

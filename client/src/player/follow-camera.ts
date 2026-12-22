@@ -7,7 +7,7 @@ const HEIGHT = 3.8;
 const LOOK_HEIGHT = 2.1;
 const FOLLOW = 8;
 const DRAG_SPEED = 0.008;
-/** Radians per pixel of locked mouse travel. */
+/** Radians per pixel of `turn`. */
 const LOOK_SPEED = 0.0032;
 /** How fast (1/s) the camera swings behind a guided walk, and the seconds a mouse turn holds that off. */
 const BEHIND_RATE = 2.5;
@@ -37,13 +37,9 @@ const PROBE_EVERY = 0.1;
 /** Seconds ahead along the run the sight line is probed from, so a pull-in glide starts before the wall cuts in. */
 const LEAD = 0.15;
 
-/** Third-person camera behind the player: drag (or locked mouse travel) turns and tilts it, the wheel zooms, it looks ahead and stays out of walls. */
+/** Third-person camera behind the player: a drag or the pointer's travel turns and tilts it, the wheel zooms, it looks ahead and stays out of walls. */
 export class FollowCamera {
   yaw = 0;
-  /** Whether a mouse drag turns it (off under PC mouse-look); touch drags always do. */
-  mouseDrags = true;
-  /** Whether mouse-look steers it, which ends the narrow-view swing. */
-  manual = false;
   /** Whether it swings round behind the player's run (a guided walk). */
   behind = false;
   private sinceTurn = Infinity;
@@ -82,17 +78,19 @@ export class FollowCamera {
     canvas: HTMLElement,
     private readonly collider: Collider | null = null,
   ) {
+    let id: number | null = null;
     let lastX: number | null = null;
     let lastY = 0;
     canvas.addEventListener('pointerdown', (e) => {
-      if (!this.mouseDrags && e.pointerType === 'mouse') return;
+      if (id !== null) return;
+      id = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
       this.dragging = true;
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (lastX !== null) {
+      if (lastX !== null && e.pointerId === id) {
         this.yaw -= (e.clientX - lastX) * DRAG_SPEED;
         this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + (e.clientY - lastY) * DRAG_SPEED * 0.5));
         if (e.clientX !== lastX) this.sinceTurn = 0;
@@ -100,7 +98,9 @@ export class FollowCamera {
         lastY = e.clientY;
       }
     });
-    const end = (): void => {
+    const end = (e: PointerEvent): void => {
+      if (e.pointerId !== id) return;
+      id = null;
       lastX = null;
       this.dragging = false;
     };
@@ -126,7 +126,7 @@ export class FollowCamera {
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, v));
   }
 
-  /** Turns and tilts by locked mouse travel (px). */
+  /** Turns and tilts by the pointer's travel (px). */
   turn(dx: number, dy: number): void {
     this.yaw -= dx * LOOK_SPEED;
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + dy * LOOK_SPEED * 0.5));
@@ -144,7 +144,7 @@ export class FollowCamera {
     if (this.behind && velocity && !snap && !this.dragging && this.sinceTurn > BEHIND_HOLD && velocity.x * velocity.x + velocity.z * velocity.z > 1) {
       const want = Math.atan2(-velocity.x, -velocity.z);
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-BEHIND_RATE * dt));
-    } else if (velocity && !snap && !this.dragging && !this.manual && swing > 0) {
+    } else if (velocity && !snap && !this.dragging && swing > 0) {
       // A leash on a narrow view: it turns by part of the angle a sideways run sweeps round it.
       this.yaw -= (swing * (velocity.x * Math.cos(this.yaw) - velocity.z * Math.sin(this.yaw)) * dt) / this.distance;
     }

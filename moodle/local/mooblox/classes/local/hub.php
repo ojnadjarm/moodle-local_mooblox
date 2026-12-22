@@ -92,7 +92,7 @@ final class hub {
             $image = \moodle_url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $badge->id, '/', 'f3', false);
             $rows[] = [
                 'badgeid' => (int) $badge->id,
-                'name' => format_string($badge->name, true, ['context' => $context]),
+                'name' => plain::text(format_string($badge->name, true, ['context' => $context])),
                 'image' => $image->out(false),
                 'timeissued' => (int) $badge->dateissued,
                 'courseid' => $badge->type == BADGE_TYPE_COURSE ? (int) $badge->courseid : 0,

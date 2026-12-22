@@ -87,7 +87,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
   let goal: ClassGoalRuntime | null = null;
   let worn: Look = NO_LOOK;
   let dressing: Promise<void> | null = null;
-  const moment = new LevelUpMoment(host, { strings: deps.strings, tryOn: () => deps.picker.openTab('wardrobe'), chime: false });
+  const moment = new LevelUpMoment(host, { strings: deps.strings, chime: false });
   const badges = new BadgeMoment(host, { strings: deps.strings });
   const celebrated = celebratedKey(deps.userId, deps.courseId);
   const pet = new PetFollower(
@@ -156,7 +156,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
   };
   const showHud = (next: Rewards): void => {
     const shown = hudView(next, deps.weeks ? deps.weeks() : next.weeks.count || null, strings, deps.course.world ?? view.world);
-    if (shown && !hud) hud = new HudRewards(host);
+    if (shown && !hud) hud = new HudRewards(view.bag?.status ?? host);
     hud?.show(shown);
   };
   deps.course.subscribe(() => store.rewards && showHud(store.rewards));

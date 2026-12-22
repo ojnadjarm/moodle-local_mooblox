@@ -74,8 +74,8 @@ class get_rewards extends external_api {
             'quests' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_RAW, 'Quest id'),
                 'kind' => new external_value(PARAM_ALPHA, 'section, video, quiz, page, badge or course'),
-                'name' => new external_value(PARAM_TEXT, 'Section or badge name, empty for other kinds'),
-                'text' => new external_value(PARAM_TEXT, 'Quest sentence'),
+                'name' => new external_value(PARAM_RAW, 'Section or badge name, empty for other kinds (plain text)'),
+                'text' => new external_value(PARAM_RAW, 'Quest sentence (plain text)'),
                 'done' => new external_value(PARAM_INT, 'Steps done'),
                 'total' => new external_value(PARAM_INT, 'Steps in total'),
                 'complete' => new external_value(PARAM_BOOL, 'Whether the quest is done'),
@@ -93,7 +93,7 @@ class get_rewards extends external_api {
             'look' => self::look_structure(),
             'trophies' => new external_multiple_structure(new external_single_structure([
                 'badgeid' => new external_value(PARAM_INT, 'Badge id'),
-                'name' => new external_value(PARAM_TEXT, 'Badge name'),
+                'name' => new external_value(PARAM_RAW, 'Badge name (plain text)'),
                 'image' => new external_value(PARAM_URL, 'Badge image URL'),
                 'timeissued' => new external_value(PARAM_INT, 'When the badge was issued'),
             ])),

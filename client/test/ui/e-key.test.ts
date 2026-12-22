@@ -38,6 +38,19 @@ describe('the E key', () => {
     }
   });
 
+  it('leaves only the button of what E would run on screen', () => {
+    const keys = new EKey(target().add);
+    const [near, far] = [{ aside: vi.fn() }, { aside: vi.fn() }];
+    let d: number | null = 1;
+    keys.add({ distance: () => d, run: () => {}, prompt: near });
+    keys.add({ distance: () => 5, run: () => {}, prompt: far });
+    keys.settle();
+    expect([near.aside.mock.lastCall, far.aside.mock.lastCall]).toEqual([[false], [true]]);
+    d = null;
+    keys.settle();
+    expect(far.aside.mock.lastCall).toEqual([false]);
+  });
+
   it('stops offering a removed action', () => {
     const keys = new EKey(target().add);
     const remove = keys.add({ distance: () => 1, run: () => {} });

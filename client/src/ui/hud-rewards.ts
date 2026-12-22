@@ -2,10 +2,7 @@ import type { HudView } from './hud-model';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
-.mooblox-hud-rewards { position: absolute; z-index: 10; box-sizing: border-box; pointer-events: none;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px); left: max(12px, env(safe-area-inset-left));
-  width: min(340px, calc(100% - 24px)); padding: 8px 12px 9px 8px; border-radius: 22px; border: 4px solid #fff;
-  background: rgba(255, 252, 244, .94); color: #2b2f3a; font: 800 15px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3);
+.mooblox-hud-rewards { position: relative; box-sizing: border-box; color: #1c2b45; font: 800 15px ${UI_FONT};
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "chip bar leaf" "quest quest quest";
   align-items: center; column-gap: 10px; row-gap: 6px; }
 .mooblox-hud-rewards[hidden] { display: none; }
@@ -29,9 +26,6 @@ const CSS = `
 .mooblox-hud-quest svg { width: 20px; height: 20px; flex: none; color: #e0844f; }
 .mooblox-hud-quest span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mooblox-hud-quest b { margin-left: auto; padding-left: 6px; color: #2f7fe0; white-space: nowrap; }
-@media (max-width: 480px) { .mooblox-hud-rewards { width: calc(100% - 24px); font-size: 14px; padding: 6px 10px 7px 6px; column-gap: 8px; }
-  .mooblox-hud-xp { font-size: 12px; } .mooblox-hud-leaf { font-size: 12px; } }
-@media (min-width: 1800px) { .mooblox-hud-rewards { width: 380px; font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .mooblox-hud-fill { transition: none; } }
 `;
 
@@ -42,7 +36,7 @@ const PAW =
 const FLAG =
   '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3h2v18H6z"/><path d="M8 4h11l-3 4 3 4H8z"/></svg>';
 
-/** XP bar, level chip, next quest and learning weeks, under the Book button. */
+/** XP bar, level chip, next quest and learning weeks, in the bag. */
 export class HudRewards {
   readonly element: HTMLElement;
   private readonly chip: HTMLElement;

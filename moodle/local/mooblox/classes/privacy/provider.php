@@ -108,6 +108,7 @@ class provider implements
         $collection->add_user_preference(self::AVATAR, 'privacy:metadata:preference:avatar');
         $collection->add_user_preference(self::LOOK, 'privacy:metadata:preference:look');
         $collection->add_user_preference(self::SOUND, 'privacy:metadata:preference:sound');
+        $collection->add_user_preference(\local_mooblox\local\controls::NAME, 'privacy:metadata:preference:controls');
         $collection->add_user_preference(\local_mooblox\sea::BOAT, 'privacy:metadata:preference:boat');
         $collection->add_user_preference(\local_mooblox\sea::PROGRESS, 'privacy:metadata:preference:sea');
         $collection->add_user_preference(\local_mooblox\local\mark::NAME, 'privacy:metadata:preference:mark');
@@ -116,13 +117,13 @@ class provider implements
     }
 
     /**
-     * Exports the avatar, look, sound, boat, mark, sea progress and seen-locks preferences of a user.
+     * Exports the avatar, look, sound, controls, boat, mark, sea progress and seen-locks preferences of a user.
      *
      * @param int $userid user id
      */
     public static function export_user_preferences(int $userid) {
         $names = [self::AVATAR => 'avatar', self::LOOK => 'look', self::SOUND => 'sound', \local_mooblox\sea::BOAT => 'boat',
-            \local_mooblox\local\mark::NAME => 'mark'];
+            \local_mooblox\local\controls::NAME => 'controls', \local_mooblox\local\mark::NAME => 'mark'];
         foreach (\local_mooblox\sea::progress_names($userid) as $name) {
             $names[$name] = 'sea';
         }
@@ -293,6 +294,7 @@ class provider implements
             || get_user_preferences(self::AVATAR, null, $userid) !== null
             || get_user_preferences(self::LOOK, null, $userid) !== null
             || get_user_preferences(self::SOUND, null, $userid) !== null
+            || get_user_preferences(\local_mooblox\local\controls::NAME, null, $userid) !== null
             || get_user_preferences(\local_mooblox\sea::BOAT, null, $userid) !== null
             || get_user_preferences(\local_mooblox\local\mark::NAME, null, $userid) !== null
             || \local_mooblox\sea::progress_names($userid) !== []
@@ -310,6 +312,7 @@ class provider implements
         unset_user_preference(self::AVATAR, $userid);
         unset_user_preference(self::LOOK, $userid);
         unset_user_preference(self::SOUND, $userid);
+        unset_user_preference(\local_mooblox\local\controls::NAME, $userid);
         unset_user_preference(\local_mooblox\sea::BOAT, $userid);
         unset_user_preference(\local_mooblox\local\mark::NAME, $userid);
         foreach ([...\local_mooblox\sea::progress_names($userid), ...\local_mooblox\local\seen_locks::names($userid)] as $name) {

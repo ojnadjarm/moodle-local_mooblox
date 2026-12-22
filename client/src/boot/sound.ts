@@ -93,7 +93,7 @@ function ground(view: WorldView): Ground {
   };
 }
 
-/** Soundtrack, effects and fountains for the world, the HUD sound button, and the saved choice; silent until the first gesture. */
+/** Soundtrack, effects and fountains for the world, the sound in the bag, and the saved choice; silent until the first gesture. */
 export function startSound(view: WorldView, player: Player, deps: SoundDeps): SoundRuntime {
   let settings = parseSound(deps.stored);
   const mix = { on: settings.on, volume: settings.volume, video: false, panel: false, hidden: document.hidden };
@@ -125,7 +125,7 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   document.addEventListener('visibilitychange', () => remix({ hidden: document.hidden }));
 
   let saving = 0;
-  new SoundControl(view.stage.canvasHost, settings, { ...DEFAULT_SOUND_STRINGS, ...deps.strings }, (next) => {
+  new SoundControl(view.bag?.sound ?? view.stage.canvasHost, settings, { ...DEFAULT_SOUND_STRINGS, ...deps.strings }, (next) => {
     settings = next;
     remix({ on: next.on, volume: next.volume });
     window.clearTimeout(saving);
@@ -153,7 +153,7 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     },
     true,
   );
-  const prompt = view.stage.canvasHost.querySelector<HTMLElement>('.mooblox-prompt');
+  const prompt = view.stage.canvasHost.querySelector<HTMLElement>('.mooblox-prompt[data-kind="activity"]');
   if (prompt) {
     let shown = !prompt.hidden;
     new MutationObserver(() => {

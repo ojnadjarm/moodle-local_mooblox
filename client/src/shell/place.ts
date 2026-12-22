@@ -4,6 +4,7 @@ import type { ProgressStore } from '../sea/progress-store';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import type { ModelLibrary } from '../world/model-library';
+import type { Controls } from '../player/controls';
 import type { PlaceScope } from './place-scope';
 import type { CourseEntry } from './place-loader';
 import type { VoyageBeats } from '../travel/voyage-beats';
@@ -30,6 +31,8 @@ export interface PlaceContext {
   readonly scope: PlaceScope;
   /** The student's mark (`local_mooblox_mark`) as last saved in this page, so the next place starts from it; null while unknown (the hub page reads it from `get_hub`). */
   readonly mark: { value: string | null };
+  /** How the player gets about, kept across places. */
+  readonly controls: Controls;
   /** Crosses through a portal to another place, without a page load. */
   travel(to: TravelTo): void;
   /** The voyage's beats, kept across the crossing (plan L11). */

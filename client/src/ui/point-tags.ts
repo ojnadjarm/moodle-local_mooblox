@@ -3,38 +3,41 @@ import type { PointTarget } from '../interaction/pointing';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
-.mooblox-point-tag { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px; max-width: 190px; min-height: 36px; box-sizing: border-box;
-  padding: 4px 13px 4px 8px; border-radius: 999px; border: 3px solid #1e88e5; background: #fff; color: #2b2f3a; font: 800 14px/1.15 ${UI_FONT};
-  box-shadow: 0 4px 12px rgba(0,40,80,.3); cursor: pointer; will-change: transform; touch-action: manipulation; }
-.mooblox-point-tag:after { content: ''; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: #1e88e5; }
-.mooblox-point-tag.next { border-color: #ff9a2e; }
-.mooblox-point-tag.next:after { border-top-color: #ff9a2e; }
-.mooblox-point-tag.next svg { fill: #ff9a2e; }
-.mooblox-point-tag.left:after, .mooblox-point-tag.right:after { bottom: auto; top: 50%; border: 7px solid transparent; transform: translateY(-50%); }
-.mooblox-point-tag.left:after { left: -10px; border-left: 0; border-right-color: #ff9a2e; }
-.mooblox-point-tag.right:after { left: auto; right: -10px; border-right: 0; border-left-color: #ff9a2e; }
-@media (hover: hover) { .mooblox-point-tag:hover { background: #1e88e5; color: #fff; }
-  .mooblox-point-tag:hover svg { fill: #fff; } }
+.mooblox-point-tag { position: absolute; left: 0; top: 0; z-index: 6; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; will-change: transform; touch-action: manipulation; }
 .mooblox-point-tag[hidden] { display: none; }
-.mooblox-point-tag svg { flex: none; width: 18px; height: 18px; fill: #1e88e5; }
-.mooblox-point-tag span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: left; }
-@media (pointer: coarse) { .mooblox-point-tag { min-height: 44px; max-width: 160px; } }
+.mooblox-point-tag.still { pointer-events: none; }
+.mooblox-point-tag i { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(28,43,69,.38); transition: transform .15s; }
+/* A name is plain writing in the air, never a box: only what is a button looks like one. */
+.mooblox-point-tag span { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); width: max-content; max-width: 170px; text-align: center; font: 900 15px/1.15 ${UI_FONT}; color: #fff;
+  -webkit-text-stroke: 4px rgba(28,43,69,.85); paint-order: stroke fill; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.mooblox-point-tag.named span { opacity: 1; }
+.mooblox-point-tag.next span { bottom: 54px; }
+.mooblox-point-tag.next i { width: 30px; height: 30px; margin: -26px -15px 0; border-radius: 50% 50% 0 50%; transform: rotate(45deg); background: #ffb224; border: 4px solid #fff; box-sizing: border-box; box-shadow: 0 3px 8px rgba(28,43,69,.4); }
+.mooblox-point-tag.next i { animation: mooblox-point-bob 1.6s ease-in-out infinite; }
+@keyframes mooblox-point-bob { 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .mooblox-point-tag.next i { animation: none; } }
+.mooblox-point-tag.next.left i { margin: -15px; transform: rotate(135deg); }
+.mooblox-point-tag.next.right i { margin: -15px; transform: rotate(-45deg); }
+.mooblox-point-tag.left span, .mooblox-point-tag.right span { display: none; }
+@media (hover: hover) { .mooblox-point-tag:not(.still):hover span { opacity: 1; } .mooblox-point-tag:not(.next):hover i { transform: scale(1.35); } }
 `;
-/** A pointing hand. */
-const HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5a1.8 1.8 0 0 1 3.6 0V10l5.6 1.2a2.6 2.6 0 0 1 2 3l-.8 4.6a4 4 0 0 1-4 3.2h-4.2a4 4 0 0 1-3-1.4L3.4 15a1.7 1.7 0 0 1 2.4-2.3L9 15z"/></svg>';
-/** Tags at once on a wide and on a narrow view. */
+/** Dots at once on a wide and on a narrow view. */
 const MOST = { wide: 5, narrow: 3 } as const;
-/** Least gap (px) between a tag and the view's edge, room for its arrow. */
-const EDGE = 14;
-/** Right beside something (m) its prompt names it already. */
+/** Half a dot's button (px), and the least gap between it and the view's edge. */
+const HALF = 22;
+const EDGE = 6;
+/** Right beside something (m) the big button names it already. */
 const BESIDE = 4;
-/** A tag the HUD or another tag covers hangs lower: tried this much (px) at a time, down to clear of a notice card on a phone. */
+/** The pin hangs lower where the screen's own things cover it: tried this much (px) at a time, down to clear of a notice card on a phone. A covered dot waits. */
 const DROP = { step: 24, most: 192 } as const;
-/** HUD the tags keep off. */
+/** A name's line height (px), its widest, and roughly a letter's width. */
+const NAME = { line: 18, most: 170, letter: 8.5, lift: 14 } as const;
+/** What is on the screen already, which the dots keep off. */
 const HUD =
-  '.mooblox-prompt, .mooblox-look-tip, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-sea-hud .toast.on, .mooblox-stick, .mooblox-jump, .mooblox-next .strip, .mooblox-next .flag, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-hud-hub, .mooblox-hud-rewards, .mooblox-sound, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
+  '.mooblox-bag-button, .mooblox-prompt, .mooblox-look-tip, .full-sail, .mooblox-sea-hud .toast.on, .mooblox-touch.on .mooblox-stick, .mooblox-touch.rest .mooblox-stick, .mooblox-touch.on .mooblox-jump, .mooblox-touch.rest .mooblox-jump, .mooblox-mark, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
 
-interface Rect {
+/** A box on the screen (px). */
+export interface Rect {
   readonly l: number;
   readonly t: number;
   readonly r: number;
@@ -43,13 +46,24 @@ interface Rect {
 
 const over = (a: Rect, b: Rect): boolean => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
-/** Half a tag's width (px), near enough to lay the tags out before they are drawn. */
-const halfOf = (t: PointTarget): number => Math.min(95, 24 + t.name.length * 4);
+/** Which names show, and whether the dots take a click. */
+export interface TagRules {
+  /** The keys of the next step's target and of the one under the pointer, if any. */
+  readonly next: string | null;
+  readonly hover: string | null;
+  /** The nearest one is named (no pointer to ask with). */
+  readonly nearest: boolean;
+  /** No names, and nothing to click (Only WASD). */
+  readonly still: boolean;
+  /** Signs in the world no name may cover. */
+  readonly signs: readonly Rect[];
+}
 
-/** Name tags floating over what can be used, the next step and the nearest first: each is a button that goes there and uses it. */
+/** Dots over what can be used, the nearest first, and a pin over the next step; each is a button that goes there and uses it. */
 export class PointTags {
-  private readonly tags: { el: HTMLButtonElement; text: HTMLElement; target: PointTarget | null; drop: number; half: number }[] = [];
+  private readonly tags: { el: HTMLButtonElement; text: HTMLElement; target: PointTarget | null; drop: number }[] = [];
   private readonly p = new Vector3();
+  private next: string | null = null;
 
   constructor(
     private readonly host: HTMLElement,
@@ -63,8 +77,8 @@ export class PointTags {
       el.className = 'mooblox-point-tag';
       el.hidden = true;
       el.tabIndex = -1;
-      el.innerHTML = `${HAND}<span></span>`;
-      const tag = { el, text: el.querySelector('span')!, target: null as PointTarget | null, drop: 0, half: 0 };
+      el.innerHTML = '<i></i><span></span>';
+      const tag = { el, text: el.querySelector('span')!, target: null as PointTarget | null, drop: 0 };
       el.addEventListener('click', () => tag.target && use(tag.target));
       host.append(el);
       this.tags.push(tag);
@@ -75,70 +89,99 @@ export class PointTags {
     return this.tags.flatMap((t) => (t.target ? [t.target.name] : []));
   }
 
-  /** Chooses the targets to tag: in range of `at`, on screen, clear of the HUD, of nearer tags and of any nearer body (`covered` at a spot in px). */
-  pick(targets: readonly PointTarget[], at: { readonly x: number; readonly z: number }, covered: (t: PointTarget, x: number, y: number) => boolean): void {
-    const w = this.host.clientWidth;
-    const most = w < 700 ? MOST.narrow : MOST.wide;
+  /** Chooses the targets to dot: in range of `at`, on screen, clear of the HUD, of nearer dots and of any nearer body (`covered` at a spot in px). */
+  pick(targets: readonly PointTarget[], at: { readonly x: number; readonly z: number }, rules: TagRules, covered: (t: PointTarget, x: number, y: number) => boolean): void {
+    this.next = rules.next;
+    const most = this.host.clientWidth < 700 ? MOST.narrow : MOST.wide;
     const far = (t: PointTarget): number => Math.hypot(t.x - at.x, t.z - at.z);
+    const first = (t: PointTarget): number => (t.key === rules.next ? 2 : t.key === rules.hover ? 1 : 0);
     const taken: Rect[] = targets.length
       ? [...document.querySelectorAll(HUD)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }))
       : [];
-    const want = targets.filter((t) => far(t) < t.range && (t.next || far(t) > BESIDE)).sort((a, b) => Number(!!b.next) - Number(!!a.next) || far(a) - far(b));
-    const chosen: { t: PointTarget; drop: number }[] = [];
+    const want = targets.filter((t) => t.key === rules.next || (far(t) < t.range && far(t) > BESIDE)).sort((a, b) => first(b) - first(a) || far(a) - far(b));
+    const chosen: { t: PointTarget; drop: number; x: number; y: number }[] = [];
     for (const t of want) {
       if (chosen.length === most) break;
-      const half = halfOf(t);
-      const s = this.place(t, half);
+      const s = this.place(t);
       if (!s) continue;
-      const box = (drop: number): Rect => ({ l: s.x - half, t: s.y + drop - 52, r: s.x + half, b: s.y + drop });
-      const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
+      const { x, y } = s;
+      const next = t.key === rules.next;
+      const box = (drop: number): Rect => ({ l: x - HALF, t: y + drop - (next ? HALF + 12 : HALF), r: x + HALF, b: y + drop + HALF });
+      const fits = (d: number): boolean => y + d > HALF && y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
+      const lowest = next ? DROP.most : 0;
       let drop = 0;
-      while (drop <= DROP.most && !fits(drop)) drop += DROP.step;
-      if (drop > DROP.most || (!t.next && covered(t, s.x, s.y + drop - 26))) continue;
+      while (drop <= lowest && !fits(drop)) drop += DROP.step;
+      if (drop > lowest || (!next && covered(t, x, y))) continue;
       taken.push(box(drop));
-      chosen.push({ t, drop });
+      chosen.push({ t, drop, x, y });
     }
-    // A tag keeps its element while its target stays, so a click never lands on a swapped one.
+    const named = rules.still ? new Set<string>() : this.names(chosen, rules, [...taken, ...rules.signs], far);
+    // A dot keeps its element while its target stays, so a click never lands on a swapped one.
     for (const tag of this.tags) {
       const key = tag.target?.key;
       const i = chosen.findIndex((c) => c.t.key === key);
       this.set(tag, i < 0 ? null : chosen.splice(i, 1)[0]!);
     }
     for (const tag of this.tags) if (!tag.target && chosen.length) this.set(tag, chosen.shift()!);
+    for (const { el, target } of this.tags) {
+      el.classList.toggle('next', target !== null && target.key === rules.next);
+      el.classList.toggle('named', target !== null && named.has(target.key));
+      el.classList.toggle('still', rules.still);
+    }
   }
 
-  /** Moves the tags with the view; call once per frame. */
+  /** Moves the dots with the view; call once per frame. */
   update(): void {
     for (const tag of this.tags) {
       if (!tag.target) continue;
-      const s = this.place(tag.target, tag.half);
+      const s = this.place(tag.target);
       tag.el.classList.toggle('left', s?.z === -1);
       tag.el.classList.toggle('right', s?.z === 1);
-      tag.el.style.transform = s ? `translate(${s.x.toFixed(1)}px, ${(s.y + tag.drop - 10).toFixed(1)}px) translate(-50%, -100%)` : 'translate(-999px, 0)';
+      tag.el.style.transform = s ? `translate(${s.x.toFixed(1)}px, ${(s.y + tag.drop).toFixed(1)}px) translate(-50%, -50%)` : 'translate(-999px, 0)';
     }
+  }
+
+  /** The dots whose name is written out: the one under the pointer, choices to make, and the nearest for a finger; each only where it covers nothing. */
+  private names(chosen: readonly { t: PointTarget; drop: number; x: number; y: number }[], rules: TagRules, keep: readonly Rect[], far: (t: PointTarget) => number): Set<string> {
+    const out = new Set<string>();
+    const rest = chosen.filter((c) => c.t.key !== rules.next);
+    const nearest = rules.nearest ? rest.reduce<(typeof rest)[number] | null>((a, c) => (!a || far(c.t) < far(a.t) ? c : a), null) : null;
+    const written: Rect[] = [];
+    for (const c of rest) {
+      const asked = c.t.key === rules.hover;
+      if (!asked && !c.t.named && c !== nearest) continue;
+      const long = c.t.name.length * NAME.letter;
+      const half = Math.min(NAME.most, long) / 2;
+      const foot = c.y - NAME.lift;
+      const box = { l: c.x - half, t: foot - NAME.line * Math.ceil(long / NAME.most), r: c.x + half, b: foot };
+      const own = { l: c.x - HALF, t: c.y - HALF, r: c.x + HALF, b: c.y + HALF };
+      if (!asked && (box.l < 0 || box.r > this.host.clientWidth || [...keep, ...written].some((r) => over(r, box) && !(r.l === own.l && r.b === own.b)))) continue;
+      written.push(box);
+      out.add(c.t.key);
+    }
+    return out;
   }
 
   private set(tag: (typeof this.tags)[number], c: { t: PointTarget; drop: number } | null): void {
     const t = c?.t ?? null;
-    tag.el.classList.toggle('next', !!t?.next);
     if (!!t === tag.el.hidden) tag.el.hidden = !t;
-    if (t && (tag.text.textContent !== t.name || !tag.half)) {
+    if (t && tag.text.textContent !== t.name) {
       tag.text.textContent = t.name;
-      tag.half = tag.el.offsetWidth / 2;
+      tag.el.setAttribute('aria-label', t.name);
     }
     tag.target = t;
     tag.drop = c?.drop ?? 0;
   }
 
-  /** Where the target's tag stands on screen (px), whole; null out of view, but the next step waits at the edge it is past (`z` -1 left, 1 right). */
-  private place(t: PointTarget, half: number): Vector3 | null {
+  /** Where the target's dot stands on screen (px); null out of view, but the pin waits at the edge its target is past (`z` -1 left, 1 right). */
+  private place(t: PointTarget): Vector3 | null {
     const [w, h] = [this.host.clientWidth, this.host.clientHeight];
     const p = this.p.set(t.x, t.tagY, t.z).project(this.camera);
     const behind = p.z >= 1;
     const x = behind ? -p.x : p.x;
     const side = behind || Math.abs(x) > 1 ? Math.sign(x) || 1 : 0;
-    if (side && !t.next) return null;
-    const inset = half + EDGE;
+    if (side && t.key !== this.next) return null;
+    const inset = HALF + EDGE;
     const sx = side ? (side < 0 ? inset : w - inset) : Math.min(w - inset, Math.max(inset, ((x + 1) / 2) * w));
     return p.set(sx, side ? h * 0.42 : ((1 - p.y) / 2) * h, side);
   }

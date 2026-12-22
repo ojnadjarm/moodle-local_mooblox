@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { MarkStore, type Destination } from '../../src/domain/destination';
-import { compassShown } from '../../src/sea/next-mark';
 import { ownTrip } from '../../src/sea/next-goal';
 import { planVoyageTo, steerVoyage } from '../../src/sea/voyage';
 import type { Plot } from '../../src/world/layout';
@@ -9,7 +8,7 @@ const plot = { activityId: 916, x: 5, z: 6 } as unknown as Plot;
 const islandOf = (section: number): number => ({ 420: 2, 421: 3 })[section] ?? -1;
 const trip = (d: Destination | null, course = 90) => ownTrip(d, course, islandOf, (id) => (id === 916 ? plot : null), () => 'Rock page');
 
-describe('the compass shows the student’s mark (T2751)', () => {
+describe('the student’s mark as a trip in this sea (T2751)', () => {
   it('an activity mark in this course: its island, plot and name', () => {
     expect(trip({ kind: 'activity', course: 90, section: 420, activity: 916 })).toEqual({ island: 2, plot, activity: 'Rock page' });
   });
@@ -26,14 +25,7 @@ describe('the compass shows the student’s mark (T2751)', () => {
     expect(trip({ kind: 'island', course: 90, section: 999 })).toBeNull();
   });
 
-  it('on foot the compass shows only with something to point at; afloat always', () => {
-    const target = { bearing: 0, name: 'Rock page', metres: 20, own: true };
-    expect(compassShown(true, null)).toBe(false);
-    expect(compassShown(true, target)).toBe(true);
-    expect(compassShown(false, null)).toBe(true);
-  });
-
-  it('arriving clears the mark, so the compass lets go of it', () => {
+  it('arriving clears the mark', () => {
     const store = new MarkStore(JSON.stringify({ kind: 'activity', course: 90, section: 420, activity: 916 }), async () => undefined);
     expect(store.leg({ place: 'course', course: 90, section: 421, walking: false })?.kind).toBe('port');
     expect(store.mark).not.toBeNull();

@@ -3,9 +3,9 @@ import { injectStyle, UI_FONT } from './style';
 import { UnlockQueue } from './unlocks';
 
 const CSS = `
-.mooblox-unlock { position: absolute; z-index: 12; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 64px);
-  width: min(330px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 12px 12px 10px; border-radius: 22px; border: 4px solid #fff;
-  background: rgba(255, 252, 244, .97); color: #2b2f3a; font: 800 15px ${UI_FONT}; box-shadow: 0 6px 18px rgba(0, 40, 80, .32);
+.mooblox-unlock { position: absolute; z-index: 12; left: max(12px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
+  width: min(330px, calc(100% - 96px)); box-sizing: border-box; padding: 12px 14px 14px 12px; border-radius: 22px;
+  background: #fff; color: #1c2b45; font: 800 15px ${UI_FONT}; box-shadow: 0 6px 16px rgba(28,43,69,.22);
   display: grid; grid-template-columns: 52px 1fr 30px; gap: 2px 10px; align-items: center; overflow: hidden;
   opacity: 0; transform: translateX(-24px) scale(.96); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
 .mooblox-unlock.is-on { opacity: 1; transform: none; }
@@ -93,7 +93,7 @@ export interface UnlockNotice {
 }
 
 /** The HUD the card keeps clear of, as shown when it comes up. */
-const HUD = '.mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-sea-hud .toast.on, .mooblox-hud-rewards, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-hud-hub, .mooblox-sound, .mooblox-collect-toast.is-on';
+const HUD = '.mooblox-bag-button, .mooblox-sea-hud .toast.on, .mooblox-mark, .mooblox-collect-toast.is-on';
 const GAP = 8;
 
 /** The card's top: `top` unless a HUD box overlaps its column there, else just under the lowest one in the way. */
@@ -107,7 +107,7 @@ export function cardTop(card: { readonly x: number; readonly w: number; readonly
 /** How long a notice stays (ms) unless closed, and the pause before the next. */
 const TIME = { show: 9000, out: 300, gap: 350 } as const;
 
-/** The unlock notice: a card under the Book button, one at a time (more wait), with Go there and Map; it never takes the keys or the stick. */
+/** The unlock notice: a card at the top left, one at a time (more wait), with Go there and Map; it never takes the keys or the stick. */
 export class UnlockCard {
   readonly element: HTMLElement;
   private readonly queue = new UnlockQueue<UnlockNotice>();

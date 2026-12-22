@@ -22,6 +22,13 @@ export function nextActivity(world: WorldData): Activity | null {
   return null;
 }
 
+/** Every open activity still to do, for a course that names no next: the tracked ones not done, or all of them where nothing is tracked. */
+export function unfinished(world: WorldData): ReadonlySet<number> {
+  const all = world.sections.flatMap((s) => s.activities);
+  const tracked = all.some((a) => a.completion.tracking !== CompletionTracking.None);
+  return new Set(all.filter((a) => a.available && (!tracked || (a.completion.tracking !== CompletionTracking.None && !isDone(a.completion)))).map((a) => a.id));
+}
+
 /**
  * One source for "what next": the next activity, and its section's quest; with no section quest open for it, a quest tied
  * to no island (kind, badge, course); with nothing left to walk to, the open quest closest to done; nothing without a guide.

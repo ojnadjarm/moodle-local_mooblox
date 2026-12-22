@@ -37,13 +37,16 @@ final class world_strings {
         $strings = [
             'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
-            'avatar' => get_string('avatar', 'local_mooblox'),
-            'look_on' => get_string('look_on', 'local_mooblox', '{key}'),
-            'look_off' => get_string('look_off', 'local_mooblox', '{key}'),
+            'do_sailing' => get_string('do_sailing', 'local_mooblox', '{name}'),
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
         ];
-        $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_back', 'hub_back_label', 'hub_nextcourse',
-            'point_click', 'point_tap', 'point_boat', 'point_boat_hint'];
+        $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_nextcourse', 'point_boat', 'point_boat_hint',
+            'bag', 'bag_book', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
+            'controls_both', 'controls_both_help', 'controls_keys', 'controls_keys_help', 'controls_mouse', 'controls_mouse_help',
+            'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_go', 'do_haul',
+            'do_light', 'do_locked', 'do_open', 'do_pickcourse', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
+            'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
+        ];
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
@@ -92,8 +95,8 @@ final class world_strings {
             'hud_welcome' => null,
             'hud_xp' => (object) ['xp' => '{xp}', 'next' => '{next}'],
             'levelup_skip' => null,
+            'levelup_tailor' => null,
             'levelup_title' => '{level}',
-            'levelup_tryon' => null,
             'levelup_unlocked' => '{item}',
             'teleport_arrived' => null,
             'teleport_cancelled' => null,

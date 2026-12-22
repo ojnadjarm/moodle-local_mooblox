@@ -12,6 +12,8 @@ import type { Circle } from '../world/layout';
 import type { HubData } from './courses';
 import { nextCourses } from '../travel/path-voyage';
 import { pickable } from './course-pick';
+import { RANK } from '../interaction/next-target';
+import type { ScreenStrings } from '../ui/screen-strings';
 import { nextCourseRow } from './departure-board';
 import { pathOrder } from './path-order';
 import { gateSpot, gateTo } from './course-gate-plan';
@@ -45,6 +47,7 @@ export interface CourseGateDeps {
   readonly marks: Marks;
   readonly hub: () => Promise<HubData>;
   readonly strings: HubStrings;
+  readonly words: Pick<ScreenStrings, 'do_sail'>;
   readonly book: BookController;
   readonly loader: PlaceLoader;
   readonly travel: (to: TravelTo) => void;
@@ -87,7 +90,7 @@ export class CourseGate {
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
       if (!a) return [];
-      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, next: true, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, step: { rank: RANK.mark, verb: d.words.do_sail, name: this.name, picture: 'sail' }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
     });
     this.sync();
     this.first = false;
@@ -98,7 +101,7 @@ export class CourseGate {
     return this.d.marks.store;
   }
 
-  /** The HUD Hub button: the hub is the pick, and the boat takes the student out to its arch. */
+  /** The bag's Lobby: the hub is the pick, and the boat takes the student out to its arch. */
   goHub(): void {
     this.store.set({ kind: 'hub' });
     this.sail();

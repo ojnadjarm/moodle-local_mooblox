@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CoursePick, HINT_OUT, HOLD, outFrom, pickable } from '../../src/hub/course-pick';
+import { CoursePick, HOLD, outFrom, pickable } from '../../src/hub/course-pick';
 import { plan } from '../../src/hub/horizon-plan';
 
 const mouth = { x: 5, z: 5, yaw: 0 };
@@ -51,18 +51,11 @@ describe('course-pick', () => {
     expect(run(rules, 0.7, b, slots)).toEqual({ course: slots[2]!.course });
   });
 
-  it('over 10 courses: heading picks nothing; past 100 m with no mark it asks for a pick', () => {
+  it('over 10 courses: heading picks nothing, near or far', () => {
     const slots = plan(courses(12), mouth);
     const target = slots[5]!;
     const rules = new CoursePick(mouth);
-    const near = at(HINT_OUT - 10);
-    expect(run(rules, 3, { ...near, yaw: aimAt(near, target), afloat: true }, slots)).toBeNull();
-    expect(rules.hint).toBe(false);
-    const far = at(HINT_OUT + 10);
-    expect(run(rules, 3, { ...far, yaw: aimAt(far, target), afloat: true }, slots)).toBeNull();
-    expect(rules.hint).toBe(true);
-    rules.step(0.1, { ...far, yaw: 0, afloat: true }, slots, true);
-    expect(rules.hint).toBe(false);
+    for (const from of [at(90), at(110)]) expect(run(rules, 3, { ...from, yaw: aimAt(from, target), afloat: true }, slots)).toBeNull();
   });
 
   it('measures out to sea from the harbour mouth', () => {

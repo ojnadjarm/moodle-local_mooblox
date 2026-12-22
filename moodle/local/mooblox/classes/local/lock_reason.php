@@ -133,11 +133,11 @@ class lock_reason {
                     return null;
                 }
                 $key = (int) $c->e === COMPLETION_COMPLETE_PASS ? 'lock_pass' : 'lock_finish';
-                return get_string($key, 'local_mooblox', $modinfo->get_cm($cmid)->get_formatted_name());
+                return get_string($key, 'local_mooblox', plain::text($modinfo->get_cm($cmid)->get_formatted_name()));
             case 'grade':
                 require_once($CFG->libdir . '/gradelib.php');
                 $item = \grade_item::fetch(['id' => (int) $c->id, 'courseid' => $modinfo->get_course_id()]);
-                return $item ? get_string('lock_grade', 'local_mooblox', format_string($item->get_name())) : null;
+                return $item ? get_string('lock_grade', 'local_mooblox', plain::text(format_string($item->get_name()))) : null;
             case 'group':
             case 'grouping':
             case 'profile':

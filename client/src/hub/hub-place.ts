@@ -29,7 +29,8 @@ import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
 import { dropEKey, eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { DEFAULT_SOUND_STRINGS, SoundControl } from '../ui/sound-control';
-import { injectStyle } from '../ui/style';
+import { DEFAULT_SCREEN_STRINGS, type ScreenStrings } from '../ui/screen-strings';
+import { RANK } from '../interaction/next-target';
 import { CAMPUS } from '../world/look';
 import { hallCapacity } from '../world/trophy-hall';
 import { hubTotals, type HubData, type HubGateway } from './courses';
@@ -71,10 +72,6 @@ const TAG_RANGE = 500;
 const KEEP_R = 110;
 /** Metres past an arch a voyage under it heads for. */
 const THROUGH = 30;
-/** On a portrait view the compass steps aside for the marked arch's own name inside this far (m) ahead, where it would cover it. */
-const NAME_AHEAD = 175;
-const NAME_AHEAD_CSS = `.mooblox-arch-ahead .mooblox-next { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }`;
-
 /** The hub island: the sea's home island with its one port, the student's boat moored, and the hub's fixtures round the quay. */
 export class HubPlace implements Place {
   readonly id = 'hub';
@@ -129,8 +126,7 @@ export class HubPlace implements Place {
       course: true,
       quay: true,
       homeName: s.hub_port,
-      greeting: hub.courses.length <= ALL_ARCHES ? s.hub_hint_arch : s.hub_hint,
-      yardButton: false,
+      controls: ctx.controls,
       clear: clearGround,
       home: hubIsland(),
       ...(this.foot ? { keeper: 0, greeting: config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived } : {}),
@@ -148,6 +144,8 @@ export class HubPlace implements Place {
     });
     this.rig = rig;
     const { view, player, sea } = rig;
+    const words = { ...DEFAULT_SCREEN_STRINGS, ...config.strings };
+    sound.control(sea.bag.sound);
     scope.defer(() => {
       view.gate.stop();
       if (document.pointerLockElement) document.exitPointerLock();
@@ -200,6 +198,8 @@ export class HubPlace implements Place {
     };
     const book = new HubBook({
       root,
+      bag: sea.bag,
+      label: words.bag_book,
       hub,
       strings: s,
       store: marks,
@@ -212,7 +212,7 @@ export class HubPlace implements Place {
     });
     marking = book.marks;
     scope.defer(() => book.marks.dispose());
-    // The compass points at the marked course's placeholder; a mark on the hub itself is reached here, one on a course gone or locked is dropped.
+    // The mark leads to the marked course's placeholder; a mark on the hub itself is reached here, one on a course gone or locked is dropped.
     scope.defer(marks.onArrive(() => sea.arrived()));
     marks.leg({ place: 'hub' });
     marks.prune((dest) => reachable(dest, null, hub.courses));
@@ -244,15 +244,20 @@ export class HubPlace implements Place {
       const prompt = new ActivityPrompt(root, f.run, f.label);
       prompt.element.dataset['fixture'] = f.name;
       let shown = false;
-      eKey().add({ distance: () => near(f), run: f.run });
+      eKey().add({ distance: () => near(f), run: f.run, prompt });
       sea.pointing.add(() => (sea.mode === 'walk' ? [{ key: `fixture:${f.name}`, name: f.name, x: f.spot.x, y: 1.8, z: f.spot.z, r: 2.4, tagY: 5, range: 24, run: () => void view.goUse?.(f.spot, REACH - 0.6, f.run) }] : []));
       view.onFrame(() => {
         const on = near(f) !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: f.name, locked: null, openable: true } : null);
       });
     }
+    // With no course to go on with, the big button opens the board, afloat too.
+    if (hub.courses.length) {
+      const step = { rank: RANK.idle, verb: words.do_pickcourse, name: '', picture: 'walk', run: openBoard } as const;
+      sea.pointing.add(() => [{ key: 'pick', name: s.hub_board, x: spots.board.x, y: 1.8, z: spots.board.z, r: 0, tagY: 5, range: 0, step, run: openBoard }]);
+    }
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
-    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, openBoard, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats });
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, words, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats });
     scope.defer(horizon.dispose);
     // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
@@ -327,7 +332,7 @@ export class HubPlace implements Place {
 
 /**
  * The horizon: a rainbow arch per course on `slots` (all up to 10, over 10 the picked one), and the ways to one: a tap on an
- * arch sails there, E alongside picks it, the bow held on one (up to 10 courses), the "Pick a course" chip over 10. Afloat, the camera looks up
+ * arch sails there, E alongside picks it, the bow held on one (up to 10 courses). Afloat, the camera looks up
  * as the boat heads for an arch, so the arch, its clouds and the name frame the boat.
  */
 function startHorizon(
@@ -340,7 +345,7 @@ function startHorizon(
   marks: MarkStore,
   picked: () => number | null,
   s: HubStrings,
-  openBoard: () => void,
+  words: ScreenStrings,
   ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void; beats: VoyageBeats },
 ) {
   const { view, sea, player } = rig;
@@ -432,7 +437,7 @@ function startHorizon(
       name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
       x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7,
       range: open(a.course) ? TAG_RANGE : 0,
-      next: a.course === (picked() ?? ways.path.next[0]),
+      ...(a.course === (picked() ?? ways.path.next[0]) && open(a.course) ? { step: { rank: picked() === null ? RANK.guide : RANK.mark, verb: words.do_sail, name: rowOf.get(a.course)?.name ?? '', picture: 'sail' as const } } : {}),
       hit: (ray) => {
         const h = arches.hit(ray);
         return h?.course === a.course ? h.distance : null;
@@ -457,9 +462,7 @@ function startHorizon(
   };
   const islet = new ActivityPrompt(root, pickAlongside, s.hub_pick);
   islet.element.dataset['fixture'] = 'placeholder';
-  const offE = eKey().add({ distance: () => alongside()?.d ?? null, run: pickAlongside });
-  const chip = new ActivityPrompt(root, openBoard, s.hub_board);
-  chip.element.dataset['fixture'] = 'pick-hint';
+  const offE = eKey().add({ distance: () => alongside()?.d ?? null, run: pickAlongside, prompt: islet });
 
   // The look-up: an eased share of the way from the student's own tilt down to near level; their own drags keep counting.
   const camera = player.camera;
@@ -467,9 +470,6 @@ function startHorizon(
   let lifted = 0;
   const rules = new CoursePick(mouth, open);
   let isletShown: number | null = null;
-  let hintShown = false;
-  let nameAhead = false;
-  injectStyle('mooblox-arch-ahead', NAME_AHEAD_CSS);
   view.onFrame((dt) => {
     const afloat = sea.mode === 'sail';
     const boat = { x: sea.boat.x, z: sea.boat.z, yaw: sea.boat.yaw, afloat };
@@ -480,7 +480,6 @@ function startHorizon(
       isletShown = a;
       islet.show(a === null ? null : { name: rowOf.get(a)!.name, locked: null, openable: true });
     }
-    if (rules.hint !== hintShown) chip.show((hintShown = rules.hint) ? { name: s.hub_pickhint, locked: null, openable: true } : null);
     if (keep !== null && back && Math.hypot(boat.x - back.x, boat.z - back.z) > KEEP_R) keep = null;
     if (arches.update(dt, picked(), ways.path.next[0] ?? null, afloat ? boat : null, keep)) view.gate.invalidate();
     if (slots.length > ALL_ARCHES) {
@@ -493,9 +492,6 @@ function startHorizon(
     lifted = look * Math.max(0, own - (view.stage.camera.aspect < 1 ? LOOK_UP_TILT_TALL : LOOK_UP_TILT));
     camera.tilt = own - lifted;
     const mark = picked() === null ? null : arches.spot(picked()!);
-    const ahead =
-      afloat && mark !== null && view.stage.camera.aspect < 1 && Math.hypot(mark.x - boat.x, mark.z - boat.z) < NAME_AHEAD && lookUp(view.stage.camera.position, boat.yaw, [mark]) > 0.05;
-    if (ahead !== nameAhead) root.classList.toggle('mooblox-arch-ahead', (nameAhead = ahead));
     beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
     // The voyage's beats: the course's lighthouse once it is ready, Skip on an autopilot to its arch; none at the arch itself.
     const c = picked();
@@ -547,9 +543,6 @@ function startHorizon(
       get courses() {
         return arches.courses;
       },
-      get hint() {
-        return rules.hint;
-      },
       get look() {
         return look;
       },
@@ -564,8 +557,6 @@ function startHorizon(
       offE();
       offTaps();
       islet.element.remove();
-      chip.element.remove();
-      root.classList.remove('mooblox-arch-ahead');
       arches.dispose();
       beam.dispose();
       far.dispose();
@@ -611,7 +602,7 @@ function hubSound(root: HTMLElement, assets: string, stored: string, save: (v: s
   };
   document.addEventListener('visibilitychange', () => remix({ hidden: document.hidden }));
   let saving = 0;
-  new SoundControl(root, sound, { ...DEFAULT_SOUND_STRINGS, ...strings }, (next) => {
+  const control = (host: HTMLElement): void => void new SoundControl(host, sound, { ...DEFAULT_SOUND_STRINGS, ...strings }, (next) => {
     sound = next;
     remix({ on: next.on, volume: next.volume });
     window.clearTimeout(saving);
@@ -621,6 +612,8 @@ function hubSound(root: HTMLElement, assets: string, stored: string, save: (v: s
   const footfall = new Footfall();
   return {
     engine,
+    /** Puts the mute and volume control in `host` (the bag). */
+    control,
     /** Steps and landings of `player` over `dt` seconds. */
     step: (player: Player, dt: number): void => {
       const b = player.body.position;

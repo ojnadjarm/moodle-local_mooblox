@@ -1,8 +1,6 @@
 /** Texts of the hub (play config `strings`, `hub_*` keys). */
 export interface HubStrings {
   readonly hub_title: string;
-  readonly hub_hint: string;
-  readonly hub_hint_arch: string;
   readonly hub_sail_to: string;
   readonly hub_port: string;
   readonly hub_progress: string;
@@ -27,7 +25,6 @@ export interface HubStrings {
   readonly hub_search_none: string;
   readonly hub_pick: string;
   readonly hub_picked: string;
-  readonly hub_pickhint: string;
   readonly hub_locked: string;
   readonly hub_next: string;
   readonly hub_later: string;
@@ -41,8 +38,6 @@ export interface HubStrings {
 
 export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_title: 'Your worlds',
-  hub_hint: 'Go to the departure board to pick a course',
-  hub_hint_arch: 'Pick a rainbow to sail to its course',
   hub_sail_to: 'Sail to {course}',
   hub_port: 'Mooblox Harbour',
   hub_progress: '{progress}% done',
@@ -67,7 +62,6 @@ export const DEFAULT_HUB_STRINGS: HubStrings = {
   hub_search_none: 'No course matches',
   hub_pick: 'Pick',
   hub_picked: 'Your pick',
-  hub_pickhint: 'Pick a course to raise its rainbow',
   hub_locked: 'Locked',
   hub_next: 'Next',
   hub_later: 'Later',

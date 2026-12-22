@@ -4,7 +4,7 @@ import type { Place, PlaceContext } from '../../src/shell/place';
 import { WorldShell } from '../../src/shell/world-shell';
 import { EKey } from '../../src/ui/e-key';
 
-const config: PlayConfig = { wwwroot: 'https://m.test', courseid: 7, userid: 3, sesskey: 's', firstname: 'Mia', avatar: '', sound: '', boat: '', sea: '{"lit":[4]}', mark: '', rev: 1, mode: 'play', huburl: '', strings: {} };
+const config: PlayConfig = { wwwroot: 'https://m.test', courseid: 7, userid: 3, sesskey: 's', firstname: 'Mia', avatar: '', sound: '', controls: '', boat: '', sea: '{"lit":[4]}', mark: '', rev: 1, mode: 'play', huburl: '', strings: {} };
 
 /** A place whose client code adds an E key handler (its keydown and keyup listeners), plus one root node; and counts its entries and disposals. */
 function place(fail = false): Place & { entered: number; disposed: number; ctx: PlaceContext | null } {

@@ -70,7 +70,7 @@ class get_courses extends external_api {
     public static function execute_returns(): external_multiple_structure {
         return new external_multiple_structure(new external_single_structure([
             'id' => new external_value(PARAM_INT, 'Course id'),
-            'fullname' => new external_value(PARAM_TEXT, 'Course name'),
+            'fullname' => new external_value(PARAM_RAW, 'Course name (plain text)'),
             'summary' => new external_value(PARAM_TEXT, 'Short plain-text summary'),
             'image' => new external_value(PARAM_URL, 'Course image URL, empty when none'),
             'progress' => new external_value(PARAM_INT, 'Activities done in percent, -1 when completion is not tracked'),
@@ -85,7 +85,7 @@ class get_courses extends external_api {
             'stars' => new external_value(PARAM_INT, 'Stars found in the course'),
             'trophies' => new external_multiple_structure(new external_single_structure([
                 'badgeid' => new external_value(PARAM_INT, 'Badge id'),
-                'name' => new external_value(PARAM_TEXT, 'Badge name'),
+                'name' => new external_value(PARAM_RAW, 'Badge name (plain text)'),
                 'image' => new external_value(PARAM_URL, 'Badge image URL'),
                 'timeissued' => new external_value(PARAM_INT, 'When the badge was issued'),
             ]), 'Course badges the user holds, oldest first'),

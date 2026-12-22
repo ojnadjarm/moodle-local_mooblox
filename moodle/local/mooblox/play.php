@@ -45,6 +45,7 @@ $config = [
     'firstname' => $USER->firstname,
     'avatar' => (string) get_user_preferences('local_mooblox_avatar', ''),
     'sound' => (string) get_user_preferences('local_mooblox_sound', ''),
+    'controls' => (string) get_user_preferences(\local_mooblox\local\controls::NAME, ''),
     'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
     'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . $course->id, ''),
     'mark' => \local_mooblox\local\mark::get((int) $USER->id),

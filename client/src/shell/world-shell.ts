@@ -2,6 +2,7 @@ import type { PlayConfig } from '../boot/config';
 import { HubPlace } from '../hub/hub-place';
 import { reducedMotion } from '../hub/portal';
 import { AjaxGateway } from '../moodle/ajax-gateway';
+import { Controls, CONTROLS_PREFERENCE } from '../player/controls';
 import { keepSessionAlive } from '../moodle/session-keeper';
 import { ProgressStore, SEA_PREFERENCE } from '../sea/progress-store';
 import { modelIds } from '../world/dressing';
@@ -28,6 +29,7 @@ export class WorldShell {
   private hopping: Crossing | null = null;
   private white: WhiteOut | null = null;
   private readonly mark: { value: string | null };
+  private readonly controls: Controls;
   /** The voyage's beats, kept across the crossing. */
   readonly beats = new VoyageBeats();
 
@@ -38,6 +40,7 @@ export class WorldShell {
     readonly gateway: AjaxGateway = new AjaxGateway(config),
   ) {
     this.mark = { value: config.mode === 'hub' ? null : config.mark };
+    this.controls = new Controls(config.controls, (v) => void this.gateway.savePreference(CONTROLS_PREFERENCE, v).catch((e: unknown) => console.warn('mooblox: saving the controls failed', e)));
     keepSessionAlive(this.gateway, SESSION_TOUCH_MS, (e) => console.error('mooblox: session touch failed', e));
     window.addEventListener('pagehide', () => {
       for (const s of this.stores.values()) s.flush();
@@ -180,6 +183,7 @@ export class WorldShell {
       gateway: this.gateway,
       scope,
       mark: this.mark,
+      controls: this.controls,
       beats: this.beats,
       travel: (to) => void this.travel(to).catch((e: unknown) => console.error('mooblox: crossing failed', e)),
       models: () =>

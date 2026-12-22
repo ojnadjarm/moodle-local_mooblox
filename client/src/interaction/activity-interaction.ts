@@ -39,6 +39,7 @@ export class ActivityInteraction {
     eKey().add({
       distance: () => (this.current && !this.panel.isOpen ? Math.hypot(this.current.x - this.x, this.current.z - this.z) : null),
       run: () => void this.openCurrent(),
+      prompt: this.prompt,
       get hold() {
         return hold();
       },

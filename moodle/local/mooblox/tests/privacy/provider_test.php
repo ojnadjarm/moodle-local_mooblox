@@ -86,6 +86,28 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * The choice of controls alone puts the user context in the list, is exported, then deleted for that user only.
+     */
+    public function test_export_and_delete_controls_preference(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        set_user_preference(\local_mooblox\local\controls::NAME, 'keys-both', $user);
+        set_user_preference(\local_mooblox\local\controls::NAME, 'mouse-tap', $other);
+
+        $contextlist = provider::get_contexts_for_userid($user->id);
+        $this->assertEquals([\context_user::instance($user->id)->id], array_values($contextlist->get_contextids()));
+
+        provider::export_user_preferences($user->id);
+        $prefs = writer::with_context(\context_system::instance())->get_user_preferences('local_mooblox');
+        $this->assertSame('keys-both', $prefs->{\local_mooblox\local\controls::NAME}->value);
+
+        provider::delete_data_for_user(new approved_contextlist($user, 'local_mooblox', $contextlist->get_contextids()));
+        $this->assertNull(get_user_preferences(\local_mooblox\local\controls::NAME, null, $user->id));
+        $this->assertSame('mouse-tap', get_user_preferences(\local_mooblox\local\controls::NAME, null, $other->id));
+    }
+
+    /**
      * Gives a user XP, a ledger row, a day and a found gem in a course, plus an unlock and a look.
      *
      * @param \stdClass $course course

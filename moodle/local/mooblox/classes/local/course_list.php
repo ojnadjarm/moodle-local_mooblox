@@ -83,7 +83,7 @@ class course_list {
         $image = \core_course\external\course_summary_exporter::get_course_image($course);
         return [
             'id' => (int) $course->id,
-            'fullname' => format_string($course->fullname, true, ['context' => $context]),
+            'fullname' => plain::text(format_string($course->fullname, true, ['context' => $context])),
             'summary' => shorten_text(trim($summary), self::SUMMARY_LENGTH),
             'image' => $image ? (string) $image : '',
             'progress' => $progress,

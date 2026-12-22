@@ -94,7 +94,7 @@ class world_builder {
             $sections[] = [
                 'id' => $section->id,
                 'number' => $section->section,
-                'name' => $format->get_section_name($section),
+                'name' => plain::text($format->get_section_name($section)),
                 'available' => $section->uservisible,
                 'availableinfo' => empty($section->availableinfo) ? '' : info::format_info($section->availableinfo, $course),
                 'lock' => $section->uservisible ? '' : lock_reason::text(
@@ -113,7 +113,7 @@ class world_builder {
 
         return [
             'courseid' => $course->id,
-            'coursename' => format_string($course->fullname, true, ['context' => $context]),
+            'coursename' => plain::text(format_string($course->fullname, true, ['context' => $context])),
             'firstname' => $user->firstname,
             'sections' => $sections,
             'nextchange' => lock_reason::next_change($availabilities, time()),
@@ -162,7 +162,7 @@ class world_builder {
         return [
             'id' => $cm->id,
             'modname' => $cm->modname,
-            'name' => $cm->get_formatted_name(),
+            'name' => plain::text($cm->get_formatted_name()),
             'url' => $cm->url ? $cm->url->out(false) : '',
             'purpose' => plugin_supports('mod', $cm->modname, FEATURE_MOD_PURPOSE, MOD_PURPOSE_OTHER),
             'icon' => $cm->get_icon_url()->out(false),

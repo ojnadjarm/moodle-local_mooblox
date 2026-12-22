@@ -7,7 +7,7 @@ import type { MoodleGateway } from '../moodle/gateway';
 import type { CourseStore } from '../state/course-store';
 import { AccessClock } from '../state/access-clock';
 import { CourseSync } from '../state/course-sync';
-import { nextActivity } from '../domain/next-step';
+import { nextActivity, unfinished } from '../domain/next-step';
 import { completionToggle } from '../ui/completion-toggle';
 import { watchContext } from '../world/context-watch';
 import { FrameGate } from '../perf/frame-gate';
@@ -55,7 +55,11 @@ import { ActivityPrompt } from '../ui/prompt';
 import { AvatarPicker, type AvatarPickerStrings } from '../ui/avatar-picker';
 import { BookController } from '../ui/book-controller';
 import { TouchControls } from '../ui/touch-controls';
-import { DEFAULT_LOOK_TIP_STRINGS, LookTip, type LookTipStrings } from '../ui/look-tip';
+import { LookTip } from '../ui/look-tip';
+import type { Bag } from '../ui/bag';
+import { Controls } from '../player/controls';
+import { RANK, type Step } from '../interaction/next-target';
+import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { WalkGrid } from '../world/walk-grid';
 import { Stage } from '../world/stage';
@@ -104,6 +108,10 @@ export interface WorldView {
   readonly hallway: HallwayLog;
   /** At sea: clicks and taps on the world; places and activities add what they offer. */
   readonly pointing?: Pointing;
+  /** The student's bag (at sea). */
+  readonly bag?: Bag;
+  /** The activity of the student's own mark, when it stands on this island. */
+  readonly marked?: number | null;
   /** At sea: walks to a spot on this island and runs `use` once within `reach` m of `at` (any other move lets go of it). */
   goUse?(at: { readonly x: number; readonly z: number }, reach: number, use: () => void): boolean;
   /** At sea: takes the player to a plot no walk reaches (another island, or afloat); undefined when a walk gets there. */
@@ -691,7 +699,7 @@ function part(collider: BvhCollider, meshes: readonly Object3D[]): ColliderPart 
   return { collider, bounds };
 }
 
-/** Metres within which an activity shows its name tag: from the landing stage to the far side of its island. */
+/** Metres within which an activity shows its dot: from the landing stage to the far side of its island. */
 const TAG_RANGE = 80;
 const SPAWN_HEIGHT = 2;
 const SHADOW_RADIUS = 30;
@@ -699,13 +707,12 @@ const SHADOW_RADIUS = 30;
 /** The local player plus its guided walk and, on PC, its mouse-look. */
 export type PlayerRig = Player & { readonly guided: GuidedWalk; readonly mouseLook: MouseLook | null; readonly freeze: GatedInput };
 
-/** Loads the avatar and starts the local player at the spawn, driven by the keyboard plus `inputs`; a mouse gets pointer-lock look. */
+/** Loads the avatar and starts the local player at the spawn, driven by the keyboard plus `inputs`; a mouse turns the view. */
 export async function startPlayer(
   view: WorldView,
   avatars: AvatarFactory,
   look: AvatarLook,
   inputs: readonly InputSource[] = [],
-  lookStrings: LookTipStrings = DEFAULT_LOOK_TIP_STRINGS,
 ): Promise<PlayerRig> {
   const avatar = await avatars.create(look);
   view.stage.add(avatar.root);
@@ -721,8 +728,7 @@ export async function startPlayer(
   const gate = new GatedInput(guided);
   const player = new Player(avatar, collider, spawn, gate, camera);
   at = player.body.position;
-  const { mouse: mouseLook, tip } = startMouseLook(view, camera, lookStrings);
-  tip.used('keys');
+  const { mouse: mouseLook } = startMouseLook(view, camera);
   view.follow(player.body.position);
   // The first view frames the fountain and the hub landmark beyond it.
   player.teleport(spawn.x, spawn.z, start.face);
@@ -747,19 +753,17 @@ export async function startPlayer(
 
 const MOVE_KEYS = /^(Key[WASD]|Arrow)/;
 
-/** The controls tip, and mouse-look when the device has a mouse: the panels free the cursor while open. */
-export function startMouseLook(view: WorldView, camera: FollowCamera, strings: LookTipStrings): { mouse: MouseLook | null; tip: LookTip } {
-  const tip = new LookTip(view.stage.canvasHost, strings, window.matchMedia('(pointer: coarse)').matches);
-  window.addEventListener('keydown', (e) => MOVE_KEYS.test(e.code) && tip.used('keys'));
-  if (!window.matchMedia('(any-pointer: fine)').matches) return { mouse: null, tip };
-  const look = new MouseLook(view.stage.renderer.domElement, camera);
-  look.onChange((mode) => {
-    camera.manual = mode === 'locked';
-    camera.mouseDrags = mode !== 'locked';
-    tip.show(mode);
+/** The tip on how to move, and the view that turns with a mouse; what opens over the world holds it still. */
+export function startMouseLook(view: WorldView, camera: FollowCamera, strings: Readonly<Record<string, string>> = {}, controls = new Controls()): { mouse: MouseLook | null; tip: LookTip } {
+  const tip = new LookTip(view.stage.canvasHost, strings, window.matchMedia('(pointer: coarse)').matches, controls);
+  window.addEventListener('keydown', (e) => MOVE_KEYS.test(e.code) && tip.used());
+  const mouse = window.matchMedia('(any-pointer: fine)').matches ? new MouseLook(view.stage.renderer.domElement, camera) : null;
+  view.onFrame((dt) => {
+    mouse?.step(dt);
+    tip.step(dt);
   });
-  view.gate.onPause((paused) => look.panel(paused));
-  return { mouse: look, tip };
+  view.gate.onPause((paused) => mouse?.panel(paused));
+  return { mouse, tip };
 }
 
 /** The course the world shows and the gateway that changes it. */
@@ -772,10 +776,12 @@ export interface Course {
 export type Activities = ActivityInteraction & { readonly book: BookController };
 
 /** Prompts at each plot, opens activities in the panel, re-reads the course after each close. */
-export function startActivities(view: WorldView, player: PlayerRig, openers: OpenerRegistry, course: Course): Activities {
+export function startActivities(view: WorldView, player: PlayerRig, openers: OpenerRegistry, course: Course, texts: Readonly<Record<string, string>> = {}): Activities {
   const host = view.stage.canvasHost;
   const panel = new Panel(host);
-  const prompt = new ActivityPrompt(host, () => void interaction.openCurrent());
+  const words = { ...DEFAULT_SCREEN_STRINGS, ...texts };
+  const prompt = new ActivityPrompt(host, () => void interaction.openCurrent(), words.do_open, words.do_locked);
+  prompt.element.dataset['kind'] = 'activity';
   let plotsOf: WorldLayout | null = null;
   let allPlots: readonly Plot[] = [];
   const plots = () => {
@@ -803,13 +809,19 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
   // A click on an activity walks up to it and opens it; at a locked one its prompt says why.
   const targets = (): PointTarget[] => {
     const activities = new Map((course.store.world ?? view.world).sections.flatMap((s) => s.activities).map((a) => [a.id, a]));
-    const next = nextActivity(course.store.world ?? view.world)?.id;
+    const world = course.store.world ?? view.world;
+    const next = nextActivity(world)?.id;
+    const todo = world.guide ? null : unfinished(world);
+    const step = (a: Activity): { step: Step } | null => {
+      const rank = a.id === view.marked ? RANK.mark : a.id === next ? RANK.guide : todo?.has(a.id) ? RANK.todo : null;
+      return rank === null ? null : { step: { rank, verb: words.do_go, name: a.name, picture: 'walk' } };
+    };
     return (view.layout.zones[view.island - view.layout.hubs.length]?.plots ?? []).flatMap((plot): PointTarget[] => {
       const a = activities.get(plot.activityId);
       const y = view.props.get(plot.activityId)?.root.position.y ?? 0;
       if (!a) return [];
       return [{
-        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, next: a.id === next,
+        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, ...(a.available ? step(a) : null),
         run: () => void view.goUse?.({ x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF }, 0.9, () => void interaction.open(a)),
       }];
     });
@@ -817,7 +829,7 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
   view.pointing?.add(targets);
   // The kid's section; -1 on a hub, where no activity stands.
   const here = (): number => view.layout.zones[view.island - view.layout.hubs.length]?.sectionId ?? -1;
-  const book = new BookController(host, panel, view.gate, () => course.store.world ?? view.world, (id) => walkToPlot(view, player, id), here);
+  const book = new BookController(view.bag ?? null, words.bag_book, panel, view.gate, () => course.store.world ?? view.world, (id) => walkToPlot(view, player, id), here);
   return Object.assign(interaction, { book });
 }
 

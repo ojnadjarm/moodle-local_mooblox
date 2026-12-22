@@ -9,6 +9,8 @@ export interface PlayConfig {
   readonly avatar: string;
   /** The stored sound choice (`local_mooblox_sound`), '' when none. */
   readonly sound: string;
+  /** The stored choice of controls (`local_mooblox_controls`), '' when none. */
+  readonly controls: string;
   /** The stored boat and flag (`local_mooblox_boat`), '' when none. */
   readonly boat: string;
   /** The stored sea progress of this course (`local_mooblox_sea_<courseid>`, JSON), '' when none. */
@@ -52,6 +54,7 @@ export function readConfig(json: string | null | undefined): PlayConfig {
     firstname: str(o, 'firstname'),
     avatar: str(o, 'avatar'),
     sound: o['sound'] === undefined ? '' : str(o, 'sound'),
+    controls: o['controls'] === undefined ? '' : str(o, 'controls'),
     boat: o['boat'] === undefined ? '' : str(o, 'boat'),
     sea: o['sea'] === undefined ? '' : str(o, 'sea'),
     mark: o['mark'] === undefined ? '' : str(o, 'mark'),

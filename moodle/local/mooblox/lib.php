@@ -64,6 +64,13 @@ function local_mooblox_user_preferences(): array {
             'default' => '',
             'permissioncallback' => [core_user::class, 'is_current_user'],
         ],
+        \local_mooblox\local\controls::NAME => [
+            'type' => PARAM_RAW,
+            'cleancallback' => [\local_mooblox\local\controls::class, 'clean'],
+            'null' => NULL_NOT_ALLOWED,
+            'default' => '',
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
         \local_mooblox\sea::BOAT => [
             'type' => PARAM_RAW,
             'cleancallback' => [\local_mooblox\sea::class, 'clean_boat'],

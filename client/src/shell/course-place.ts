@@ -13,7 +13,7 @@ import { startSound, type SoundRuntime } from '../boot/sound';
 import { startSea, type SeaRig, type SeaStay } from '../boot/sea';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
-import { DEFAULT_HUB_BUTTON_STRINGS, hubButton } from '../ui/hub-button';
+import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { dropEKey, eKey } from '../ui/e-key';
 import { ActivityPrompt } from '../ui/prompt';
 import { REACH } from '../hub/hub-layout';
@@ -123,7 +123,7 @@ export class CoursePlace implements Place {
       restructured: rebuild,
       course: true,
       markIsland: (island) => marking?.island(island),
-      tools: [{ label: 'Spyglass', key: 'Q', afloat: true, run: () => marking?.spyglass.toggle() }],
+      controls: ctx.controls,
       chart: courseChartLink({ course: courseid, hubName: s.hub_port, hub, world: () => store.world!, marks: () => marking?.marks ?? null, where: () => marking?.where() ?? null }),
       ...(stay ? { stay } : {}),
       homeSigns: { name: store.world!.courseName, yard: s.hub_boatyard, tailor: s.hub_tailor },
@@ -151,8 +151,9 @@ export class CoursePlace implements Place {
     if (xhigh) void view.kit.loadDetail(assets);
     const look = decodeLook(config.avatar, avatars.bodies.map((b) => b.id));
     const course = { store, gateway };
-    const interaction = startActivities(view, player, createOpenerRegistry(gateway), course);
+    const interaction = startActivities(view, player, createOpenerRegistry(gateway), course, config.strings);
     const strings = config.strings;
+    const words = { ...DEFAULT_SCREEN_STRINGS, ...strings };
     const keep = (l: typeof look) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l));
     const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings });
     scope.defer(() => picker.preview.dispose());
@@ -167,7 +168,7 @@ export class CoursePlace implements Place {
       const prompt = new ActivityPrompt(root, run, s.hub_open);
       prompt.element.dataset['fixture'] = shop.name;
       let shown = false;
-      eKey().add({ distance: near, run });
+      eKey().add({ distance: near, run, prompt });
       sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.at.x, y: 1.6, z: shop.at.z, r: 2.4, tagY: 4.6, range: 26, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
       view.onFrame(() => {
         const on = near() !== null;
@@ -219,12 +220,17 @@ export class CoursePlace implements Place {
       gateAt: () => gateAt(),
     }));
     scope.defer(() => marks.dispose());
-    // The way out by boat: a pick of the hub or another course raises its arch off the port; the Hub button picks the hub.
-    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
+    // The way out by boat: a pick of the hub or another course raises its arch off the port; the Lobby in the bag picks the hub.
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, words, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
     gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));
-    hubButton(root, () => out.goHub(), { ...DEFAULT_HUB_BUTTON_STRINGS, ...strings });
+    sea.bag.add('hub', words.bag_lobby, () => out.goHub(), words.bag_lobby_label);
+    const glass = sea.bag.add('spyglass', words.bag_spyglass, () => marks.spyglass.toggle());
+    let afloat: boolean | null = null;
+    view.onFrame(() => {
+      if (afloat !== (afloat = sea.mode === 'sail')) glass.show(afloat);
+    });
     window.addEventListener('keydown', (e) => marks.key(e));
     // Unlocks: an island or a voyage that opened since the last look (this visit or the last) is told once, played on the chart.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...strings }, (kind) => kind !== 'arrive' && audio.engine.play('fanfare'));

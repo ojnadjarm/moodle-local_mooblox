@@ -155,7 +155,7 @@ final class summary {
      * @return string
      */
     private static function quest_text(array $quest): string {
-        return get_string('quest_' . $quest['kind'], 'local_mooblox', format_string($quest['name']));
+        return get_string('quest_' . $quest['kind'], 'local_mooblox', plain::text(format_string($quest['name'])));
     }
 
     /**
@@ -175,7 +175,8 @@ final class summary {
         $trophies = [];
         foreach ($names as $badge) {
             $image = \moodle_url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $badge->id, '/', 'f3', false);
-            $trophies[] = ['badgeid' => (int) $badge->id, 'name' => format_string($badge->name), 'image' => $image->out(false),
+            $name = plain::text(format_string($badge->name));
+            $trophies[] = ['badgeid' => (int) $badge->id, 'name' => $name, 'image' => $image->out(false),
                 'timeissued' => $issued[$badge->id]];
         }
         return $trophies;

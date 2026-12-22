@@ -1,8 +1,8 @@
 import { injectStyle, UI_FONT } from '../ui/style';
 
 const CSS = `
-.mooblox-mark { position: absolute; z-index: 10; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 64px);
-  max-width: min(360px, calc(100% - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px;
+.mooblox-mark { position: absolute; z-index: 10; left: max(12px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
+  max-width: min(360px, calc(100% - 96px)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px;
   border-radius: 999px; border: 3px solid #fff; background: #2fa39a; color: #fff; font: 800 15px/1.2 ${UI_FONT};
   box-shadow: 0 4px 14px rgba(0, 40, 80, .3); }
 .mooblox-mark[hidden] { display: none; }
@@ -20,7 +20,7 @@ const CSS = `
 /** The student's own flag as an icon (teal, not the orange Next gem). */
 export const MARK_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M6 3h13l-3 4.5 3 4.5H6z" fill="#fff"/></svg>';
 
-/** The chip under the Book button: a refused mark's reason for a moment (the mark itself shows on the compass). */
+/** The chip at the top left: a refused mark's reason for a moment (the mark itself shows as the pin and on the big button). */
 export class MarkChip {
   readonly element: HTMLElement;
   private readonly text: HTMLElement;

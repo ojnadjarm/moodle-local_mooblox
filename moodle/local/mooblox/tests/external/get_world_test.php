@@ -83,6 +83,25 @@ final class get_world_test extends \advanced_testcase {
     }
 
     /**
+     * Names come as the plain text a page shows: an ampersand stays one, and tags never reach the client.
+     */
+    public function test_execute_returns_names_as_plain_text(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['fullname' => 'Rocks & <b>rolls</b><img src=x onerror=alert(1)>', 'numsections' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+        course_update_section($course, get_fast_modinfo($course)->get_section_info(1), ['name' => 'Salt &amp; sand']);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'Q & A <script>alert(1)</script>']);
+        $this->setUser($student);
+
+        $result = external_api::clean_returnvalue(get_world::execute_returns(), get_world::execute($course->id));
+
+        $this->assertSame('Rocks & rolls', $result['coursename']);
+        $this->assertSame('Salt & sand', $result['sections'][1]['name']);
+        $this->assertSame('Q & A alert(1)', $result['sections'][1]['modules'][0]['name']);
+    }
+
+    /**
      * A video resource reports its file and a URL its target; other modules report no media.
      */
     public function test_execute_returns_media(): void {

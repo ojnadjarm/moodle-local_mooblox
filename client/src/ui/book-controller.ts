@@ -1,7 +1,8 @@
 import type { WorldData } from '../domain/types';
 import type { FrameGate } from '../perf/frame-gate';
 import { activityTarget } from '../marks/mark-target';
-import { bookButton, bookTabs, renderBook, type BookMarking } from './book';
+import type { Bag } from './bag';
+import { bookTabs, renderBook, type BookMarking } from './book';
 import type { Panel } from './panel';
 
 /** An extra page of the book (rewards pages); rendered fresh each time it is shown. */
@@ -11,7 +12,7 @@ export interface BookPage {
   render(): HTMLElement;
 }
 
-/** Opens the course book from the HUD button or key B; "Go there" closes it, marks the activity and hands it to `goTo`. */
+/** Opens the course book from the bag or with key B; "Go there" closes it, marks the activity and hands it to `goTo`. */
 export class BookController {
   private showing = false;
   private readonly pages: BookPage[] = [];
@@ -20,14 +21,15 @@ export class BookController {
   marking: BookMarking | null = null;
 
   constructor(
-    host: HTMLElement,
+    bag: Pick<Bag, 'add'> | null,
+    label: string,
     private readonly panel: Panel,
     private readonly gate: FrameGate,
     private readonly world: () => WorldData,
     private readonly goTo: (activityId: number) => void,
     private readonly here: () => number | null = () => null,
   ) {
-    bookButton(host, () => this.toggle());
+    bag?.add('book', label, () => this.toggle());
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyB' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         this.toggle();

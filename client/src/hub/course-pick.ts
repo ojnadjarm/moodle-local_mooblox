@@ -5,8 +5,6 @@ import type { Slot } from './horizon-plan';
 export const HEADING_PICKS = 10;
 /** Seconds the bow has to stay on one placeholder before heading picks it. */
 export const HOLD = 1.5;
-/** Metres out from the harbour mouth past which, over 10 courses and with no pick, the "Pick a course" chip shows. */
-export const HINT_OUT = 100;
 
 /** The boat as the pick rules read it. */
 export interface PickBoat {
@@ -33,11 +31,10 @@ export function outFrom(mouth: Pose, boat: Pick<PickBoat, 'x' | 'z'>): number {
 
 /**
  * The pick rules at sea (pure). Up to 10 courses: past the breakwater with no mark, the bow held within half a pitch of one
- * placeholder for 1.5 s picks it; an explicit pick (any mark) is never overridden. Over 10: heading picks nothing, and past
- * 100 m out with no mark `hint` asks for a pick.
+ * placeholder for 1.5 s picks it; an explicit pick (any mark) is never overridden. Over 10
+ * heading picks nothing.
  */
 export class CoursePick {
-  hint = false;
   private aim: number | null = null;
   private held = 0;
 
@@ -49,7 +46,6 @@ export class CoursePick {
   /** One step of `dt` seconds; `marked` is whether the student has a mark. Returns the course picked by heading, if any. */
   step(dt: number, boat: PickBoat, slots: readonly Slot[], marked: boolean): HeadingPick | null {
     const out = boat.afloat ? outFrom(this.mouth, boat) : -Infinity;
-    this.hint = slots.length > HEADING_PICKS && !marked && out > HINT_OUT;
     const aim = slots.length <= HEADING_PICKS && !marked && out > 0 ? this.aimed(boat, slots) : null;
     if (aim !== this.aim) {
       this.aim = aim;

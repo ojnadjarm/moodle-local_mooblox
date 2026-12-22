@@ -32,7 +32,7 @@ export interface CourseMarkingDeps {
   readonly book: BookController;
   /** The hub payload, to name a mark in another course. */
   readonly hub: () => Promise<HubData>;
-  /** Hands the mark to the compass (null lets go). */
+  /** Hands the mark to the sea (null lets go). */
   readonly aim: (aim: OwnAim | null) => void;
   /** The student got to the mark (the "You made it" moment). */
   readonly arrived: (dest: Destination) => void;
@@ -49,7 +49,7 @@ const TAB_HELD = {
   set: (v: string | null): void => (v === null ? sessionStorage.removeItem('mooblox-mark-here') : sessionStorage.setItem('mooblox-mark-here', v)),
 };
 
-/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the compass shows the mark, arriving clears it. */
+/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the pin and the big button lead to it, arriving clears it. */
 export class CourseMarking {
   readonly marks: Marks;
   readonly spyglass: Spyglass;

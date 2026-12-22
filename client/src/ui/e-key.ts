@@ -1,7 +1,8 @@
-/** Something the E key can do: its distance from the kid while it is on offer (null when not), the action, and what holding E does (marking). */
+/** Something the E key can do: its distance from the kid while it is on offer (null when not), the action, its button, and what holding E does (marking). */
 export interface EAction {
   distance(): number | null;
   run(): void;
+  readonly prompt?: { aside(on: boolean): void };
   readonly hold?: (() => void) | null;
 }
 
@@ -65,6 +66,12 @@ export class EKey {
       }
     }
     return best;
+  }
+
+  /** Leaves on screen only the button of the action E would run; call once per frame. */
+  settle(): void {
+    const best = this.pick();
+    for (const a of this.actions) a.prompt?.aside(a !== best);
   }
 }
 

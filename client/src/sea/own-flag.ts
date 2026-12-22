@@ -4,7 +4,7 @@ import { STAND_OFF } from '../world/plot-route';
 import type { Plot } from '../world/layout';
 import { portPoint, type Harbour } from './ports';
 
-/** The student's own colour: the compass pennant, the chart flag, this flag's pole bands, ring and light. */
+/** The student's own colour: the chart flag, this flag's pole bands, ring and light. */
 export const OWN_TEAL = 0x2fa39a;
 
 /** Where the own flag stands on a port's quay: metres out from the rim and to the right of the slip (clear of the stair and the breakwater). */

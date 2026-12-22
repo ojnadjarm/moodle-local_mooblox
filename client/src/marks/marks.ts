@@ -18,7 +18,7 @@ export function offerMark(store: MarkStore, target: MarkTarget, here: (dest: Des
   return '';
 }
 
-/** Marking for a place: every way to mark goes through `offer`, which refuses a locked target with its reason on the chip; the compass shows the mark. */
+/** Marking for a place: every way to mark goes through `offer`, which refuses a locked target with its reason on the chip. */
 export class Marks {
   private readonly chip: MarkChip;
   private readonly off: () => void;

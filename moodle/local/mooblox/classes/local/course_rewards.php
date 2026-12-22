@@ -94,7 +94,8 @@ final class course_rewards {
         $trophies = [];
         foreach ($badges as $badge) {
             $image = \moodle_url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $badge->id, '/', 'f3', false);
-            $trophies[] = ['badgeid' => (int) $badge->id, 'name' => format_string($badge->name, true, ['context' => $context]),
+            $name = plain::text(format_string($badge->name, true, ['context' => $context]));
+            $trophies[] = ['badgeid' => (int) $badge->id, 'name' => $name,
                 'image' => $image->out(false), 'timeissued' => (int) $badge->dateissued];
         }
         return $trophies;

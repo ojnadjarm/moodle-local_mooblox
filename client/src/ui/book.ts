@@ -39,12 +39,6 @@ const CSS = `
 .mooblox-book-go:disabled { background: #c9c8cc; color: #4a4950; cursor: not-allowed; }
 .mooblox-book-lock { display: flex; align-items: center; gap: 6px; color: #8a3b12; }
 .mooblox-book-lock svg { width: 18px; height: 18px; flex: none; }
-.mooblox-hud-book { position: absolute; z-index: 10; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
-  height: 52px; padding: 0 16px 0 12px; border-radius: 999px; border: 4px solid #fff; background: #1e88e5; color: #fff; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 8px; font: 800 17px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3); }
-.mooblox-hud-book svg { width: 26px; height: 26px; }
-.mooblox-hud-book kbd { font: inherit; font-size: 14px; background: rgba(255, 255, 255, .25); border-radius: 6px; padding: 0 6px; }
-@media (pointer: coarse) { .mooblox-hud-book kbd { display: none; } }
 .mooblox-book-tabbed { display: flex; flex-direction: column; height: 100%; }
 .mooblox-book-tabs { flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; justify-content: safe center;
   padding: 12px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); background: #fff; border-bottom: 3px solid #e3eaf3; }
@@ -208,16 +202,4 @@ export function bookTabs(pages: readonly { readonly id: string; readonly label: 
   root.append(bar, body);
   show(selected);
   return root;
-}
-
-/** The round "Book" button in the top-left corner. */
-export function bookButton(host: HTMLElement, onClick: () => void): HTMLButtonElement {
-  injectStyle('mooblox-book-style', CSS);
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'mooblox-hud-book';
-  b.innerHTML = `${ICONS.book}<span>Book</span><kbd>B</kbd>`;
-  b.addEventListener('click', onClick);
-  host.appendChild(b);
-  return b;
 }

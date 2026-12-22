@@ -87,7 +87,7 @@ class get_hub extends external_api {
             ]), 'Course paths the user takes, empty without Path flow'),
             'badges' => new external_multiple_structure(new external_single_structure([
                 'badgeid' => new external_value(PARAM_INT, 'Badge id'),
-                'name' => new external_value(PARAM_TEXT, 'Badge name'),
+                'name' => new external_value(PARAM_RAW, 'Badge name (plain text)'),
                 'image' => new external_value(PARAM_URL, 'Badge image URL'),
                 'timeissued' => new external_value(PARAM_INT, 'When the badge was issued'),
                 'courseid' => new external_value(PARAM_INT, 'Course of a course badge, 0 for a site badge'),

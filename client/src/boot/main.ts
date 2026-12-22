@@ -1,7 +1,6 @@
 import { readConfig } from './config';
 import { courseUrl, fallbackStrings, showFallback } from '../ui/world-fallback';
 import { HubPlace } from '../hub/hub-place';
-import { brandMark } from '../ui/brand-mark';
 import { dismissLoading } from '../ui/loading-screen';
 import { WorldShell } from '../shell/world-shell';
 
@@ -24,7 +23,6 @@ async function boot(): Promise<void> {
   } finally {
     dismissLoading();
   }
-  shell.keep(brandMark(root));
   shell.markEntry();
 }
 

@@ -5,7 +5,6 @@ import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { chartFrame, placeLabels, trackPush } from '../../src/sea/chart-plan';
 import { Logbook, STICKERS } from '../../src/sea/logbook';
-import { markPlace } from '../../src/sea/next-mark';
 import { Pacer, PACE } from '../../src/sea/pacer';
 import { FINDS_PER_LANE, laneLength, layFinds, type Lane } from '../../src/sea/pickups';
 import { harbours, seaRoute } from '../../src/sea/ports';
@@ -111,21 +110,6 @@ describe('sea chart plan (FLAWS4 #3)', () => {
     for (let i = 0; i < 2000; i++) trackPush(track, i * 0.5, 0);
     expect(track.length).toBeLessThanOrEqual(500);
     expect(Math.hypot(track[1]!.x - track[0]!.x, track[1]!.z - track[0]!.z)).toBeGreaterThanOrEqual(5);
-  });
-});
-
-describe('Next mark (FLAWS4 #1)', () => {
-  it('rides the ribbon at the bearing and pins to the near end with its side when behind', () => {
-    expect(markPlace(0, Math.PI / 2, 400, 20)).toEqual({ x: 200, edge: 0 });
-    expect(markPlace(Math.PI / 4, Math.PI / 2, 400, 20).x).toBeCloseTo(100);
-    expect(markPlace(-Math.PI / 4, Math.PI / 2, 400, 20).x).toBeCloseTo(300);
-    expect(markPlace(Math.PI * 0.9, Math.PI / 2, 400, 20)).toEqual({ x: 20, edge: -1 });
-    expect(markPlace(-Math.PI * 0.9, Math.PI / 2, 400, 20)).toEqual({ x: 380, edge: 1 });
-    for (let d = -10; d <= 10; d += 0.37) {
-      const p = markPlace(d, Math.PI / 2, 400, 20);
-      expect(p.x).toBeGreaterThanOrEqual(20);
-      expect(p.x).toBeLessThanOrEqual(380);
-    }
   });
 });
 

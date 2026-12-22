@@ -8,11 +8,7 @@ import { TABS } from './creator/tabs';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
-.mooblox-hud-avatar { position: absolute; z-index: 10; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
-  height: 52px; padding: 0 16px 0 12px; border-radius: 999px; border: 4px solid #fff; background: #8e24aa; color: #fff; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 8px; font: 800 17px ${UI_FONT}; box-shadow: 0 4px 14px rgba(0, 40, 80, .3); }
-.mooblox-hud-avatar svg { width: 26px; height: 26px; }
-.mooblox-creator button:focus-visible, .mooblox-hud-avatar:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-creator button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
 .mooblox-creator { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -55,11 +51,8 @@ const CSS = `
 }
 `;
 
-const ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c0-4.7 3.8-8 8.5-8s8.5 3.3 8.5 8z"/></svg>';
-
 /** Labels of the creator. */
 export interface AvatarPickerStrings {
-  readonly avatar: string;
   readonly creator_title: string;
   readonly creator_hair: string;
   readonly creator_face: string;
@@ -73,7 +66,6 @@ export interface AvatarPickerStrings {
 }
 
 export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
-  avatar: 'My avatar',
   creator_title: 'Make your character',
   creator_hair: 'Hair',
   creator_face: 'Face',
@@ -122,9 +114,8 @@ export interface AvatarPickerActions {
   kept(look: AvatarLook): void;
 }
 
-/** HUD button plus a full-screen character creator: tabs, live turntable, random, undo; Save keeps, Cancel or Esc drops. */
+/** The Tailor's full-screen character creator: tabs, live turntable, random, undo; Save keeps, Cancel or Esc drops. */
 export class AvatarPicker {
-  readonly button: HTMLButtonElement;
   readonly element: HTMLElement;
   readonly preview: CreatorPreview;
   private readonly history: LookHistory;
@@ -148,12 +139,6 @@ export class AvatarPicker {
     injectStyle('mooblox-creator-style', CSS);
     this.keptLook = toCharacter(look);
     this.history = new LookHistory(this.keptLook);
-    this.button = document.createElement('button');
-    this.button.type = 'button';
-    this.button.className = 'mooblox-hud-avatar';
-    this.button.innerHTML = `${ICON}<span></span>`;
-    this.button.querySelector('span')!.textContent = strings.avatar;
-    this.button.addEventListener('click', () => this.open());
     this.element = document.createElement('section');
     this.element.className = 'mooblox-creator';
     this.element.hidden = true;
@@ -187,20 +172,13 @@ export class AvatarPicker {
         this.close(false);
       }
     });
-    host.append(this.button, this.element);
+    host.append(this.element);
   }
 
   /** Adds a tab after the built-in ones. */
   addTab(tab: CreatorTab): void {
     this.extra.push(tab);
     this.tabButton(tab.id, tab.label);
-  }
-
-  /** Opens the creator on tab `id`. */
-  openTab(id: string): void {
-    this.tab = id;
-    if (this.isOpen) this.selectTab(id);
-    else this.open();
   }
 
   /** The look being edited (the saved one while closed). */
@@ -217,7 +195,6 @@ export class AvatarPicker {
     this.history.reset(this.keptLook);
     for (const t of this.extra) t.revert();
     this.element.hidden = false;
-    this.button.setAttribute('aria-expanded', 'true');
     this.actions.opened();
     this.preview.start();
     if (this.rendered === this.tab) this.mark();
@@ -232,8 +209,6 @@ export class AvatarPicker {
     const look = this.current;
     this.element.hidden = true;
     this.preview.stop();
-    this.button.setAttribute('aria-expanded', 'false');
-    this.button.focus();
     const dressed = save && this.extra.map((t) => t.commit()).some(Boolean);
     if (!save) for (const t of this.extra) t.revert();
     if (save && JSON.stringify(look) !== JSON.stringify(this.keptLook)) {

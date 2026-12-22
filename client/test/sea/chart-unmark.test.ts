@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkStore, type Destination } from '../../src/domain/destination';
 import type { ChartHit, ChartLink } from '../../src/sea/chart-world';
-import { NextMark } from '../../src/sea/next-mark';
 import { SeaMap } from '../../src/sea/sea-map';
 
 interface Fake {
@@ -45,15 +44,8 @@ function fake(tag: string): Fake {
 
 const all = (el: Fake): Fake[] => [el, ...el.children.flatMap(all)];
 
-describe('unmark on the chart, not the compass (T2769)', () => {
+describe('unmark on the chart (T2769)', () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  it('the compass strip has no clear-mark button', () => {
-    vi.stubGlobal('document', { getElementById: () => null, createElement: fake, head: fake('head') });
-    const host = fake('div');
-    new NextMark(host as unknown as HTMLElement);
-    expect(all(host).filter((e) => e.tag === 'button')).toEqual([]);
-  });
 
   it('tapping the marked glyph offers Clear mark on its card, which empties the one mark', () => {
     vi.stubGlobal('document', { getElementById: () => null, createElement: fake, head: fake('head') });

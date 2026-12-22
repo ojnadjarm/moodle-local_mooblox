@@ -10,9 +10,9 @@ export const ARCH = { r: 17, band: 1.25, bands: 6, depth: 1.6, sink: 1.2 } as co
 export const INNER_R = ARCH.r - ARCH.band * ARCH.bands;
 /** Collision circle round each foot (m): the boat sails between the feet, never through one. */
 export const FOOT_R = (ARCH.band * ARCH.bands) / 2 + 0.6;
-/** Camera tilt the look-up eases to near an arch ahead (camera height per metre of distance; level is about 0.21): a little above level, so the name stands clear under the compass. */
+/** Camera tilt the look-up eases to near an arch ahead (camera height per metre of distance; level is about 0.21): a little above level, so the name stands clear. */
 export const LOOK_UP_TILT = 0.14;
-/** The same on a portrait view, whose compass steps aside near the marked arch: higher, so the name stands clear above the Map row. */
+/** The same on a portrait view: higher, so the name stands clear above the big button. */
 export const LOOK_UP_TILT_TALL = 0.25;
 /** Distances (m, camera to arch) over which the look-up comes in: none past `far`, all of it inside `near`. */
 const LOOK_UP = { far: 210, near: 110 } as const;

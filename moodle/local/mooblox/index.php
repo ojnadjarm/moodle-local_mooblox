@@ -48,14 +48,15 @@ $config = [
     'firstname' => $USER->firstname,
     'avatar' => (string) get_user_preferences('local_mooblox_avatar', ''),
     'sound' => (string) get_user_preferences('local_mooblox_sound', ''),
+    'controls' => (string) get_user_preferences(\local_mooblox\local\controls::NAME, ''),
     'boat' => (string) get_user_preferences(\local_mooblox\sea::BOAT, ''),
     'sea' => (string) get_user_preferences(\local_mooblox\sea::PROGRESS . '0', ''),
     'rev' => (int) $rev,
     'strings' => \local_mooblox\local\world_strings::get(),
 ];
 $keys = ['board', 'board_title', 'boatyard', 'boatyard_sub', 'continue', 'crystals', 'done', 'empty_text', 'empty_title', 'free',
-    'gems', 'hint', 'hint_arch', 'later', 'list', 'locked', 'new', 'next', 'open', 'pick', 'picked', 'pickhint', 'port', 'search',
-    'search_none', 'stars', 'tailor', 'tailor_sub', 'title', 'trophies'];
+    'gems', 'later', 'list', 'locked', 'new', 'next', 'open', 'pick', 'picked', 'port', 'search', 'search_none',
+    'stars', 'tailor', 'tailor_sub', 'title', 'trophies'];
 foreach ($keys as $key) {
     $config['strings']['hub_' . $key] = get_string('hub_' . $key, 'local_mooblox');
 }

@@ -9,14 +9,14 @@ import { injectStyle, UI_FONT } from './style';
 export interface LevelUpStrings {
   readonly levelup_title: string;
   readonly levelup_unlocked: string;
-  readonly levelup_tryon: string;
+  readonly levelup_tailor: string;
   readonly levelup_skip: string;
 }
 
 export const DEFAULT_LEVELUP_STRINGS: LevelUpStrings = {
   levelup_title: 'Level {level}!',
   levelup_unlocked: 'You unlocked: {item}',
-  levelup_tryon: 'Try it on',
+  levelup_tailor: 'It is waiting for you at the Tailor.',
   levelup_skip: 'Tap or press any key to go on',
 };
 
@@ -36,9 +36,7 @@ const CSS = `
 .mooblox-levelup-badge span { position: relative; margin-top: 6px; text-shadow: 0 3px 0 #b4583a, 0 0 6px rgba(180, 88, 58, .6); }
 .mooblox-levelup-title { margin: 0; font: 900 32px ${UI_FONT}; color: #1f7a78; }
 .mooblox-levelup-item { margin: 8px 0 0; font: 800 18px ${UI_FONT}; }
-.mooblox-levelup-try { margin-top: 16px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: #2fa39a;
-  box-shadow: inset 0 -5px 0 #1f7a78; color: #fff; font: 900 18px ${UI_FONT}; cursor: pointer; }
-.mooblox-levelup-try:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+.mooblox-levelup-tailor { margin: 6px 0 0; font: 700 16px/1.3 ${UI_FONT}; }
 .mooblox-levelup-skip { margin: 14px 0 0; font: 700 13px ${UI_FONT}; color: #6b6f7c; }
 @keyframes mooblox-levelup-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .mooblox-levelup.is-calm .mooblox-levelup-card { animation: none; }
@@ -51,13 +49,11 @@ const STAR =
 /** What the moment needs from outside. */
 export interface LevelUpOptions {
   readonly strings?: Partial<LevelUpStrings> & Readonly<Record<string, string>>;
-  /** Opens the wardrobe; without it there is no "Try it on" button. */
-  readonly tryOn?: (() => void) | undefined;
   readonly chime?: boolean;
   readonly reducedMotion?: () => boolean;
 }
 
-/** The level-up moment: confetti for 2.5 s, a chime and a card naming the unlock; any key or tap skips it. */
+/** The level-up moment: confetti for 2.5 s, a chime and a card naming the unlock and where it waits; any key or tap skips it. */
 export class LevelUpMoment {
   private element: HTMLElement | null = null;
   private timers: number[] = [];
@@ -90,29 +86,17 @@ export class LevelUpMoment {
     el.setAttribute('aria-live', 'polite');
     const item = up.items[0];
     el.innerHTML = `<div class="mooblox-levelup-card"><div class="mooblox-levelup-badge">${STAR}<span></span></div>
-      <h2 class="mooblox-levelup-title"></h2><p class="mooblox-levelup-item"></p><p class="mooblox-levelup-skip"></p></div>`;
+      <h2 class="mooblox-levelup-title"></h2><p class="mooblox-levelup-item"></p><p class="mooblox-levelup-tailor"></p><p class="mooblox-levelup-skip"></p></div>`;
     el.querySelector('.mooblox-levelup-badge span')!.textContent = String(up.level);
     el.querySelector('.mooblox-levelup-title')!.textContent = fill(s.levelup_title, { level: up.level });
     const line = el.querySelector<HTMLElement>('.mooblox-levelup-item')!;
     line.textContent = item ? fill(s.levelup_unlocked, { item: itemName(item, s) }) : '';
     line.hidden = !item;
     el.querySelector('.mooblox-levelup-skip')!.textContent = s.levelup_skip;
-    if (item && this.options.tryOn) {
-      const tryOn = this.options.tryOn;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mooblox-levelup-try';
-      b.textContent = s.levelup_tryon;
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.close();
-        tryOn();
-      });
-      line.after(b);
-    }
-    el.addEventListener('pointerdown', (e) => {
-      if (!(e.target as HTMLElement).closest('.mooblox-levelup-try')) this.close();
-    });
+    const tailor = el.querySelector<HTMLElement>('.mooblox-levelup-tailor')!;
+    tailor.textContent = s.levelup_tailor;
+    tailor.hidden = !item;
+    el.addEventListener('pointerdown', () => this.close());
     this.host.appendChild(el);
     this.element = el;
     window.addEventListener('keydown', this.onKey, true);

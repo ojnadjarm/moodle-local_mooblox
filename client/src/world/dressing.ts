@@ -502,11 +502,7 @@ class Designer {
       this.islandCliff(z);
       if (!this.ports) this.bridge(z.anchor, z);
       this.zone(z, i);
-      const sites = this.roomSites(z);
-      for (let n = 0; n < Math.round(2 + (z.radius * z.radius) / HUB_AREA); n++) this.gardenRoom(n, sites);
-      this.themed(z, this.theme.corners, Math.max(1, Math.round((z.radius * z.radius) / 120)));
-      const stops = this.waysides(z, this.paths.filter((s) => Math.hypot(s.bx - z.x, s.bz - z.z) <= z.radius), []);
-      this.fillIsland(z, 0, stops);
+      this.calm(z);
       this.shore(z);
     });
     const sails = this.sea(districts);
@@ -928,29 +924,11 @@ class Designer {
       this.placeLandmark(lm, mx, hh, mz, face, scale);
       break;
     }
-    const step = 9 / (z.radius - 4);
-    for (let a = out + 0.9, k = 0; a < out + 2 * Math.PI - 0.9; a += step, k++) {
-      if (Math.abs(wrap(a - entry)) < 0.6) continue;
-      const [id, hh] = SIDE[(i + k) % SIDE.length]!;
-      const ring = z.radius - 1.6 - this.reach(id, hh);
-      const x = z.x + Math.cos(a) * ring;
-      const zz = z.z + Math.sin(a) * ring;
-      this.building(id, hh, x, zz, Math.atan2(z.x - x, z.z - zz));
-    }
-    const smalls = Math.round((5 * z.radius) / 19.5);
-    for (let k = 0; k < smalls; k++) {
-      const a = entry + (k - (smalls - 1) / 2) * (2.6 / z.radius) * 4;
-      const x = z.x + Math.cos(a) * (z.radius - 1.9);
-      const zz = z.z + Math.sin(a) * (z.radius - 1.9);
-      const [id, hh] = SMALL[k % SMALL.length]!;
-      if (this.free(x, zz, 1.6, 0.8)) this.model(id, x, 0, zz, this.random() * 6, hh, { solid: id !== 'suburb/planter', detail: true });
-    }
     if (z.plots.length === 0) {
       this.model('town/fountain-round-detail', z.x, 0, z.z, 0, 1.3, { solid: true });
     }
     const [sx, sz] = [z.x + Math.cos(entry) * (z.radius - 3.2) + Math.cos(entry + Math.PI / 2) * 2.2, z.z + Math.sin(entry) * (z.radius - 3.2) + Math.sin(entry + Math.PI / 2) * 2.2];
     this.item('nature/sign', sx, sz, Math.atan2(Math.cos(entry), Math.sin(entry)), 1.3, { solid: true, detail: true, margin: 0.3 });
-    this.hedgeRing(z);
     this.lampsAlongPaths(z);
     this.dock(z, false);
   }
@@ -1391,6 +1369,14 @@ class Designer {
   }
 
   /** Curated clusters over an island (art bible section 6): raised lawns, tree clumps, beds, rock groups, nooks (one fewer per wayside stop); calm lawn between. */
+  /** A section island between its activities: open lawn, trees only round the rim, one group of rocks, a pet. */
+  private calm(z: Zone): void {
+    const plots = Math.max(0, ...z.plots.map((p) => Math.hypot(p.x - z.x, p.z - z.z))) + 4;
+    this.clusters(z, Math.max(plots, z.radius * 0.72), 'treeClump', Math.max(2, Math.round(z.radius / 5)));
+    this.clusters(z, Math.max(plots, z.radius * 0.72), 'rockGroup', 1);
+    this.pets(z);
+  }
+
   private fillIsland(c: Circle, inner: number, stops: number): void {
     const k = (c.radius * c.radius) / HUB_AREA;
     const landmark = this.landmarks.some((l) => Math.hypot(l.x - c.x, l.z - c.z) < c.radius) ? 1 : 0;

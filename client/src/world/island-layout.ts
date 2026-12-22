@@ -11,6 +11,8 @@ const PLOT_RADIUS = 2.5;
 const PLOT_PITCH = 6.5;
 /** Radius of the first plot ring and the step between rings. */
 const RING_STEP = 7;
+/** How far out on the entry walk the props look, so an arriving kid sees their fronts. */
+const GREET = 9;
 /** Half width kept free through the rings along the entry walk. */
 const ENTRY_CLEAR = 4;
 const MIN_ZONE_RADIUS = 12;
@@ -276,7 +278,7 @@ function placePlots(section: Section, c: { x: number; z: number; angle: number }
       const x = c.x + Math.cos(a) * ring.radius;
       const z = c.z + Math.sin(a) * ring.radius;
       const activity = section.activities[next++]!;
-      const facing = ring.radius === 0 ? Math.atan2(-Math.cos(c.angle), -Math.sin(c.angle)) : Math.atan2(c.x - x, c.z - z);
+      const facing = ring.radius === 0 ? Math.atan2(-Math.cos(c.angle), -Math.sin(c.angle)) : Math.atan2(c.x + Math.cos(entry) * GREET - x, c.z + Math.sin(entry) * GREET - z);
       plots.push({ activityId: activity.id, sectionId: section.id, x, z, radius: PLOT_RADIUS, facing });
     }
   }

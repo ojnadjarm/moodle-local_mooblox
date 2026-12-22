@@ -1,0 +1,130 @@
+import { ExtrudeGeometry, IcosahedronGeometry, Path, Shape, TubeGeometry, CatmullRomCurve3, Vector3, Color, BufferAttribute, type BufferGeometry } from 'three';
+import { seededRandom } from '../random';
+
+/** Shapes the rough activity props share. Extrusions face +z and are centred on z. */
+export function solid(s: Shape | Shape[], d: number, curve = 5): BufferGeometry {
+  const g = new ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: curve });
+  g.deleteAttribute('uv');
+  return g.translate(0, 0, -d / 2);
+}
+
+export function poly(points: readonly (readonly [number, number])[], d: number): BufferGeometry {
+  const s = new Shape();
+  points.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  s.closePath();
+  return solid(s, d);
+}
+
+export function star(r: number, d: number, points = 5, inner = 0.45): BufferGeometry {
+  return poly(Array.from({ length: points * 2 }, (_, i) => {
+    const a = Math.PI / 2 + (i * Math.PI) / points;
+    const k = i % 2 ? r * inner : r;
+    return [Math.cos(a) * k, Math.sin(a) * k] as const;
+  }), d);
+}
+
+/** A fat arrow along +x, `len` long, its tail at the origin. */
+export const arrow = (len: number, h: number, d: number): BufferGeometry =>
+  poly([[0, -h * 0.3], [len - h * 0.6, -h * 0.3], [len - h * 0.6, -h * 0.62], [len, 0], [len - h * 0.6, h * 0.62], [len - h * 0.6, h * 0.3], [0, h * 0.3]], d);
+
+/** The question mark, 1 high, standing on y = 0. */
+export function question(h: number, d: number): BufferGeometry[] {
+  const s = new Shape();
+  const [cx, cy, R, r] = [0, 0.7, 0.3, 0.13];
+  s.absarc(cx, cy, R, Math.PI, -Math.PI * 0.32, true);
+  s.lineTo(0.085, 0.4);
+  s.lineTo(0.085, 0.27);
+  s.lineTo(-0.085, 0.27);
+  s.lineTo(-0.085, 0.47);
+  s.lineTo(Math.cos(-Math.PI * 0.3) * r, cy + Math.sin(-Math.PI * 0.3) * r);
+  s.absarc(cx, cy, r, -Math.PI * 0.3, Math.PI, false);
+  s.closePath();
+  const dot = new Shape();
+  dot.absarc(0, 0.1, 0.1, 0, Math.PI * 2, false);
+  return [solid(s, d / h, 10).scale(h, h, h), solid(dot, d / h, 6).scale(h, h, h)];
+}
+
+/** Letters A, B and C about 1 high, centred. */
+export function letter(c: 'A' | 'B' | 'C', h: number, d: number): BufferGeometry {
+  const s = new Shape();
+  if (c === 'A') {
+    [[-0.42, -0.5], [-0.2, -0.5], [-0.13, -0.27], [0.13, -0.27], [0.2, -0.5], [0.42, -0.5], [0.13, 0.5], [-0.13, 0.5]].forEach(([x, y], i) => (i ? s.lineTo(x!, y!) : s.moveTo(x!, y!)));
+    const hole = new Path();
+    [[-0.075, -0.08], [0.075, -0.08], [0, 0.22]].forEach(([x, y], i) => (i ? hole.lineTo(x!, y!) : hole.moveTo(x!, y!)));
+    s.holes.push(hole);
+  } else if (c === 'B') {
+    s.moveTo(-0.35, -0.5);
+    s.lineTo(0.05, -0.5);
+    s.absarc(0.07, -0.21, 0.29, -Math.PI / 2, Math.PI * 0.42, false);
+    s.absarc(0.04, 0.25, 0.25, -Math.PI * 0.3, Math.PI / 2, false);
+    s.lineTo(-0.35, 0.5);
+    for (const [y, r] of [[-0.21, 0.1], [0.25, 0.085]] as const) {
+      const hole = new Path();
+      hole.moveTo(-0.13, y - r);
+      hole.lineTo(0.04, y - r);
+      hole.absarc(0.04, y, r, -Math.PI / 2, Math.PI / 2, false);
+      hole.lineTo(-0.13, y + r);
+      s.holes.push(hole);
+    }
+  } else {
+    s.absarc(0.05, 0, 0.5, Math.PI * 0.27, Math.PI * 1.73, false);
+    s.absarc(0.05, 0, 0.27, Math.PI * 1.73, Math.PI * 0.27, true);
+  }
+  s.closePath();
+  return solid(s, d / h, 6).scale(h, h, h);
+}
+
+/** A jigsaw piece `a` wide centred on the origin; each side (top, right, bottom, left) flat 0, knob 1 or socket -1. */
+export function jigsaw(a: number, sides: readonly [number, number, number, number], d: number): BufferGeometry {
+  const s = new Shape();
+  const k = a * 0.17;
+  const h = a / 2;
+  s.moveTo(-h, h);
+  // Clockwise from the top left; `out` is the side's outward normal.
+  const corners = [[-h, h], [h, h], [h, -h], [-h, -h], [-h, h]] as const;
+  const outs = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
+  sides.forEach((side, i) => {
+    const [ax, ay] = corners[i]!;
+    const [bx, by] = corners[i + 1]!;
+    const [ox, oy] = outs[i]!;
+    if (side) {
+      const cx = (ax + bx) / 2 + ox * side * k * 0.75;
+      const cy = (ay + by) / 2 + oy * side * k * 0.75;
+      const base = Math.atan2(oy * side, ox * side);
+      const from = base + Math.PI * 0.75 * side;
+      s.absarc(cx, cy, k, from, from - Math.PI * 1.5 * side, side > 0);
+    }
+    s.lineTo(bx, by);
+  });
+  return solid(s, d, 5);
+}
+
+/** A sheet of paper w x h with a folded top right corner of `f`. */
+export const sheet = (w: number, h: number, d: number, f: number): BufferGeometry =>
+  poly([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2 - f], [w / 2 - f, h / 2], [-w / 2, h / 2]], d);
+
+/** A tube through points (cables, paper clips, handles). */
+export const tube = (points: readonly (readonly [number, number, number])[], r: number, steps = 30, sides = 6): BufferGeometry =>
+  new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), false, 'catmullrom', 0.35), steps, r, sides);
+
+/** A faceted globe of radius r: sea with lumps of land. */
+export function globe(r: number, sea: number, land: number): BufferGeometry {
+  const g = new IcosahedronGeometry(r, 3);
+  g.deleteAttribute('uv');
+  const rand = seededRandom(5);
+  const lumps = Array.from({ length: 9 }, () => ({ v: new Vector3(rand() - 0.5, (rand() - 0.5) * 0.9, rand() - 0.35).normalize(), k: 0.84 + rand() * 0.1 }));
+  const pos = g.getAttribute('position');
+  const col = new Float32Array(pos.count * 3);
+  const c = new Color();
+  const m = new Vector3();
+  const v = new Vector3();
+  for (let t = 0; t < pos.count; t += 3) {
+    m.set(0, 0, 0);
+    for (let i = 0; i < 3; i++) m.add(v.fromBufferAttribute(pos, t + i));
+    m.normalize();
+    c.set(lumps.some((l) => l.v.dot(m) > l.k) ? land : sea);
+    for (let i = 0; i < 3; i++) col.set([c.r, c.g, c.b], (t + i) * 3);
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  return g;
+}

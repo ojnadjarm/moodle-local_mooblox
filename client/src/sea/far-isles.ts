@@ -1,16 +1,12 @@
-import { BufferGeometry, Color, Float32BufferAttribute, MeshLambertMaterial, Vector3, type Object3D } from 'three';
+import { MeshLambertMaterial, Vector3, type Object3D } from 'three';
 import { skyTint } from '../hub/rainbow-arch-art';
 import { WATER_Y } from '../world/dressing';
-import { seededRandom } from '../world/random';
-import { hidden, type Isle, type Sector } from './far-isles-plan';
+import type { Isle, Sector } from './far-isles-plan';
+import { farGeometry, type FarKind } from './far-shapes';
 import { Herd, type SeaContext, type SeaSystem } from './sea-life';
 
-/** How much the sky behind tints the isles (distant land in the haze). */
-const HAZE = 0.7;
 /** Metres over the water the feet melt into the far sea. */
 const FEET = 3.5;
-/** Shore, slope and crest tones before the haze. */
-const TONES = [0xcbb88e, 0x6f9a5c, 0x587f4d] as const;
 
 /** What keeps the isles out of the way: the hub's course arc, and the yaw from the ring centre to a raised placeholder. */
 export interface FarClear {
@@ -18,102 +14,96 @@ export interface FarClear {
   readonly raised: { readonly x: number; readonly z: number } | null;
 }
 
-/** One far isle, 1 m wide, deep and tall from the waterline: a main hill and a lower shoulder, flat-shaded, at most 120 triangles. */
-export function isleGeometry(): BufferGeometry {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const rand = seededRandom(22);
-  const c = new Color();
-  const hill = (cx: number, cz: number, seg: number, rings: readonly (readonly [number, number, number])[], peak: readonly [number, number, number]): void => {
-    const pts = rings.map(([r, y, tone]) => Array.from({ length: seg }, (_, k) => {
-      const a = (k / seg) * 2 * Math.PI;
-      const j = r * (0.82 + rand() * 0.3);
-      return [cx + Math.sin(a) * j, y, cz + Math.cos(a) * j, tone] as const;
-    }));
-    const put = (...vs: (readonly [number, number, number, number])[]): void => {
-      for (const v of vs) {
-        pos.push(v[0], v[1], v[2]);
-        c.setHex(TONES[v[3]]!);
-        col.push(c.r, c.g, c.b);
-      }
-    };
-    for (let r = 0; r + 1 < pts.length; r++) {
-      for (let k = 0; k < seg; k++) {
-        const a = pts[r]![k]!;
-        const b = pts[r]![(k + 1) % seg]!;
-        const d = pts[r + 1]![k]!;
-        const e = pts[r + 1]![(k + 1) % seg]!;
-        put(a, b, e, a, e, d);
-      }
-    }
-    const top = [cx + peak[0], peak[1], cz + peak[2], 2] as const;
-    const last = pts[pts.length - 1]!;
-    for (let k = 0; k < seg; k++) put(last[k]!, last[(k + 1) % seg]!, top);
-  };
-  hill(0.06, 0, 12, [[0.5, -0.12, 0], [0.47, 0.05, 0], [0.34, 0.36, 1], [0.18, 0.74, 2]], [0.07, 1, -0.05]);
-  hill(-0.24, 0.06, 7, [[0.26, -0.1, 0], [0.16, 0.3, 1]], [-0.02, 0.5, 0.02]);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
+/** One thing on the horizon: where it stands on the ring (yaw in degrees), how far, how large, its turn towards the eye. */
+interface Far { readonly kind: FarKind; readonly yaw: number; readonly distance: number; readonly scale: number; readonly turn: number; readonly y?: number }
+
+/** Sights in front, one every 22.5 degrees, no kind twice within a view; ridges behind them, balloons between. */
+const SIGHTS: readonly FarKind[] = ['crystals', 'stacks', 'volcano', 'floating', 'turtle', 'tree', 'citadel', 'reader'];
+const PLAN: readonly Far[] = [
+  ...Array.from({ length: 16 }, (_, i): Far => ({
+    kind: SIGHTS[(i * 3 + (i > 7 ? 1 : 0)) % 8]!, yaw: ((i + 8) % 16) * 22.5 + ((i * 7) % 5) - 5, distance: 380 + ((i * 53) % 90), scale: 0.86 + ((i * 37) % 30) / 100, turn: 0.35 - ((i * 29) % 14) / 20,
+  })),
+  ...Array.from({ length: 7 }, (_, i): Far => ({ kind: 'range', yaw: i * 51.4 + 12, distance: 640, scale: 0.95 + (i % 3) * 0.18, turn: ((i % 2) - 0.5) * 0.3 })),
+  ...Array.from({ length: 6 }, (_, i): Far => ({ kind: 'balloon', yaw: i * 60 + 34 - (i % 2) * 16, distance: 300 + (i % 3) * 30, scale: 0.9 + (i % 3) * 0.2, turn: i, y: 44 + (i % 3) * 13 })),
+];
+/** Haze per kind: ridges melt most. */
+const hazeOf = (k: FarKind): number => (k === 'range' ? 0.74 : k === 'balloon' ? 0.25 : k === 'reader' ? 0.32 : 0.42);
+/** Half the width (m) of each kind, kept clear of a course's arch with it. */
+const halfOf = (k: FarKind): number => (k === 'range' ? 150 : k === 'balloon' ? 8 : 50);
 
 /**
- * The far isles (D22): 16 island shapes on a 360-460 m ring round the boat (round the eye on foot), so they never come
- * nearer; one instanced mesh, tinted by the sky behind, unfogged and depth-tested so anything real covers them. Scenery
- * only: no pick, no solid, no name. The ones `clear` says stand in the way of a course lower into the sea.
+ * The horizon (D22): sights, ridges and balloons on rings round the boat (round the eye on foot), so they never come nearer;
+ * one instanced mesh per kind, tinted by the sky behind, unfogged and depth-tested so anything real covers them. Scenery only:
+ * no pick, no solid, no name. The ones `clear` says stand in the way of a course are lowered into the sea.
  */
 export class FarIsles implements SeaSystem {
-  private readonly herd: Herd;
-  private readonly material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
+  private readonly herds = new Map<FarKind, { herd: Herd; items: { far: Far; id: number; slot: number }[]; material: MeshLambertMaterial }>();
   private readonly eye = new Vector3();
   private shown: readonly number[] = [];
+  private time = 0;
 
   constructor(
     add: (o: Object3D) => void,
     readonly isles: readonly Isle[],
     private readonly clear: (from: { x: number; z: number }) => FarClear,
   ) {
-    this.material.onBeforeCompile = (shader) =>
-      skyTint(shader, HAZE, `gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(skyColour(normalize(toSpot)), vec3(2.2)), 1.0)).rgb, 1.0 - smoothstep(${WATER_Y.toFixed(1)}, ${(WATER_Y + FEET).toFixed(1)}, vSpot.y));`);
-    this.herd = new Herd(isleGeometry(), this.material, isles.length);
-    this.herd.mesh.name = 'far-isles';
-    this.herd.mesh.raycast = () => undefined;
-    add(this.herd.mesh);
+    PLAN.forEach((far, id) => {
+      const kind = this.herds.get(far.kind);
+      if (kind) kind.items.push({ far, id, slot: kind.items.length });
+      else this.herds.set(far.kind, { items: [{ far, id, slot: 0 }], herd: null as unknown as Herd, material: null as unknown as MeshLambertMaterial });
+    });
+    for (const [kind, h] of this.herds) {
+      h.material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
+      const haze = hazeOf(kind);
+      h.material.onBeforeCompile = (shader) =>
+        skyTint(shader, haze, kind === 'balloon' ? '' : `gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(skyColour(normalize(toSpot)), vec3(2.2)), 1.0)).rgb, 1.0 - smoothstep(${WATER_Y.toFixed(1)}, ${(WATER_Y + FEET).toFixed(1)}, vSpot.y));`);
+      h.material.customProgramCacheKey = () => `far-${kind}`;
+      h.herd = new Herd(farGeometry(kind), h.material, h.items.length);
+      h.herd.mesh.name = `far-${kind}`;
+      h.herd.mesh.raycast = () => undefined;
+      add(h.herd.mesh);
+    }
   }
 
-  /** The mesh (probes). */
+  /** One of the meshes (probes). */
   get mesh() {
-    return this.herd.mesh;
+    return this.herds.get('reader')!.herd.mesh;
   }
 
-  /** The isles standing now, by id (probes). */
+  /** What stands now, by id (probes). */
   get standing(): readonly number[] {
     return this.shown;
   }
 
-  update(ctx: SeaContext, _dt: number): void {
+  update(ctx: SeaContext, dt: number): void {
+    this.time += dt;
     const from = ctx.afloat ? ctx.boat : ctx.camera.getWorldPosition(this.eye);
     const c = this.clear(from);
     const raised = c.raised ? Math.atan2(c.raised.x - from.x, c.raised.z - from.z) : null;
-    const off = new Set(hidden(this.isles, c.arc, raised));
     const shown: number[] = [];
-    for (const i of this.isles) {
-      if (off.has(i.id)) {
-        this.herd.hide(i.id);
-        continue;
+    for (const { herd, items } of this.herds.values()) {
+      for (const { far, id, slot } of items) {
+        const yaw = (far.yaw * Math.PI) / 180;
+        const half = Math.atan2(halfOf(far.kind) * far.scale, far.distance);
+        const near = (to: number, room: number): boolean => Math.abs(Math.atan2(Math.sin(yaw - to), Math.cos(yaw - to))) < room + half;
+        if ((c.arc && near(c.arc.yaw, c.arc.half)) || (raised !== null && near(raised, 0.09))) {
+          herd.hide(slot);
+          continue;
+        }
+        shown.push(id);
+        const y = far.y === undefined ? WATER_Y : far.y + Math.sin(this.time * 0.25 + id) * 2.5;
+        herd.set(slot, from.x + Math.sin(yaw) * far.distance, y, from.z + Math.cos(yaw) * far.distance, yaw + Math.PI + far.turn, 0, 0, far.scale);
       }
-      shown.push(i.id);
-      this.herd.set(i.id, from.x + Math.sin(i.yaw) * i.distance, WATER_Y, from.z + Math.cos(i.yaw) * i.distance, i.spin, 0, 0, i.width, i.height, i.depth);
+      herd.commit();
     }
     this.shown = shown;
-    this.herd.commit();
   }
 
   dispose(): void {
-    this.herd.dispose();
-    this.herd.mesh.geometry.dispose();
-    this.material.dispose();
+    for (const { herd, material } of this.herds.values()) {
+      herd.dispose();
+      herd.mesh.geometry.dispose();
+      material.dispose();
+    }
   }
 }

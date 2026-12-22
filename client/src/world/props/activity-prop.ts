@@ -13,8 +13,8 @@ export const PAD_TOP = 0.3;
 /** Where a factory wants the shared pieces; local +Z faces the zone centre. */
 export interface PropShape {
   readonly body: Parts;
-  readonly sign: { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number };
-  readonly flag: { readonly x: number; readonly z: number; readonly height: number } | null;
+  readonly sign: { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number; readonly tilt?: number };
+  readonly flag: { readonly x: number; readonly z: number; readonly height: number; readonly whenDone?: boolean } | null;
   readonly lock: { readonly x: number; readonly y: number; readonly z: number };
   /**
    * A door leaf built from its hinge (local +x runs along the closed leaf). It stays merged in the body while shut; while
@@ -41,6 +41,7 @@ export class ActivityProp implements Prop {
   private readonly lock: Mesh;
   private readonly materials: Material[] = [];
   private readonly hasFlag: boolean;
+  private readonly quiet: boolean;
   private current: PropState = { locked: false, done: null };
   readonly swing?: (open: boolean, dt: number) => void;
 
@@ -58,7 +59,8 @@ export class ActivityProp implements Prop {
     const { sign, lock } = shape;
     const flag = shape.flag ?? { x: 0, z: 0, height: 0 };
     this.hasFlag = shape.flag !== null;
-    if (this.hasFlag) {
+    this.quiet = shape.flag?.whenDone === true;
+    if (this.hasFlag && !this.quiet) {
       shape.body.cylinder(0.06, flag.height, PropColour.cream, flag.x, flag.height / 2, flag.z, 8);
       shape.body.add(new SphereGeometry(0.13, 8, 6), PropColour.sun, flag.x, flag.height + 0.08, flag.z);
     }
@@ -93,11 +95,12 @@ export class ActivityProp implements Prop {
     const board = new Mesh(new PlaneGeometry(sign.w, sign.h), signMaterial);
     board.name = 'prop-sign';
     board.position.set(sign.x, sign.y, sign.z);
+    board.rotation.x = sign.tilt ?? 0;
     this.detail.add(board);
 
     const cloth = new BoxGeometry(FLAG_W, FLAG_H, 0.06);
     cloth.translate(flag.x + FLAG_W / 2 + 0.05, flag.height - FLAG_H / 2 - 0.05, flag.z);
-    this.flag = new Mesh(paint(cloth, Palette.white), ctx.kit.plastic);
+    this.flag = this.quiet ? new Parts().cylinder(0.06, flag.height, PropColour.cream, flag.x, flag.height / 2, flag.z, 8).add(cloth, Palette.green, 0, 0, 0).mesh('prop-flag', ctx.kit.plastic) : new Mesh(paint(cloth, Palette.white), ctx.kit.plastic);
     this.flag.name = 'prop-flag';
     this.flag.castShadow = true;
     this.detail.add(this.flag);
@@ -116,8 +119,8 @@ export class ActivityProp implements Prop {
   update(a: Activity): void {
     const tracked = a.completion.tracking !== CompletionTracking.None;
     this.current = { locked: !a.available, done: tracked ? isDone(a.completion) : null };
-    this.flag.visible = this.hasFlag && tracked && a.available;
-    paint(this.flag.geometry, this.current.done ? Palette.green : Palette.white);
+    this.flag.visible = this.hasFlag && tracked && a.available && (!this.quiet || this.current.done === true);
+    if (!this.quiet) paint(this.flag.geometry, this.current.done ? Palette.green : Palette.white);
     this.lock.visible = this.current.locked;
   }
 

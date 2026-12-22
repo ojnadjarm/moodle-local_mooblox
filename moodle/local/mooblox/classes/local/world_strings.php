@@ -41,11 +41,13 @@ final class world_strings {
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
         ];
         $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_nextcourse', 'point_boat', 'point_boat_hint',
-            'bag', 'bag_book', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
+            'bag', 'bag_book', 'bag_click', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
             'controls_both', 'controls_both_help', 'controls_keys', 'controls_keys_help', 'controls_mouse', 'controls_mouse_help',
             'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_go', 'do_haul',
             'do_light', 'do_locked', 'do_open', 'do_pickcourse', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
             'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
+            'key_cheer', 'key_close', 'key_faster', 'key_jump', 'key_move', 'key_no', 'key_stretch', 'key_use', 'key_wave',
+            'key_yes', 'keys', 'keys_boat', 'keys_land',
         ];
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');

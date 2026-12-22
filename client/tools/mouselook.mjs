@@ -66,7 +66,7 @@ async function track(page, seconds, from = null) {
 }
 
 try {
-  // 1. The view follows the mouse by itself, and holds still where a click is aimed.
+  // 1. The view follows the mouse by itself, as far as a drag does (a held pointer: tools/pointer-hold.mjs).
   if (!pre) {
     const { page, stop } = await open();
     const turned = async (f, rest = 900) => {
@@ -78,14 +78,9 @@ try {
     const mid = [size.width / 2, size.height * 0.45];
     await page.mouse.move(...mid);
     await page.waitForTimeout(500);
-    numbers.sweep = await turned(() => glide(page, mid, [mid[0] + 400, mid[1]], 250));
-    numbers.back = await turned(() => glide(page, [mid[0] + 400, mid[1]], mid, 250));
-    numbers.aim = await turned(() => glide(page, mid, [mid[0] + 200, mid[1] + 20], 2000));
-    numbers.edge = await turned(async () => {
-      await glide(page, [1250, mid[1]], [1362, mid[1]], 80);
-      await page.waitForTimeout(600);
-      await page.mouse.move(1000, mid[1]);
-    });
+    numbers.sweep = await turned(() => glide(page, mid, [mid[0] + 400, mid[1]], 250), 0);
+    numbers.rest = await turned(() => page.waitForTimeout(400), 0);
+    numbers.slow = await turned(() => glide(page, [mid[0] + 400, mid[1]], mid, 2000));
     await page.mouse.move(...mid);
     await page.waitForTimeout(600);
     await page.keyboard.press('KeyB');
@@ -93,10 +88,9 @@ try {
     numbers.book = await turned(() => glide(page, mid, [300, 300], 250));
     await page.keyboard.press('Escape');
     await stop();
-    check('a sweep turns the view its way, less than the pointer went', numbers.sweep < -0.15 && numbers.sweep > -0.6, numbers.sweep.toFixed(2));
-    check('the sweep back turns it back', Math.abs(numbers.sweep + numbers.back) < 0.08, numbers.back.toFixed(2));
-    check('slow aiming leaves it still', Math.abs(numbers.aim) < 0.01, numbers.aim.toFixed(3));
-    check('at the edge it keeps turning', numbers.edge < -0.3, numbers.edge.toFixed(2));
+    check('a sweep turns the view as far as a drag does', Math.abs(numbers.sweep + 3.2) < 0.01, numbers.sweep.toFixed(3));
+    check('it stops with the hand', Math.abs(numbers.rest) < 0.001, numbers.rest.toFixed(3));
+    check('a slow move turns it as far', Math.abs(numbers.slow - 3.2) < 0.01, numbers.slow.toFixed(3));
     check('an open Book holds it still', Math.abs(numbers.book) < 0.01, numbers.book.toFixed(3));
   }
   // 2. Book: Go there on the Next row, then the trip to the next step.

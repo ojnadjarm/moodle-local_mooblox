@@ -1,6 +1,7 @@
-import { Mesh, MeshBasicMaterial, Raycaster, RingGeometry, Vector2, Vector3, type PerspectiveCamera } from 'three';
+import { Mesh, MeshBasicMaterial, Ray, Raycaster, RingGeometry, Vector2, Vector3, type PerspectiveCamera } from 'three';
 import type { Collider } from '../player/collider';
 import { WATER_Y } from '../world/dressing';
+import { AIM_AT, AimMark } from '../ui/aim-mark';
 import { eKey } from '../ui/e-key';
 import { PointTags, type Rect } from '../ui/point-tags';
 import { ActivityPrompt } from '../ui/prompt';
@@ -37,6 +38,8 @@ export interface PointWorld {
   points(touch: boolean): boolean;
   /** Whether the player plays with a finger, and whether they are being walked somewhere. */
   readonly touch: boolean;
+  /** Whether the mouse's pointer is held: the mark in the view aims. */
+  held(): boolean;
   busy(): boolean;
   /** Signs that say a name already, as spots in the world (metres wide and high). */
   signs?(): readonly { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number }[];
@@ -49,12 +52,19 @@ export interface PointWorld {
 
 /** A press that moves less (px) and lasts less (ms) is a click or tap; anything else looks around. */
 const TAP = { px: 10, ms: 700 } as const;
-/** Extra reach of a pick per metre away: a finger is wider than a cursor. */
-const SLACK = { mouse: 0.008, touch: 0.03 } as const;
+/** Extra reach of a pick per metre away: a finger is wider than a cursor, and the mark moves with the whole view. */
+const SLACK = { mouse: 0.008, mark: 0.02, touch: 0.03 } as const;
 /** How far (m) a click reaches: solids, and the sea towards the horizon. */
 const FAR = 600;
 const SEA_FAR = 140;
 const TAGS_EVERY = 0.2;
+
+/** Where a mouse press aimed. */
+interface Aimed {
+  readonly ray: Ray;
+  readonly dot: PointTarget | null;
+  readonly slack: number;
+}
 
 /** Metres along the ray to the target, when it passes within its reach; pure. */
 export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' | 'z' | 'r' | 'up'>, slack: number): number | null {
@@ -77,6 +87,7 @@ export class Pointing {
   private readonly ndc = new Vector2();
   private readonly spot = new Vector3();
   private readonly tags: PointTags;
+  private readonly mark: AimMark;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
   private ringAge = Infinity;
   private since = Infinity;
@@ -92,29 +103,35 @@ export class Pointing {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    host: HTMLElement,
+    private readonly host: HTMLElement,
     private readonly camera: PerspectiveCamera,
     private readonly collider: Collider,
     private readonly world: PointWorld,
   ) {
     this.tags = new PointTags(host, camera, (t) => this.use(t));
+    this.mark = new AimMark(host);
     this.prompt = new ActivityPrompt(host, () => this.goOn());
     this.prompt.element.dataset['step'] = '';
     eKey().add({ distance: () => (this.next ? STEP_AT : null), run: () => this.goOn(), prompt: this.prompt });
     this.ring = new Mesh(new RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
     this.ring.visible = false;
     this.ring.renderOrder = 4;
-    let down: { x: number; y: number; t: number } | null = null;
+    let down: { x: number; y: number; t: number; mouse: Aimed | null } | null = null;
     canvas.addEventListener('pointerdown', (e) => {
-      down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+      down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now(), mouse: e.pointerType === 'touch' ? null : this.aimed(e) } : null;
     });
     canvas.addEventListener('pointerup', (e) => {
       const d = down;
       down = null;
-      if (d && performance.now() - d.t < TAP.ms && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP.px) this.click(e.clientX, e.clientY, e.pointerType === 'touch');
+      if (!d || performance.now() - d.t >= TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP.px) return;
+      if (!d.mouse) this.aim(e.clientX, e.clientY);
+      else this.ray.ray.copy(d.mouse.ray);
+      this.click(d.mouse ? d.mouse.slack : SLACK.touch, d.mouse?.dot ?? null);
     });
     canvas.addEventListener('pointercancel', () => (down = null));
     canvas.addEventListener('pointermove', (e) => {
+      // A held pointer stays where it was: its travel counts from the press instead.
+      if (down && world.held()) (down.x -= e.movementX), (down.y -= e.movementY);
       if (e.pointerType === 'mouse') this.hover = { x: e.clientX, y: e.clientY };
     });
     canvas.addEventListener('pointerleave', () => (this.hover = null));
@@ -125,9 +142,9 @@ export class Pointing {
     return this.ring;
   }
 
-  /** Whether something to click is under the mouse. */
-  get aimed(): boolean {
-    return this.under !== null;
+  /** What is under the mouse or the mark (probes). */
+  get over(): PointTarget | null {
+    return this.under;
   }
 
   /** The next step on offer (probes). */
@@ -170,10 +187,12 @@ export class Pointing {
     }
     this.tags.update();
     this.under = null;
-    if (this.hover && free && points) {
-      this.aim(this.hover.x, this.hover.y);
-      this.under = this.pick(SLACK.mouse, this.seen);
+    const held = this.world.held();
+    if ((held || this.hover) && free && points) {
+      const dot = held ? this.aimMark() : this.aim(this.hover!.x, this.hover!.y);
+      this.under = dot ?? this.pick(held ? SLACK.mark : SLACK.mouse, this.seen);
     }
+    this.mark.show(held && free && points && !this.spying, this.under !== null);
     const cursor = this.under ? 'pointer' : '';
     if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
     this.ringAge += dt;
@@ -223,15 +242,34 @@ export class Pointing {
     this.onUsed?.();
   }
 
-  private aim(x: number, y: number): void {
+  private aim(x: number, y: number): null {
     const box = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(this.ndc.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera);
+    return null;
   }
 
-  private click(x: number, y: number, touch: boolean): void {
-    if (!this.world.free() || !this.world.points(touch)) return;
-    this.aim(x, y);
-    const t = this.pick(touch ? SLACK.touch : SLACK.mouse, this.targets());
+  /** Aims by the mark; the dot it is on, if any. */
+  private aimMark(): PointTarget | null {
+    this.ray.setFromCamera(this.ndc.set(AIM_AT.x * 2 - 1, 1 - AIM_AT.y * 2), this.camera);
+    return this.tags.at(AIM_AT.x * this.canvas.clientWidth, AIM_AT.y * this.canvas.clientHeight);
+  }
+
+  /** What a mouse press aims at: the view may turn a little before the button is up. */
+  private aimed(e: PointerEvent): Aimed {
+    const held = this.world.held();
+    const dot = held ? this.aimMark() : this.aim(e.clientX, e.clientY);
+    return { ray: this.ray.ray.clone(), dot, slack: held ? SLACK.mark : SLACK.mouse };
+  }
+
+  private get spying(): boolean {
+    return this.host.classList.contains('mooblox-spying');
+  }
+
+  /** A click or tap along the ray, or on a dot. */
+  private click(slack: number, dot: PointTarget | null): void {
+    if (this.spying && this.world.held()) return this.host.querySelector<HTMLElement>('.mooblox-spy-mark:not([hidden])')?.click();
+    if (!this.world.free() || !this.world.points(slack === SLACK.touch)) return;
+    const t = dot ?? this.pick(slack, this.targets());
     if (t) return this.use(t);
     const { origin: o, direction: d } = this.ray.ray;
     const solid = this.solid();

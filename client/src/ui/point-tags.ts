@@ -61,7 +61,7 @@ export interface TagRules {
 
 /** Dots over what can be used, the nearest first, and a pin over the next step; each is a button that goes there and uses it. */
 export class PointTags {
-  private readonly tags: { el: HTMLButtonElement; text: HTMLElement; target: PointTarget | null; drop: number }[] = [];
+  private readonly tags: { el: HTMLButtonElement; text: HTMLElement; target: PointTarget | null; drop: number; x: number; y: number }[] = [];
   private readonly p = new Vector3();
   private next: string | null = null;
 
@@ -78,7 +78,7 @@ export class PointTags {
       el.hidden = true;
       el.tabIndex = -1;
       el.innerHTML = '<i></i><span></span>';
-      const tag = { el, text: el.querySelector('span')!, target: null as PointTarget | null, drop: 0 };
+      const tag = { el, text: el.querySelector('span')!, target: null as PointTarget | null, drop: 0, x: NaN, y: 0 };
       el.addEventListener('click', () => tag.target && use(tag.target));
       host.append(el);
       this.tags.push(tag);
@@ -130,11 +130,18 @@ export class PointTags {
     }
   }
 
+  /** The target whose dot is at (x, y) in the view (px). */
+  at(x: number, y: number): PointTarget | null {
+    return this.tags.find((t) => t.target && Math.abs(t.x - x) < HALF && Math.abs(t.y - y) < HALF)?.target ?? null;
+  }
+
   /** Moves the dots with the view; call once per frame. */
   update(): void {
     for (const tag of this.tags) {
       if (!tag.target) continue;
       const s = this.place(tag.target);
+      tag.x = s ? s.x : NaN;
+      tag.y = s ? s.y + tag.drop : 0;
       tag.el.classList.toggle('left', s?.z === -1);
       tag.el.classList.toggle('right', s?.z === 1);
       tag.el.style.transform = s ? `translate(${s.x.toFixed(1)}px, ${(s.y + tag.drop).toFixed(1)}px) translate(-50%, -50%)` : 'translate(-999px, 0)';

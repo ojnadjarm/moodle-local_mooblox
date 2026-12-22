@@ -309,7 +309,7 @@ const START_OUT = 11;
 /** Where a quay start stands in the home port's frame (`ports.ts`): on the quay's inland edge beside the keeper, the arch and the sea ahead. */
 const QUAY_START = { u: -0.6, v: -2.4 } as const;
 /** Mouse travel (px) a quay start tilts the camera up by: over the keeper's umbrella, low enough that the course arches on the horizon show whole. */
-const QUAY_TILT = 44;
+const QUAY_TILT = 0.07;
 /** Sail camera aim: metres behind the boat and above its waterline. */
 const EYE_BACK = 4;
 const EYE_UP = 1.6;
@@ -492,7 +492,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   at = player.body.position;
   // The kid starts on the plaza facing the harbour: the avenue, the arch with the island's name and the sea beyond.
   player.teleport(startAt.x, startAt.z, startFace);
-  if (deps.quay && resumed <= 0 && !keeperLand) camera.turn(0, QUAY_TILT);
+  if (deps.quay && resumed <= 0 && !keeperLand) camera.tilt += QUAY_TILT;
   let mouse: MouseLook | null = null;
 
   // Sound: the page's engine in the course world; on the dev page the world's mix, the lullaby, splashes, gulls and finds.
@@ -929,6 +929,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     at: () => (mode === 'walk' ? player.body.position : state),
     points: (byTouch) => controls.points(byTouch),
     touch: finger,
+    held: () => mouse?.held ?? false,
     busy: () => guided.active || departing !== null,
     signs: () => {
       const eye = stage.camera.position;
@@ -1138,7 +1139,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   } as unknown as WorldView;
   const { mouse: turning, tip } = startMouseLook(view, camera, words, controls);
   mouse = turning;
-  if (mouse) mouse.aims = () => pointing.aimed;
+  if (mouse) {
+    mouse.onMenu = () => bag.toggle(true);
+    mouse.onHeld = (held) => bag.hint(held);
+  }
   pointing.onUsed = () => tip.used();
   touch.onUsed = () => tip.used();
   controls.changed = () => touch.refresh();

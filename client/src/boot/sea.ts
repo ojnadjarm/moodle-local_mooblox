@@ -770,6 +770,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let said = '';
   const prompt = new ActivityPrompt(root, () => action?.run(), '', words.do_locked);
   prompt.element.dataset['kind'] = 'sea';
+  prompt.onLocked = () => action?.run();
   const offer = (next: Action | null): void => {
     action = next;
     prompt.hold = next?.hold ?? null;
@@ -1664,7 +1665,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     // A closed section's island keeps its port shut, like the course world's gate on its bridge.
     const shut = h ? shutOf(h.island) : null;
     const markHere = h && deps.markIsland ? { hold: () => deps.markIsland!(h.island) } : {};
-    if (h && shut !== null) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), locked: shut, run: () => undefined, ...markHere };
+    if (h && shut !== null) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), locked: shut, run: () => void sailIn(h.island), ...markHere };
     if (h) return { metres: 0, verb: words.do_dock, name: nameOf(h.island), run: () => dock(h), ...markHere };
     const t = treasureRings.here(ctx);
     if (t) return { metres: 0, verb: '', name: words.do_haul, run: () => treasureRings.haul(t) };

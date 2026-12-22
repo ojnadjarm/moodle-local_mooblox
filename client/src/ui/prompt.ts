@@ -12,7 +12,7 @@ const CSS = `
 .mooblox-prompt-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font: 900 20px/1.15 ${UI_FONT}; }
 .mooblox-prompt-go kbd { flex: none; margin-left: auto; min-width: 30px; height: 30px; border-radius: 8px; background: rgba(28,43,69,.14); color: #1c2b45; box-shadow: none; display: grid; place-items: center; font: 800 16px ${UI_FONT}; }
 .mooblox-prompt.locked .mooblox-prompt-go { background: #e6ebf2; box-shadow: inset 0 -5px 0 #c3cfdd, 0 8px 22px rgba(28,43,69,.3); cursor: default; }
-.mooblox-prompt.locked .mooblox-prompt-text { -webkit-line-clamp: 7; font-size: 17px; }
+.mooblox-prompt.locked .mooblox-prompt-text { -webkit-line-clamp: 3; font-size: 17px; }
 .mooblox-prompt.locked kbd { display: none; }
 @media (pointer: coarse) { .mooblox-prompt-go kbd { display: none; } }
 @media (hover: hover) { .mooblox-prompt:not(.locked) .mooblox-prompt-go:hover { filter: brightness(1.05); } }
@@ -47,6 +47,8 @@ export class ActivityPrompt {
   private readonly go: HTMLButtonElement;
   /** What a long press on the button does (marking), null for none. */
   hold: (() => void) | null = null;
+  /** What a press does while it is locked, null for nothing. */
+  onLocked: (() => void) | null = null;
 
   constructor(host: HTMLElement, onOpen: () => void, private readonly label = 'Open', private readonly locked = 'Locked') {
     injectStyle('mooblox-prompt-style', CSS);
@@ -73,7 +75,8 @@ export class ActivityPrompt {
     this.go.addEventListener('contextmenu', (e) => this.hold && e.preventDefault());
     this.go.addEventListener('click', () => {
       if (held) held = false;
-      else if (!this.element.classList.contains('locked')) onOpen();
+      else if (this.element.classList.contains('locked')) this.onLocked?.();
+      else onOpen();
     });
   }
 

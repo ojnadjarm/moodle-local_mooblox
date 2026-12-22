@@ -11,7 +11,7 @@ const CSS = `
 .mooblox-sea-note { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translate(-50%, -8px); width: max-content; max-width: min(440px, calc(100% - 156px)); box-sizing: border-box; padding: 12px 18px 12px 14px;
   border-radius: 24px; background: #fff; box-shadow: 0 8px 22px rgba(28,43,69,.3); display: flex; align-items: center; gap: 12px; opacity: 0; transition: opacity .25s, transform .25s; }
 .mooblox-sea-note.is-on { opacity: 1; transform: translate(-50%, 0); }
-.mooblox-sea-note svg { display: block; width: 38px; height: 38px; }
+.mooblox-sea-note svg { display: block; flex: none; width: 38px; height: 38px; }
 .mooblox-sea-note > span { min-width: 0; }
 .mooblox-sea-note small { display: block; font: 700 15px/1.2 ${UI_FONT}; }
 .mooblox-sea-note b { display: block; font: 900 20px/1.15 ${UI_FONT}; overflow-wrap: anywhere; }

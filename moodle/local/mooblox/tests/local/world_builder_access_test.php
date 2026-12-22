@@ -60,7 +60,7 @@ final class world_builder_access_test extends \advanced_testcase {
             'grade in an activity' => ['After grade', true, false, 'Get a grade in Essay first', 0],
             'group' => ['Group only', true, false, 'Not open for you yet', 0],
             'profile field' => ['Profile only', true, false, 'Not open for you yet', 0],
-            'or-tree falls back to Moodle text' => ['Either', true, false, 'Not available unless', 0],
+            'or-tree falls back to Moodle text' => ['Either', true, false, 'Not available unless any of: It is after ', 0],
             'hidden section' => ['Hidden', false, false, '', 0],
             'visible, all activities hidden' => ['Empty', true, true, '', 0],
         ];

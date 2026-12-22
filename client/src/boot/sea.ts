@@ -323,6 +323,8 @@ const POINT = { swing: 9, port: 16, stop: 4, boost: 45 } as const;
 /** Metres within which the boat, the keeper and the islands (afloat) show their dot. */
 const TAG = { boat: 60, keeper: 22, island: 420 } as const;
 
+/** Metres the kid has walked, and out of reach, before the boat and the keeper they came ashore by are offered. */
+const FRESH = 1.5;
 /** Metres within which a port's sign keeps names off itself. */
 const SIGN_NEAR = 90;
 
@@ -1578,6 +1580,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   /** Just come ashore: the boat and the keeper there are offered once the kid has been out of their reach. */
   let fresh = true;
+  let ashore: { readonly x: number; readonly z: number } | null = null;
   /** The port a dock and a boarding are on offer at (kept a little past the reach, so prompts never flicker). */
   const docks = new Offer<Harbour>();
   const boarding = new Offer<Harbour>();
@@ -1588,10 +1591,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (mode === 'walk') {
       const p = player.body.position;
       if ((hop && !hop.over) || guided.active) return null;
+      if (fresh) ashore ??= { x: p.x, z: p.z };
       const near = (h: Harbour): boolean => boardDistance(h, p.x, p.z) <= BOARD_REACH.near;
       const h = moored ? boarding.pick([moored], near, (x) => boardDistance(x, p.x, p.z) <= BOARD_REACH.near + BOARD_REACH.keepM) : null;
       const keeper = teleporter.near(p.x, p.z);
-      if (!h && !keeper) fresh = false;
+      if (!h && !keeper && ashore && Math.hypot(p.x - ashore.x, p.z - ashore.z) > FRESH) fresh = false;
       if (!fresh && keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { metres: keeper.metres, verb: keeperStrings.teleport_hop, name: keeperStrings.teleport_title, run: () => openKeeper() };
       if (!h) return null;
       const metres = boardDistance(h, p.x, p.z);
@@ -1604,6 +1608,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { metres, verb: '', name: words.do_setsail, picture: 'sail', run: () => board(h) };
     }
     fresh = true;
+    ashore = null;
     docking = null;
     if (mode !== 'sail') return null;
     const slow = Math.abs(state.speed);
@@ -1829,6 +1834,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     spawn.set(x, plot ? 2 : PORT.stageY + 0.3, z);
     player.teleport(x, z, wrap((plot ? plot.facing : h.yaw) + Math.PI));
     fresh = true;
+    ashore = null;
     rescue.reset();
     sea.current = island;
     first = true;
@@ -1944,6 +1950,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     spawn.set(spot.x, PORT.stageY + 0.3, spot.z);
     player.teleport(spot.x, spot.z, spot.yaw);
     fresh = true;
+    ashore = null;
     rescue.reset();
     first = true;
     teleporter.casting = teleporter.at(to) ?? null;

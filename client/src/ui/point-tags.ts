@@ -91,10 +91,10 @@ export class PointTags {
       const s = this.place(t, half);
       if (!s) continue;
       const box = (drop: number): Rect => ({ l: s.x - half, t: s.y + drop - 52, r: s.x + half, b: s.y + drop });
-      const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d))) && (!!t.next || !covered(t, s.x, s.y + d - 26));
+      const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
       let drop = 0;
       while (drop <= DROP.most && !fits(drop)) drop += DROP.step;
-      if (drop > DROP.most) continue;
+      if (drop > DROP.most || (!t.next && covered(t, s.x, s.y + drop - 26))) continue;
       taken.push(box(drop));
       chosen.push({ t, drop });
     }

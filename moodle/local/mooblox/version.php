@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.60 (every activity is a thing you know, calm islands, sights on the horizon)';
-$plugin->version = 2026122202;
+$plugin->version = 2026122203;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

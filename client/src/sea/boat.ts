@@ -24,6 +24,8 @@ export class Boat {
   /** The sails are folded against the mast (moored), and how far they are open now (0..1). */
   folded = false;
   private open = 1;
+  /** How far the sail reaches out to the side (share): less on a narrow screen, where it would hide the way ahead. */
+  reach = 1;
   private readonly flag: Mesh;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
@@ -114,7 +116,7 @@ export class Boat {
     this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw + spin, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
     this.wave(t, speed);
     this.open += ((this.folded ? FOLD : 1) - this.open) * (1 - Math.exp(-5 * dt));
-    this.wing.scale.set(this.open, 1, this.open);
+    this.wing.scale.set(this.open * this.reach, 1, this.open);
   }
 
   /** Flag cloth: a travelling wave, stronger away from the pole and with speed. */

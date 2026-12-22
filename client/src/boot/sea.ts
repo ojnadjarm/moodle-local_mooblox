@@ -895,7 +895,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   }
   booted = true;
 
-  const resize = (): void => stage.resize(pixelRatio(tier, window.devicePixelRatio, 1));
+  const resize = (): void => {
+    stage.resize(pixelRatio(tier, window.devicePixelRatio, 1));
+    boat.reach = stage.camera.aspect < 1 ? 0.55 : 1;
+  };
   window.addEventListener('resize', resize);
   resize();
 

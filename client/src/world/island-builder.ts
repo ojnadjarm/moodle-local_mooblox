@@ -25,6 +25,7 @@ import { Palette, PurposeColor } from './palette';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
+import { Frame, headlandDiscs } from '../rough/land';
 import { bakedWaterGeometry, WATER_ORDER, waterMaterial } from './water';
 
 /** World units per stud on baseplate tops. */
@@ -100,6 +101,7 @@ export class IslandBuilder {
     // An island with no plots (the hub) has no studded tops.
     if (this.tops.length) group.add(this.mesh('tops', this.tops, this.kit.studs, true));
     const circles = home ? [...home.shore, ...layout.hubs.slice(1), ...layout.zones] : [...layout.hubs, ...layout.zones];
+    circles.push(...layout.zones.flatMap((z) => headlandDiscs(new Frame(z, z.angle + Math.PI))));
     const water = this.low
       ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
       : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);
@@ -126,7 +128,7 @@ export class IslandBuilder {
   /** Zone `k` (island `owner`): its ground, decals and the plot pads with their purpose-coloured studded tops. */
   private zone(courseId: number, zone: Zone, k: number, owner: number, purposes: ReadonlyMap<number, string>): void {
     this.owner = owner;
-    this.island(zone);
+    this.lawn(zone, Math.max(this.low ? 24 : 32, Math.round(zone.radius * this.rimDetail)));
     this.decals(zone, courseId * 31 + 1000 + k, zone.plots.map((p) => ({ x: p.x, z: p.z, r: PAD })));
     for (const p of zone.plots) {
       const color = PurposeColor[purposes.get(p.activityId) ?? 'other'] ?? Palette.pink;

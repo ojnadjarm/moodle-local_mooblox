@@ -4,11 +4,13 @@ import { preloadAssets } from '../boot/asset-preload';
 import { BOOT_MODELS } from '../boot/boot-assets';
 import { startSea } from '../boot/sea';
 import { course } from './course';
+import { sheet } from './sheet';
 
 /** The rough picture's page: the sea with a course of many activity kinds. */
 async function boot(): Promise<void> {
   const root = document.getElementById('mooblox-root')!;
   const assets = new URL('assets/', location.href).href;
+  if (new URLSearchParams(location.search).has('sheet')) return sheet(root, assets);
   await preloadAssets(assets, BOOT_MODELS);
   const models = await ModelLibrary.load(assets, modelIds());
   const world = course();

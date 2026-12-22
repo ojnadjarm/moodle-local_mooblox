@@ -4,6 +4,8 @@ import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { RAINBOW } from '../travel/keeper';
+import { gullPerched } from '../rough/animals';
+import { gateParts, quayParts } from '../rough/land';
 import { breakwater, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
 
 /** Arch over the quay's root: post spread, beam height, the name board's size and centre height (its frame clears `HEADROOM`). */
@@ -48,12 +50,13 @@ export function portArt(h: Harbour, p: LookPalette, board = true): PortArt {
 
   // Quay: the stone block out over the cliff, paving on top, masonry courses on its face, cream coping round its edge.
   const back = -1.2;
-  part(new BoxGeometry(half * 2, top - foot, PORT.quay - back), p.stone, (PORT.quay + back) / 2, (top + foot) / 2, 0, true);
+  if (h.big) part(new BoxGeometry(half * 2, top - foot, PORT.quay - back), p.stone, (PORT.quay + back) / 2, (top + foot) / 2, 0, true);
+  else for (const geometry of quayParts(at, h.yaw, half, back, PORT.quay, p)) terrain.push({ geometry, solid: true, detail: false });
   part(new BoxGeometry(half * 2 - 0.5, 0.04, PORT.quay - back - 0.4), p.path[1] ?? p.trim, (PORT.quay + back) / 2 - 0.1, top + 0.02, 0, false);
-  for (const [k, y] of [WATER_Y + 0.35, WATER_Y + 1.25, WATER_Y + 2.15].entries()) {
+  for (const [k, y] of h.big ? [WATER_Y + 0.35, WATER_Y + 1.25, WATER_Y + 2.15].entries() : []) {
     part(new BoxGeometry(half * 2 + 0.06, 0.07, 0.08), k % 2 ? p.stoneDark : p.rock, PORT.quay + 0.01, y, 0, false);
   }
-  part(new BoxGeometry(half * 2 + 0.08, 0.5, 0.1), p.stoneDark, PORT.quay + 0.02, WATER_Y + 0.15, 0, false);
+  if (h.big) part(new BoxGeometry(half * 2 + 0.08, 0.5, 0.1), p.stoneDark, PORT.quay + 0.02, WATER_Y + 0.15, 0, false);
   const stairHalf = 1.3;
   for (const side of [-1, 1]) {
     const len = half - stairHalf;
@@ -94,6 +97,10 @@ export function portArt(h: Harbour, p: LookPalette, board = true): PortArt {
     const lamp = at(PORT.tip - 0.3, side * PORT.finger);
     glow.push(paintPlace(new SphereGeometry(0.2, 8, 6), side < 0 ? LAMP_RED : LAMP_GREEN, lamp.x, PORT.stageY + 1.15, lamp.z, 0));
   }
+  for (const [u, v, y, turn] of h.big ? [] : [[PORT.stageEnd, stageHalf, PORT.stageY + 0.55, 0.9], [PORT.quay - 0.15, -half + 0.4, top + 0.2, -0.5]] as const) {
+    const q = at(u, v);
+    terrain.push({ geometry: gullPerched().scale(1.25, 1.25, 1.25).rotateY(h.yaw + turn).translate(q.x, y, q.z), solid: false, detail: true });
+  }
   // Bollards on the stage for the boat's ropes, and on the quay front.
   const bollard = (u: number, v: number, y: number): void => {
     part(new CylinderGeometry(0.15, 0.2, 0.42, 8), IRON, u, y + 0.21, v, true);
@@ -126,10 +133,14 @@ export function portArt(h: Harbour, p: LookPalette, board = true): PortArt {
     }
   }
   part(new BoxGeometry(ARCH.half * 2 + 0.9, 0.28, 0.4), p.woodDark, archU, top + ARCH.beam, 0, false);
-  part(new CylinderGeometry(0.34, 0.34, ARCH.half * 2 + 1.1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), p.wood, archU, top + ARCH.beam + 0.31, 0, false);
+  if (h.big) part(new CylinderGeometry(0.34, 0.34, ARCH.half * 2 + 1.1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), p.wood, archU, top + ARCH.beam + 0.31, 0, false);
   if (board) part(new BoxGeometry(ARCH.board.w + 0.16, ARCH.board.h + 0.16, 0.1), p.woodDark, archU, top + ARCH.board.y, 0, false);
   for (const side of board ? [-1, 1] : []) part(new BoxGeometry(0.03, ARCH.beam - ARCH.board.y - ARCH.board.h / 2, 0.03), ROPE, archU, top + (ARCH.beam + ARCH.board.y + ARCH.board.h / 2) / 2, side * (ARCH.board.w / 2 - 0.2), false);
-  anchor(part, archU, top + ARCH.beam + 1.0);
+  if (h.big) anchor(part, archU, top + ARCH.beam + 1.0);
+  else {
+    const o = at(archU, 0);
+    for (const g of gateParts(ARCH.half, top + ARCH.beam + 0.35, LAMP_RED, p)) terrain.push({ geometry: g.rotateY(h.yaw).translate(o.x, 0, o.z), solid: false, detail: false });
+  }
 
   // Life on the quay: lamp posts at the front corners, cargo on the left, a rowboat in the lee of the breakwater.
   const put = (id: string, u: number, v: number, y: number, height: number, solid: boolean, yaw = 0): void => {

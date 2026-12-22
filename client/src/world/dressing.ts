@@ -4,6 +4,10 @@ import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountai
 import { frameArcs, planterRun, runFootprint, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun, ringBand } from './landmarks/kerb';
 import { chimney } from './chimney';
+import { arcBand, bridgeParts, coast, FAN_WALK, fanOf, fanPoint, Frame, headland, HILL, seaRocks, streamOf, streamParts, type Fan, type Stream } from '../rough/land';
+import { guardian, type GuardianKind } from '../rough/guardians';
+import { join } from '../rough/loft';
+import { crab, turtle } from '../rough/animals';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
 import { outlinePrism, shelfArcs, shelfCentre, shelfOutline, shelfSamples, shelfSite, onShelf, type Shelf } from './shelf';
 import { HUB_THEME, pickThemes, THEMES as DISTRICT_THEMES, type Corner, type DistrictTheme, type ThemeId } from './landmarks/themes';
@@ -488,7 +492,7 @@ class Designer {
       districts.push(this.open(z));
       this.theme = this.themes[i]!;
       this.paintPaths(z);
-      this.islandCliff(z);
+      this.district.terrain.push({ geometry: join(coast(new Frame(z, z.angle + Math.PI), this.p, false)), solid: false, detail: false });
       if (!this.ports) this.bridge(z.anchor, z);
       this.zone(z, i);
       this.calm(z);
@@ -517,6 +521,8 @@ class Designer {
     const ex = Math.cos(z.angle + Math.PI);
     const ez = Math.sin(z.angle + Math.PI);
     const count = z.plots.length;
+    const fan = fanOf(count, z.radius);
+    if (fan) return this.layFan(z, fan);
     const stop = count === 1 ? z.plots[0]!.radius : 0;
     const walk = { ax: z.x + ex * (z.radius - 0.4), az: z.z + ez * (z.radius - 0.4), bx: z.x + ex * stop, bz: z.z + ez * stop };
     this.addPath(walk);
@@ -535,8 +541,51 @@ class Designer {
     }
   }
 
+  /** The entry walk and one crescent walk in front of every prop, with the stream across both. */
+  private layFan(z: Zone, fan: Fan): void {
+    const f = new Frame(z, z.angle + Math.PI);
+    const [a, b] = [f.at(z.radius - 0.4, 0), f.at(...fanPoint(fan, 0, FAN_WALK))];
+    const walk = { ax: a.x, az: a.z, bx: b.x, bz: b.z };
+    this.addPath(walk);
+    this.entries.add(walk);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [i, i + 1].map((k) => f.at(...fanPoint(fan, fan.half * (-1 + (2 * k) / n), FAN_WALK))) as [Vector3, Vector3];
+      const chord = { ax: p.x, az: p.z, bx: q.x, bz: q.z };
+      this.addPath(chord);
+      this.ringChords.add(chord);
+    }
+  }
+
+  private paintFan(z: Zone, fan: Fan, s: Stream): void {
+    const f = new Frame(z, z.angle + Math.PI);
+    const colour = this.p.path[0] ?? 0xc9765a;
+    const c = f.at(fan.off, 0);
+    const r = fan.r - FAN_WALK;
+    const mid = z.angle + 2 * Math.PI;
+    const [a0, a1] = [mid - fan.half - 0.05, mid + fan.half + 0.05];
+    this.terrain(arcBand(r - 1.1, r + 1.1, 0.06, a0, a1), colour, c.x, 0, c.z, 0, false, false);
+    const off = 1.1 + KERB.w / 2 - 0.08;
+    const gap = Math.asin(1.02 / (r - off));
+    for (const [rr, from, to] of [[r + off, a0, a1], [r - off, a0, mid - gap], [r - off, mid + gap, a1]] as const) {
+      this.district.terrain.push({ geometry: kerbArc(rr, from, to, this.p.trim, Math.round(rr * 100 + from * 10)).translate(c.x, 0, c.z), solid: false, detail: true });
+    }
+    for (const t of [-1, 1]) {
+      const e = f.at(...fanPoint(fan, t * (fan.half + 0.05), FAN_WALK));
+      this.terrain(dropUndersides(new CylinderGeometry(1.45, 1.45, 0.065, 12)), colour, e.x, 0.0325, e.z, 0, false, false);
+    }
+    const inner = fan.off - r;
+    for (const [u0, u1] of [[inner + 1, s.bridge.u - 3.05], [s.bridge.u + 3.05, z.radius - 0.4]] as const) {
+      const m = f.at((u0 + u1) / 2, 0);
+      this.terrain(dropUndersides(new BoxGeometry(2.2, 0.08, u1 - u0)), colour, m.x, 0.04, m.z, f.yaw, false, false);
+      this.kerbs(m.x, m.z, f.yaw, u1 - u0 - 0.1, 1.1, 0.02);
+    }
+  }
+
   /** Brick walks of a zone (ring bands, flat strips with round joints) and stepping stones on the entry walk. */
   private paintPaths(z: Zone): void {
+    const fan = fanOf(z.plots.length, z.radius);
+    if (fan) return this.paintFan(z, fan, this.streamFor(z, fan));
     const colour = this.p.path[0] ?? 0xc9765a;
     const rings = this.rings.filter((r) => r.x === z.x && r.z === z.z);
     for (const ring of rings) this.ringWalk(ring, colour);
@@ -894,8 +943,59 @@ class Designer {
     return z.angle + HERO_TURNS.reduce((best, turn) => (room(turn) > room(best) ? turn : best), 0);
   }
 
+  private streamFor(z: Zone, fan: Fan): Stream {
+    const s = beastScale(z);
+    const [u, v] = beastAt(z);
+    return streamOf(fan, z.plots.length, z.radius, [u + Math.cos(BEAST_TURN) * 7 * s, v + Math.sin(BEAST_TURN) * 7 * s]);
+  }
+
+  /** The island's hill: a stone beast asleep by the far rim with the landmark on its back, and the stream from between its paws. */
+  private beast(z: Zone, fan: Fan | null): void {
+    const f = new Frame(z, z.angle + Math.PI);
+    const s = beastScale(z);
+    const g = guardian(BEAST[this.theme.id] ?? 'fox', false, 0.25);
+    const o = f.at(...beastAt(z));
+    const yaw = f.yaw + BEAST_TURN;
+    const m = new Matrix4().compose(o.clone().setY(-0.05), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), new Vector3(s, s, s));
+    this.district.terrain.push({ geometry: g.stone.applyMatrix4(m), solid: true, detail: false });
+    const lm = buildLandmark(this.theme.landmark, this.p, this.theme.accent, this.theme.accentShade);
+    const b = new Vector3(g.back.x, g.back.y, g.back.z).applyMatrix4(m);
+    this.placeLandmark(lm, b.x, b.y - 0.1, b.z, Math.atan2(z.x - b.x, z.z - b.z), Math.min(1.1, (g.back.r * s) / lm.radius));
+    for (const [x, q, r] of [[0, -6, 6], [0, 1, 6], [-6.5, -3, 3.6], [5, 0, 3]] as const) {
+      const p = new Vector3(x, 0, q).applyMatrix4(m);
+      this.reserve(p.x, p.z, r * s);
+    }
+    this.district.terrain.push(...[...seaRocks(f, this.p)].map((geometry) => ({ geometry, solid: false, detail: false })));
+    if (!fan) return;
+    const st = this.streamFor(z, fan);
+    for (const [u, v, w] of st.line) {
+      const q = f.at(u, v);
+      this.reserve(q.x, q.z, w + 0.5);
+    }
+    this.district.terrain.push(...streamParts(f, st, this.p).map((geometry) => ({ geometry, solid: false, detail: false })));
+    this.district.terrain.push(...bridgeParts(f, st, this.p).map((geometry) => ({ geometry, solid: true, detail: false })));
+    const pond = f.at(st.pond.u, st.pond.v);
+    this.critters.push({ kind: 'duck', x: pond.x, y: 0.05, z: pond.z, r: 1.15 });
+    const cat = f.at(st.pond.u + 1.4, st.pond.v - 3.4);
+    this.critters.push({ kind: 'cat', x: cat.x, y: 0, z: cat.z, r: 0.5 });
+    const dog = f.at(z.radius - 3.6, 3);
+    this.critters.push({ kind: 'dog', x: dog.x, y: 0, z: dog.z, r: 0.6 });
+    for (const q of [cat, dog]) this.reserve(q.x, q.z, 1.4);
+    for (const [g, d, o, turn] of [[crab(), 0.62, 2.6, 0.3], [turtle(), 0.98, 3.4, 2.2]] as const) {
+      const q = f.at(Math.cos(d) * (z.radius + headland(d, z.radius) + o), Math.sin(d) * (z.radius + headland(d, z.radius) + o));
+      this.district.terrain.push({ geometry: g.scale(1.2, 1.2, 1.2).rotateY(f.yaw + turn).translate(q.x, WATER_Y + 0.35, q.z), solid: false, detail: true });
+    }
+  }
+
   private zone(z: Zone, i: number): void {
     const entry = z.angle + Math.PI;
+    const fan = fanOf(z.plots.length, z.radius);
+    if (fan || z.plots.length === 1) {
+      this.beast(z, fan);
+      this.lampsAlongPaths(z);
+      this.dock(z, false);
+      return;
+    }
     const lm = buildLandmark(this.theme.landmark, this.p, this.theme.accent, this.theme.accentShade);
     // Big districts get a bigger hero so it stays the tallest thing in view; a wide base is scaled down to fit HERO_REACH.
     const grow = Math.min(1.5, Math.max(1, z.radius / 18)) * Math.min(1, HERO_REACH / lm.radius);
@@ -1288,7 +1388,7 @@ class Designer {
     const plots = Math.max(0, ...z.plots.map((p) => Math.hypot(p.x - z.x, p.z - z.z))) + 4;
     this.clusters(z, Math.max(plots, z.radius * 0.72), 'treeClump', Math.max(2, Math.round(z.radius / 5)));
     this.clusters(z, Math.max(plots, z.radius * 0.72), 'rockGroup', 1);
-    this.pets(z);
+    if (!fanOf(z.plots.length, z.radius)) this.pets(z);
   }
 
   /** Curated clusters over an island (art bible section 6): raised lawns, tree clumps, beds, rock groups, nooks (one fewer per wayside stop); calm lawn between. */
@@ -1667,7 +1767,9 @@ class Designer {
     this.toes = [];
     const groups = 2 + Math.floor(this.random() * 3);
     const start = this.random() * 2 * Math.PI;
-    for (let g = 0; g <= groups; g++) {
+    const zone = this.layout.zones.find((z) => z === c);
+    const land = (a: number): number => (zone ? headland(wrap(a - zone.angle - Math.PI), c.radius) : 0);
+    for (let g = 0; g <= groups && !zone; g++) {
       const a = start + (g / (groups + 1)) * 2 * Math.PI + (this.random() - 0.5) * 0.4;
       const x = c.x + Math.cos(a) * (c.radius + 1);
       const z = c.z + Math.sin(a) * (c.radius + 1);
@@ -1677,8 +1779,8 @@ class Designer {
     }
     for (let tries = 0; tries < 12; tries++) {
       const a = this.random() * 2 * Math.PI;
-      const x = c.x + Math.cos(a) * (c.radius + 5);
-      const z = c.z + Math.sin(a) * (c.radius + 5);
+      const x = c.x + Math.cos(a) * (c.radius + land(a) + 5);
+      const z = c.z + Math.sin(a) * (c.radius + land(a) + 5);
       if (this.nearBridge(x, z, 6) || this.occ.hits(x, z, 2.5) || this.otherIsland(c, x, z, 4)) continue;
       this.critters.push({ kind: 'duck', x, y: WATER_Y, z, r: 2.2 });
       this.reserve(x, z, 2.5);
@@ -1686,8 +1788,8 @@ class Designer {
     }
     for (let tries = 0; tries < 12; tries++) {
       const a = this.random() * 2 * Math.PI;
-      const x = c.x + Math.cos(a) * (c.radius + 8);
-      const z = c.z + Math.sin(a) * (c.radius + 8);
+      const x = c.x + Math.cos(a) * (c.radius + land(a) + 8);
+      const z = c.z + Math.sin(a) * (c.radius + land(a) + 8);
       if (this.nearBridge(x, z, 5) || this.occ.hits(x, z, 1) || this.otherIsland(c, x, z, 3)) continue;
       this.life.push({ kind: 'buoy', id: 'buoy', x, y: WATER_Y, z, yaw: 0, height: 1 });
       this.reserve(x, z, 1);
@@ -1772,6 +1874,15 @@ class Designer {
     this.district.terrain.push({ geometry: paintPlace(g, color, x, y, z, yaw), solid, detail });
   }
 }
+
+/** Each theme's beast. */
+const BEAST: Readonly<Record<string, GuardianKind>> = { library: 'owl', science: 'dragon', sports: 'bear', arts: 'fox', harbour: 'whale' };
+const beastScale = (z: Circle): number => Math.min(1.25, Math.max(0.7, (1.25 * z.radius) / 26.5));
+const BEAST_TURN = 0.36;
+const beastAt = (z: Circle): [number, number] => {
+  const r = z.radius - 4 * beastScale(z);
+  return [Math.cos(HILL) * r, Math.sin(HILL) * r];
+};
 
 interface ModelOptions {
   width?: number;

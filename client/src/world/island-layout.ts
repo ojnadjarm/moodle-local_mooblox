@@ -2,6 +2,7 @@ import type { Section, WorldData } from '../domain/types';
 import type { Circle, HubLink, LayoutPolicy, Plot, WorldLayout, Zone } from './layout';
 import { seededRandom } from './random';
 import { HALLWAY } from './hallway';
+import { fanOf, fanPoint, Frame } from '../rough/land';
 
 const HUB_RADIUS = 22;
 const PLAZA_RADIUS = 13;
@@ -73,7 +74,7 @@ export class IslandLayout implements LayoutPolicy {
       const radius = Math.max(MIN_ZONE_RADIUS, (room.at(-1)?.radius ?? 0) + PLOT_RADIUS + this.size.zoneMargin);
       const { x, z, angle, hub } = packer.zone(radius);
       const anchor = packer.hubs[hub]!;
-      return { sectionId: section.id, angle, x, z, radius, anchor, plots: placePlots(section, { x, z, angle }, rings) };
+      return { sectionId: section.id, angle, x, z, radius, anchor, plots: fanPlots(section, { x, z, radius }, angle) ?? placePlots(section, { x, z, angle }, rings) };
     });
     const hubs = packer.hubs;
     return {
@@ -264,6 +265,19 @@ function spansDistance(a: Span, b: Span): number {
 
 function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** Plots on an arc open to the port, every one in sight from the gate; null for one plot or too many for one arc. */
+function fanPlots(section: Section, c: Circle, angle: number): Plot[] | null {
+  const n = section.activities.length;
+  const fan = fanOf(n, c.radius);
+  if (!fan) return null;
+  const f = new Frame(c, angle + Math.PI);
+  const gate = f.at(c.radius - 4, 0);
+  return section.activities.map((activity, i) => {
+    const { x, z } = f.at(...fanPoint(fan, (i - (n - 1) / 2) * fan.step));
+    return { activityId: activity.id, sectionId: section.id, x, z, radius: PLOT_RADIUS, facing: Math.atan2(gate.x - x, gate.z - z) };
+  });
 }
 
 /** Plots ring by ring, spread over each ring's arc, leaving the walk from the bridge to the middle free. */

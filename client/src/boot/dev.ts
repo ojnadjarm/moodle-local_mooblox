@@ -15,7 +15,7 @@ import { ModelLibrary } from '../world/model-library';
 import { WalkGrid } from '../world/walk-grid';
 import { tourGoals, walkPath, type GroundPoint } from '../world/walk-tour';
 import { Palette } from '../world/palette';
-import { createPropRegistry } from '../world/props/catalog';
+import { createProp } from '../world/props/catalog';
 import { CanvasSignPainter } from '../world/props/sign-painter';
 import { createOpenerRegistry } from '../interaction/catalog';
 import { decodeLook, encodeLook } from '../player/look';
@@ -206,19 +206,17 @@ async function avatarLineup(view: WorldView, probe: Record<string, unknown>): Pr
   view.stage.focusShadow(0, -1, 12);
 }
 
-/** The book stand, cinema and arena gate side by side on the plaza, plus a locked door. */
+/** Three props side by side on the plaza, plus a locked one. */
 function propLineup(view: WorldView, probe: Record<string, unknown>): void {
-  const registry = createPropRegistry();
   const all = view.world.sections.flatMap((s) => s.activities);
   const picks = [41, 42, 44].map((id) => all.find((a) => a.id === id)!);
-  picks.push({ ...picks[0]!, id: 99, modname: 'assign', name: 'Locked door', purpose: 'assessment', available: false });
+  picks.push({ ...picks[0]!, id: 99, modname: 'assign', name: 'Locked assignment', purpose: 'assessment', available: false });
   const ctx = { kit: view.kit, signs: new CanvasSignPainter(() => view.gate.invalidate()) };
   probe['props'] = picks.map((a, i) => {
-    const factory = registry.resolve(a);
-    const prop = factory.create(a, { x: (i - 1.5) * 4.2, z: -2.2, radius: 2.5, facing: 0, activityId: a.id, sectionId: a.sectionId }, ctx);
+    const prop = createProp(a, { x: (i - 1.5) * 4.2, z: -2.2, radius: 2.5, facing: 0, activityId: a.id, sectionId: a.sectionId }, ctx);
     prop.root.position.y = 0.02;
     view.stage.add(prop.root);
-    return `${a.modname}:${factory.key}:${prop.state.locked ? 'locked' : 'open'}`;
+    return `${a.modname}:${prop.key}:${prop.state.locked ? 'locked' : 'open'}`;
   });
   view.stopOverview();
   view.stage.camera.position.set(0, 3.6, 6.8);

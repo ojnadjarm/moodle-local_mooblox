@@ -148,7 +148,7 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
 ## 6. Set dressing rules
 
 - **Cluster recipes**, placed as units: market corner (2 stalls + crates + barrel + bench + 1 tree); reading nook (bench +
-  planter + lamp + bush clump); activity spot (pad with edged rim + signpost + 1 planter + 1 lamp + bench); beach set
+  planter + lamp + bush clump); beach set
   (2 umbrellas + towels + lifebuoy); garden bed (raised planter + flowers in 2 colours + low hedge).
 - **Flowers only in beds or along edges**, in 2-3 colours per bed, never sprinkled across lawns.
 - **Lamps in pairs** along avenues, at bridge heads and at plaza entries.
@@ -156,6 +156,14 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   stall, sign or fountain stands within 11 m, a stop faces the walk: a signpost with a flower box and bush, a bench by a notice
   post, or a market stall with barrel, crate and banner. Each holds one sight walkers visit; each island gets one lawn nook
   fewer per stop, so the dressing moves to the walks instead of growing.
+- **Section islands are calm** (`calm` in `world/dressing.ts`): open lawn between the activities, trees only round the rim, one
+  group of rocks, a pet. The landmark stands in a gap between the props as a kid coming in sees them, never right behind one.
+- **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the
+  way in, its purpose colour on it and its name on a leaning plaque. It moves a little only while a kid stands at it; finishing
+  changes it for good (the paper plane flies off, the last jigsaw piece drops in). About 1,300 triangles on average. A plugin
+  without a model gets the coin with its own icon.
+- **The horizon is scenery** (`sea/far-shapes.ts`): sights, pale ridges and balloons that never come nearer, in front of the clouds
+  and never behind a rainbow arch.
 - **The spawn plaza is framed, not open lawn** (hub concept): a ring of raised planters just outside the paving (terracotta
   kerb, cream cap rim, puffy clipped hedge blocks, flowers between), cut into runs with walk-through gaps, open at every
   entry, cream square posts at each run end, a lamp pair at each entry, benches inside facing the plaza centre.

@@ -1,72 +1,79 @@
 import { describe, expect, it } from 'vitest';
 import { plan as horizon } from '../../src/hub/horizon-plan';
-import { courseArc, FAR, hidden, plan } from '../../src/sea/far-isles-plan';
-import { isleGeometry } from '../../src/sea/far-isles';
+import { centre, covers, HALF, HORIZON, sectorOf, settle, type Far, type Spot } from '../../src/sea/far-isles-plan';
+import { FAR_KINDS, farGeometry, type FarKind } from '../../src/sea/far-shapes';
 
 const DEG = Math.PI / 180;
 const mouth = { x: 12, z: -40, yaw: 0.7 };
-/** Smallest angle between two yaws (rad). */
 const gap = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const courses = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 100 + i }));
+const arches = (n: number) => horizon(Array.from({ length: n }, (_, i) => ({ id: 100 + i })), mouth);
+const isSight = (f: Far): boolean => f.kind !== 'range' && f.kind !== 'balloon';
+const spot = (f: Far, at: Spot): Spot => ({ x: at.x + Math.sin(f.yaw) * f.distance, z: at.z + Math.cos(f.yaw) * f.distance });
+const halfOf = (f: Far, d = f.distance): number => Math.atan2(HALF[f.kind] * f.scale, d);
 
-describe('far isles plan (LD)', () => {
-  it('lays 16 isles, the same for the same seed', () => {
-    const a = plan();
-    expect(a).toHaveLength(16);
-    expect(plan()).toEqual(a);
-    expect(plan(7)).toEqual(plan(7));
-    expect(plan(7)).not.toEqual(a);
+describe('the horizon', () => {
+  it('has something within 15 degrees of every heading, never the same sight twice side by side', () => {
+    const sights = HORIZON.filter(isSight).sort((a, b) => a.yaw - b.yaw);
+    for (let h = 0; h < 360; h++) expect(sights.some((s) => gap(s.yaw, h * DEG) <= 15 * DEG), `heading ${h}`).toBe(true);
+    sights.forEach((s, i) => expect(s.kind).not.toBe(sights[(i + 1) % sights.length]!.kind));
   });
 
-  it('keeps an isle within 15° of every heading', () => {
-    for (const seed of [undefined, 1, 2, 99]) {
-      const isles = plan(seed);
-      for (let h = 0; h < 360; h++) expect(isles.some((i) => gap(i.yaw, h * DEG) <= 15 * DEG), `seed ${seed} heading ${h}`).toBe(true);
+  it('knows how wide each shape is and keeps the whole horizon light', () => {
+    let total = 0;
+    for (const kind of Object.keys(FAR_KINDS) as FarKind[]) {
+      const g = farGeometry(kind);
+      g.computeBoundingBox();
+      const b = g.boundingBox!;
+      expect(Math.max(-b.min.x, b.max.x), kind).toBeLessThanOrEqual(HALF[kind]);
+      total += (g.getAttribute('position').count / 3) * HORIZON.filter((f) => f.kind === kind).length;
+      g.dispose();
     }
+    expect(total).toBeLessThanOrEqual(20_000);
   });
 
-  it('stands every isle 360-460 m out, 40-90 m wide and 12-30 m tall', () => {
-    for (const i of plan()) {
-      expect(i.distance).toBeGreaterThanOrEqual(360);
-      expect(i.distance).toBeLessThanOrEqual(460);
-      expect(i.width).toBeGreaterThanOrEqual(40);
-      expect(i.width).toBeLessThanOrEqual(90);
-      expect(i.height).toBeGreaterThanOrEqual(12);
-      expect(i.height).toBeLessThanOrEqual(30);
-    }
-    expect(FAR.min).toBe(360);
-  });
-
-  it('leaves no isle inside the hub course arc ± 10° (1, 10, 34, 100 courses)', () => {
-    const isles = plan();
-    for (const n of [1, 10, 34, 100]) {
-      const slots = horizon(courses(n), mouth);
-      const offs = slots.map((s) => Math.atan2(Math.sin(Math.atan2(s.x - mouth.x, s.z - mouth.z) - mouth.yaw), Math.cos(Math.atan2(s.x - mouth.x, s.z - mouth.z) - mouth.yaw)));
-      const lo = Math.min(...offs) - 10 * DEG;
-      const hi = Math.max(...offs) + 10 * DEG;
-      const off = new Set(hidden(isles, courseArc(slots, mouth), null));
-      const shown = isles.filter((i) => !off.has(i.id));
-      for (const i of shown) {
-        const o = Math.atan2(Math.sin(i.yaw - mouth.yaw), Math.cos(i.yaw - mouth.yaw));
-        expect(o < lo || o > hi, `n ${n} isle ${i.id}`).toBe(true);
+  it('keeps every sight clear of the arches, from the harbour mouth and from the town behind it', () => {
+    const town = { x: mouth.x - Math.sin(mouth.yaw) * 40, z: mouth.z - Math.cos(mouth.yaw) * 40 };
+    for (const n of [1, 2, 3, 5, 8, 10]) {
+      const slots = arches(n);
+      const placed = settle(HORIZON, slots, mouth).filter((f): f is Far => f !== null);
+      for (const f of placed.filter(isSight)) {
+        const s = spot(f, mouth);
+        for (const eye of [mouth, town]) {
+          const d = Math.hypot(s.x - eye.x, s.z - eye.z);
+          for (const a of slots) {
+            const arch = sectorOf(a, eye);
+            expect(gap(Math.atan2(s.x - eye.x, s.z - eye.z), arch.yaw), `${n} arches, ${f.kind}`).toBeGreaterThan(arch.half + halfOf(f, d) - 2.5 * DEG);
+          }
+        }
       }
-      expect(shown.length, `n ${n}`).toBeGreaterThan(0);
     }
   });
 
-  it('lowers every isle within 15° of a raised placeholder and no other', () => {
-    const isles = plan();
-    for (let r = 0; r < 360; r += 7) {
-      const off = new Set(hidden(isles, null, r * DEG));
-      for (const i of isles) expect(off.has(i.id), `raised ${r} isle ${i.id}`).toBe(gap(i.yaw, r * DEG) < 15 * DEG);
+  it('fills the gaps between a few arches, and leaves no sight on top of another', () => {
+    const inView = (n: number): number => settle(HORIZON, arches(n), mouth).filter((f) => f && isSight(f) && gap(f.yaw, mouth.yaw) < 45 * DEG).length;
+    expect(inView(3)).toBeGreaterThanOrEqual(2);
+    for (const n of [3, 6]) {
+      const sights = settle(HORIZON, arches(n), mouth).filter((f): f is Far => f !== null && isSight(f));
+      sights.forEach((a, i) => sights.slice(i + 1).forEach((b) => {
+        if (HORIZON.includes(a) && HORIZON.includes(b)) return;
+        expect(gap(a.yaw, b.yaw), `${n} arches, ${a.kind} x ${b.kind}`).toBeGreaterThan(halfOf(a) + halfOf(b));
+      }));
     }
-    expect(hidden(isles, null, null)).toEqual([]);
+    expect(settle(HORIZON, [], mouth)).toEqual(HORIZON);
   });
 
-  it('draws one isle in at most 120 triangles (16 in at most 1,920)', () => {
-    const g = isleGeometry();
-    const tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
-    expect(tris * 16).toBeLessThanOrEqual(1920);
-    g.dispose();
+  it('sees a sight behind a raised arch, and lets ridges and balloons be', () => {
+    const at = { x: 0, z: 0 };
+    for (const f of HORIZON) {
+      const arch = { x: Math.sin(f.yaw) * 160, z: Math.cos(f.yaw) * 160 };
+      expect(covers(f, [sectorOf(arch, at)])).toBe(isSight(f));
+      expect(covers(f, [sectorOf({ x: -arch.x, z: -arch.z }, at)])).toBe(false);
+    }
+  });
+
+  it('stands still round a harbour until the boat is 60 m out, and follows the boat at sea', () => {
+    expect(centre(mouth, { x: mouth.x + 50, z: mouth.z })).toEqual({ x: mouth.x, z: mouth.z });
+    expect(centre(mouth, { x: mouth.x + 200, z: mouth.z }).x).toBeCloseTo(mouth.x + 140);
+    expect(centre(null, { x: 5, z: 6 })).toEqual({ x: 5, z: 6 });
   });
 });

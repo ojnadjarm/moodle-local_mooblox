@@ -44,7 +44,7 @@ import { farScenery, RealIslands } from '../world/far-real';
 import { SpanLayer } from '../world/span-layer';
 import { CompositeCollider, type ColliderPart } from '../player/composite-collider';
 import { MaterialKit } from '../world/material-kit';
-import { createPropRegistry } from '../world/props/catalog';
+import { createProp } from '../world/props/catalog';
 import { PropsLayer } from '../world/props/props-layer';
 import { CanvasSignPainter } from '../world/props/sign-painter';
 import { Panel } from '../ui/panel';
@@ -179,7 +179,6 @@ export function startWorld(root: HTMLElement, world: WorldData, models: ModelLib
   withIslandHaze(fake);
   const look = CAMPUS;
   const stage = new Stage(root, kit, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post, ao: settings.ao }, look);
-  const registry = createPropRegistry();
   const signs = new CanvasSignPainter(() => gate.invalidate(), true);
   const policy = new IslandLayout(look.size);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
@@ -324,7 +323,7 @@ export function startWorld(root: HTMLElement, world: WorldData, models: ModelLib
   built.streamer.finishWanted(layout.spawn.x, layout.spawn.z);
   built.solids();
   let islands = built.group;
-  let props = new PropsLayer(registry, { kit, signs }).build(world, layout);
+  let props = new PropsLayer(createProp, { kit, signs }).build(world, layout);
   let key = structureKey(world);
   const gates = new GateLayer(kit, gateStrings).build(world, layout);
   const fence = new AccessFence(layout);
@@ -543,7 +542,7 @@ export function startWorld(root: HTMLElement, world: WorldData, models: ModelLib
     built.solids();
     wasOverview = true;
     islands = built.group;
-    props = new PropsLayer(registry, { kit, signs }).build(next, layout);
+    props = new PropsLayer(createProp, { kit, signs }).build(next, layout);
     propList = props.all;
     stage.add(islands);
     stage.add(props.group);
@@ -787,7 +786,7 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
   });
   view.onFrame((dt) => {
     interaction.update(player.body.position.x, player.body.position.z);
-    view.props.swing(interaction.nearId, dt);
+    view.props.play(interaction.nearId, dt);
   });
   // The kid's section; -1 on a hub, where no activity stands.
   const here = (): number => view.layout.zones[view.island - view.layout.hubs.length]?.sectionId ?? -1;

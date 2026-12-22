@@ -1,8 +1,7 @@
 import { Group, type Object3D } from 'three';
 import type { Activity, WorldData } from '../../domain/types';
 import type { WorldLayout } from '../layout';
-import type { Prop, PropContext } from './prop';
-import type { PropRegistry } from './prop-registry';
+import type { CreateProp, Prop, PropContext } from './prop';
 
 /** Metres before `near` a sign is wanted (painted ahead of the walk). */
 const SIGN_AHEAD = 15;
@@ -13,7 +12,7 @@ export class PropsLayer {
   private readonly props = new Map<number, Prop>();
 
   constructor(
-    private readonly registry: PropRegistry,
+    private readonly create: CreateProp,
     private readonly ctx: PropContext,
   ) {
     this.group.name = 'props';
@@ -38,7 +37,7 @@ export class PropsLayer {
     for (const plot of layout.zones.flatMap((z) => z.plots)) {
       const a = activities.get(plot.activityId);
       if (a) {
-        const prop = this.registry.resolve(a).create(a, plot, this.ctx);
+        const prop = this.create(a, plot, this.ctx);
         this.props.set(a.id, prop);
         this.group.add(prop.root);
       }
@@ -60,7 +59,7 @@ export class PropsLayer {
     for (const plot of plots.values()) {
       const a = activities.get(plot.activityId);
       if (!a || this.props.has(a.id)) continue;
-      const prop = this.registry.resolve(a).create(a, plot, this.ctx);
+      const prop = this.create(a, plot, this.ctx);
       this.props.set(a.id, prop);
       this.group.add(prop.root);
     }
@@ -93,11 +92,10 @@ export class PropsLayer {
     }
   }
 
-  /** Eases door leaves: the one at activity `near` opens, the rest close. */
-  swing(near: number | null, dt: number): void {
-    for (const prop of this.props.values()) {
-      prop.swing?.(prop.activityId === near, dt);
-    }
+  /** Moves the prop the player stands at (`near`) and any whose activity was just finished; the rest stay still. */
+  play(near: number | null, dt: number): void {
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const prop of this.props.values()) prop.play(prop.activityId === near, dt, calm);
   }
 
   /** Re-reads availability and completion of every prop from a fresh world; returns the props that just became done. */

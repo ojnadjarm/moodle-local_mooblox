@@ -180,6 +180,8 @@ function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }
         vColor = dome ? pow(skyColour(normalize(position)), vec3(2.2)) : color;
         vec3 world = cameraPosition + position * ${DOME}.0;
         if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position, uDrift);
+        // Behind everything on the horizon, just before the dome.
+        if (sky < 0.5) world = mix(cameraPosition, world, 0.3 + 650.0 / distance(world, cameraPosition));
         if (sky > 1.5) world = vec3(uMap.x, 0.0, uMap.y) + turn(position, uDrift * 0.3) * uMap.z;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }`,

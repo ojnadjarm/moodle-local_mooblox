@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Activity } from '../../../src/domain/types';
 import type { FrameBudget } from '../../../src/perf/frame-budget';
-import { CanvasSignPainter } from '../../../src/world/props/sign-painter';
+import { CanvasSignPainter, isPicture } from '../../../src/world/props/sign-painter';
 
 const ctx2d = { fillRect() {}, fill() {}, beginPath() {}, roundRect() {}, fillText() {}, drawImage() {}, measureText: (t: string) => ({ width: t.length * 20 }) };
 const activity = (id: number): Activity => ({ id, name: `Activity ${id}`, purpose: 'content', iconUrl: '' }) as unknown as Activity;
@@ -62,5 +62,16 @@ describe('CanvasSignPainter', () => {
     expect([size(a), size(b)]).toEqual(['1x1', '1x1']);
     signs.want(b);
     expect(signs.pending).toBe(0);
+  });
+});
+
+describe('isPicture', () => {
+  const pixels = (...rgba: number[][]): number[] => rgba.flat();
+  const [clear, black, red, blue] = [[0, 0, 0, 0], [0, 0, 0, 255], [230, 40, 40, 255], [40, 80, 220, 255]] as const;
+  it('takes a one-colour shape as a shape, and a filled square or several colours as a picture', () => {
+    expect(isPicture(pixels([...clear], [...black], [...black], [...clear]))).toBe(false);
+    expect(isPicture(pixels([...red], [...red], [...red], [...red]))).toBe(true);
+    expect(isPicture(pixels([...clear], [...red], [...blue], [...clear]))).toBe(true);
+    expect(isPicture(pixels([...clear], [...clear], [...clear], [...clear]))).toBe(false);
   });
 });

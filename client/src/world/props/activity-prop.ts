@@ -1,112 +1,138 @@
-import { BoxGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, TorusGeometry, type Material, type Texture } from 'three';
+import { BufferAttribute, Color, Group, Matrix3, Mesh, Object3D, PlaneGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
 import { CompletionTracking, isDone, type Activity } from '../../domain/types';
+import { SHADOW_TINT } from '../landmarks/shapes';
 import type { Plot } from '../layout';
-import { paint } from '../material-kit';
-import { Palette } from '../palette';
+import { Palette, PurposeColor } from '../palette';
+import { Surface } from '../surfaces';
 import { Parts } from './parts';
-import { PropColour } from './prop-shapes';
-import type { Prop, PropContext, PropState, SignPainter } from './prop';
+import { PropColour as C, roundedPanel } from './prop-shapes';
+import type { Prop, PropContext, PropState } from './prop';
+import { SIGN_ASPECT } from './sign-painter';
 
 /** Top of the plot pad the props stand on. */
 export const PAD_TOP = 0.3;
 
-/** Where a factory wants the shared pieces; local +Z faces the zone centre. */
-export interface PropShape {
-  readonly body: Parts;
-  readonly sign: { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number };
-  readonly flag: { readonly x: number; readonly z: number; readonly height: number } | null;
-  readonly lock: { readonly x: number; readonly y: number; readonly z: number };
-  /**
-   * A door leaf built from its hinge (local +x runs along the closed leaf). It stays merged in the body while shut; while
-   * the player is near it swings as its own mesh and the body draws without it (one extra draw, for that door only).
-   */
-  readonly leaf?: { readonly build: () => Parts; readonly x: number; readonly z: number };
+/** What moves a prop: how much the player stands at it (0-1), how far its activity is finished (0-1), and the seconds it has been stood at. */
+export interface Act {
+  readonly near: number;
+  readonly done: number;
+  readonly t: number;
 }
 
-/** Open door angle (rad, away from the viewer) and how fast the leaf eases there (per second). */
-const LEAF_OPEN = 1.3;
-const LEAF_RATE = 7;
+/** A piece that moves, built round its own pivot; with `near` 0 its pose may only depend on `done`. */
+export interface Mover {
+  readonly build: () => Parts;
+  readonly pose: (o: Object3D, act: Act) => void;
+  /** A textured piece that moves along (drawn on its own). */
+  readonly skin?: Object3D;
+}
 
-const FLAG_W = 0.9;
-const FLAG_H = 0.6;
+/** What a kind of activity looks like; local +z faces the arriving kid. */
+export interface Model {
+  readonly body: Parts;
+  readonly movers: readonly Mover[];
+}
 
-/** A factory's body plus the shared name sign, completion flag and padlock. */
+/** Size of a prop against its model, and the name plaque: its board, spot and lean, so it reads from a kid's eye height. */
+const SCALE = 1.2;
+const PLAQUE = { w: 0.74 * SIGN_ASPECT, h: 0.74, y: 0.36, z: 1.6, tilt: -0.8 } as const;
+/** How fast a prop answers the player (per second), and seconds its finish plays. */
+const NEAR_RATE = 5;
+const FINISH_S = 1.8;
+/** Shade baked at a prop's foot (m up) and the light baked on faces towards the kid. */
+const FOOT = { height: 1.1, shade: 0.34 } as const;
+const FRONT_LIGHT = 0.3;
+
+const still = (p: Mover['pose'], act: Act, o: Object3D): Object3D => {
+  o.position.set(0, 0, 0);
+  o.rotation.set(0, 0, 0);
+  o.scale.set(1, 1, 1);
+  p(o, act);
+  o.updateMatrix();
+  return o;
+};
+
+/** The green flag that rises beside a finished activity. */
+const FLAG: Mover = {
+  build: () => new Parts().box(0.12, 3.4, 0.12, C.cream, 0, 1.7, 0).box(0.95, 0.62, 0.07, Palette.green, 0.53, 3.05, 0),
+  pose: (o, { done }) => {
+    o.position.set(1.5, 0, -1.25);
+    o.scale.setScalar(Math.max(0.001, done));
+  },
+};
+
+/** An activity's model on its plot with its name plaque, padlock and finish flag. Its moving pieces are baked into the one body mesh while they rest. */
 export class ActivityProp implements Prop {
   readonly activityId: number;
   readonly root = new Group();
   readonly detail = new Group();
   readonly sign: Texture;
-  private readonly signs: SignPainter;
-  private readonly flag: Mesh;
+  private readonly body: Mesh;
+  private readonly movers: readonly { readonly mover: Mover; readonly mesh: Mesh; readonly start: number }[];
+  /** Vertices of the body before its moving pieces. */
+  private readonly head: number;
   private readonly lock: Mesh;
-  private readonly materials: Material[] = [];
-  private readonly hasFlag: boolean;
+  private readonly signMaterial: Material;
   private current: PropState = { locked: false, done: null };
-  readonly swing?: (open: boolean, dt: number) => void;
+  private act: { near: number; done: number; t: number } = { near: 0, done: 0, t: 0 };
+  private moving = false;
 
   constructor(
     readonly key: string,
     a: Activity,
     plot: Plot,
-    ctx: PropContext,
-    shape: PropShape,
+    private readonly ctx: PropContext,
+    model: Model,
   ) {
     this.activityId = a.id;
     this.root.name = `prop-${a.id}`;
     this.root.position.set(plot.x, PAD_TOP, plot.z);
     this.root.rotation.y = plot.facing;
-    const { sign, lock } = shape;
-    const flag = shape.flag ?? { x: 0, z: 0, height: 0 };
-    this.hasFlag = shape.flag !== null;
-    if (this.hasFlag) {
-      shape.body.cylinder(0.06, flag.height, PropColour.cream, flag.x, flag.height / 2, flag.z, 8);
-      shape.body.add(new SphereGeometry(0.13, 8, 6), PropColour.sun, flag.x, flag.height + 0.08, flag.z);
-    }
-    const leaf = shape.leaf ? shape.leaf.build() : null;
-    const closed = shape.leaf ? shape.leaf.build() : null;
-    const tail = closed ? closed.size : 0;
-    if (shape.leaf && closed) shape.body.append(closed, shape.leaf.x, shape.leaf.z);
-    const body = shape.body.mesh('prop-body', ctx.kit.plastic, tail);
-    this.root.add(body);
-    if (shape.leaf && leaf) {
-      const hinge = new Group();
-      hinge.position.set(shape.leaf.x, 0, shape.leaf.z);
-      const mesh = leaf.mesh('prop-leaf', ctx.kit.plastic);
-      hinge.add(mesh);
-      hinge.visible = false;
-      this.root.add(hinge);
-      const head = body.userData['head'] as number;
-      this.swing = (open, dt) => {
-        const target = open && !this.current.locked ? LEAF_OPEN : 0;
-        if (target === 0 && hinge.rotation.y === 0) return;
-        hinge.rotation.y += (target - hinge.rotation.y) * (1 - Math.exp(-LEAF_RATE * dt));
-        if (target === 0 && hinge.rotation.y < 0.005) hinge.rotation.y = 0;
-        hinge.visible = hinge.rotation.y > 0;
-        body.geometry.setDrawRange(0, hinge.visible ? head : Infinity);
-      };
-    }
+    this.root.scale.setScalar(SCALE);
+    const colour = PurposeColor[a.purpose] ?? Palette.pink;
+    const face = 0.078;
+    model.body.add(roundedPanel(PLAQUE.w + 0.2, PLAQUE.h + 0.2, 0.14, 0.14), colour, 0, PLAQUE.y, PLAQUE.z, 0, PLAQUE.tilt);
 
-    this.signs = ctx.signs;
+    const all = [...model.movers, FLAG].map((mover) => ({ mover, mesh: mover.build().mesh('prop-mover', ctx.kit.plastic) }));
+    for (const { mover, mesh } of all) {
+      mesh.visible = false;
+      this.root.add(mesh);
+      if (mover.skin) this.root.add(mover.skin);
+    }
+    this.head = model.body.vertices;
+    let start = this.head;
+    this.movers = all.map((m) => {
+      const out = { ...m, start };
+      start += m.mesh.geometry.getAttribute('position').count;
+      model.body.add(m.mesh.geometry.clone(), null, 0, 0, 0);
+      return out;
+    });
+    this.body = model.body.mesh('prop-body', ctx.kit.plastic);
+    this.rest();
+    finish(this.body.geometry);
+    for (const m of this.movers) {
+      for (const name of ['color', 'surface']) {
+        const from = this.body.geometry.getAttribute(name);
+        const n = m.mesh.geometry.getAttribute('position').count * from.itemSize;
+        m.mesh.geometry.setAttribute(name, new BufferAttribute((from.array as Float32Array).slice(m.start * from.itemSize, m.start * from.itemSize + n), from.itemSize));
+      }
+    }
+    this.root.add(this.body);
+
     this.sign = ctx.signs.paint(a);
-    const signMaterial = ctx.kit.textured(this.sign);
-    this.materials.push(signMaterial);
-    const board = new Mesh(new PlaneGeometry(sign.w, sign.h), signMaterial);
+    this.signMaterial = ctx.kit.textured(this.sign);
+    const board = new Mesh(new PlaneGeometry(PLAQUE.w, PLAQUE.h), this.signMaterial);
     board.name = 'prop-sign';
-    board.position.set(sign.x, sign.y, sign.z);
-    this.detail.add(board);
-
-    const cloth = new BoxGeometry(FLAG_W, FLAG_H, 0.06);
-    cloth.translate(flag.x + FLAG_W / 2 + 0.05, flag.height - FLAG_H / 2 - 0.05, flag.z);
-    this.flag = new Mesh(paint(cloth, Palette.white), ctx.kit.plastic);
-    this.flag.name = 'prop-flag';
-    this.flag.castShadow = true;
-    this.detail.add(this.flag);
-
+    board.position.set(0, PLAQUE.y - face * Math.sin(PLAQUE.tilt), PLAQUE.z + face * Math.cos(PLAQUE.tilt));
+    board.rotation.x = PLAQUE.tilt;
     this.lock = padlock(ctx.kit.plastic);
-    this.lock.position.set(lock.x, lock.y, lock.z);
-    this.detail.add(this.lock);
+    this.lock.position.set(0, 1.5, 0.9);
+    this.detail.add(board, this.lock);
     this.root.add(this.detail);
+
     this.update(a);
+    this.act.done = this.current.done ? 1 : 0;
+    this.rest();
   }
 
   get state(): PropState {
@@ -116,18 +142,86 @@ export class ActivityProp implements Prop {
   update(a: Activity): void {
     const tracked = a.completion.tracking !== CompletionTracking.None;
     this.current = { locked: !a.available, done: tracked ? isDone(a.completion) : null };
-    this.flag.visible = this.hasFlag && tracked && a.available;
-    paint(this.flag.geometry, this.current.done ? Palette.green : Palette.white);
     this.lock.visible = this.current.locked;
+  }
+
+  play(near: boolean, dt: number, calm: boolean): void {
+    const act = this.act;
+    const finished = this.current.done ? 1 : 0;
+    const wanted = near && !calm && !this.current.locked ? 1 : 0;
+    if (!this.moving && wanted === 0 && act.done === finished) return;
+    act.near += (wanted - act.near) * (1 - Math.exp(-NEAR_RATE * dt));
+    if (wanted === 0 && act.near < 0.01) act.near = 0;
+    act.t = act.near === 0 ? 0 : act.t + dt;
+    const step = calm ? 1 : dt / FINISH_S;
+    act.done += Math.max(-step, Math.min(step, finished - act.done));
+    if (act.near === 0 && act.done === finished) {
+      this.rest();
+      return;
+    }
+    if (!this.moving) this.show(true);
+    for (const { mover, mesh } of this.movers) {
+      still(mover.pose, act, mesh);
+      if (mover.skin) still(mover.pose, act, mover.skin);
+    }
+  }
+
+  /** Swaps the moving pieces between their own meshes and the body's tail. */
+  private show(moving: boolean): void {
+    this.moving = moving;
+    this.body.geometry.setDrawRange(0, moving ? this.head : Infinity);
+    for (const { mesh } of this.movers) mesh.visible = moving;
+  }
+
+  /** Bakes the moving pieces into the body as they stand now: one draw again. */
+  private rest(): void {
+    const pos = this.body.geometry.getAttribute('position') as BufferAttribute;
+    const nrm = this.body.geometry.getAttribute('normal') as BufferAttribute;
+    const v = new Vector3();
+    const turn = new Matrix3();
+    for (const { mover, mesh, start } of this.movers) {
+      const { matrix } = still(mover.pose, this.act, mesh);
+      if (mover.skin) still(mover.pose, this.act, mover.skin);
+      turn.getNormalMatrix(matrix);
+      const from = mesh.geometry.getAttribute('position');
+      const fromNormal = mesh.geometry.getAttribute('normal');
+      for (let i = 0; i < from.count; i++) {
+        pos.setXYZ(start + i, ...v.fromBufferAttribute(from, i).applyMatrix4(matrix).toArray());
+        nrm.setXYZ(start + i, ...v.fromBufferAttribute(fromNormal, i).applyMatrix3(turn).normalize().toArray());
+      }
+    }
+    pos.needsUpdate = nrm.needsUpdate = true;
+    this.show(false);
   }
 
   dispose(): void {
     this.root.traverse((o) => (o as Mesh).geometry?.dispose());
-    for (const m of this.materials) {
-      m.dispose();
-    }
-    this.signs.forget(this.sign);
+    for (const { mover } of this.movers) ((mover.skin as Mesh | undefined)?.material as Material | undefined)?.dispose();
+    this.signMaterial.dispose();
+    this.ctx.signs.forget(this.sign);
   }
+}
+
+const WOOD = [C.wood, C.woodShade].map((k) => new Color(k));
+const ROCK = [C.rock, C.rockShade].map((k) => new Color(k));
+
+/** Light in the colours (art bible 1.2): faces towards the kid warmer, the foot shaded; grain only on wood and stone. */
+function finish(g: BufferGeometry): void {
+  const pos = g.getAttribute('position');
+  const nrm = g.getAttribute('normal');
+  const col = g.getAttribute('color');
+  const shade = new Color(SHADOW_TINT);
+  const c = new Color();
+  const is = (list: readonly Color[]): boolean => list.some((k) => Math.abs(k.r - c.r) + Math.abs(k.g - c.g) + Math.abs(k.b - c.b) < 0.01);
+  const surface = new Float32Array(col.count);
+  for (let i = 0; i < col.count; i++) {
+    c.fromBufferAttribute(col, i);
+    surface[i] = is(WOOD) ? Surface.wood : is(ROCK) ? Surface.rock : Surface.metal;
+    const k = FOOT.shade * (1 - Math.min(1, Math.max(0, pos.getY(i) / FOOT.height))) ** 2;
+    const light = 1 + FRONT_LIGHT * Math.max(0, nrm.getZ(i));
+    col.setXYZ(i, (c.r * (1 - k) + shade.r * k * 0.5) * light, (c.g * (1 - k) + shade.g * k * 0.5) * light, (c.b * (1 - k) + shade.b * k * 0.5) * light);
+  }
+  g.setAttribute('surface', new BufferAttribute(surface, 1));
 }
 
 /** A chunky gold padlock, shown on locked activities. */

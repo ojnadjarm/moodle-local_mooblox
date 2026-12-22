@@ -1,12 +1,11 @@
 import { Group, Object3D, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PropsLayer } from '../../../src/world/props/props-layer';
-import type { Prop, PropContext } from '../../../src/world/props/prop';
-import type { PropRegistry } from '../../../src/world/props/prop-registry';
+import type { CreateProp, Prop, PropContext } from '../../../src/world/props/prop';
 
 describe('PropsLayer', () => {
   it('updates the matrices of shown props only, and keeps every prop in the group', () => {
-    const layer = new PropsLayer(null as unknown as PropRegistry, null as unknown as PropContext);
+    const layer = new PropsLayer(null as unknown as CreateProp, null as unknown as PropContext);
     const shown = new Object3D();
     const hidden = new Object3D();
     hidden.visible = false;
@@ -24,13 +23,13 @@ describe('PropsLayer', () => {
     const released: number[] = [];
     const textures = [new Texture(), new Texture(), new Texture()];
     const signs = { paint: () => new Texture(), want: (t: Texture) => wanted.push(textures.indexOf(t)), release: (t: Texture) => released.push(textures.indexOf(t)), forget: () => undefined };
-    const prop = (id: number): Prop => ({ activityId: id, key: 'k', root: new Group(), detail: new Group(), sign: textures[id]!, state: { locked: false, done: null }, update() {}, dispose() {} });
-    const registry = { resolve: () => ({ create: (a: { id: number }, plot: { x: number; z: number }) => {
+    const prop = (id: number): Prop => ({ activityId: id, key: 'k', root: new Group(), detail: new Group(), sign: textures[id]!, state: { locked: false, done: null }, update() {}, play() {}, dispose() {} });
+    const create = ((a: { id: number }, plot: { x: number; z: number }) => {
       const p = prop(a.id);
       p.root.position.set(plot.x, 0, plot.z);
       return p;
-    } }) } as unknown as PropRegistry;
-    const layer = new PropsLayer(registry, { kit: null, signs } as unknown as PropContext);
+    }) as unknown as CreateProp;
+    const layer = new PropsLayer(create, { kit: null, signs } as unknown as PropContext);
     const plots = [0, 40, 70].map((x, id) => ({ x, z: 0, activityId: id }));
     const world = { sections: [{ activities: plots.map((p) => ({ id: p.activityId })) }] };
     layer.build(world as never, { zones: [{ plots }] } as never);

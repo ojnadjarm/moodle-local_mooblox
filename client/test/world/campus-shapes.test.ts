@@ -71,6 +71,17 @@ describe('campus layout and dressing for any course shape', () => {
         expect(hits).toEqual([]);
       });
 
+      it('never stands an island landmark right behind an activity for a kid coming in', () => {
+        for (const z of layout.zones.filter((q) => q.plots.length > 0 && q.plots.length <= 7)) {
+          const lm = dressing.landmarks.find((l) => Math.hypot(l.x - z.x, l.z - z.z) < z.radius);
+          if (!lm) continue;
+          const eye = { x: z.x - Math.cos(z.angle) * (z.radius - 3), z: z.z - Math.sin(z.angle) * (z.radius - 3) };
+          const at = (p: { x: number; z: number }) => Math.atan2(p.z - eye.z, p.x - eye.x);
+          const off = Math.min(...z.plots.map((p) => Math.abs(Math.atan2(Math.sin(at(p) - at(lm)), Math.cos(at(p) - at(lm))))));
+          expect(off, `section ${z.sectionId} of ${z.plots.length}`).toBeGreaterThan(0.08);
+        }
+      });
+
       it('never places one solid model inside another (footprint overlap)', () => {
         const solids = [...dressing.obstacles].sort((a, b) => a.x - b.x);
         const maxR = Math.max(0, ...solids.map((o) => o.r));
@@ -83,8 +94,9 @@ describe('campus layout and dressing for any course shape', () => {
           }
         }
         expect(overlaps).toEqual([]);
-        const placedSolids = dressing.districts.flatMap((d) => d.placements).filter((p) => p.solid && p.y < 1 && p.id !== 'nature/bridge_center_wood');
-        expect(placedSolids.length).toBeLessThanOrEqual(solids.length);
+        // Every solid model on the lawn (rocks in the sea need none) stands on a footprint circle.
+        const lawn = dressing.districts.flatMap((d) => d.placements).filter((p) => p.solid && Math.abs(p.y) < 0.3 && p.id !== 'nature/bridge_center_wood');
+        expect(lawn.filter((p) => !solids.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.05)).map((p) => `${p.id} ${p.x.toFixed(1)},${p.z.toFixed(1)}`)).toEqual([]);
         expect(dressing.districts.flatMap((d) => d.placements).filter((p) => (p.minor || p.rich) && p.solid)).toEqual([]);
       });
 

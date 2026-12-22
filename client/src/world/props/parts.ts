@@ -29,27 +29,26 @@ export class Parts {
     const q = new Quaternion().setFromEuler(new Euler(pitch, yaw, roll, 'YXZ'));
     g.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(1, 1, 1)));
     g.deleteAttribute('uv');
-    this.list.push(color === null ? g : paint(g, color));
+    const flat = g.index ? g.toNonIndexed() : g;
+    if (flat !== g) g.dispose();
+    this.list.push(color === null ? flat : paint(flat, color));
     return this;
   }
 
-  /** Primitives collected so far. */
-  get size(): number {
-    return this.list.length;
+  /** Vertices collected so far. */
+  get vertices(): number {
+    return this.list.reduce((n, g) => n + g.getAttribute('position').count, 0);
   }
 
-  /** Moves another set's primitives in after this one's, shifted by (x, z). */
-  append(other: Parts, x: number, z: number): this {
-    for (const g of other.list.splice(0)) this.list.push(g.translate(x, 0, z));
+  /** Moves another set's primitives in after this one's, shifted by (x, y, z). */
+  append(other: Parts, x = 0, y = 0, z = 0): this {
+    for (const g of other.list.splice(0)) this.list.push(g.translate(x, y, z));
     return this;
   }
 
-  /** Merges everything into one mesh; `userData.head` is the draw count without the last `tail` primitives. */
-  mesh(name: string, material: Material, tail = 0): Mesh {
-    const mixed = this.list.some((g) => !g.index);
-    const parts = mixed ? this.list.map((g) => (g.index ? g.toNonIndexed() : g)) : this.list;
-    const head = parts.slice(0, parts.length - tail).reduce((n, g) => n + (g.index ? g.index.count : g.getAttribute('position').count), 0);
-    const merged = mergeGeometries(parts, false);
+  /** Merges everything into one mesh. */
+  mesh(name: string, material: Material): Mesh {
+    const merged = mergeGeometries(this.list, false);
     for (const g of this.list) {
       g.dispose();
     }
@@ -60,7 +59,6 @@ export class Parts {
     mesh.name = name;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.userData['head'] = head;
     return mesh;
   }
 }

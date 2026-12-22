@@ -1,7 +1,6 @@
 import { Box3, BoxGeometry, BufferAttribute, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { buildLandmark, type Landmark } from './landmarks/landmarks';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountain';
-import { gardenRoom, HEDGE_THICK, roomReach, ROOMS, type RoomSize } from './landmarks/garden-room';
 import { frameArcs, planterRun, runFootprint, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun, ringBand } from './landmarks/kerb';
 import { chimney } from './chimney';
@@ -69,14 +68,7 @@ const TERRACE_LIP = 0.16;
 const LAMP_STEP = 9;
 /** Wayside stops keep at most this far (m) between sights along a walk, so strollers can link them (24 m reach). */
 const WAYSIDE_SPACING = 11;
-const HEDGE_STEP = 1.5;
-/** Hedge pieces per run and per run plus gap round a zone's rim. */
-const HEDGE_RUN = 6;
-const HEDGE_CYCLE = 9;
 const HUB_AREA = 22 * 22;
-const ROOM_SAMPLES = ROOMS.map(roomFootprint);
-/** Garden room sites tried per room, most open first (each try tests the whole footprint). */
-const ROOM_TRIES = 80;
 /** Spawn plaza frame: planter ring just outside the paving, openings (half width), runs and walk-through gaps along the rim (m). */
 const FRAME: FrameRing = { r0: PLAZA + 0.1, r1: PLAZA + 1.25, h: 0.48 };
 const FRAME_OPEN = 2.5;
@@ -94,6 +86,8 @@ const TRUNK = 0.4;
 const HERO_REACH = 4.6;
 /** Least top height (m) of a district hero: a little over twice a house. */
 const HERO_TOP = 8.4;
+/** Turns (rad) off the island's far side a landmark may stand at. */
+const HERO_TURNS = Array.from({ length: 29 }, (_, i) => Math.ceil(i / 2) * (i % 2 ? 0.075 : -0.075));
 /** Kit pieces laid as walkable ground (decks, bridges, planks): never dropped for a clash, though props keep off them. */
 const DECK = /dock|platform|bridge|plank/;
 /** Props that touch by design: rock clusters, tiled decks, bridges and walls, lily pads, crops in their rows, flush path stones. */
@@ -300,7 +294,6 @@ const SHORE_ROCKS = ['nature/rock_largeA', 'nature/rock_largeC', 'nature/rock_sm
 const HUB_ROOFS = [0xf07a5f, 0x2fa39a, 0xf6c445];
 const ROCKS = ['nature/rock_largeA', 'nature/rock_largeB', 'nature/rock_largeC', 'nature/rock_tallA', 'nature/rock_tallB'];
 const SIDE: readonly (readonly [string, number])[] = [['suburb/building-type-a', 3.8], ['town/stall-green', 2.6], ['suburb/building-type-h', 4], ['suburb/building-type-e', 4]];
-const SMALL: readonly (readonly [string, number])[] = [['town/stall-bench', 0.55], ['town/fountain-round-detail', 0.7], ['suburb/planter', 0.7]];
 const LEAF_TINT = 0xc8eaa0;
 /** Warm lavender over the kit's grey rocks (the bible's rock colour, never neutral grey). */
 const ROCK_TINT = 0xf0e2f4;
@@ -317,14 +310,15 @@ export function modelIds(): string[] {
       ...SHORE_ROCKS,
       ...ROCKS,
       ...SIDE.map((t) => t[0]),
-      ...SMALL.map((t) => t[0]),
+      'town/stall-bench',
+      'town/fountain-round-detail',
+      'suburb/planter',
       'nature/path_stone',
       'nature/bridge_center_wood',
       'pirate/flag-pennant',
       'pirate/structure-platform-dock',
       'pirate/boat-row-small',
       'town/lantern',
-      'town/hedge-large',
       'town/stall-red',
       'town/stall-stool',
       'town/cart',
@@ -428,8 +422,6 @@ class Designer {
   private readonly random: () => number;
   /** Wayside stops draw from their own stream so the rest of the world keeps its seeded layout. */
   private readonly wayRandom: () => number;
-  /** Garden rooms draw from their own stream too. */
-  private readonly roomRandom: () => number;
   private district!: District;
 
   constructor(
@@ -443,7 +435,6 @@ class Designer {
   ) {
     this.random = seededRandom(seed ^ 0x2545f491);
     this.wayRandom = seededRandom(seed ^ 0x5eed57a1);
-    this.roomRandom = seededRandom(seed ^ 0x6a4d3e11);
     this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t, i) => DISTRICT_THEMES[themes?.[i] ?? t]);
     if (ports) {
       const all = [...layout.hubs, ...layout.zones];
@@ -502,11 +493,7 @@ class Designer {
       this.islandCliff(z);
       if (!this.ports) this.bridge(z.anchor, z);
       this.zone(z, i);
-      const sites = this.roomSites(z);
-      for (let n = 0; n < Math.round(2 + (z.radius * z.radius) / HUB_AREA); n++) this.gardenRoom(n, sites);
-      this.themed(z, this.theme.corners, Math.max(1, Math.round((z.radius * z.radius) / 120)));
-      const stops = this.waysides(z, this.paths.filter((s) => Math.hypot(s.bx - z.x, s.bz - z.z) <= z.radius), []);
-      this.fillIsland(z, 0, stops);
+      this.calm(z);
       this.shore(z);
     });
     const sails = this.sea(districts);
@@ -897,15 +884,27 @@ class Designer {
     }
   }
 
+  /** The bearing where a hero `r` m wide, `d` m out, shows between the activities to a kid coming in instead of behind one. */
+  private heroBearing(z: Zone, d: number, r: number): number {
+    const eye = { x: z.x - Math.cos(z.angle) * (z.radius - 3), z: z.z - Math.sin(z.angle) * (z.radius - 3) };
+    const seen = (x: number, zz: number, reach: number) => ({ at: Math.atan2(zz - eye.z, x - eye.x), half: reach / Math.hypot(x - eye.x, zz - eye.z) });
+    const plots = z.plots.map((p) => seen(p.x, p.z, p.radius));
+    const room = (turn: number): number => {
+      const hero = seen(z.x + Math.cos(z.angle + turn) * d, z.z + Math.sin(z.angle + turn) * d, r);
+      return Math.min(0.03, ...plots.map((p) => Math.abs(wrap(p.at - hero.at)) - p.half - hero.half)) - Math.abs(turn) * 0.02;
+    };
+    return z.angle + HERO_TURNS.reduce((best, turn) => (room(turn) > room(best) ? turn : best), 0);
+  }
+
   private zone(z: Zone, i: number): void {
-    const out = z.angle;
-    const entry = out + Math.PI;
+    const entry = z.angle + Math.PI;
     const lm = buildLandmark(this.theme.landmark, this.p, this.theme.accent, this.theme.accentShade);
     // Big districts get a bigger hero so it stays the tallest thing in view; a wide base is scaled down to fit HERO_REACH.
     const grow = Math.min(1.5, Math.max(1, z.radius / 18)) * Math.min(1, HERO_REACH / lm.radius);
     const tr = Math.max(3.4, lm.radius * grow + 0.5);
     const h = 1.8 + (i % 2) * 0.8;
     const d = z.radius - tr - 0.6;
+    const out = this.heroBearing(z, d, tr);
     const lx = z.x + Math.cos(out) * d;
     const lz = z.z + Math.sin(out) * d;
     const shelf = this.shelf(z, out, z.radius * 0.15, d - tr + 0.2, h, landmarkSolid(lm, lx, h, lz, Math.atan2(z.x - lx, z.z - lz), grow));
@@ -928,29 +927,11 @@ class Designer {
       this.placeLandmark(lm, mx, hh, mz, face, scale);
       break;
     }
-    const step = 9 / (z.radius - 4);
-    for (let a = out + 0.9, k = 0; a < out + 2 * Math.PI - 0.9; a += step, k++) {
-      if (Math.abs(wrap(a - entry)) < 0.6) continue;
-      const [id, hh] = SIDE[(i + k) % SIDE.length]!;
-      const ring = z.radius - 1.6 - this.reach(id, hh);
-      const x = z.x + Math.cos(a) * ring;
-      const zz = z.z + Math.sin(a) * ring;
-      this.building(id, hh, x, zz, Math.atan2(z.x - x, z.z - zz));
-    }
-    const smalls = Math.round((5 * z.radius) / 19.5);
-    for (let k = 0; k < smalls; k++) {
-      const a = entry + (k - (smalls - 1) / 2) * (2.6 / z.radius) * 4;
-      const x = z.x + Math.cos(a) * (z.radius - 1.9);
-      const zz = z.z + Math.sin(a) * (z.radius - 1.9);
-      const [id, hh] = SMALL[k % SMALL.length]!;
-      if (this.free(x, zz, 1.6, 0.8)) this.model(id, x, 0, zz, this.random() * 6, hh, { solid: id !== 'suburb/planter', detail: true });
-    }
     if (z.plots.length === 0) {
       this.model('town/fountain-round-detail', z.x, 0, z.z, 0, 1.3, { solid: true });
     }
     const [sx, sz] = [z.x + Math.cos(entry) * (z.radius - 3.2) + Math.cos(entry + Math.PI / 2) * 2.2, z.z + Math.sin(entry) * (z.radius - 3.2) + Math.sin(entry + Math.PI / 2) * 2.2];
     this.item('nature/sign', sx, sz, Math.atan2(Math.cos(entry), Math.sin(entry)), 1.3, { solid: true, detail: true, margin: 0.3 });
-    this.hedgeRing(z);
     this.lampsAlongPaths(z);
     this.dock(z, false);
   }
@@ -1258,96 +1239,6 @@ class Designer {
     }
   }
 
-  /** Garden room `n` of a district (district concept) on its widest free lawn, open towards its nearest walk; none when no lawn is wide enough. */
-  private gardenRoom(n: number, sites: RoomSites): void {
-    let best = null;
-    let k = 0;
-    for (; k < ROOMS.length && !best; k++) best = sites.find(ROOM_SAMPLES[k]!);
-    if (!best) return;
-    const size = ROOMS[k - 1]!;
-    const { x, z: zz, face } = best;
-    const c = Math.cos(face);
-    const sn = Math.sin(face);
-    const at = (dx: number, dz: number): [number, number] => [x + dx * c + dz * sn, zz - dx * sn + dz * c];
-    const reading = (this.theme.id === 'library' || this.theme.id === 'arts') === (n % 2 === 0);
-    const room = gardenRoom(reading ? 'reading' : 'parterre', size, this.p, this.theme.accent, this.roomRandom);
-    for (const g of [room.hedges, room.inside]) this.district.terrain.push({ geometry: g.rotateY(face).translate(x, 0, zz), solid: true, detail: false });
-    for (const w of room.walls) {
-      const [wx, wz] = at(w.x, w.z);
-      this.obstacles.push({ x: wx, z: wz, r: w.r });
-    }
-    const [tx, tz] = at(room.tree.x, room.tree.z);
-    this.model(this.roomRandom() < 0.5 ? 'nature/tree_oak' : 'nature/tree_detailed', tx, 0, tz, this.roomRandom() * 6, 4.4, { sway: true, solid: true, ground: true, tint: LEAF_TINT });
-    this.obstacles.push({ x: tx, z: tz, r: 0.5 });
-    if (room.bench) {
-      const [bx, bz] = at(room.bench.x, room.bench.z);
-      this.model('town/stall-bench', bx, 0, bz, face + room.bench.yaw, 0.55, { solid: true, ground: true });
-      this.obstacles.push({ x: bx, z: bz, r: 0.5 });
-      this.hangouts.push({ kind: 'sit', x: bx, z: bz, face: face + Math.PI / 2, seat: 0.55 });
-    }
-    for (const s of room.seats) {
-      const [sx, sz] = at(s.x, s.z);
-      this.hangouts.push({ kind: 'sit', x: sx, z: sz, face: face + s.face });
-    }
-    this.reserve(x, zz, roomReach(size));
-  }
-
-  /**
-   * Free spots on a district for its garden rooms, most open lawn round them first (ties nearest a walk); `find` gives the first where a
-   * room's `samples` all fit on what is free now, its front towards the nearest walk or else the island centre.
-   */
-  private roomSites(z: Zone): RoomSites {
-    const walks = this.paths.filter((s) => Math.hypot(s.bx - z.x, s.bz - z.z) <= z.radius);
-    const bridges = [...this.landings, ...this.walks].filter((s) => segmentDistance(z.x, z.z, s) < z.radius + 4);
-    // free(x, z, 0.3, 0.2) on this island alone, with only its own bridges: the search makes thousands of calls.
-    const clear = (x: number, zz: number, r = 0) =>
-      Math.hypot(x - z.x, zz - z.z) < z.radius - 1.65 - r && !this.onPlot(x, zz, 1.35 + r) && !this.pathIndex.within(x, zz, 1.45 + r) &&
-      !this.near(x, zz, 0.15 + r) && bridges.every((s) => segmentDistance(x, zz, s) >= DECK_HALF + 1.55 + r);
-    // Every room covers a disc this wide round its centre, so a site must be clear that far whatever way it faces.
-    const inner = Math.min(...ROOMS.map((r) => Math.min(r.w, r.d) / 2 + HEDGE_THICK / 2));
-    const sites: { x: number; z: number; room: number; walk: number; to: { x: number; z: number } }[] = [];
-    for (let dx = -z.radius; dx <= z.radius; dx++) {
-      for (let dz = -z.radius; dz <= z.radius; dz++) {
-        const x = z.x + dx;
-        const zz = z.z + dz;
-        if (Math.hypot(dx, dz) > z.radius - 1.65 - inner || !clear(x, zz, inner)) continue;
-        let [lo, hi] = [inner, 6.5];
-        while (hi - lo > 0.5) {
-          const mid = Math.round(lo + hi) / 2;
-          if (this.near(x, zz, mid)) hi = mid;
-          else lo = mid;
-        }
-        const to = nearestOn(walks, x, zz) ?? { x: z.x, z: z.z, d: 0 };
-        sites.push({ x, z: zz, room: lo, walk: to.d, to });
-      }
-    }
-    sites.sort((a, b) => b.room - a.room || a.walk - b.walk);
-    return {
-      find: (samples) => {
-        for (const { x, z: zz, to } of sites.slice(0, ROOM_TRIES)) {
-          const face = [Math.atan2(to.x - x, to.z - zz), Math.atan2(z.x - x, z.z - zz)].find((f) =>
-            samples.every(([px, pz]) => clear(x + px * Math.cos(f) + pz * Math.sin(f), zz - px * Math.sin(f) + pz * Math.cos(f))),
-          );
-          if (face !== undefined) return { x, z: zz, face };
-        }
-        return null;
-      },
-    };
-  }
-
-  /** Runs of clipped hedge just inside the shore, open where the bridge lands. */
-  private hedgeRing(z: Zone): void {
-    const r = z.radius - 0.9;
-    const n = Math.round((2 * Math.PI * r) / HEDGE_STEP);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 2 * Math.PI;
-      const x = z.x + Math.cos(a) * r;
-      const zz = z.z + Math.sin(a) * r;
-      if (i % HEDGE_CYCLE >= HEDGE_RUN || this.nearBridge(x, zz, DECK_HALF + 1.6)) continue;
-      this.model('town/hedge-large', x, 0, zz, -a, 0.9, { solid: true, detail: true, wall: 0.7 });
-    }
-  }
-
   private lampsAlongPaths(z: Zone): void {
     for (const s of this.paths) {
       if (Math.hypot(s.bx - z.x, s.bz - z.z) > z.radius) continue;
@@ -1388,6 +1279,14 @@ class Designer {
       }
       return null;
     }).length;
+  }
+
+  /** A section island between its activities: open lawn, trees only round the rim, one group of rocks, a pet. */
+  private calm(z: Zone): void {
+    const plots = Math.max(0, ...z.plots.map((p) => Math.hypot(p.x - z.x, p.z - z.z))) + 4;
+    this.clusters(z, Math.max(plots, z.radius * 0.72), 'treeClump', Math.max(2, Math.round(z.radius / 5)));
+    this.clusters(z, Math.max(plots, z.radius * 0.72), 'rockGroup', 1);
+    this.pets(z);
   }
 
   /** Curated clusters over an island (art bible section 6): raised lawns, tree clumps, beds, rock groups, nooks (one fewer per wayside stop); calm lawn between. */
@@ -1969,38 +1868,6 @@ export function playground(kind: number, main: number, second: number, wood: num
       [new BoxGeometry(0.06, 0.32, 0.36), second, 1.2, 0.78, 0],
     ],
   };
-}
-
-/** Ranked garden room sites of one district (`Designer.roomSites`). */
-interface RoomSites {
-  find(samples: readonly (readonly [number, number])[]): { x: number; z: number; face: number } | null;
-}
-
-/** The point on `walks` nearest (x, z) and its distance, or null with no walks. */
-function nearestOn(walks: readonly Segment[], x: number, z: number): { x: number; z: number; d: number } | null {
-  let best: { x: number; z: number; d: number } | null = null;
-  for (const s of walks) {
-    const lx = s.bx - s.ax;
-    const lz = s.bz - s.az;
-    const t = Math.max(0, Math.min(1, ((x - s.ax) * lx + (z - s.az) * lz) / (lx * lx + lz * lz || 1)));
-    const px = s.ax + lx * t;
-    const pz = s.az + lz * t;
-    const d = Math.hypot(px - x, pz - z);
-    if (!best || d < best.d) best = { x: px, z: pz, d };
-  }
-  return best;
-}
-
-/** Sample points (room-local) over a garden room's ground, hedges included, at most 0.75 m apart, outermost first. */
-function roomFootprint(size: RoomSize): readonly (readonly [number, number])[] {
-  const hx = size.w / 2 + HEDGE_THICK / 2;
-  const hz = size.d / 2 + HEDGE_THICK / 2;
-  const nx = Math.ceil((2 * hx) / 0.75);
-  const nz = Math.ceil((2 * hz) / 0.75);
-  const out: [number, number][] = [];
-  for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) out.push([-hx + (2 * hx * i) / nx, -hz + (2 * hz * k) / nz]);
-  // Rims first: a site that does not fit mostly fails at its edge.
-  return out.sort((a, b) => Math.hypot(b[0] / hx, b[1] / hz) - Math.hypot(a[0] / hx, a[1] / hz));
 }
 
 function span(from: Circle, to: Circle): Segment {

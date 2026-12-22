@@ -21,14 +21,16 @@ export interface Prop {
   readonly state: PropState;
   /** Re-reads availability and completion from the activity. */
   update(a: Activity): void;
-  /** Eases a door leaf open while the player stands at it (props with a door only). */
-  swing?(open: boolean, dt: number): void;
+  /** Moves the prop: a small act while the player stands at it (`near`), its finish once its activity is done; `calm` skips both. */
+  play(near: boolean, dt: number, calm: boolean): void;
   dispose(): void;
 }
 
 /** Paints an activity's name sign (icon + name) as a texture. */
 export interface SignPainter {
   paint(a: Activity): Texture;
+  /** The activity's icon in white on `colour`, one texture per icon (the coin of a plugin without a model). */
+  coin(a: Activity, colour: number): Texture;
   /** Asks for a sign's pixels (painted soon, a few per frame). */
   want(texture: Texture): void;
   /** Frees a sign's pixels until it is wanted again. */
@@ -37,15 +39,11 @@ export interface SignPainter {
   forget(texture: Texture): void;
 }
 
-/** Shared services every factory builds with. */
+/** Shared services every prop is built with. */
 export interface PropContext {
   readonly kit: MaterialKit;
   readonly signs: SignPainter;
 }
 
-/** Builds the prop of the activities it accepts. */
-export interface PropFactory {
-  readonly key: string;
-  accepts(a: Activity): boolean;
-  create(a: Activity, plot: Plot, ctx: PropContext): Prop;
-}
+/** Builds an activity's prop on its plot. */
+export type CreateProp = (a: Activity, plot: Plot, ctx: PropContext) => Prop;

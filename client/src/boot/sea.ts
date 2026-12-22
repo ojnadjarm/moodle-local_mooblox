@@ -46,7 +46,7 @@ import { startLife } from '../world/life';
 import { CAMPUS, type LookPalette } from '../world/look';
 import { MaterialKit } from '../world/material-kit';
 import type { ModelLibrary } from '../world/model-library';
-import { createPropRegistry } from '../world/props/catalog';
+import { createProp } from '../world/props/catalog';
 import { PropsLayer } from '../world/props/props-layer';
 import { CanvasSignPainter } from '../world/props/sign-painter';
 import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANCE } from '../world/scenery';
@@ -113,7 +113,6 @@ import { Weather } from '../sea/weather';
 import { Phenomena } from '../sea/phenomena';
 import { DEMO_FLAG, SeaDemo, type DemoPhase } from '../sea/sea-demo';
 import { FarIsles, type FarClear } from '../sea/far-isles';
-import { plan as farIslesPlan } from '../sea/far-isles-plan';
 import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
 
@@ -153,8 +152,8 @@ export interface SeaDeps {
   readonly greeting?: string;
   /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
   readonly clear?: (home: Harbour) => readonly Circle[];
-  /** What keeps the far isles out of a course's way, read every frame (none lowered when left out). */
-  readonly farClear?: (from: { x: number; z: number }) => FarClear;
+  /** The arches the horizon makes way for, read every frame. */
+  readonly farClear?: () => FarClear;
   /** Holding E (long press) on a port's Dock prompt marks that island (the island's index). */
   readonly markIsland?: (island: number) => void;
   /** More buttons for the sea HUD's tool row (the spyglass). */
@@ -430,8 +429,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Its port fixtures stand past the rim; the water round it stays hazed (a course sea keeps nothing clear).
   keepClear(circles[0]!.x, circles[0]!.z, sea.landmark === null ? 0 : circles[0]!.radius + 25, WATER_Y + 0.3);
   const signs = new CanvasSignPainter(() => undefined, true);
-  const registry = createPropRegistry();
-  let props = new PropsLayer(registry, { kit, signs }).build(world, layout);
+  let props = new PropsLayer(createProp, { kit, signs }).build(world, layout);
   stage.add(props.group);
   const propIslands = (l: WorldLayout): Map<number, number> => new Map(l.zones.flatMap((z, i) => z.plots.map((p) => [p.activityId, l.hubs.length + i] as const)));
   let propIsland = propIslands(layout);
@@ -638,7 +636,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { island: i, name: nameOf(i), done, total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
     });
   // The far isles: scenery on the far horizon, the same 16 in every place (`?farisles=0` leaves them out).
-  const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), farIslesPlan(), deps.farClear ?? (() => ({ arc: null, raised: null })));
+  const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), deps.farClear ?? (() => ({ arches: [], home: null })));
   const reefClear = (x: number, z: number): boolean => !inAnyHarbour(ports, x, z);
   const systems: SeaSystem[] = [
     schools,

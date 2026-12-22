@@ -1,71 +1,101 @@
-import { seededRandom } from '../world/random';
+import type { FarKind } from './far-shapes';
 
-/** The far isles (D22): decoration land on the far horizon, the same 16 for every student. Pure. */
+/** The horizon: what stands on it, where, and how it leaves the rainbow arches free. Pure. */
 
 const DEG = Math.PI / 180;
-/** Isle count, ring distance (m), size (m) and the seed every sea uses. */
-export const FAR = { count: 16, min: 360, max: 460, width: [40, 90], height: [12, 30], nudge: 3.5 * DEG, seed: 2782 } as const;
-/** Water kept clear each side of the hub's course arc, and round a raised placeholder. */
-export const ARC_MARGIN = 10 * DEG;
-export const RAISED_MARGIN = 15 * DEG;
 
-/** One far isle: its yaw from the ring centre (world frame, as a boat's yaw), distance, turn and size. */
-export interface Isle {
-  readonly id: number;
-  readonly yaw: number;
-  readonly distance: number;
-  readonly spin: number;
-  readonly width: number;
-  readonly depth: number;
-  readonly height: number;
+export interface Spot {
+  readonly x: number;
+  readonly z: number;
 }
 
-/** A sector of yaws: its middle and half-width. */
+/** One thing on the horizon: its yaw (rad) and distance (m) from the ring's centre, its size, its turn towards the eye, its height when it flies. */
+export interface Far {
+  readonly kind: FarKind;
+  readonly yaw: number;
+  readonly distance: number;
+  readonly scale: number;
+  readonly turn: number;
+  readonly y?: number;
+}
+
+/** Yaws an arch takes up. */
 export interface Sector {
   readonly yaw: number;
   readonly half: number;
 }
 
-/** The 16 isles: one every 22.5°, each nudged up to 3.5° and sized by the seed. */
-export function plan(seed: number = FAR.seed): Isle[] {
-  const rand = seededRandom(seed);
-  const step = (2 * Math.PI) / FAR.count;
-  return Array.from({ length: FAR.count }, (_, id) => {
-    const yaw = id * step + (rand() * 2 - 1) * FAR.nudge;
-    const width = lerp(FAR.width[0], FAR.width[1], rand());
-    return {
-      id,
-      yaw,
-      distance: lerp(FAR.min, FAR.max, rand()),
-      spin: rand() * 2 * Math.PI,
-      width,
-      depth: width * lerp(0.45, 0.8, rand()),
-      height: lerp(FAR.height[0], FAR.height[1], rand()),
-    };
+/** Half the width (m) of each kind. */
+export const HALF: Readonly<Record<FarKind, number>> = { reader: 44, volcano: 60, tree: 42, floating: 52, turtle: 72, citadel: 38, crystals: 36, stacks: 44, range: 172, balloon: 7 };
+
+/** Sights in front, one every 22.5 degrees, no kind twice within a view; ridges behind them, balloons between. */
+const SIGHTS: readonly FarKind[] = ['crystals', 'stacks', 'volcano', 'floating', 'turtle', 'tree', 'citadel', 'reader'];
+export const HORIZON: readonly Far[] = [
+  ...Array.from({ length: 16 }, (_, i): Far => ({
+    kind: SIGHTS[(i * 3 + (i > 7 ? 1 : 0)) % 8]!, yaw: (((i + 8) % 16) * 22.5 + ((i * 7) % 5) - 5) * DEG, distance: 380 + ((i * 53) % 90), scale: 0.86 + ((i * 37) % 30) / 100, turn: 0.35 - ((i * 29) % 14) / 20,
+  })),
+  ...Array.from({ length: 7 }, (_, i): Far => ({ kind: 'range', yaw: (i * 51.4 + 12) * DEG, distance: 640, scale: 0.95 + (i % 3) * 0.18, turn: ((i % 2) - 0.5) * 0.3 })),
+  ...Array.from({ length: 6 }, (_, i): Far => ({ kind: 'balloon', yaw: (i * 60 + 34 - (i % 2) * 16) * DEG, distance: 300 + (i % 3) * 30, scale: 0.9 + (i % 3) * 0.2, turn: i, y: 44 + (i % 3) * 13 })),
+];
+
+/** Half an arch with its clouds (m), the water left each side of it and between two sights, and how far (m) behind the mouth the town looks out from. */
+const ARCH_HALF = 20;
+const ROOM = 1 * DEG;
+const TOWN = 40;
+/** How far a sight may slide into a gap, and the sizes it tries. */
+const SLIDE = 11;
+const SIZES = [1, 0.75, 0.55] as const;
+/** Metres the ring stays behind the boat in a place with a home. */
+const LEASH = 60;
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const yawTo = (from: Spot, to: Spot): number => Math.atan2(to.x - from.x, to.z - from.z);
+
+/** The ring's middle: the boat, or in a place with a home that home until the boat is 60 m out, so nothing on the horizon stirs in town. */
+export function centre(home: Spot | null, from: Spot): Spot {
+  if (!home) return from;
+  const d = Math.hypot(from.x - home.x, from.z - home.z);
+  const k = Math.max(0, d - LEASH) / (d || 1);
+  return { x: home.x + (from.x - home.x) * k, z: home.z + (from.z - home.z) * k };
+}
+
+/** The yaws an arch covers as seen from `at`. */
+export function sectorOf(arch: Spot, at: Spot): Sector {
+  return { yaw: yawTo(at, arch), half: Math.atan2(ARCH_HALF, Math.hypot(arch.x - at.x, arch.z - at.z)) };
+}
+
+/** Whether a thing stands behind an arch. Ridges are pale enough to, balloons fly over it. */
+export function covers(far: Far, arches: readonly Sector[]): boolean {
+  if (far.kind === 'range' || far.kind === 'balloon') return false;
+  const half = Math.atan2(HALF[far.kind] * far.scale, far.distance);
+  return arches.some((s) => Math.abs(wrap(far.yaw - s.yaw)) < s.half + half + ROOM);
+}
+
+/** The horizon of a harbour with arches for good: each sight slides to the nearest gap, seen from the mouth and from the town behind it, smaller if it must; one with no room stays away (null). */
+export function settle(plan: readonly Far[], arches: readonly Spot[], mouth: Spot & { readonly yaw: number }): (Far | null)[] {
+  if (!arches.length) return [...plan];
+  const town = { x: mouth.x - Math.sin(mouth.yaw) * TOWN, z: mouth.z - Math.cos(mouth.yaw) * TOWN };
+  const taken = arches.map((a): Sector => {
+    const s = sectorOf(a, mouth);
+    // Where the look from the town past this arch meets the ring.
+    const yaw = yawTo(town, a);
+    const seen = yawTo(mouth, { x: town.x + Math.sin(yaw) * 420, z: town.z + Math.cos(yaw) * 420 });
+    const off = wrap(seen - s.yaw);
+    return { yaw: s.yaw + off / 2, half: s.half + Math.abs(off) / 2 };
   });
-}
-
-/** The hub's course arc as seen from the harbour mouth: the yaws its placeholders stand at. */
-export function courseArc(slots: readonly { readonly x: number; readonly z: number }[], mouth: { readonly x: number; readonly z: number; readonly yaw: number }): Sector | null {
-  if (!slots.length) return null;
-  const offs = slots.map((s) => wrap(Math.atan2(s.x - mouth.x, s.z - mouth.z) - mouth.yaw));
-  const lo = Math.min(...offs);
-  const hi = Math.max(...offs);
-  return { yaw: mouth.yaw + (lo + hi) / 2, half: (hi - lo) / 2 };
-}
-
-/** The isles to lower: inside `arc` ± 10°, or within 15° of the `raised` placeholder's yaw. */
-export function hidden(isles: readonly Isle[], arc: Sector | null, raised: number | null): number[] {
-  return isles
-    .filter((i) => (arc && Math.abs(wrap(i.yaw - arc.yaw)) <= arc.half + ARC_MARGIN) || (raised !== null && Math.abs(wrap(i.yaw - raised)) < RAISED_MARGIN))
-    .map((i) => i.id);
-}
-
-/** An angle folded into -π..π. */
-function wrap(a: number): number {
-  return Math.atan2(Math.sin(a), Math.cos(a));
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+  return plan.map((far) => {
+    if (!covers(far, taken)) {
+      if (far.y === undefined && far.kind !== 'range') taken.push({ yaw: far.yaw, half: Math.atan2(HALF[far.kind] * far.scale, far.distance) });
+      return far;
+    }
+    for (const size of SIZES) {
+      for (let d = 1; d <= SLIDE * 2; d++) {
+        const moved: Far = { ...far, scale: far.scale * size, yaw: far.yaw + Math.ceil(d / 2) * (d % 2 ? 1 : -1) * DEG };
+        if (covers(moved, taken)) continue;
+        taken.push({ yaw: moved.yaw, half: Math.atan2(HALF[moved.kind] * moved.scale, moved.distance) });
+        return moved;
+      }
+    }
+    return null;
+  });
 }

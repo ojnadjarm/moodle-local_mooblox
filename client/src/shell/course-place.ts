@@ -130,7 +130,7 @@ export class CoursePlace implements Place {
       ...(viaPortal ? { greeting: store.world!.courseName } : {}),
       ...(foot ? { keeper: entry?.sectionid ?? 0, greeting: (config.strings['teleport_arrived'] ?? DEFAULT_TELEPORT_STRINGS.teleport_arrived) } : {}),
       rocks: () => rocks,
-      farClear: () => ({ arc: null, raised: gateAt() }),
+      farClear: () => ({ arches: [gateAt() ?? []].flat(), home: null }),
       away: awayHops({ hub, here: courseid, hubName: s.hub_port, loader, travel: ctx.travel }),
     });
     this.rig = rig;

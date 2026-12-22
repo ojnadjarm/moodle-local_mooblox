@@ -31,7 +31,7 @@ const MEMORY = {
     [`mooblox-sea-log-${course}`]: { entries: [{ kind: 'spot', name: 'Dolphins' }, { kind: 'spot', name: 'Turtle' }, { kind: 'spot', name: 'Whale' }, { kind: 'catch', name: 'Sunfish', size: 30 }] },
   },
 };
-const HUD = ['.mooblox-hud-book', '.mooblox-hud-rewards', '.mooblox-hud-hub', '.mooblox-sound', '.mooblox-hud-avatar', '.mooblox-next .strip', '.mooblox-sea-hud .tools', '.mooblox-sea-hud .count', '.mooblox-sea-hud .finds', '.mooblox-stick', '.mooblox-jump'];
+const HUD = ['.mooblox-bag-button', '.mooblox-hud-rewards', '.mooblox-prompt', '.mooblox-sea-hud .full-sail', '.mooblox-bag .count', '.mooblox-bag .finds', '.mooblox-touch.on .mooblox-stick', '.mooblox-touch.on .mooblox-jump'];
 const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = {};
 const play = `${live}/local/mooblox/play.php?id=${course}`;
@@ -55,7 +55,7 @@ function audit(selectors) {
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps.push(`${boxes[i].sel} x ${boxes[j].sel}`);
     }
   }
-  const counters = [...document.querySelectorAll('.mooblox-sea-hud .count, .mooblox-sea-hud .finds [data-id]')].filter(shown).map((c) => ({ id: c.dataset['id'] ?? c.title, text: c.textContent.trim() }));
+  const counters = [...document.querySelectorAll('.mooblox-bag .count, .mooblox-bag .finds [data-id]')].filter(shown).map((c) => ({ id: c.dataset['id'] ?? c.title, text: c.textContent.trim() }));
   return { boxes: boxes.map((b) => `${b.sel} ${Math.round(b.r.left)},${Math.round(b.r.top)} ${Math.round(b.r.width)}x${Math.round(b.r.height)}`), overlaps, counters };
 }
 

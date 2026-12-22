@@ -1,4 +1,4 @@
-// Mouse-look + guided walk e2e on the dev page: node tools/mouselook.mjs <outdir> [--pre] -> stills, numbers.json; --pre measures only
+// The view that follows the mouse + guided walk e2e on the dev page: node tools/mouselook.mjs <outdir> [--pre] -> stills, numbers.json; --pre measures only
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -22,38 +22,18 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 const yaw = (page) => page.evaluate(() => window.mooblox.player.camera.yaw);
-const locked = (page) => page.evaluate(() => document.pointerLockElement !== null);
-const tip = (page) => page.evaluate(() => {
-  const t = document.querySelector('.mooblox-look-tip');
-  return t && !t.hidden ? t.textContent : '';
-});
-/** Mouse travel as the browser reports it under pointer lock (headless Chrome's own movementX recentres to zero). */
-const nudge = (page, dx, dy, steps = 12) =>
-  page.evaluate(async ([dx, dy, steps]) => {
-    for (let i = 0; i < steps; i++) {
-      document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx / steps, movementY: dy / steps, bubbles: true }));
-      await new Promise((r) => requestAnimationFrame(r));
-    }
-  }, [dx, dy, steps]);
-
-/** In-page: a pointer lock without the browser's own, under which headless Chrome stops drawing frames. */
-function fakePointerLock() {
-  let on = null;
-  const set = (el) => {
-    on = el;
-    queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
-  };
-  Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => on });
-  Element.prototype.requestPointerLock = async function () {
-    set(this);
-  };
-  Document.prototype.exitPointerLock = () => on && set(null);
-}
+/** A hand that moves the mouse from a to b in `ms`. */
+const glide = async (page, [x0, y0], [x1, y1], ms) => {
+  const n = Math.max(2, Math.round(ms / 16));
+  for (let i = 1; i <= n; i++) {
+    await page.mouse.move(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n);
+    await page.waitForTimeout(12);
+  }
+};
 
 /** Opens the dev page; returns the page and a stop() that closes it. */
 async function open() {
   const context = await browser.newContext({ viewport: size });
-  await context.addInitScript(fakePointerLock);
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()));
   await page.goto(server.resolvedUrls.local[0]);
@@ -86,66 +66,42 @@ async function track(page, seconds, from = null) {
 }
 
 try {
-  // 1. Look: a click keeps the cursor, a drag turns, Tab turns mouse-look on and off, Esc frees the cursor.
-  {
+  // 1. The view follows the mouse by itself, and holds still where a click is aimed.
+  if (!pre) {
     const { page, stop } = await open();
-    const cx = size.width / 2;
-    const cy = size.height / 2;
-    const drag = async () => {
+    const turned = async (f, rest = 900) => {
       const from = await yaw(page);
-      await page.mouse.move(cx, cy + 120);
-      await page.mouse.down();
-      for (let i = 1; i <= 12; i++) await page.mouse.move(cx - i * 25, cy + 120);
-      await page.mouse.up();
-      await page.waitForTimeout(600);
+      await f();
+      await page.waitForTimeout(rest);
       return (await yaw(page)) - from;
     };
-    numbers.yawFromDrag = await drag();
-    await page.mouse.click(cx, cy + 120);
-    await page.waitForTimeout(300);
-    numbers.lockedAfterClick = await locked(page);
-    await page.keyboard.press('KeyW');
-    await page.waitForTimeout(300);
-    numbers.tipKeys = await tip(page);
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(400);
-    numbers.lockedWithTab = await locked(page);
-    numbers.tipLocked = await tip(page);
-    numbers.focusWithTab = await page.evaluate(() => document.activeElement?.tagName);
-    const y1 = await yaw(page);
-    await nudge(page, 420, 0);
-    await page.waitForTimeout(600);
-    numbers.yawFromMouseTravel = (await yaw(page)) - y1;
-    numbers.yawFromLockedDrag = await drag();
-    await page.keyboard.press('Tab');
+    const mid = [size.width / 2, size.height * 0.45];
+    await page.mouse.move(...mid);
     await page.waitForTimeout(500);
-    numbers.lockedAfterTab = await locked(page);
-    const y2 = await yaw(page);
-    await nudge(page, 300, 0);
-    numbers.yawAfterTab = (await yaw(page)) - y2;
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => document.exitPointerLock());
-    await page.waitForTimeout(400);
-    numbers.modeEscaped = await page.evaluate(() => window.mooblox.player.mouseLook?.mode);
-    await page.screenshot({ path: join(out, 'look-1366.png') });
+    numbers.sweep = await turned(() => glide(page, mid, [mid[0] + 400, mid[1]], 250));
+    numbers.back = await turned(() => glide(page, [mid[0] + 400, mid[1]], mid, 250));
+    numbers.aim = await turned(() => glide(page, mid, [mid[0] + 200, mid[1] + 20], 2000));
+    numbers.edge = await turned(async () => {
+      await glide(page, [1250, mid[1]], [1362, mid[1]], 80);
+      await page.waitForTimeout(600);
+      await page.mouse.move(1000, mid[1]);
+    });
+    await page.mouse.move(...mid);
+    await page.waitForTimeout(600);
+    await page.keyboard.press('KeyB');
+    await page.waitForTimeout(600);
+    numbers.book = await turned(() => glide(page, mid, [300, 300], 250));
+    await page.keyboard.press('Escape');
     await stop();
-    if (!pre) {
-      check('a click keeps the cursor', !numbers.lockedAfterClick);
-      check('a mouse drag turns the camera', Math.abs(numbers.yawFromDrag) > 0.3, numbers.yawFromDrag.toFixed(2));
-      check('Tab takes the pointer and keeps focus put', numbers.lockedWithTab && numbers.focusWithTab === 'CANVAS', `focus ${numbers.focusWithTab}`);
-      check('mouse travel turns the camera', Math.abs(numbers.yawFromMouseTravel) > 0.5, numbers.yawFromMouseTravel.toFixed(2));
-      check('under mouse-look a drag does not add a turn of its own', Math.abs(numbers.yawFromLockedDrag + (numbers.yawFromMouseTravel * 300) / 420) < 0.05, numbers.yawFromLockedDrag.toFixed(3));
-      check('Tab again frees the cursor and stops the turning', !numbers.lockedAfterTab && Math.abs(numbers.yawAfterTab) < 0.01);
-      check('Esc frees the cursor', numbers.modeEscaped === 'off', numbers.modeEscaped);
-      check('tips: the Tab key for keyboard players, and how to get the mouse back', Boolean(numbers.tipKeys && numbers.tipLocked), `${numbers.tipKeys} | ${numbers.tipLocked}`);
-    }
+    check('a sweep turns the view its way, less than the pointer went', numbers.sweep < -0.15 && numbers.sweep > -0.6, numbers.sweep.toFixed(2));
+    check('the sweep back turns it back', Math.abs(numbers.sweep + numbers.back) < 0.08, numbers.back.toFixed(2));
+    check('slow aiming leaves it still', Math.abs(numbers.aim) < 0.01, numbers.aim.toFixed(3));
+    check('at the edge it keeps turning', numbers.edge < -0.3, numbers.edge.toFixed(2));
+    check('an open Book holds it still', Math.abs(numbers.book) < 0.01, numbers.book.toFixed(3));
   }
-  // 2. Book: Go there on the Next row under mouse-look, then the trip to the next step.
+  // 2. Book: Go there on the Next row, then the trip to the next step.
   {
     const { page, stop } = await open();
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(300);
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
     await page.keyboard.press('KeyB');
     await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
@@ -153,23 +109,10 @@ try {
     const prompt = await page.locator('.mooblox-prompt').innerText().catch(() => '');
     Object.assign(numbers, { fastestMps: trip.jump, walkMetres: trip.metres, walkPrompt: prompt.replace(/\s+/g, ' ') });
     await page.screenshot({ path: join(out, 'walk-end-1366.png') });
-    if (!pre) {
-      numbers.lockedAtArrival = await locked(page);
-      await page.keyboard.press('KeyE');
-      await page.locator('.mooblox-panel-close').waitFor({ state: 'visible', timeout: 10000 });
-      await page.waitForTimeout(500);
-      numbers.panelOpen = { locked: await locked(page), tip: await tip(page) };
-      await page.screenshot({ path: join(out, 'panel-1366.png') });
-      await page.locator('.mooblox-panel-close').click();
-      await page.waitForTimeout(600);
-      numbers.panelClosed = { locked: await locked(page), tip: await tip(page) };
-    }
     await stop();
     if (!pre) {
       check('Book Next walks (never faster than 14 m/s; run is 10)', trip.jump < 14 && trip.metres > 5, `fastest ${trip.jump.toFixed(1)} m/s, ${trip.metres.toFixed(1)} m walked`);
       check('the walk ends at the next step', prompt.includes('How volcanoes work'), numbers.walkPrompt);
-      check('a panel frees the cursor and hides the tip', numbers.lockedAtArrival && !numbers.panelOpen.locked && numbers.panelOpen.tip === '');
-      check('closing the panel locks again', numbers.panelClosed.locked, numbers.panelClosed.tip);
     }
   }
   // 3. Book: Go there walks too.

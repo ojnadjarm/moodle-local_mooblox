@@ -98,7 +98,7 @@ try {
   check('an emote pops', !!(await waitFor(t, (e) => e.id === 'emote', 1500)));
   t = await now(page);
   await page.evaluate(() => document.exitPointerLock());
-  await page.click('.mooblox-hud-book');
+  await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="book"]').click());
   const book = await waitFor(t, (e) => e.id === 'book', 2000);
   check('a HUD button clicks and the Book opens with a book sound', !!book && (await since(page, t)).some((e) => e.id === 'click'));
   const tabs = await page.$$('.mooblox-book-tab');
@@ -213,10 +213,9 @@ try {
 
   await page.evaluate(() => document.exitPointerLock());
   await sleep(200);
-  await page.click('.mooblox-sound-button');
-  await page.waitForSelector('.mooblox-sound-pop:not([hidden])');
-  await page.fill('.mooblox-sound-pop input', '40');
-  await page.dispatchEvent('.mooblox-sound-pop input', 'input');
+  await page.click('.mooblox-bag-button');
+  await page.fill('.mooblox-sound input', '40');
+  await page.dispatchEvent('.mooblox-sound input', 'input');
   await sleep(2000);
   const saved = server
     ? await page.evaluate(() => window.mooblox.gateway.preferences.get('local_mooblox_sound'))
@@ -257,17 +256,12 @@ try {
     for (const w of [400, 768, 1366, 1920, 2560]) {
       await page.setViewportSize({ width: w, height: w < 500 ? 800 : Math.round(w * 0.5625) });
       await sleep(400);
-      const open = await page.evaluate(() => !document.querySelector('.mooblox-sound-pop').hidden);
-      if (!open) await page.click('.mooblox-sound-button');
-      await sleep(200);
       const box = await page.evaluate(() => {
-        const r = (s) => document.querySelector(s)?.getBoundingClientRect();
-        const b = r('.mooblox-sound-button');
-        const p = r('.mooblox-sound-pop');
-        return { left: Math.round(b.left), right: Math.round(innerWidth - b.right), popLeft: Math.round(p.left), popRight: Math.round(innerWidth - p.right), scroll: document.documentElement.scrollWidth > innerWidth,
-          overlap: ['.mooblox-hud-book', '.mooblox-hud-avatar'].some((s) => { const o = r(s); return o && !(o.right <= b.left || o.left >= b.right || o.bottom <= b.top || o.top >= b.bottom); }) };
+        const s = document.querySelector('.mooblox-sound').getBoundingClientRect();
+        const b = document.querySelector('.mooblox-bag-sheet').getBoundingClientRect();
+        return { inside: s.width > 0 && s.left >= b.left && s.right <= b.right && b.left >= 0 && b.right <= innerWidth, scroll: document.documentElement.scrollWidth > innerWidth };
       });
-      check(`HUD control at ${w}px centred, no overlap, no scroll`, Math.abs(box.left - box.right) <= 2 && Math.abs(box.popLeft - box.popRight) <= 2 && !box.overlap && !box.scroll, JSON.stringify(box));
+      check(`the sound control sits in the bag at ${w}px, no scroll`, box.inside && !box.scroll, JSON.stringify(box));
       await page.screenshot({ path: join(out, `control-${w}.jpg`), quality: 80 });
     }
     writeFileSync(join(out, 'sound.json'), JSON.stringify({ checks: checks.filter(Boolean).length, of: checks.length, numbers, log: await log(page) }, null, 1));

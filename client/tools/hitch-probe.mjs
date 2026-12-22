@@ -126,7 +126,7 @@ async function collect(page, kind, label) {
   return measure(page, label, () => step(page), 2000);
 }
 async function wardrobe(page, item) {
-  await page.click('.mooblox-hud-avatar');
+  await page.evaluate(() => void window.mooblox.picker.open());
   await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
   await page.waitForSelector('.mooblox-ward-item');
   if (item) await page.click(`.mooblox-ward-item[data-item="${item}"]`);

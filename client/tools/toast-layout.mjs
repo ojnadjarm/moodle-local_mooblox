@@ -9,7 +9,7 @@ const out = process.argv[2];
 const at = process.argv.indexOf('--widths');
 const widths = (at > 0 ? process.argv[at + 1] : '400,768,1366,1920,2560').split(',').map(Number);
 const HEIGHT = { 400: 800, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
-const HUD = '.mooblox-hud-book, .mooblox-hud-avatar, .mooblox-sound, .mooblox-hud-rewards, .mooblox-next .strip, .mooblox-next .flag, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count';
+const HUD = '.mooblox-bag-button, .mooblox-prompt:not([hidden]), .mooblox-mark, .mooblox-sea-hud .full-sail';
 mkdirSync(out, { recursive: true });
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();

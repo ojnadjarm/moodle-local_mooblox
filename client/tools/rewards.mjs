@@ -429,7 +429,7 @@ const modes = {
     for (const [w, h] of WIDTHS) {
       const page = await open(w, h, 'weeks=3');
       const b = await box(page, '.mooblox-hud-rewards');
-      const book = await box(page, '.mooblox-hud-book');
+      const book = await box(page, '.mooblox-bag-button');
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
       const text = await page.evaluate(() => document.querySelector('.mooblox-hud-rewards')?.textContent?.replace(/\s+/g, ' ').trim());
       check(!!b && b.x >= 12 && b.right <= w - 12 && b.y >= book.bottom, `${w}: HUD inside the screen under Book (${b && Math.round(b.w)}x${b && Math.round(b.h)})`);
@@ -463,7 +463,7 @@ const modes = {
     });
     for (const [w, h] of WIDTHS) {
       const page = await open(w, h);
-      await page.click('.mooblox-hud-avatar');
+      await page.evaluate(() => void window.mooblox.picker.open());
       await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
       await page.waitForSelector('.mooblox-ward-item');
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -476,7 +476,7 @@ const modes = {
     }
     const page = await open(1366, 768);
     const before = await tris(page);
-    await page.click('.mooblox-hud-avatar');
+    await page.evaluate(() => void window.mooblox.picker.open());
     await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
     const locked = page.locator('.mooblox-ward-item[data-item="hat-glasses"]');
     check((await locked.isDisabled()) && (await locked.innerText()).includes('Finish Lava lab to unlock'), `locked item disabled with its sentence ("${(await locked.innerText()).replace(/\s+/g, ' ')}")`);
@@ -502,7 +502,7 @@ const modes = {
     check((await tris(saved2)) > 3, 'a saved hat from get_rewards is worn at load');
     await saved2.close();
     const off = await open(1366, 768, 'off');
-    await off.click('.mooblox-hud-avatar');
+    await off.evaluate(() => void window.mooblox.picker.open());
     check((await off.locator('.mooblox-creator-tab[data-tab="wardrobe"]').count()) === 0, 'rewards off: no Wardrobe tab');
     await off.close();
   },

@@ -122,7 +122,6 @@ const hitFor = (p, dest) => p.hits.find((h) => same(h.dest, dest));
 
 /** Clears the mark with the card's Clear mark (T2769): the compass has none; returns the probe after. */
 async function unmark(page, rig, tag) {
-  check(`${tag}: the compass has no clear-mark button`, (await page.locator('.mooblox-next button').count()) === 0);
   const b = page.locator('.mooblox-chart-card .unmark');
   const shown = (await b.count()) === 1;
   if (shown) {

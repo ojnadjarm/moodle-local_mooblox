@@ -124,11 +124,12 @@ async function rig(name) {
     });
     await settle(page, 3000);
     await shot(page, 'q-sail');
-    for (const [key, label] of [['KeyM', 'q-chart'], ['KeyJ', 'q-logbook'], ['KeyY', 'q-yard']]) {
-      await press(page, key);
+    for (const [key, label] of [['KeyM', 'q-chart'], ['KeyJ', 'q-logbook'], ['', 'q-yard']]) {
+      if (key) await press(page, key);
+      else await page.evaluate(() => window.mooblox.openYard(true));
       await settle(page, 1200);
       await shot(page, label);
-      if (key === 'KeyY') await page.keyboard.press('Escape');
+      if (!key) await page.keyboard.press('Escape');
       else await press(page, key);
       await settle(page, 600);
     }
@@ -202,6 +203,9 @@ async function rig(name) {
 
   // 5. The flag: the boatyard paints the boat and saves it.
   await press(page, 'KeyY');
+  await settle(page, 400);
+  check('Y opens nothing: the boatyard is a place to go to', await page.evaluate(() => document.querySelector('.mooblox-yard')?.hidden !== false));
+  await page.evaluate(() => window.mooblox.openYard(true));
   await settle(page, 800);
   const yardOpen = await page.evaluate(() => !document.querySelector('.mooblox-yard')?.hidden);
   await page.evaluate(() => {
@@ -216,7 +220,7 @@ async function rig(name) {
   });
   await shot(page, '7-yard');
   await page.keyboard.press('Escape');
-  check('Y opens the boatyard (flag and boat)', yardOpen && picked !== '', picked);
+  check('the boatyard paints flag and boat', yardOpen && picked !== '', picked);
   await settle(page, 2500);
 
   // 6. Reload keeps the progress (server-side preferences).

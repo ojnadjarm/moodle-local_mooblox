@@ -1,7 +1,7 @@
 // Book and world marking (L8) and the portal crossing (L5): node tools/marks.mjs <outdir> [--live <site> --user <u> --password <pw> [--course id]]
 //   [--locked-user <u> --locked-password <pw>] [--rigs medium,low] [--widths 400,768,1366,1920,2560] [--full [--crossings 6]]
 // Hub, per rig: clearing empties the mark and the compass; the hub book (B or its button) lists one row per course, a locked one
-// with no Go there and its reason; Go there marks the course, closes the book, the compass names it, legFor says gate to it; a
+// with no Go there and its reason; Go there marks the course, closes the book, the big button names it, legFor says gate to it; a
 // reload keeps it. Book shots at 5 widths.
 // --full, per rig, in one runtime: one arch stands at the marked course; its portal lights as the boat sails at it; under it the
 // crossing runs swallow → tunnel → emerge under a light veil (never black) and lands at the course's port with an arch behind the
@@ -89,12 +89,11 @@ async function open(ctx, url, errors) {
   return page;
 }
 
-/** In-page: the mark, the leg to it, and what the compass's flag says (null when the compass is away). */
+/** In-page: the mark, the leg to it, and what the big button leads to for it (null when it is not the mark's). */
 function state() {
   const m = window.mooblox.marks;
-  const next = document.querySelector('.mooblox-next');
-  const f = next?.querySelector('.flag');
-  return { mark: m.mark, leg: m.leg(), flag: next && !next.hidden && f && !f.hidden ? f.textContent.trim() : null };
+  const step = window.mooblox.pointing.step?.step;
+  return { mark: m.mark, leg: m.leg(), flag: step?.rank === 0 ? step.name : null };
 }
 
 /** In-page: empties the mark through the store (the chart's card clears it for a kid, T2769). */
@@ -155,7 +154,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Opens the book (B on a keyboard, its button on touch). */
 async function openBook(page, rig, sel = '.mooblox-gbook') {
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
+  if (rig === 'low') await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="book"]').click());
   else await page.keyboard.press('KeyB');
   return page.waitForSelector(sel, { timeout: 5000 }).then(() => true, () => false);
 }
@@ -170,7 +169,7 @@ async function hub(rig) {
     await settle(page, 600);
   }
   let s = await page.evaluate(state);
-  check(`${t}: no mark, no compass`, s.mark === null && s.flag === null, JSON.stringify(s));
+  check(`${t}: no mark, the big button leads to none`, s.mark === null && s.flag === null, JSON.stringify(s));
   check(`${t}: the book opens`, await openBook(page, rig));
   const rows = await page.$$eval('.mooblox-gbook-course', (els) =>
     els.map((e) => ({ id: Number(e.dataset['course']), locked: e.classList.contains('locked'), go: !!e.querySelector('.mooblox-gbook-go:not(:disabled)'), why: e.querySelector('.mooblox-gbook-meta')?.textContent.trim() ?? '' })),
@@ -201,7 +200,7 @@ async function hub(rig) {
   const closed = await page.evaluate(() => !document.querySelector('.mooblox-gbook'));
   const dest = { kind: 'course', course };
   check(`${t}: Go there marks the course and closes the book`, s.mark?.kind === 'course' && s.mark.course === course && closed, JSON.stringify(s.mark));
-  check(`${t}: the compass names it`, !!s.flag, s.flag);
+  check(`${t}: the big button names it`, !!s.flag, s.flag);
   check(`${t}: legFor from the hub = gate to the course`, same(s.leg, { kind: 'gate', to: course }), JSON.stringify(s.leg));
   await page.screenshot({ path: join(out, `compass-hub-${rig}.png`) });
   // A reload keeps it.
@@ -280,7 +279,7 @@ async function inCourse(rig, page) {
   await page.click(`.mooblox-book-row[data-cmid="${pick.cmid}"] .mooblox-book-go`);
   await settle(page, 1200);
   let s = await page.evaluate(state);
-  check(`${t}: Go there marks the activity and the compass shows it`, s.mark?.kind === 'activity' && s.mark.activity === pick.cmid && !!s.flag, JSON.stringify(s));
+  check(`${t}: Go there marks the activity and the big button leads to it`, s.mark?.kind === 'activity' && s.mark.activity === pick.cmid && !!s.flag, JSON.stringify(s));
   const seen = [];
   const t0 = Date.now();
   while (Date.now() - t0 < 150000) {
@@ -322,8 +321,8 @@ async function inCourse(rig, page) {
   const held = await page.evaluate(() => window.__held.mark);
   const panel = await page.evaluate(() => !!document.querySelector('.mooblox-panel-backdrop:not([hidden]), .mooblox-panel:not([hidden]) iframe'));
   check(`${t}: holding ${rig === 'low' ? 'the prompt' : 'E'} at the pad marks it, nothing opens`, near === pick.cmid && held?.activity === pick.cmid && !panel, `near ${near}, ${JSON.stringify(held)}`);
-  // The spyglass: Q (or its sea HUD button). Ashore it only says to sail out; afloat it zooms and marks the island in its lens.
-  const raise = () => (rig === 'low' ? page.evaluate(() => [...document.querySelectorAll('.mooblox-sea-hud .tools button')].find((b) => b.textContent.startsWith('Spyglass'))?.click()) : page.keyboard.press('KeyQ'));
+  // The spyglass: Q (or the bag's). Ashore it only says to sail out; afloat it zooms and marks the island in its lens.
+  const raise = () => (rig === 'low' ? page.evaluate(() => document.querySelector('.mooblox-bag [data-item="spyglass"]').click()) : page.keyboard.press('KeyQ'));
   const spyState = () => page.evaluate(() => ({ open: !document.querySelector('.mooblox-spy').hidden, ashore: document.querySelector('.mooblox-spy').classList.contains('ashore'), fov: window.mooblox.view.stage.camera.fov, target: window.mooblox.marks.spyglass.target }));
   const fov0 = (await spyState()).fov;
   await raise();

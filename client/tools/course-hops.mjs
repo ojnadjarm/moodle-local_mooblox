@@ -231,7 +231,7 @@ async function rig(name) {
   check('B → A direct by boat, no arch left standing', picked.raised === 1 && picked.to === A && w.out?.raised === 0, JSON.stringify(w));
 
   // 8. A → hub by boat: the Hub button picks the hub (1 arch, nothing to load).
-  await page.click('.mooblox-hud-hub');
+  await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="hub"]').click());
   await settle(page, 1500);
   const hubPick = await page.evaluate(() => window.mooblox.out());
   await page.waitForFunction(helm, null, { timeout: 120000 });

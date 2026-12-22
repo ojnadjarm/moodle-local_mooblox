@@ -81,8 +81,8 @@ function inventory() {
 
 /** In-page: the compass pennant (null when hidden) and the mark. */
 function compass() {
-  const f = document.querySelector('.mooblox-next .flag');
-  return { flag: f && !f.hidden ? f.textContent.trim() : null, mark: window.mooblox?.marks?.mark ?? null };
+  const step = window.mooblox?.pointing?.step?.step;
+  return { flag: step?.rank === 0 ? step.name : null, mark: window.mooblox?.marks?.mark ?? null };
 }
 
 /** In-page: heap and the GPU estimate (as tools/marks.mjs). */
@@ -108,7 +108,7 @@ function memory() {
 }
 
 async function openBook(page, rig) {
-  if (rig === 'low') await page.tap('.mooblox-hud-book');
+  if (rig === 'low') await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="book"]').click());
   else await page.keyboard.press('KeyB');
   await page.waitForSelector('.mooblox-panel, .mooblox-gbook, .mooblox-book', { timeout: 8000 }).catch(() => undefined);
   await settle(page, 700);
@@ -174,8 +174,8 @@ for (const rig of rigs) {
     const go = await page.$(`.mooblox-gbook-course[data-course="${course}"] .mooblox-gbook-go`);
     if (go) await go.click();
     await settle(page, 1200);
-    const s = await page.evaluate(() => ({ ...(() => { const f = document.querySelector('.mooblox-next .flag'); return { flag: f && !f.hidden ? f.textContent.trim() : null }; })(), mark: window.mooblox.marks.mark, book: !!document.querySelector('.mooblox-gbook') }));
-    check(`hub ${rig}: Go to marks the course, closes the book, compass names it`, s.mark?.kind === 'course' && s.mark.course === course && !s.book && !!s.flag, JSON.stringify(s));
+    const s = await page.evaluate(() => ({ ...(() => { const step = window.mooblox.pointing.step?.step; return { flag: step?.rank === 0 ? step.name : null }; })(), mark: window.mooblox.marks.mark, book: !!document.querySelector('.mooblox-gbook') }));
+    check(`hub ${rig}: Go to marks the course, closes the book, the big button names it`, s.mark?.kind === 'course' && s.mark.course === course && !s.book && !!s.flag, JSON.stringify(s));
     await page.screenshot({ path: join(out, `hub-goto-${rig}.png`) });
     // The walk to the port, the boarding and the sail out end afloat, short of the course's placeholder, the helm the kid's.
     const sailed = await page
@@ -195,7 +195,7 @@ for (const rig of rigs) {
     await page.evaluate(() => window.mooblox.marks.book.marks.clear());
     await settle(page, 600);
     const c = await page.evaluate(compass);
-    check(`hub ${rig}: clearing the mark clears the compass`, c.flag === null && c.mark === null, JSON.stringify(c));
+    check(`hub ${rig}: clearing the mark takes it off the big button`, c.flag === null && c.mark === null, JSON.stringify(c));
   }
   await toSea(page);
   await shoot(page, rig, 'hub-sea', false);
@@ -231,7 +231,7 @@ for (const rig of rigs) {
       await page.click(`.mooblox-book-row[data-cmid="${target.cmid}"] .mooblox-book-go`);
       await settle(page, 1500);
       const s = await page.evaluate(compass);
-      check(`course ${rig}: Go to marks the activity and the compass shows it`, s.mark?.kind === 'activity' && s.mark.activity === target.cmid && !!s.flag, JSON.stringify(s));
+      check(`course ${rig}: Go to marks the activity and the big button leads to it`, s.mark?.kind === 'activity' && s.mark.activity === target.cmid && !!s.flag, JSON.stringify(s));
       await page.screenshot({ path: join(out, `course-goto-${rig}.png`) });
       // Skip the voyage (E on a keyboard, the prompt on touch): the kid lands by the activity, the mark clears on arrival.
       const arrived = await page
@@ -243,7 +243,7 @@ for (const rig of rigs) {
       }
       await settle(page, 800);
       const e = await page.evaluate(compass);
-      check(`course ${rig}: arriving clears the mark and the compass`, e.mark === null && e.flag === null, JSON.stringify(e));
+      check(`course ${rig}: arriving clears the mark everywhere`, e.mark === null && e.flag === null, JSON.stringify(e));
       await page.screenshot({ path: join(out, `course-arrived-${rig}.png`) });
     }
   }

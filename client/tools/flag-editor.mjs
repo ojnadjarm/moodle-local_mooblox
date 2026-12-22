@@ -85,10 +85,7 @@ try {
     'medium-1366',
     { viewport: { width: 1366, height: 768 } },
     async (page) => {
-      // A kid at the keyboard: mouse-look on, then pressed Y.
-      await page.keyboard.press('Tab');
-      await page.waitForTimeout(300);
-      await page.keyboard.press('KeyY');
+      await page.evaluate(() => window.mooblox.openYard(true));
     },
     async (page, a, b) => {
       await page.mouse.move(a.x, a.y);
@@ -101,7 +98,7 @@ try {
     'low-400-touch',
     { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     async (page) => {
-      await page.getByRole('button', { name: /Boat/ }).first().tap();
+      await page.evaluate(() => window.mooblox.openYard(true));
     },
     async (page, a, b) => {
       const cdp = await page.context().newCDPSession(page);

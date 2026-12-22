@@ -154,7 +154,7 @@ async function quiz(page) {
 async function avatar(page) {
   const pref = () => sql("SELECT value FROM {user_preferences} WHERE userid = ? AND name = 'local_mooblox_avatar'", userid);
   check('no avatar preference yet', pref() === null, `value ${pref()}`);
-  await page.locator('.mooblox-hud-avatar').click();
+  await page.evaluate(() => void window.mooblox.picker.open());
   const pick = (field, option) => page.locator(`.mooblox-creator [data-field="${field}"][data-option="${option}"]`).click();
   await pick('hair', 'braids');
   await pick('hairc', 'blonde');
@@ -170,7 +170,7 @@ async function avatar(page) {
   await openPlay(page);
   const look = await page.evaluate(() => JSON.stringify(window.mooblox.picker.current));
   check('reload gives the same look', look === built, look);
-  await page.locator('.mooblox-hud-avatar').click();
+  await page.evaluate(() => void window.mooblox.picker.open());
   check('creator marks the saved options', await page.evaluate(() => document.querySelector('[data-field="hairc"][data-option="blonde"]').getAttribute('aria-pressed') === 'true'));
   if (out) {
     await page.waitForTimeout(800);

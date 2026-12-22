@@ -279,7 +279,7 @@ async function home(rig) {
   const { ctx, page, errors } = await session(rig, user);
   await course(page, V[hubFrom]);
   const hubPick = async (tag) => {
-    await page.click('.mooblox-hud-hub');
+    await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="hub"]').click());
     await settle(page, 1500);
     const g = await gate(page);
     await cross(page);
@@ -336,7 +336,7 @@ async function noPath(rig) {
   const legend = await page.evaluate(() => window.mooblox.chart.element.textContent);
   check(`${at}: no route on the World chart`, !/Your path/.test(legend), '');
   await page.evaluate(() => window.mooblox.openMap(false));
-  await page.click('.mooblox-hud-hub');
+  await page.evaluate(() => document.querySelector('.mooblox-bag [data-item="hub"]').click());
   await settle(page, 1500);
   const g = await gate(page);
   check(`${at}: the Hub button raises its arch`, g.raised === 1 && g.to === 'hub', JSON.stringify({ raised: g.raised, to: g.to }));

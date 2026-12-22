@@ -27,7 +27,7 @@ try {
   const creator = page.locator('.mooblox-creator');
   check('old T1302 value migrates', await page.evaluate(() => window.mooblox.picker.current.hair === 'buzz' && window.mooblox.picker.current.topc === 'green'));
   await page.evaluate(() => (window.moobloxFirst = window.mooblox.player.avatar));
-  await page.locator('.mooblox-hud-avatar').click();
+  await page.evaluate(() => void window.mooblox.picker.open());
   await creator.waitFor({ state: 'visible' });
   check('world paused behind the creator', await page.evaluate(() => window.mooblox.gate.isPaused));
   await page.waitForFunction(() => window.mooblox.picker.preview.frames > 10, null, { timeout: 10000 });
@@ -88,7 +88,7 @@ try {
   check('Save stores compact v2 JSON', look.v === 2 && look.hair === 'afro' && look.hairc === 'blonde' && look.glasses === 'round' && look.top === 'hoodie', saved);
   await page.waitForFunction(() => window.mooblox.player.avatar !== window.moobloxFirst, null, { timeout: 10000 });
   check('Save swaps the player model and resumes the world', await page.evaluate(() => !window.mooblox.gate.isPaused && window.moobloxFirst.root.parent === null));
-  await page.locator('.mooblox-hud-avatar').click();
+  await page.evaluate(() => void window.mooblox.picker.open());
   await pick(page, 'skin', 's9').catch(() => {});
   await page.locator('[data-tab="skin"]').click();
   await pick(page, 'skin', 's9');

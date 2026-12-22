@@ -3,7 +3,7 @@
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
 //   activity again in turn: always 1 mark (1 own flag or 1 arch, the preference holds the newest); the own flag stands on the
 //   island's port, the trail leads there; ashore on its island the flag moves onto the activity; standing at the pad clears it
-//   (flag, trail, compass, preference ''; "You made it!"), still empty after a reload. Holding E at the pad underfoot plants a
+//   (flag, trail, big button, preference ''; "You made it!"), still empty after a reload. Holding E at the pad underfoot plants a
 //   mark that stays until the student walks away and comes back (T2745). --shots: own flag beside the guide's orange Next, and
 //   the spot just arrived.
 // hub (the Path flow student): a locked voyage refuses the mark with Path flow's reason; marking a voyage raises its arch and the
@@ -104,14 +104,14 @@ async function pref(page) {
 
 /** In-page: the store behind this place's marks. */
 const STORE = `(window.mooblox.marks.marks ?? window.mooblox.marks.book.marks)`;
-/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the trail, the compass's own pennant. */
+/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the trail, the big button when it leads there. */
 function signs() {
   const v = window.mooblox;
   let flags = 0;
   v.view.stage.scene.traverse((o) => {
     if (o.name === 'own-flag' && o.visible) flags++;
   });
-  const pennant = document.querySelector('.mooblox-next .flag.own');
+  const step = v.pointing.step?.step;
   const gate = v.out ? v.out().raised : (v.gate?.raised ?? 0);
   return {
     mark: v.marks.mark,
@@ -121,7 +121,7 @@ function signs() {
     gate,
     to: v.out ? v.out().to : (v.gate?.course ?? null),
     beam: v.hub?.horizon?.beam ?? null,
-    pennant: !!pennant && !pennant.closest('[hidden]') && getComputedStyle(pennant).display !== 'none' ? pennant.textContent.trim() : null,
+    pennant: step?.rank === 0 ? step.name : null,
     toast: (window.__toasts ?? []).join('|'),
   };
 }
@@ -190,7 +190,7 @@ async function inCourse(rig) {
     check(`${t}: marking ${name} leaves 1 mark (1 flag, beside 1 arch beyond this sea) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
   }
   let s = await page.evaluate(signs);
-  check(`${t}: the trail and the compass's own pennant lead to it`, s.trail && !!s.pennant, `trail ${s.trail}, pennant ${s.pennant}`);
+  check(`${t}: the trail and the big button lead to it`, s.trail && !!s.pennant, `trail ${s.trail}, pennant ${s.pennant}`);
   // Ashore on its island the flag moves onto the activity.
   await page.evaluate((i) => window.mooblox.keepers.hop(i), plan.act.island);
   await page.waitForFunction(() => window.mooblox.keepers.running === null, null, { timeout: 60000 }).catch(() => undefined);
@@ -216,7 +216,7 @@ async function inCourse(rig) {
   }
   const after = await pref(page);
   s = await page.evaluate(signs);
-  check(`${t}: arriving clears flag, trail, compass and the preference, with "You made it!"`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '' && /You made it/.test(s.toast), `${JSON.stringify(s)} pref '${after}'`);
+  check(`${t}: arriving clears flag, trail, big button and the preference, with "You made it!"`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '' && /You made it/.test(s.toast), `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
@@ -326,8 +326,8 @@ async function inHub(rig) {
     check(`${t}: a locked voyage refuses the mark with Path flow's reason`, !took && s.mark === null && chip === (locked.reason || 'Locked') && (await pref(page)) === '', `chip "${chip}"`);
   } else check(`${t}: a locked voyage to refuse`, false, 'none in the hub payload');
   await offer(page, { dest: { kind: 'course', course: go.id }, name: go.fullname, locked: '' });
-  let s = await until(page, (x) => x.to === go.id && x.beam);
-  check(`${t}: marking a voyage raises its arch and the lighthouse beam; compass on it`, s.to === go.id && s.beam && !!s.pennant && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
+  let s = await until(page, (x) => x.to === go.id && x.beam && x.pennant);
+  check(`${t}: marking a voyage raises its arch and the lighthouse beam; the big button sails there`, s.to === go.id && s.beam && !!s.pennant && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
   if (shots && rig === 'medium') await settle(page, 800).then(() => shot(page, 'hub-beam', rig));
   // An island of that voyage: its arch stays the way there.
   const island = await page.evaluate(async (id) => (await window.mooblox.marks.book.d?.world?.(id)) ?? null, go.id).catch(() => null);

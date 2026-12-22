@@ -6,6 +6,20 @@ import { FollowCamera } from '../../src/player/follow-camera';
 const canvas = { addEventListener: () => undefined, setPointerCapture: () => undefined } as unknown as HTMLElement;
 
 describe('FollowCamera', () => {
+  it("the mouse's turn is there at once, as far as a drag's, and nothing glides after it", () => {
+    const cam = new PerspectiveCamera();
+    const f = new FollowCamera(cam, canvas);
+    f.follow(new Vector3(), 0, true);
+    f.turn(100, 20);
+    expect(f.yaw).toBeCloseTo(-0.8, 6);
+    expect(f.tilt).toBeCloseTo(0.38 + 0.08, 6);
+    f.follow(new Vector3(), 1 / 60);
+    const at = cam.position.clone();
+    expect(Math.atan2(at.x, at.z)).toBeCloseTo(-0.8, 4);
+    for (let i = 0; i < 30; i++) f.follow(new Vector3(), 1 / 60);
+    expect(cam.position.distanceTo(at)).toBeLessThan(0.01);
+  });
+
   it('sits behind the player in the open and pulls in in front of a wall', () => {
     const open = new PerspectiveCamera();
     new FollowCamera(open, canvas).follow(new Vector3(), 0, true);

@@ -7,8 +7,6 @@ const HEIGHT = 3.8;
 const LOOK_HEIGHT = 2.1;
 const FOLLOW = 8;
 const DRAG_SPEED = 0.008;
-/** Radians per pixel of `turn`. */
-const LOOK_SPEED = 0.0032;
 /** How fast (1/s) the camera swings behind a guided walk, and the seconds a mouse turn holds that off. */
 const BEHIND_RATE = 2.5;
 const BEHIND_HOLD = 1.5;
@@ -82,7 +80,8 @@ export class FollowCamera {
     let lastX: number | null = null;
     let lastY = 0;
     canvas.addEventListener('pointerdown', (e) => {
-      if (id !== null) return;
+      // A held pointer turns the view by itself, and cannot be captured.
+      if (id !== null || (e.pointerType === 'mouse' && document.pointerLockElement)) return;
       id = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -126,11 +125,21 @@ export class FollowCamera {
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, v));
   }
 
-  /** Turns and tilts by the pointer's travel (px). */
+  /** Turns and tilts by the mouse's travel (px), as far as a drag does; the camera goes round at once instead of easing after. */
   turn(dx: number, dy: number): void {
-    this.yaw -= dx * LOOK_SPEED;
-    this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + dy * LOOK_SPEED * 0.5));
+    const a = -dx * DRAG_SPEED;
+    const was = this.pitch;
+    this.yaw += a;
+    this.tilt = was + dy * DRAG_SPEED * 0.5;
     this.sinceTurn = 0;
+    // A quick turn meets a wall sooner than the next probe would.
+    this.sinceProbe += Math.abs(a);
+    const cam = this.camera.position;
+    const x = cam.x - this.look.x;
+    const z = cam.z - this.look.z;
+    const s = Math.sin(a);
+    const c = Math.cos(a);
+    cam.set(this.look.x + x * c + z * s, cam.y + (this.pitch - was) * this.reach, this.look.z + z * c - x * s);
   }
 
   /** Moves towards the spot behind `target`, looking ahead along `velocity` (a narrow view also turns with it); `snap` jumps there at once. */

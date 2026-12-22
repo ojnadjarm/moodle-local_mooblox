@@ -761,7 +761,7 @@ export function startMouseLook(view: WorldView, camera: FollowCamera, strings: R
   window.addEventListener('keydown', (e) => MOVE_KEYS.test(e.code) && tip.used());
   const mouse = window.matchMedia('(any-pointer: fine)').matches ? new MouseLook(view.stage.renderer.domElement, camera) : null;
   view.onFrame((dt) => {
-    mouse?.step(dt);
+    mouse?.step();
     tip.step(dt);
   });
   view.gate.onPause((paused) => mouse?.panel(paused));

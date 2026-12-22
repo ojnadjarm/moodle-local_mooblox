@@ -108,6 +108,8 @@ export interface WorldView {
   readonly hallway: HallwayLog;
   /** At sea: clicks and taps on the world; places and activities add what they offer. */
   readonly pointing?: Pointing;
+  /** On the boat, where no activity is in reach (at sea). */
+  readonly afloat?: boolean;
   /** The student's bag (at sea). */
   readonly bag?: Bag;
   /** The activity of the student's own mark, when it stands on this island. */
@@ -808,6 +810,7 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
   });
   // A click on an activity walks up to it and opens it; at a locked one its prompt says why.
   const targets = (): PointTarget[] => {
+    if (view.afloat) return [];
     const activities = new Map((course.store.world ?? view.world).sections.flatMap((s) => s.activities).map((a) => [a.id, a]));
     const world = course.store.world ?? view.world;
     const next = nextActivity(world)?.id;

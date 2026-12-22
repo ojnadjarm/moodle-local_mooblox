@@ -55,7 +55,7 @@ export interface TagRules {
   readonly nearest: boolean;
   /** No names, and nothing to click (Only WASD). */
   readonly still: boolean;
-  /** Signs in the world no name may cover. */
+  /** Signs in the world no name and no pin may cover. */
   readonly signs: readonly Rect[];
 }
 
@@ -98,7 +98,7 @@ export class PointTags {
     const taken: Rect[] = targets.length
       ? [...document.querySelectorAll(HUD)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }))
       : [];
-    const want = targets.filter((t) => t.key === rules.next || (far(t) < t.range && far(t) > BESIDE)).sort((a, b) => first(b) - first(a) || far(a) - far(b));
+    const want = targets.filter((t) => far(t) > BESIDE && (t.key === rules.next || far(t) < t.range)).sort((a, b) => first(b) - first(a) || far(a) - far(b));
     const chosen: { t: PointTarget; drop: number; x: number; y: number }[] = [];
     for (const t of want) {
       if (chosen.length === most) break;
@@ -107,7 +107,7 @@ export class PointTags {
       const { x, y } = s;
       const next = t.key === rules.next;
       const box = (drop: number): Rect => ({ l: x - HALF, t: y + drop - (next ? HALF + 12 : HALF), r: x + HALF, b: y + drop + HALF });
-      const fits = (d: number): boolean => y + d > HALF && y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
+      const fits = (d: number): boolean => y + d > HALF && y + d < this.host.clientHeight && !(next ? [...taken, ...rules.signs] : taken).some((r) => over(r, box(d)));
       const lowest = next ? DROP.most : 0;
       let drop = 0;
       while (drop <= lowest && !fits(drop)) drop += DROP.step;

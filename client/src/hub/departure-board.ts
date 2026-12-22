@@ -112,7 +112,7 @@ export class DepartureBoard {
   }
 
   /**
-   * Shows the board; `pick` runs for a tapped open row (the panel stays open showing the pick). With a path, a Continue row on
+   * Shows the board; `pick` runs for a tapped open row (the board closes once it is the pick). With a path, a Continue row on
    * top for its Next course: `go` (the board closes). Resolves on close.
    */
   open(courses: readonly HubRow[], picked: () => number | null, pick: (id: number) => void, path?: { tags: ReadonlyMap<number, PathTag>; next: readonly number[]; go: (id: number) => void }): Promise<void> {
@@ -127,7 +127,8 @@ export class DepartureBoard {
       const rows = boardRows(courses, s, query, path?.tags);
       list.replaceChildren(...rows.map((r) => this.row(r, r.id === picked(), () => {
         pick(r.id);
-        render(query);
+        if (r.id === picked()) this.close();
+        else render(query);
       })));
       if (!rows.length) {
         const li = document.createElement('li');

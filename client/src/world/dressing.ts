@@ -288,7 +288,6 @@ const TREES: readonly (readonly [string, number])[] = [['suburb/tree-large', 5],
 const BUSHES: readonly (readonly [string, number])[] = [['nature/plant_bushDetailed', 0.9], ['nature/plant_bushLarge', 1]];
 const FLOWERS = ['nature/flower_redA', 'nature/flower_yellowA', 'nature/flower_purpleA', 'nature/flower_redB', 'nature/flower_yellowB', 'nature/flower_purpleB', 'nature/flower_redC', 'nature/flower_purpleC'];
 const TUFTS = ['nature/grass_large', 'nature/grass_leafs', 'nature/grass_leafsLarge', 'nature/plant_flatTall', 'nature/plant_flatShort', 'nature/plant_bushSmall'];
-const CROPS = ['nature/crop_pumpkin', 'nature/crop_carrot', 'nature/crop_melon', 'nature/crops_cornStageC', 'nature/crops_wheatStageB', 'nature/crops_leafsStageB'];
 const SHORE_ROCKS = ['nature/rock_largeA', 'nature/rock_largeC', 'nature/rock_smallA', 'nature/rock_smallC'];
 /** Roof colours round the hub (teal, coral, sunflower). */
 const HUB_ROOFS = [0xf07a5f, 0x2fa39a, 0xf6c445];
@@ -306,7 +305,9 @@ export function modelIds(): string[] {
       ...BUSHES.map((t) => t[0]),
       ...FLOWERS,
       ...TUFTS,
-      ...CROPS,
+      'nature/crop_pumpkin',
+      'nature/crop_carrot',
+      'nature/crops_cornStageC',
       ...SHORE_ROCKS,
       ...ROCKS,
       ...SIDE.map((t) => t[0]),
@@ -336,9 +337,6 @@ export function modelIds(): string[] {
       'nature/fence_simple',
       'nature/pot_large',
       'nature/log',
-      'nature/stump_round',
-      'nature/mushroom_redGroup',
-      'nature/mushroom_tanGroup',
       'nature/tent_smallOpen',
       'nature/campfire_stones',
       'nature/sign',
@@ -471,7 +469,7 @@ class Designer {
       }
       if (i === 0) this.hub(hub);
       else this.plaza(hub, i);
-      this.themed(hub, i === 0 ? HUB_THEME.corners : ['plaza'], i === 0 ? 2 : 1);
+      this.themed(hub, i === 0 ? ['market', 'park'] : ['plaza'], i === 0 ? 2 : 1);
       if (i === 0) {
         this.hall = this.hallSite(hub);
         this.monument = this.monumentSite(hub);
@@ -1114,7 +1112,7 @@ class Designer {
     );
   }
 
-  /** Lays a stair (and its landing pier) as solid terrain and keeps its flight and both landings clear of later solids. */
+  /** Lays a stair (and its landing pier) as solid terrain, its sides as walls to walk round, and keeps its flight and both landings clear of later solids. */
   private layStair(st: Stair, colours: StairColours): void {
     this.stairs.push(st);
     this.district.terrain.push({ geometry: stairFlight(st, colours), solid: true, detail: false });
@@ -1125,6 +1123,10 @@ class Designer {
       this.keepIndex.add(b.x, b.z, Math.hypot(b.long, b.half));
     }
     for (const b of st.pier ? [boxes.flight, boxes.low, boxes.high] : [boxes.flight, boxes.low]) for (const p of boxSamples(b, 0.7)) this.reserve(p.x, p.z, 0.45);
+    const [ux, uz] = [Math.sin(st.face), Math.cos(st.face)];
+    for (let d = 1.3 - st.pier; d < st.run - 2 * STAIR.tread; d += 0.4) {
+      for (const v of [-st.width / 2, st.width / 2]) this.obstacles.push({ x: st.x + ux * d + uz * v, z: st.z + uz * d - ux * v, r: 0.1 });
+    }
   }
 
   private stoneSteps(): StairColours {
@@ -1594,7 +1596,7 @@ class Designer {
     return true;
   }
 
-  /** Themed corners of an island (playgrounds, market stalls, gardens, fountain squares, woods), as many as fit. */
+  /** Themed corners of an island (playgrounds, market stalls, fountain squares), as many as fit. */
   private themed(c: Circle, themes: readonly Corner[], count: number): void {
     let placed = 0;
     for (let k = 0; k < count * 30 && placed < count; k++) {
@@ -1638,63 +1640,18 @@ class Designer {
       this.hangouts.push(stools === 2 ? { kind: 'sit', x: hx, z: hz, face: face + Math.PI, seat: 0.45 } : { kind: 'sit', x: hx, z: hz, face: face + Math.PI });
       return true;
     }
-    if (theme === 'garden') {
-      let rows = 0;
-      for (const dz of [-1.1, 0, 1.1]) {
-        const [rx, rz] = at(0, dz);
-        if (!this.free(rx, rz, 3.4, 0.1)) continue;
-        rows++;
-        this.reserve(rx, rz, 1.7);
-        this.model('nature/crops_dirtRow', rx, 0.01, rz, face + Math.PI / 2, 0, { width: 3, detail: true });
-        const crop = this.pick(CROPS);
-        for (const dx of [-1, 0, 1]) {
-          const [cx, cz] = at(dx, dz);
-          this.model(crop, cx, 0.05, cz, this.random() * 6, crop.includes('corn') ? 1.3 : 0.55, { sway: true, detail: true, minor: true });
-        }
-      }
-      if (rows === 0) return false;
-      for (const dx of [-1, 0, 1]) {
-        const [fx, fz] = at(dx * 1.4, 2.1);
-        this.item('nature/fence_simple', fx, fz, face + Math.PI / 2, 0, { width: 1.4, solid: true, detail: true, wall: 0.68 });
-      }
-      const [px, pz] = at(-2.4, -1.6);
-      this.item('nature/pot_large', px, pz, 0, 0.5, { detail: true, minor: true });
-      this.hangouts.push({ kind: 'play', x: at(2.6, 0)[0], z: at(2.6, 0)[1], face: face - Math.PI / 2 });
-      return true;
+    if (this.patches.some((p) => p.y === 0.012 && Math.hypot(p.x - x, p.z - z) < p.r + 3.1)) return false;
+    if (!this.item('town/fountain-round', x, z, this.random() * 6, 0.6, { solid: true })) return false;
+    this.patches.push({ x, y: 0.012, z, r: 3.1 });
+    this.terrain(new CylinderGeometry(3.1, 3.1, 0.04, 24), this.p.path[1] ?? this.p.stone, x, 0.012, z, 0, false, false);
+    for (const side of [-1, 1]) {
+      const [bx, bz] = at(side * 3.6, 0);
+      this.item('town/stall-bench', bx, bz, face + (side * Math.PI) / 2, 0.55, { solid: true });
+      const [qx, qz] = at(0, side * 3.4);
+      this.item('suburb/planter', qx, qz, this.random() * 6, 0.7, { detail: true });
     }
-    if (theme === 'plaza') {
-      if (this.patches.some((p) => p.y === 0.012 && Math.hypot(p.x - x, p.z - z) < p.r + 3.1)) return false;
-      if (!this.item('town/fountain-round', x, z, this.random() * 6, 0.6, { solid: true })) return false;
-      this.patches.push({ x, y: 0.012, z, r: 3.1 });
-      this.terrain(new CylinderGeometry(3.1, 3.1, 0.04, 24), this.p.path[1] ?? this.p.stone, x, 0.012, z, 0, false, false);
-      for (const side of [-1, 1]) {
-        const [bx, bz] = at(side * 3.6, 0);
-        this.item('town/stall-bench', bx, bz, face + (side * Math.PI) / 2, 0.55, { solid: true });
-        const [qx, qz] = at(0, side * 3.4);
-        this.item('suburb/planter', qx, qz, this.random() * 6, 0.7, { detail: true });
-      }
-      this.hangouts.push({ kind: 'sit', x: at(0, -2.6)[0], z: at(0, -2.6)[1], face });
-      this.critters.push({ kind: 'butterfly', x, y: 1.4, z, r: 2.4 });
-      return true;
-    }
-    const [tx, tz] = at(0, 0);
-    const [fx, fz] = at(0, -2.3);
-    if (this.clashes('nature/campfire_stones', fx, 0, fz, 0.22, {})) return false;
-    if (!this.item('nature/tent_smallOpen', tx, tz, face + Math.PI, 1.5, { solid: true, detail: true })) return false;
-    this.model('nature/campfire_stones', fx, 0, fz, 0, 0.22, { detail: true });
-    this.reserve(fx, fz, 0.8);
-    this.smoke.push({ x: fx, y: 0, z: fz, kind: 'campfire' });
-    this.hangouts.push({ kind: 'sit', x: at(1.3, -2.3)[0], z: at(1.3, -2.3)[1], face: face - Math.PI / 2 });
-    const [lx, lz] = at(-1.5, -2.4);
-    this.item('nature/log', lx, lz, face + Math.PI / 2, 0.35, { solid: true, detail: true });
-    for (const [dx, dz, id, h] of [[2.4, 1.4, 'nature/tree_pineRoundA', 4.2], [-2.6, 1.2, 'nature/tree_fat', 3.4], [2.6, -0.8, 'nature/stump_round', 0.4]] as const) {
-      const [px, pz] = at(dx, dz);
-      this.item(id, px, pz, this.random() * 6, h, { solid: true, sway: id.includes('tree'), ...(id.includes('tree') ? { tint: LEAF_TINT } : { detail: true }) });
-    }
-    for (const [dx, dz] of [[-1.2, 1.8], [1.2, 2.1], [-2.2, -0.4]] as const) {
-      const [mx, mz] = at(dx, dz);
-      this.item(this.random() < 0.5 ? 'nature/mushroom_redGroup' : 'nature/mushroom_tanGroup', mx, mz, this.random() * 6, 0.35, { detail: true, minor: true });
-    }
+    this.hangouts.push({ kind: 'sit', x: at(0, -2.6)[0], z: at(0, -2.6)[1], face });
+    this.critters.push({ kind: 'butterfly', x, y: 1.4, z, r: 2.4 });
     return true;
   }
 

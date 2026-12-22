@@ -34,12 +34,12 @@ describe('wayside stops', () => {
   });
 
   for (const [name, w] of [['demo', toWorld(fixture)], ['8x12', shapeWorld(812, parseShape('8x12'))]] as const) {
-    it(`${name}: walks carry stops, at most 1 in 5 sights has no other within 24 m (stroll reach)`, () => {
+    it(`${name}: the walks of the plaza islands carry stops, at most 1 in 5 sights has no other within 24 m (stroll reach)`, () => {
       const layout = new IslandLayout(CAMPUS.size).layout(w);
       const d = designWorld(layout, w.courseId, CAMPUS.palette);
       const sights = d.districts.flatMap((x) => x.placements.filter((p) => SIGHT_IDS.has(p.id)));
       expect(sights.filter((p) => p.id === 'nature/sign').length).toBeGreaterThanOrEqual(2);
-      for (const x of d.districts) expect(x.placements.some((p) => SIGHT_IDS.has(p.id))).toBe(true);
+      for (const x of d.districts.slice(0, layout.hubs.length)) expect(x.placements.some((p) => SIGHT_IDS.has(p.id))).toBe(true);
       const lonely = sights.filter((s) => !sights.some((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 24));
       expect(lonely.length).toBeLessThanOrEqual(Math.ceil(sights.length * 0.2));
     });

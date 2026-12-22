@@ -9,8 +9,8 @@ import { CAMPUS } from '../../src/world/look';
 import { seededRandom } from '../../src/world/random';
 
 /** Ids of the props standing on each raised lawn of a shape. */
-function lawnTops(shape: string): string[][] {
-  const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(399, parseShape(shape));
+function lawnTops(shape: string, courseId = 399): string[][] {
+  const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(courseId, parseShape(shape));
   const d = designWorld(new IslandLayout(CAMPUS.size).layout(world), world.courseId, CAMPUS.palette);
   const all = d.districts.flatMap((dd) => dd.placements);
   return d.lawns.map((l) => all.filter((p) => Math.abs(p.y - l.h) < 0.05 && Math.hypot(p.x - l.x, p.z - l.z) < l.r).map((p) => p.id));
@@ -32,8 +32,8 @@ describe('centrepieces', () => {
     expect(tops.filter((t) => t.length === 0)).toEqual([]);
   }, 60_000);
 
-  it('varies the centrepieces over a big course', () => {
-    const anchors = new Set(lawnTops('8x12').map((t) => t[0]));
+  it('varies the centrepieces from course to course', () => {
+    const anchors = new Set(Array.from({ length: 12 }, (_, i) => lawnTops('3,0,5', 400 + i).map((t) => t[0])).flat());
     expect(anchors.size).toBeGreaterThanOrEqual(4);
   }, 60_000);
 });

@@ -1,27 +1,26 @@
 import { clockTower, library, lighthouse, science, stadium, theatre, type LandmarkBuilder } from './landmarks';
 
-/** The dressing corners a district theme draws its clusters from. */
-export type Corner = 'park' | 'market' | 'garden' | 'plaza' | 'woods';
+/** The dressed corners of a plaza island. */
+export type Corner = 'park' | 'market' | 'plaza';
 
 export type ThemeId = 'library' | 'science' | 'sports' | 'arts' | 'harbour';
 
-/** A district's identity (art bible section 5): hero landmark, one accent colour repeated on roofs and flags, its clusters. */
+/** A district's identity (art bible section 5): hero landmark, one accent colour repeated on roofs and flags. */
 export interface DistrictTheme {
   readonly id: ThemeId | 'hub';
   readonly accent: number;
   readonly accentShade: number;
   readonly landmark: LandmarkBuilder;
-  readonly corners: readonly Corner[];
 }
 
-export const HUB_THEME: DistrictTheme = { id: 'hub', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: clockTower, corners: ['market', 'park'] };
+export const HUB_THEME: DistrictTheme = { id: 'hub', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: clockTower };
 
 export const THEMES: Readonly<Record<ThemeId, DistrictTheme>> = {
-  library: { id: 'library', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: library, corners: ['garden', 'plaza'] },
-  science: { id: 'science', accent: 0x8bd346, accentShade: 0x5fa83a, landmark: science, corners: ['garden', 'park'] },
-  sports: { id: 'sports', accent: 0xf07a5f, accentShade: 0xc9564a, landmark: stadium, corners: ['park', 'plaza'] },
-  arts: { id: 'arts', accent: 0xf6c445, accentShade: 0xd49a2a, landmark: theatre, corners: ['market', 'plaza'] },
-  harbour: { id: 'harbour', accent: 0xe5484d, accentShade: 0xb23a3e, landmark: lighthouse, corners: ['woods', 'market'] },
+  library: { id: 'library', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: library },
+  science: { id: 'science', accent: 0x8bd346, accentShade: 0x5fa83a, landmark: science },
+  sports: { id: 'sports', accent: 0xf07a5f, accentShade: 0xc9564a, landmark: stadium },
+  arts: { id: 'arts', accent: 0xf6c445, accentShade: 0xd49a2a, landmark: theatre },
+  harbour: { id: 'harbour', accent: 0xe5484d, accentShade: 0xb23a3e, landmark: lighthouse },
 };
 
 const ORDER: readonly ThemeId[] = ['library', 'science', 'sports', 'arts', 'harbour'];

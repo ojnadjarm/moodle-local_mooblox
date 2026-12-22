@@ -74,7 +74,8 @@ function holes(source: BufferGeometry): { back: number; hits: number } {
 
 describe('sealed kit models', () => {
   it('no placed prop shows a hole: under 1 % of rays from above ground (seams between pieces) meet an open sheet from behind first', () => {
-    const props = new Set<string>();
+    // The Lobby's tent, then what the course islands place.
+    const props = new Set<string>(['nature/tent_smallOpen']);
     for (const world of [toWorld(fixture), shapeWorld(399, parseShape('8x12')), shapeWorld(496, parseShape('20x30'))]) {
       for (const d of designWorld(new IslandLayout(CAMPUS.size).layout(world), world.courseId, CAMPUS.palette).districts) {
         for (const p of d.placements) if (p.sway !== true && !/building/.test(p.id)) props.add(p.id);
@@ -85,7 +86,7 @@ describe('sealed kit models', () => {
       const { back, hits } = holes(sealModel(kit.get(id)!.model.geometry, true, 0));
       if (back > hits * 0.01) bad.push(`${id} ${back}/${hits}`);
     }
-    expect(props.has('nature/tent_smallOpen')).toBe(true);
+    expect(props.size).toBeGreaterThan(20);
     expect(bad).toEqual([]);
   }, 120_000);
 

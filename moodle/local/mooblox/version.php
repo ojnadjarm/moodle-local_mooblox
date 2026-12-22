@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.59 (plays with only a mouse or a finger)';
-$plugin->version = 2026122201;
+$plugin->release = '0.3.60 (every activity is a thing you know, calm islands, sights on the horizon)';
+$plugin->version = 2026122202;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -5,7 +5,7 @@ import type { Plot } from '../layout';
 import { Palette, PurposeColor } from '../palette';
 import { Surface } from '../surfaces';
 import { Parts } from './parts';
-import { PropColour as C, roundedPanel } from './prop-shapes';
+import { PropColour as C, poly, roundedPanel, star } from './prop-shapes';
 import type { Prop, PropContext, PropState } from './prop';
 import { SIGN_ASPECT } from './sign-painter';
 
@@ -52,9 +52,11 @@ const still = (p: Mover['pose'], act: Act, o: Object3D): Object3D => {
   return o;
 };
 
-/** The green flag that rises beside a finished activity. */
+/** The green flag with a star that rises beside a finished activity. */
 const FLAG: Mover = {
-  build: () => new Parts().box(0.12, 3.4, 0.12, C.cream, 0, 1.7, 0).box(0.95, 0.62, 0.07, Palette.green, 0.53, 3.05, 0),
+  build: () => new Parts().box(0.12, 3.4, 0.12, C.cream, 0, 1.7, 0)
+    .add(poly([[0.05, 3.36], [1.2, 3.36], [0.92, 3.02], [1.2, 2.68], [0.05, 2.68]], 0.07), Palette.green, 0, 0, 0)
+    .add(star(0.23, 0.12), C.cream, 0.47, 3.02, 0),
   pose: (o, { done }) => {
     o.position.set(1.5, 0, -1.25);
     o.scale.setScalar(Math.max(0.001, done));

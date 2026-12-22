@@ -12,6 +12,8 @@ export interface PointTarget {
   readonly y: number;
   readonly z: number;
   readonly r: number;
+  /** How much higher (m) a tall body still counts; name tags of what stands behind it keep off it. */
+  readonly up?: number;
   /** Height of its name tag, and metres within which the tag shows (0: never). */
   readonly tagY: number;
   readonly range: number;
@@ -43,8 +45,10 @@ const SEA_FAR = 140;
 const TAGS_EVERY = 0.2;
 
 /** Metres along the ray to the target, when it passes within its reach; pure. */
-export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' | 'z' | 'r'>, slack: number): number | null {
-  const [x, y, z] = [t.x - o.x, t.y - o.y, t.z - o.z];
+export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' | 'z' | 'r' | 'up'>, slack: number): number | null {
+  const [x, z] = [t.x - o.x, t.z - o.z];
+  const pass = o.y + (d.y * (x * d.x + z * d.z)) / (d.x * d.x + d.z * d.z || 1);
+  const y = Math.min(t.y + (t.up ?? 0), Math.max(t.y, pass)) - o.y;
   const along = x * d.x + y * d.y + z * d.z;
   if (along <= 0) return null;
   const off = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along));
@@ -117,7 +121,14 @@ export class Pointing {
     this.since += dt;
     if (this.since >= TAGS_EVERY) {
       this.since = 0;
-      this.tags.pick(free ? this.targets() : [], this.world.at());
+      const targets = free ? this.targets() : [];
+      const tall = targets.filter((t) => t.up);
+      this.tags.pick(targets, this.world.at(), (t, x, y) => {
+        this.aim(x, y);
+        const { origin, direction } = this.ray.ray;
+        const far = Math.hypot(t.x - origin.x, t.z - origin.z);
+        return tall.some((n) => n !== t && (ballHit(origin, direction, n, 0) ?? Infinity) < far - n.r);
+      });
     }
     this.tags.update();
     if (this.hover && this.since === 0) {

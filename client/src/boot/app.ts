@@ -809,7 +809,7 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
       const y = view.props.get(plot.activityId)?.root.position.y ?? 0;
       if (!a) return [];
       return [{
-        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, next: a.id === next,
+        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, next: a.id === next,
         run: () => void view.goUse?.({ x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF }, 0.9, () => void interaction.open(a)),
       }];
     });

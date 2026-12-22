@@ -15,6 +15,13 @@ describe('ballHit', () => {
     expect(ballHit(o, d, { x: 2, y: 0, z: 40, r: 1 }, 0.03)).toBeCloseTo(40);
   });
 
+  it('counts the upper part of a tall body, and nothing over its top', () => {
+    const up = new Vector3(0, 0.3, 1).normalize();
+    expect(ballHit(o, up, { x: 0, y: 0, z: 10, r: 1.5 }, 0)).toBeNull();
+    expect(ballHit(o, up, { x: 0, y: 0, z: 10, r: 1.5, up: 2 }, 0)).toBeCloseTo(10, 0);
+    expect(ballHit(o, new Vector3(0, 0.5, 1).normalize(), { x: 0, y: 0, z: 10, r: 1.5, up: 2 }, 0)).toBeNull();
+  });
+
   it('never hits behind the camera', () => {
     expect(ballHit(o, d, { x: 0, y: 0, z: -5, r: 1 }, 0)).toBeNull();
   });

@@ -75,8 +75,8 @@ export class PointTags {
     return this.tags.flatMap((t) => (t.target ? [t.target.name] : []));
   }
 
-  /** Chooses the targets to tag: in range of `at`, on screen, clear of the HUD and of nearer tags. */
-  pick(targets: readonly PointTarget[], at: { readonly x: number; readonly z: number }): void {
+  /** Chooses the targets to tag: in range of `at`, on screen, clear of the HUD, of nearer tags and of any nearer body (`covered` at a spot in px). */
+  pick(targets: readonly PointTarget[], at: { readonly x: number; readonly z: number }, covered: (t: PointTarget, x: number, y: number) => boolean): void {
     const w = this.host.clientWidth;
     const most = w < 700 ? MOST.narrow : MOST.wide;
     const far = (t: PointTarget): number => Math.hypot(t.x - at.x, t.z - at.z);
@@ -91,7 +91,7 @@ export class PointTags {
       const s = this.place(t, half);
       if (!s) continue;
       const box = (drop: number): Rect => ({ l: s.x - half, t: s.y + drop - 52, r: s.x + half, b: s.y + drop });
-      const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
+      const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d))) && (!!t.next || !covered(t, s.x, s.y + d - 26));
       let drop = 0;
       while (drop <= DROP.most && !fits(drop)) drop += DROP.step;
       if (drop > DROP.most) continue;

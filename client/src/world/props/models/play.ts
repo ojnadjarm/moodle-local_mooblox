@@ -109,7 +109,7 @@ export const imscp: ModelOf = (p, c) => {
   p.add(rod(0.08, 3.4), C.iron, 1.78, 1.7, -1.3).add(ball(0.2), C.sun, 1.78, 3.5, -1.3);
   const wheel = (g: Parts, x: number, r: number): Parts => {
     for (const s of [-1, 1]) g.add(rod(r, 0.12, 10), C.dark, x, r + 0.24, -0.6 + s * 0.42, 0, Math.PI / 2);
-    return g.add(rod(r * 0.45, 0.16, 7), C.sun, x, r + 0.24, -0.18, 0, Math.PI / 2);
+    return g.add(rod(r * 0.45, 0.16, 6), C.sun, x, r + 0.24, -0.18, 0, Math.PI / 2);
   };
   const ride = (near: number, done: number, t: number): number => near * (1 - done) * 0.13 * Math.sin(t * 1.6);
   const digit: readonly (readonly (readonly [number, number, number, number])[])[] = [
@@ -122,8 +122,8 @@ export const imscp: ModelOf = (p, c) => {
       build: () => {
         const g = new Parts();
         g.box(1.25, 0.2, 0.8, C.dark, 1.05, 0.62, -0.6);
-        g.add(new CylinderGeometry(0.38, 0.38, 0.95, 14), c, 1.25, 1.1, -0.6, 0, 0, Math.PI / 2);
-        g.add(rod(0.4, 0.1, 14), C.sun, 1.72, 1.1, -0.6, 0, 0, Math.PI / 2);
+        g.add(new CylinderGeometry(0.38, 0.38, 0.95, 12), c, 1.25, 1.1, -0.6, 0, 0, Math.PI / 2);
+        g.add(rod(0.4, 0.1, 12), C.sun, 1.72, 1.1, -0.6, 0, 0, Math.PI / 2);
         g.add(new CylinderGeometry(0.24, 0.13, 0.55, 10), C.dark, 1.45, 1.7, -0.6).add(ball(0.17), C.sun, 1.05, 1.52, -0.6);
         g.box(0.6, 1.25, 0.86, c, 0.62, 1.3, -0.6).add(roundedPanel(0.84, 1.05, 0.14, 0.05), C.red, 0.62, 1.98, -0.6, 0, Math.PI / 2).box(0.36, 0.42, 0.9, C.glass, 0.62, 1.5, -0.6);
         wheel(wheel(g, 0.72, 0.3), 1.42, 0.3);

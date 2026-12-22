@@ -3,36 +3,31 @@ import type { PointTarget } from '../interaction/pointing';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
-.mooblox-point-tag { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px; max-width: 190px; min-height: 36px; box-sizing: border-box;
-  padding: 4px 13px 4px 8px; border-radius: 999px; border: 3px solid #1e88e5; background: #fff; color: #2b2f3a; font: 800 14px/1.15 ${UI_FONT};
-  box-shadow: 0 4px 12px rgba(0,40,80,.3); cursor: pointer; will-change: transform; touch-action: manipulation; }
-.mooblox-point-tag:after { content: ''; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: #1e88e5; }
-.mooblox-point-tag.next { border-color: #ff9a2e; }
-.mooblox-point-tag.next:after { border-top-color: #ff9a2e; }
-.mooblox-point-tag.next svg { fill: #ff9a2e; }
-.mooblox-point-tag.left:after, .mooblox-point-tag.right:after { bottom: auto; top: 50%; border: 7px solid transparent; transform: translateY(-50%); }
-.mooblox-point-tag.left:after { left: -10px; border-left: 0; border-right-color: #ff9a2e; }
-.mooblox-point-tag.right:after { left: auto; right: -10px; border-right: 0; border-left-color: #ff9a2e; }
-@media (hover: hover) { .mooblox-point-tag:hover { background: #1e88e5; color: #fff; }
-  .mooblox-point-tag:hover svg { fill: #fff; } }
+.mooblox-point-tag { position: absolute; left: 0; top: 0; z-index: 6; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; will-change: transform; touch-action: manipulation; }
 .mooblox-point-tag[hidden] { display: none; }
-.mooblox-point-tag svg { flex: none; width: 18px; height: 18px; fill: #1e88e5; }
-.mooblox-point-tag span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: left; }
-@media (pointer: coarse) { .mooblox-point-tag { min-height: 44px; max-width: 160px; } }
+.mooblox-point-tag i { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(28,43,69,.38); transition: transform .15s; }
+.mooblox-point-tag:hover i { transform: scale(1.35); }
+/* A name is plain writing in the air, never a box: only what is a button looks like one. */
+.mooblox-point-tag span { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); width: max-content; max-width: 170px; text-align: center; font: 900 15px/1.15 ${UI_FONT}; color: #fff;
+  -webkit-text-stroke: 4px rgba(28,43,69,.85); paint-order: stroke fill; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.mooblox-point-tag.named span, .mooblox-point-tag:hover span { opacity: 1; }
+.mooblox-point-tag.next span { display: none; }
+.mooblox-point-tag.next i { width: 30px; height: 30px; margin: -26px -15px 0; border-radius: 50% 50% 0 50%; transform: rotate(45deg); background: #ffb224; border: 4px solid #fff; box-sizing: border-box; box-shadow: 0 3px 8px rgba(28,43,69,.4); }
+.mooblox-point-tag.next { animation: mooblox-point-bob 1.6s ease-in-out infinite; }
+@keyframes mooblox-point-bob { 50% { margin-top: -8px; } }
+@media (prefers-reduced-motion: reduce) { .mooblox-point-tag.next { animation: none; } }
+.mooblox-point-tag.next.left i { margin: -15px; transform: rotate(135deg); }
+.mooblox-point-tag.next.right i { margin: -15px; transform: rotate(-45deg); }
 `;
-/** A pointing hand. */
-const HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5a1.8 1.8 0 0 1 3.6 0V10l5.6 1.2a2.6 2.6 0 0 1 2 3l-.8 4.6a4 4 0 0 1-4 3.2h-4.2a4 4 0 0 1-3-1.4L3.4 15a1.7 1.7 0 0 1 2.4-2.3L9 15z"/></svg>';
 /** Tags at once on a wide and on a narrow view. */
 const MOST = { wide: 5, narrow: 3 } as const;
 /** Least gap (px) between a tag and the view's edge, room for its arrow. */
 const EDGE = 14;
-/** Right beside something (m) its prompt names it already. */
-const BESIDE = 4;
-/** A tag the HUD or another tag covers hangs lower: tried this much (px) at a time, down to clear of a notice card on a phone. */
+/** The pin hangs lower where the HUD covers it: tried this much (px) at a time, down to clear of a notice card on a phone. A covered dot waits. */
 const DROP = { step: 24, most: 192 } as const;
 /** HUD the tags keep off. */
 const HUD =
-  '.mooblox-prompt, .mooblox-look-tip, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-sea-hud .toast.on, .mooblox-stick, .mooblox-jump, .mooblox-next .strip, .mooblox-next .flag, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-hud-hub, .mooblox-hud-rewards, .mooblox-sound, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
+  '.mooblox-bag, .mooblox-step, .mooblox-prompt, .mooblox-look-tip, .mooblox-sea-hud .tools button, .mooblox-sea-hud .count, .mooblox-sea-hud .toast.on, .mooblox-stick, .mooblox-jump, .mooblox-next .strip, .mooblox-next .flag, .mooblox-hud-book, .mooblox-hud-avatar, .mooblox-hud-hub, .mooblox-hud-rewards, .mooblox-sound, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
 
 interface Rect {
   readonly l: number;
@@ -43,8 +38,8 @@ interface Rect {
 
 const over = (a: Rect, b: Rect): boolean => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
-/** Half a tag's width (px), near enough to lay the tags out before they are drawn. */
-const halfOf = (t: PointTarget): number => Math.min(95, 24 + t.name.length * 4);
+/** Half a tag's width (px). */
+const HALF = 22;
 
 /** Name tags floating over what can be used, the next step and the nearest first: each is a button that goes there and uses it. */
 export class PointTags {
@@ -63,7 +58,7 @@ export class PointTags {
       el.className = 'mooblox-point-tag';
       el.hidden = true;
       el.tabIndex = -1;
-      el.innerHTML = `${HAND}<span></span>`;
+      el.innerHTML = '<i></i><span></span>';
       const tag = { el, text: el.querySelector('span')!, target: null as PointTarget | null, drop: 0, half: 0 };
       el.addEventListener('click', () => tag.target && use(tag.target));
       host.append(el);
@@ -83,18 +78,19 @@ export class PointTags {
     const taken: Rect[] = targets.length
       ? [...document.querySelectorAll(HUD)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }))
       : [];
-    const want = targets.filter((t) => far(t) < t.range && (t.next || far(t) > BESIDE)).sort((a, b) => Number(!!b.next) - Number(!!a.next) || far(a) - far(b));
+    const want = targets.filter((t) => far(t) < t.range).sort((a, b) => Number(!!b.next) - Number(!!a.next) || far(a) - far(b));
     const chosen: { t: PointTarget; drop: number }[] = [];
     for (const t of want) {
       if (chosen.length === most) break;
-      const half = halfOf(t);
+      const half = HALF;
       const s = this.place(t, half);
       if (!s) continue;
-      const box = (drop: number): Rect => ({ l: s.x - half, t: s.y + drop - 52, r: s.x + half, b: s.y + drop });
+      const box = (drop: number): Rect => ({ l: s.x - half, t: s.y + drop - half, r: s.x + half, b: s.y + drop + half });
       const fits = (d: number): boolean => s.y + d > 52 && s.y + d < this.host.clientHeight && !taken.some((r) => over(r, box(d)));
       let drop = 0;
-      while (drop <= DROP.most && !fits(drop)) drop += DROP.step;
-      if (drop > DROP.most) continue;
+      const lowest = t.next ? DROP.most : 0;
+      while (drop <= lowest && !fits(drop)) drop += DROP.step;
+      if (drop > lowest) continue;
       taken.push(box(drop));
       chosen.push({ t, drop });
     }
@@ -114,18 +110,17 @@ export class PointTags {
       const s = this.place(tag.target, tag.half);
       tag.el.classList.toggle('left', s?.z === -1);
       tag.el.classList.toggle('right', s?.z === 1);
-      tag.el.style.transform = s ? `translate(${s.x.toFixed(1)}px, ${(s.y + tag.drop - 10).toFixed(1)}px) translate(-50%, -100%)` : 'translate(-999px, 0)';
+      tag.el.style.transform = s ? `translate(${s.x.toFixed(1)}px, ${(s.y + tag.drop).toFixed(1)}px) translate(-50%, -50%)` : 'translate(-999px, 0)';
     }
   }
 
   private set(tag: (typeof this.tags)[number], c: { t: PointTarget; drop: number } | null): void {
     const t = c?.t ?? null;
     tag.el.classList.toggle('next', !!t?.next);
+    tag.el.classList.toggle('named', !!t?.named);
     if (!!t === tag.el.hidden) tag.el.hidden = !t;
-    if (t && (tag.text.textContent !== t.name || !tag.half)) {
-      tag.text.textContent = t.name;
-      tag.half = tag.el.offsetWidth / 2;
-    }
+    if (t && tag.text.textContent !== t.name) tag.text.textContent = t.name;
+    tag.half = HALF;
     tag.target = t;
     tag.drop = c?.drop ?? 0;
   }

@@ -1,7 +1,9 @@
 import { Mesh, MeshBasicMaterial, Raycaster, RingGeometry, Vector2, Vector3, type PerspectiveCamera } from 'three';
 import type { Collider } from '../player/collider';
 import { WATER_Y } from '../world/dressing';
+import { eKey } from '../ui/e-key';
 import { PointTags } from '../ui/point-tags';
+import { StepButton } from '../ui/step-button';
 
 /** Something a click or tap goes to and uses. */
 export interface PointTarget {
@@ -17,6 +19,10 @@ export interface PointTarget {
   readonly range: number;
   /** The guide's next step: tagged first, in the Next orange. */
   readonly next?: boolean;
+  /** What the big button says when this is the next step. */
+  readonly step?: { readonly verb: string; readonly name: string; readonly by: 'sail' | 'walk' };
+  /** Its name is always on show: a choice to make (the islands from the boat). */
+  readonly named?: boolean;
   /** Its own hit test (metres along the ray, or null) in place of the ball round its centre. */
   hit?(ray: Raycaster): number | null;
   run(): void;
@@ -26,6 +32,8 @@ export interface PointTarget {
 export interface PointWorld {
   /** Whether clicks go to the world now (no menu open, no scripted ride). */
   free(): boolean;
+  /** Whether the player is already on the way somewhere. */
+  busy(): boolean;
   /** Where the player is (tags count their distance from it). */
   at(): { readonly x: number; readonly z: number };
   /** Something solid, or the water, was clicked. */
@@ -58,6 +66,7 @@ export class Pointing {
   private readonly ndc = new Vector2();
   private readonly spot = new Vector3();
   private readonly tags: PointTags;
+  private readonly step: StepButton;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
   private ringAge = Infinity;
   private since = Infinity;
@@ -73,6 +82,9 @@ export class Pointing {
     private readonly world: PointWorld,
   ) {
     this.tags = new PointTags(host, camera, (t) => this.use(t));
+    this.step = new StepButton(host, (t) => this.use(t));
+    // E does what the big button says when nothing nearer is on offer.
+    eKey().add({ distance: () => (this.step.shown ? 1e6 : null), run: () => this.step.run() });
     this.ring = new Mesh(new RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
     this.ring.visible = false;
     this.ring.renderOrder = 4;
@@ -117,7 +129,9 @@ export class Pointing {
     this.since += dt;
     if (this.since >= TAGS_EVERY) {
       this.since = 0;
-      this.tags.pick(free ? this.targets() : [], this.world.at());
+      const targets = free ? this.targets() : [];
+      this.tags.pick(targets, this.world.at());
+      this.step.show((!this.world.busy() && targets.find((t) => t.next && t.step)) || null);
     }
     this.tags.update();
     if (this.hover && this.since === 0) {

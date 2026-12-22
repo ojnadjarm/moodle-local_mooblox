@@ -91,9 +91,9 @@ export interface MarkTarget {
   readonly own?: boolean;
 }
 
-/** Whether the compass shows: always afloat, on foot only with something to point at. */
+/** Whether the compass shows: always afloat, on foot only for the student's own mark (the guide's next step has its pin and button). */
 export function compassShown(walking: boolean, target: MarkTarget | null): boolean {
-  return !walking || target !== null;
+  return !walking || !!target?.own;
 }
 
 /**

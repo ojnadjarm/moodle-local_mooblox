@@ -3,24 +3,22 @@ import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
 .mooblox-prompt { position: absolute; left: 50%; transform: translateX(-50%); z-index: 10;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--mooblox-prompt-lift, 0px));
-  display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: min(560px, calc(100% - 32px));
-  padding: 10px 12px 10px 18px; border-radius: 999px; background: #fff; border: 4px solid #1e88e5;
-  box-shadow: 0 6px 18px rgba(0, 40, 80, .3); font: 700 17px/1.25 ${UI_FONT}; color: #2b2f3a; }
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--mooblox-prompt-lift, 0px));
+  display: flex; align-items: center; gap: 16px; box-sizing: border-box; max-width: min(440px, calc(100% - 32px)); width: max-content; min-height: 68px;
+  padding: 10px 12px 10px 22px; border-radius: 24px; background: #fff;
+  box-shadow: 0 8px 22px rgba(28,43,69,.3); font: 900 18px/1.2 ${UI_FONT}; color: #1c2b45; }
 .mooblox-prompt[hidden] { display: none; }
 .mooblox-prompt:not([hidden]) { animation: mooblox-prompt-pop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes mooblox-prompt-pop { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.7); }
   to { opacity: 1; transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .mooblox-prompt:not([hidden]) { animation: none; } }
-.mooblox-prompt.locked { border-color: #6e6d72; }
 .mooblox-prompt-text { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.mooblox-prompt-go { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #1e88e5; color: #fff;
+.mooblox-prompt-go { flex: none; min-height: 48px; padding: 0 18px; border-radius: 16px; border: 0; background: #1c2b45; color: #fff;
   font: 800 17px ${UI_FONT}; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .mooblox-prompt-go:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
 .mooblox-prompt-go kbd { font: inherit; background: rgba(255, 255, 255, .25); border-radius: 6px; padding: 0 7px; }
 .mooblox-prompt-go[hidden] { display: none; }
-@media (pointer: coarse) { .mooblox-prompt-go kbd { display: none; }
-  .mooblox-prompt { --mooblox-prompt-lift: calc(clamp(110px, 26vmin, 180px) + 12px); } }
+@media (pointer: coarse) { .mooblox-prompt-go kbd { display: none; } }
 `;
 
 /** What the prompt says about the activity the player stands at. */

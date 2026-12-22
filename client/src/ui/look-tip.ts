@@ -10,11 +10,9 @@ const CSS = `
   color: #fff; font: inherit; font-size: 12px; text-align: center; }
 @media (max-width: 1000px) { .mooblox-look-tip { right: auto; left: 50%; transform: translateX(-50%); width: max-content; }
   .mooblox-look-tip:not([hidden]) ~ .mooblox-prompt { --mooblox-prompt-lift: 44px; } }
-.mooblox-look-tip.start { right: auto; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 9px 20px;
-  background: #2b2f3a; color: #fff; font-size: 17px; text-align: center; }
-.mooblox-look-tip.start:not([hidden]) ~ .mooblox-prompt { --mooblox-prompt-lift: 54px; }
-@media (pointer: coarse) { .mooblox-look-tip.start { bottom: calc(max(16px, env(safe-area-inset-bottom)) + clamp(110px, 26vmin, 180px) + 12px); padding: 9px 12px; font-size: 14px; }
-  .mooblox-look-tip.start:not([hidden]) ~ .mooblox-prompt { --mooblox-prompt-lift: calc(clamp(110px, 26vmin, 180px) + 64px); } }
+.mooblox-look-tip.start { right: auto; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 104px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 0;
+  background: none; box-shadow: none; color: #fff; font: 900 17px/1.2 ${UI_FONT}; -webkit-text-stroke: 4px rgba(28,43,69,.85); paint-order: stroke fill; text-align: center; }
+.mooblox-look-tip.start ~ .mooblox-prompt { --mooblox-prompt-lift: 0px !important; }
 `;
 
 /** Tip texts; `{key}` becomes the mouse-look key's cap (Tab). */
@@ -26,7 +24,7 @@ export interface LookTipStrings {
 }
 
 export const DEFAULT_LOOK_TIP_STRINGS: LookTipStrings = {
-  point_click: 'Click where you want to go. Drag to look around.',
+  point_click: 'Click where you want to go.',
   point_tap: 'Tap where you want to go. Drag to look around.',
   look_on: 'Press {key} to look around with the mouse',
   look_off: 'Press {key} to get the mouse back',
@@ -34,11 +32,14 @@ export const DEFAULT_LOOK_TIP_STRINGS: LookTipStrings = {
 
 /** How the player gets about: not yet, by pointing, or with the keys. Kept across places. */
 let habit: 'none' | 'points' | 'keys' = 'none';
+/** How long (ms) a student may stand about before the tip says how to walk. */
+const IDLE = 10_000;
 
 /** One small tip on the controls: how to walk until the first click, then the mouse-look key for those who play with the keys. */
 export class LookTip {
   readonly root: HTMLElement;
   private mode: LookMode = 'off';
+  private idle = false;
 
   constructor(host: HTMLElement, private readonly strings: LookTipStrings, private readonly touch: boolean) {
     injectStyle('mooblox-look-tip-style', CSS);
@@ -47,6 +48,7 @@ export class LookTip {
     this.root.setAttribute('aria-live', 'polite');
     host.appendChild(this.root);
     this.render();
+    window.setTimeout(() => ((this.idle = true), this.render()), IDLE);
   }
 
   show(mode: LookMode): void {
@@ -64,8 +66,8 @@ export class LookTip {
   private render(): void {
     const s = this.strings;
     const start = this.mode === 'off' && habit === 'none';
-    const text = start ? (this.touch ? s.point_tap : s.point_click) : this.mode === 'locked' ? s.look_off : this.mode === 'off' && habit === 'keys' && !this.touch ? s.look_on : '';
-    this.root.hidden = text === '';
+    const text = start ? (this.touch ? s.point_tap : s.point_click) : this.mode === 'locked' ? s.look_off : '';
+    this.root.hidden = text === '' || (start && !this.idle);
     this.root.classList.toggle('start', start);
     const [before, after] = text.split('{key}');
     const kbd = document.createElement('kbd');

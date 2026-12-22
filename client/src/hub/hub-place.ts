@@ -354,7 +354,8 @@ function startHorizon(
     state: (c) => byId.get(c)?.state ?? 'open',
     tag: (c) => {
       const t = ways.path.tags.get(c);
-      return t ? { text: t === 'next' ? s.hub_next : s.hub_later, next: t === 'next' } : null;
+      // The pin and the big button already say which is next.
+      return t && t !== 'next' ? { text: s.hub_later, next: false } : null;
     },
   });
   view.stage.add(arches.group);
@@ -432,9 +433,10 @@ function startHorizon(
     arches.standing.map((a) => ({
       key: `course:${a.course}`,
       name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
-      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7,
+      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 1.95,
       range: open(a.course) ? TAG_RANGE : 0,
       next: a.course === (picked() ?? ways.path.next[0]),
+      step: { verb: 'Sail to', name: rowOf.get(a.course)?.name ?? '', by: 'sail' },
       hit: (ray) => {
         const h = arches.hit(ray);
         return h?.course === a.course ? h.distance : null;
@@ -579,7 +581,7 @@ function startHorizon(
 function signs(s: HubStrings, hub: HubData, path: PathOrder): SignEntry[] {
   const out: SignEntry[] = Array.from({ length: CELL.boatyard + 1 }, () => ({ kind: 'blank' }) as const);
   boardRows(hub.courses, s, '', path.tags).slice(0, BOARD_CARDS).forEach((r, i) => {
-    const tag = r.tag === 'next' ? s.hub_next : r.isNew ? s.hub_new : '';
+    const tag = r.isNew && r.tag !== 'next' ? s.hub_new : '';
     out[CELL.cards + i] = { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: tag, gems: r.gems, trophies: r.trophies };
   });
   out[CELL.title] = { kind: 'display', title: s.hub_board_title, value: boardCount(s, hub.courses.length), sub: '' };

@@ -29,6 +29,7 @@ import { Player } from '../player/player';
 import { Rescue } from '../player/rescue';
 import { nextActivity } from '../domain/next-step';
 import { eKey } from '../ui/e-key';
+import { Bag } from '../ui/bag';
 import { ActivityPrompt } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
@@ -567,6 +568,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     { label: 'Logbook', key: 'J', run: () => openJournal() },
     ...(deps.tools ?? []),
   ], deps.course ? null : true);
+  new Bag(root);
   // Full sail: the boat runs faster at the kid's tap (F).
   const fullSail = new FullSail();
   hud.onFullSail = () => fullSail.toggle();
@@ -896,6 +898,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let helm: { readonly x: number; readonly z: number } | null = null;
   const pointing = new Pointing(stage.renderer.domElement, stage.canvasHost, stage.camera, collider, {
     free: () => !paused.frozen && !keeperMenu.isOpen && !fishing.open && !chart.open && !journal.open && (mode === 'walk' ? !hop || hop.over : mode === 'sail' && !voyage),
+    busy: () => guided.active || departing !== null,
     at: () => (mode === 'walk' ? player.body.position : state),
     land: (p) => {
       const near = ports.find((h) => !sunk.has(h.island) && Math.hypot(h.berth.x - p.x, h.berth.z - p.z) < POINT.port);
@@ -962,19 +965,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 5.2, range: TAG.boat, next: next !== null && next !== sea.current, run: () => goUse(h.step, 1.2, () => board(h)) });
+        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 5.2, range: TAG.boat, next: next !== null && next !== sea.current, step: { verb: 'Sail to', name: nextName(), by: 'sail' }, run: () => (next !== null && next !== sea.current ? sailIn(next) : goUse(h.step, 1.2, () => board(h))) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: 'Light the lighthouse', x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }
       if (k) {
         const p = k.avatar.root.position;
-        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, tagY: p.y + 4.6, range: TAG.keeper, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
+        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, tagY: p.y + 3.7, range: TAG.keeper, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
       }
     } else if (mode === 'sail') {
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
         const shut = sectionOf(h.island);
-        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: shut && !shut.available ? 0 : TAG.island, next: h.island === next, run: () => sailIn(h.island) });
+        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: shut && !shut.available ? 0 : TAG.island, next: h.island === next, named: true, step: { verb: 'Sail to', name: nameOf(h.island), by: 'sail' }, run: () => sailIn(h.island) });
       }
     }
     return out;
@@ -1437,6 +1440,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       greeting = null;
     }
     teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
+    if (mode !== 'walk') came = null;
     const gateSkip = voyage ? gateSkips.get(voyage) : undefined;
     offer(voyage && !gateSkip ? skipOffer(voyage) : voyage && gateSkip?.ready() ? { prompt: promptFor('Skip'), name: `Sailing to ${voyageName}`, run: () => gateSkip.run() } : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
@@ -1540,6 +1544,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const boarding = new Offer<Harbour>();
   let docking: Harbour | null = null;
   let leaving: Harbour | null = null;
+  /** Where the student came ashore: what stands beside it only speaks up once the student has walked. */
+  let came: { x: number; z: number } | null = null;
   /** What E does right now, if anything. */
   const actionNow = (): Action | null => {
     if (mode === 'walk') {
@@ -1548,6 +1554,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const near = (h: Harbour): boolean => boardDistance(h, p.x, p.z) <= BOARD_REACH.near;
       const h = moored ? boarding.pick([moored], near, (x) => boardDistance(x, p.x, p.z) <= BOARD_REACH.near + BOARD_REACH.keepM) : null;
       const keeper = teleporter.near(p.x, p.z);
+      came ??= { x: p.x, z: p.z };
+      if (guided.active || Math.hypot(p.x - came.x, p.z - came.z) < 1.5) return null;
       if (keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { prompt: promptFor(keeperStrings.teleport_hop), name: keeperStrings.teleport_title, run: () => openKeeper() };
       if (!h) return null;
       const l = lights[h.island]!;

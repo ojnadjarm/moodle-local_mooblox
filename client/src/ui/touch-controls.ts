@@ -17,6 +17,10 @@ const CSS = `
   border: 4px solid #fff; box-shadow: 0 4px 14px rgba(0,40,80,.3); display: grid; place-items: center; color: #1e88e5; }
 .mooblox-jump.active { background: #ffe066; transform: scale(.94); }
 .mooblox-jump svg { width: 46%; height: 46%; }
+/* Nothing at rest: the stick comes up under the thumb that presses its corner, and jump with it. */
+.mooblox-stick, .mooblox-jump { transition: opacity .2s; }
+.mooblox-stick:not(.active), .mooblox-touch:not(:has(.mooblox-stick.active)) .mooblox-jump { opacity: 0; }
+.mooblox-touch:not(:has(.mooblox-stick.active)) .mooblox-jump { pointer-events: none; }
 `;
 
 /** On-screen joystick (left) and jump button (right) over the canvas; only they take pointer events. */

@@ -86,9 +86,9 @@ const LEVEL_MIN = 0.3;
 const TRUNK = 0.4;
 /** Kit pieces laid as walkable ground (decks, bridges, planks): never dropped for a clash, though props keep off them. */
 const DECK = /dock|platform|bridge|plank/;
-/** Props that touch by design: rock clusters, tiled decks, bridges and walls, lily pads, crops in their rows, flush path stones. */
+/** Props that touch by design: rock clusters, tiled decks, bridges and walls, lily pads, crops in their rows. */
 export function attached(a: string, b: string): boolean {
-  if (/path_stone/.test(a + b) || (/rock/.test(a) && /rock/.test(b)) || (/lily/.test(a) && /lily/.test(b)) || (/crop/.test(a) && /crop/.test(b))) return true;
+  if ((/rock/.test(a) && /rock/.test(b)) || (/lily/.test(a) && /lily/.test(b)) || (/crop/.test(a) && /crop/.test(b))) return true;
   return a === b && (DECK.test(a) || /hedge|fence/.test(a));
 }
 /** Colour scale at the middle of a grounding patch; it fades to the ground's own colour at the rim. */
@@ -308,7 +308,6 @@ export function modelIds(): string[] {
       'town/stall-bench',
       'town/fountain-round-detail',
       'suburb/planter',
-      'nature/path_stone',
       'nature/bridge_center_wood',
       'pirate/flag-pennant',
       'pirate/structure-platform-dock',

@@ -972,7 +972,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 6.6, range: TAG.boat, next: next !== null && next !== sea.current, run: () => goUse(h.step, 1.2, () => board(h)) });
+        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, next: next !== null && next !== sea.current, run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: 'Light the lighthouse', x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }

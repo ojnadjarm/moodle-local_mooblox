@@ -31,6 +31,19 @@ export interface ScreenStrings {
   readonly do_setsail: string;
   readonly do_skip: string;
   readonly fullsail: string;
+  readonly key_cheer: string;
+  readonly key_close: string;
+  readonly key_faster: string;
+  readonly key_jump: string;
+  readonly key_move: string;
+  readonly key_no: string;
+  readonly key_stretch: string;
+  readonly key_use: string;
+  readonly key_wave: string;
+  readonly key_yes: string;
+  readonly keys: string;
+  readonly keys_boat: string;
+  readonly keys_land: string;
   readonly tip_both: string;
   readonly tip_keys: string;
   readonly tip_mouse: string;
@@ -70,6 +83,19 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_setsail: 'Set sail',
   do_skip: 'Skip the trip',
   fullsail: 'Full sail',
+  key_cheer: 'Cheer',
+  key_close: 'Close book',
+  key_faster: 'Faster',
+  key_jump: 'Jump',
+  key_move: 'Move',
+  key_no: 'No',
+  key_stretch: 'Stretch',
+  key_use: 'Use',
+  key_wave: 'Wave',
+  key_yes: 'Yes',
+  keys: 'Keys',
+  keys_boat: 'On the boat',
+  keys_land: 'On land',
   tip_both: 'Tap where you want to go. Drag to look around.',
   tip_keys: 'Walk with W, A, S and D. Move the mouse to look around.',
   tip_mouse: 'Click where you want to go. Move the mouse to look around.',

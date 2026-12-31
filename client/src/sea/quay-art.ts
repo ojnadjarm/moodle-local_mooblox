@@ -16,7 +16,7 @@ export const STAIR_HALF = 2.3;
 const VAULT = { v: 5.35, w: 1.95, spring: WATER_Y + 0.55 } as const;
 
 /** Flat coloured polygons lying at `y`, each wound to face up. */
-function flat(y: number, polys: readonly { readonly at: readonly (readonly [number, number])[]; readonly colour: number }[]): BufferGeometry {
+export function flat(y: number, polys: readonly { readonly at: readonly (readonly [number, number])[]; readonly colour: number }[]): BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const c = new Color();
@@ -133,7 +133,8 @@ export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGe
   planks(stage - 0.3, stageEnd, () => [-stageHalf, stageHalf]);
   floor(-stageHalf + 0.05, stageHalf - 0.05, stage - 0.3, stageEnd);
   const neck = PIER_HEAD.u - 1.4;
-  for (const s of [-1, 1]) {
+  // One pier, the boat's: the dock's left arm is the rainbow's (rainbow-landing.ts).
+  for (const s of [1]) {
     planks(stageEnd, neck, () => [s * finger - fh, s * finger + fh]);
     floor(s * finger - fh + 0.05, s * finger + fh - 0.05, stageEnd, neck);
     floor(s * PIER_HEAD.v - 1.2, s * PIER_HEAD.v + 1.2, neck, PIER_HEAD.u + 1.4);
@@ -155,7 +156,10 @@ export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGe
       trim.push(limb([at(0), at(0.33), at(0.67), at(1)], ROPE, 3));
     }
   };
-  for (const s of [-1, 1]) {
+  const left = [-stageHalf + 0.12, -3.3].map((x): [number, number] => [x, stageEnd - 0.15]);
+  for (const [x, z] of left) pile(x, z, 1);
+  rope(left[0]!, left[1]!);
+  for (const s of [1]) {
     const out = s * (stageHalf - 0.12);
     const side = s * (finger + fh + 0.05);
     const rail: [number, number][] = [[out, stage + 0.1], [out, stageEnd - 0.15], [side, stageEnd + 0.15], [side, (stageEnd + neck) / 2], [side, neck + 0.1]];

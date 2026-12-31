@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
 import type { BeastKind } from '../world/beasts';
 import { DECK_Y, paintPlace, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
@@ -7,8 +7,9 @@ import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { RAINBOW } from '../travel/keeper';
-import { PIER_HEAD, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
+import { PIER_HEAD, PORT, portPoint, quayHalf, type Harbour } from './ports';
 import { bigHarbour } from './harbour-rough';
+import { rainbowLanding } from './rainbow-landing';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
 
 /** Gate over the quay's root: post spread, beam height, the name board's size and centre height (its frame clears `HEADROOM`). */
@@ -20,8 +21,6 @@ export const TOTEM = { u: PIER_HEAD.u + 1, v: PIER_HEAD.v + 0.6, h: 1.9 } as con
 const IRON = 0x2f3440;
 const ROPE = 0xd9c38f;
 const LAMP_RED = 0xff5a4a;
-const LAMP_WARM = 0xffd27a;
-const CLOUD = 0xf7f4ee;
 
 /** What a port adds to its island: the district parts, its life (a moored rowboat, pennants) and the name boards' spots. */
 export interface PortArt {
@@ -54,8 +53,9 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
 
   const quay = quayParts(half, h.radius, p, rand);
   const pier = pierParts(p, rand);
-  place([...quay.solid, ...pier.solid], true);
-  place([...quay.trim, ...pier.trim, roseParts(p)], false);
+  const rainbow = rainbowLanding(h, p);
+  place([...quay.solid, ...pier.solid, ...rainbow.solid], true);
+  place([...quay.trim, ...pier.trim, ...rainbow.trim, roseParts(p)], false);
   const s = at(PORT.quay, 0);
   const stair = makeStair(s.x, s.z, h.yaw, PORT.stageY, top, STAIR_HALF * 2 - 0.1);
   terrain.push({ geometry: stairFlight(stair, { tread: p.trim, riser: p.stone, side: p.stoneDark }), solid: true, detail: false });
@@ -100,15 +100,17 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     placements.push({ id, x: q.x, y, z: q.z, yaw: h.yaw + yaw, height, solid, detail: !solid });
   };
   for (const side of [-1, 1]) put('town/lantern', PORT.quay - 0.25, side * (STAIR_HALF + 0.5), top + 1.3, 1.7, true);
-  // Cargo on the right wing (the plaza's on the left, its stall on the right), the keeper's stand on the left.
-  const cargo = h.big ? -1 : 1;
+  // The boat's pier: a lamp on its head for the way in at night, a coil of its rope at the foot.
+  put('town/lantern', PIER_HEAD.u + 0.7, PIER_HEAD.v + 0.7, PORT.stageY, 2.7, true);
+  for (const [r, y] of [[0.42, 0.08], [0.4, 0.2], [0.36, 0.32]] as const) part(new TorusGeometry(r, 0.075, 5, 12).rotateX(Math.PI / 2), ROPE, PIER_HEAD.u - 0.5, PORT.stageY + y, PIER_HEAD.v + 1.1, false);
+  // Cargo on the right wing, over the boat's pier; the bench on the left looks over the rainbow's berth.
+  const cargo = 1;
   put('pirate/barrel', 1.2, cargo * (half - 1.1), top, 1.05, true, rand());
   put('pirate/barrel', 2.2, cargo * (half - 1.0), top, 1.05, true, rand());
   put('pirate/crate', 1.8, cargo * (half - 2.1), top, 0.95, true, 0.2);
   put('pirate/crate', 1.85, cargo * (half - 2.1), top + 0.95, 0.7, false, 0.7);
-  if (!h.big) put('town/stall-bench', 3.2, 4.3, top, 0.95, true);
+  if (!h.big) put('town/stall-bench', 3.0, -5.6, top, 0.95, true);
   for (const side of [-1, 1]) planter(part, p, -0.9, side * (half - 1.1), top, rand);
-  hopStand(part, at, glow, p, top, rand);
   if (h.big) {
     const f = at(PORT.quay - 0.9, half - 2.2);
     life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: f.x, y: top, z: f.z, yaw: h.yaw, height: 3.4 });
@@ -124,41 +126,6 @@ export const BOLLARD = 2.8;
 const TALL = 1.6;
 
 type PortPart = (g: BufferGeometry, c: number, u: number, y: number, v: number, solid: boolean, yaw?: number) => void;
-
-/**
- * The rainbow keeper's hop stand: a plank floor, a counter with a rainbow front and a cream top, a little lamp on it, and a
- * rainbow on a post with a cloud at each foot; his own umbrella is its roof.
- */
-function hopStand(part: PortPart, at: (u: number, v: number) => { x: number; z: number }, glow: BufferGeometry[], p: LookPalette, top: number, rand: () => number): void {
-  const { u, rise } = STAND;
-  // The floor and counter reach out past the keeper (his umbrella's side), clear of the arch post on the inner side.
-  const v = STAND.floor;
-  const boards = 6;
-  const wide = 2.15;
-  const long = 1.9;
-  for (let k = 0; k < boards; k++) {
-    part(new BoxGeometry(wide / boards - 0.04, rise, 1.9), rand() < 0.35 ? p.woodDark : p.wood, u + 0.15, top + rise / 2, v - wide / 2 + (k + 0.5) * (wide / boards), true);
-  }
-  const floor = top + rise;
-  const front = u + 0.85;
-  part(new BoxGeometry(long, 1.0, 0.5), p.wood, front, floor + 0.5, v, true);
-  part(new BoxGeometry(long + 0.04, 0.12, 0.54), p.woodDark, front, floor + 0.06, v, false);
-  RAINBOW.forEach((c, k) => part(new BoxGeometry(long / RAINBOW.length - 0.02, 0.78, 0.04), c, front + 0.26, floor + 0.55, v - long / 2 + (k + 0.5) * (long / RAINBOW.length), false));
-  part(new BoxGeometry(long + 0.04, 0.08, 0.54), p.trim, front, floor + 1.04, v, false);
-  part(new BoxGeometry(0.05, 0.3, 0.05), IRON, front, floor + 1.23, v + 0.7, false);
-  const lamp = at(front, v + 0.7);
-  glow.push(paintPlace(new SphereGeometry(0.1, 8, 6), LAMP_WARM, lamp.x, floor + 1.42, lamp.z, 0));
-
-  // The rainbow on a tall post past the stand's outer end (clear of the umbrella's sweep), over everyone's head, facing the sea.
-  const sv = STAND.floor - 1.8;
-  const sy = top + HEADROOM + 0.1;
-  part(new BoxGeometry(0.14, sy - top, 0.14), p.woodDark, front, (sy + top) / 2, sv, true);
-  RAINBOW.forEach((c, k) => part(new TorusGeometry(0.62 - k * 0.07, 0.036, 4, 14, Math.PI), c, front, sy, sv, false));
-  for (const side of [-1, 1]) {
-    part(new IcosahedronGeometry(0.16, 0).scale(1.3, 0.8, 1), CLOUD, front, sy + 0.04, sv + side * 0.42, false);
-    part(new IcosahedronGeometry(0.12, 0).scale(1.2, 0.8, 1), CLOUD, front, sy + 0.02, sv + side * 0.6, false);
-  }
-}
 
 /** A wooden planter on the quay with a low-poly shrub and a few flowers. */
 function planter(part: PortPart, p: LookPalette, u: number, v: number, top: number, rand: () => number): void {

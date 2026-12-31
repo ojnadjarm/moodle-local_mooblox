@@ -3,7 +3,7 @@ import { landReach } from '../world/land-plan';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
 import { toPort } from './harbour';
-import { onQuay, PORT, portPoint, quayHalf, type Harbour } from './ports';
+import { LANDING, onQuay, PORT, portPoint, quayHalf, type Harbour } from './ports';
 import { LANDING_IN } from './sea-dressing';
 
 /** A guided walk's waypoint. */
@@ -107,6 +107,8 @@ export function onLand(circles: readonly Circle[], ports: readonly Harbour[], x:
   if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM)) return true;
   return ports.some((h) => {
     const l = toPort(h, x, z);
+    const b = LANDING(h);
+    if (Math.hypot(l.u - b.u, l.v - b.v) < b.r + 0.5 || b.arm.some(([v, u]) => Math.hypot(l.u - u, l.v - v) < 2.2)) return true;
     return l.u > -RIM && l.u < PORT.tip + 1.5 && Math.abs(l.v) < (l.u > PORT.quay ? BESIDE : quayHalf(h.big) + 0.5);
   });
 }

@@ -1,4 +1,4 @@
-import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
+import { PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { openWay } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 
@@ -43,8 +43,17 @@ export function onQuay(h: Pick<Harbour, 'radius' | 'big'>, u: number, v: number)
   return u <= PORT.quay && Math.abs(v) <= quayHalf(h.big) + 0.3 && Math.hypot(h.radius + u, v) > h.radius - 0.9;
 }
 
-/** The keeper's hop stand on the quay's left wing (port space): his spot at the counter's inner end (his umbrella swings outward, off the gate), the floor's centre and rise. */
-export const STAND = { u: 1.1, v: -3.95, floor: -4.425, rise: 0.1 } as const;
+type Spot = readonly [number, number];
+
+/**
+ * ROUGH: the rainbow's berth at the end of the dock's left arm (port space): its middle and radius, the way its rainbow leaves,
+ * the keeper's step, the arm's middle line ([v, u] from, bend, to) and the rails on its rim (angles from out to sea to the
+ * right, posts). At the lobby the dragon lies to the left, so the arm is straight and the rainbow leaves over the harbour mouth.
+ */
+export function LANDING(h: Pick<Harbour, 'radius'>): { u: number; v: number; r: number; out: { u: number; v: number }; keeper: { u: number; v: number }; arm: readonly [Spot, Spot, Spot]; rails: readonly (readonly [number, number, number])[] } {
+  if (h.radius > 30) return { u: 18.4, v: -13.2, r: 4.2, out: { u: 0.8, v: -0.6 }, keeper: { u: 17.8, v: -10.6 }, arm: [[-12.4, 12.1], [-12.7, 13.4], [-12.9, 14.6]], rails: [[0.1, 0.85, 1], [3.7, 4.9, 2]] };
+  return { u: 16, v: -13.2, r: 4.2, out: { u: -0.2, v: -0.98 }, keeper: { u: 16.5, v: -10.55 }, arm: [[-6.3, 10.5], [-8.6, 10.7], [-10.4, 13.2]], rails: [[-0.95, 1.55, 4], [3.1, 4.15, 2]] };
+}
 
 /** Hull clearance past a solid's own reach (the boat's half beam and a little). */
 const HULL = 1.3;
@@ -141,10 +150,11 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
     };
     row(PORT.quay - 1, quayHalf(big) - 0.5, 1.6);
     row(PORT.stageEnd - 1.6, PORT.stageHalf - 1.2, 1.6);
-    for (const side of [-1, 1]) {
-      for (let u = PORT.stageEnd + 0.4; u <= PORT.tip - 2; u += 1.6) ring(u, side * PORT.finger, PORT.fingerHalf);
-      ring(PIER_HEAD.u, side * PIER_HEAD.v, PIER_HEAD.r);
-    }
+    for (let u = PORT.stageEnd + 0.4; u <= PORT.tip - 2; u += 1.6) ring(u, PORT.finger, PORT.fingerHalf);
+    ring(PIER_HEAD.u, PIER_HEAD.v, PIER_HEAD.r);
+    const berth = LANDING(c);
+    ring(berth.u, berth.v, berth.r);
+    ring(berth.arm[1][1], berth.arm[1][0], 1.6);
     for (const b of breakwater(c.radius)) ring(b.u, b.v, b.r);
     return {
       island: p.island,
@@ -191,12 +201,10 @@ export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[]): { x: num
   return [{ x: a.x, z: a.z }, ...openWay(a2, b2, islands), { x: b.x, z: b.z }];
 }
 
-/** The rainbow keeper's spot in port space: behind his stand's counter, in sight from the stage; `y` the stand's floor, `land` where a hop sets the kid down (at the counter). */
-export const KEEPER = { u: STAND.u, v: STAND.v, y: DECK_Y + STAND.rise, land: { u: STAND.u + 1.6, v: STAND.v } } as const;
-
-/** Where port `h`'s keeper stands and faces (out to sea, over his counter), and where a hop to it lands the kid, facing inland (him). */
-export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>): { x: number; y: number; z: number; yaw: number; land: { x: number; z: number; yaw: number } } {
-  const k = portPoint(h, KEEPER.u, KEEPER.v);
-  const land = portPoint(h, KEEPER.land.u, KEEPER.land.v);
-  return { ...k, y: KEEPER.y, yaw: h.yaw, land: { ...land, yaw: wrap(h.yaw + Math.PI) } };
+/** Where port `h`'s keeper stands and faces (towards the boat's landing), and where a hop sets the kid down: the middle of the rainbow's berth, facing the way inland. */
+export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw' | 'radius'>): { x: number; y: number; z: number; yaw: number; land: { x: number; z: number; yaw: number } } {
+  const b = LANDING(h);
+  const k = portPoint(h, b.keeper.u, b.keeper.v);
+  const land = portPoint(h, b.u, b.v);
+  return { ...k, y: PORT.stageY + 0.34, yaw: wrap(h.yaw + 0.9), land: { ...land, yaw: wrap(h.yaw + Math.atan2(-b.v, -b.u)) } };
 }

@@ -12,6 +12,8 @@ const SPIN = { idle: 0.6, cast: 14 } as const;
 /** The rainbow keepers, one on every island's quay: they wave at the kid, offer the hop menu up close, twirl while casting. */
 export class Teleporter {
   private readonly waved: boolean[];
+  /** ROUGH: how each keeper faces when nobody is near. */
+  private readonly rest = new Map<Keeper, number>();
   /** The keeper casting a hop, or null. */
   casting: Keeper | null = null;
 
@@ -67,6 +69,10 @@ export class Teleporter {
       root.visible = shows(k.island);
       const d = Math.hypot(root.position.x - x, root.position.z - z);
       if (!root.visible || d > KEEPER_REACH.live) return;
+      // His place is reached from the boat and from the sky: he turns to whoever is near.
+      if (!this.rest.has(k)) this.rest.set(k, root.rotation.y);
+      const to = d <= KEEPER_REACH.again ? Math.atan2(x - root.position.x, z - root.position.z) : this.rest.get(k)!;
+      root.rotation.y += Math.atan2(Math.sin(to - root.rotation.y), Math.cos(to - root.rotation.y)) * Math.min(1, dt * 4);
       if (d <= KEEPER_REACH.wave && !this.waved[i]) this.waved[i] = k.avatar.emote(WAVE);
       else if (d > KEEPER_REACH.again) this.waved[i] = false;
       k.umbrella.rotation.y += dt * (this.casting === k ? SPIN.cast : SPIN.idle);

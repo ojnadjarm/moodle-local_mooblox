@@ -1,13 +1,13 @@
 import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
 import type { BeastKind } from '../world/beasts';
-import { DECK_Y, paintPlace, WATER_Y, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
+import { DECK_Y, paintPlace, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
 import { join } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { RAINBOW } from '../travel/keeper';
-import { breakwater, PIER_HEAD, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
+import { PIER_HEAD, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
 import { bigHarbour } from './harbour-rough';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
 
@@ -78,17 +78,6 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   glow.push(...big.glow);
   placements.push(...big.placements);
 
-  // The lighthouse's own rock.
-  const rocks = breakwater(h.radius).slice(-1);
-  rocks.forEach((b, k) => {
-    const g = new IcosahedronGeometry(b.r, 0).scale(1, k === rocks.length - 1 ? 0.55 : 0.75, 1).rotateY(rand() * 6).rotateX((rand() - 0.5) * 0.4);
-    part(g, k % 3 === 1 ? p.stoneDark : p.rock, b.u, WATER_Y + b.r * 0.22, b.v, false);
-  });
-  for (let k = 0; k + 1 < rocks.length; k++) {
-    const a = rocks[k]!;
-    const b = rocks[k + 1]!;
-    part(new IcosahedronGeometry(0.8 + rand() * 0.3, 0).rotateY(rand() * 6), p.rock, (a.u + b.u) / 2, WATER_Y - 0.1, (a.v + b.v) / 2 - 0.4, false);
-  }
 
   // The gate at the quay's root: two posts, the upturned boat over them, the name board under it.
   const { u: gate, half: post } = ARCH;
@@ -121,8 +110,6 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   for (const side of [-1, 1]) planter(part, p, -0.9, side * (half - 1.1), top, rand);
   hopStand(part, at, glow, p, top, rand);
   if (h.big) {
-    put('town/stall-red', 1.0, half - 2.4, top, 2.6, true, -Math.PI / 2);
-    put('town/cart', 2.6, 4.0, top, 1.3, true, 0.4);
     const f = at(PORT.quay - 0.9, half - 2.2);
     life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: f.x, y: top, z: f.z, yaw: h.yaw, height: 3.4 });
   }

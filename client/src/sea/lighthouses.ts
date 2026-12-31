@@ -1,8 +1,7 @@
 import { AdditiveBlending, BufferGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import { paintPlace, WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
-import { mergeParts } from './creatures';
-import { LIGHTHOUSE, lighthouseParts } from './light-art';
+import { LIGHTHOUSE } from './light-art';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
 /** A harbour light: which island it serves, where it stands, and its section. */
@@ -12,6 +11,9 @@ export interface Light {
   readonly z: number;
   readonly sectionId: number | null;
 }
+
+/** ROUGH: the guardians and the egg hold the lights. */
+const ROUGH: boolean = true;
 
 /** Beam length (m) and turn speed (rad/s). */
 const BEAM = { length: 60, turn: 0.9 } as const;
@@ -63,7 +65,7 @@ export class Lighthouses implements SeaSystem {
 
   update(ctx: SeaContext, dt: number): void {
     this.lights.forEach((l, i) => {
-      if (this.gone.has(l.island)) {
+      if (ROUGH || this.gone.has(l.island)) {
         this.lamps.hide(i);
         this.beams.hide(i * 2);
         this.beams.hide(i * 2 + 1);
@@ -101,6 +103,7 @@ export class Lighthouses implements SeaSystem {
 
 /** The towers of `lights` merged into one geometry. */
 function towerGeometry(lights: readonly Light[]): BufferGeometry {
-  if (!lights.length) return new BufferGeometry();
-  return mergeParts(lights.flatMap((l) => lighthouseParts().map((g) => g.translate(l.x, WATER_Y - 0.4, l.z))));
+  // ROUGH: no towers of their own: a port's guardians hold the light, the hub's is the egg.
+  void lights;
+  return new BufferGeometry();
 }

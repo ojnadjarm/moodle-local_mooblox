@@ -38,8 +38,9 @@ import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
-import { groundY, LIGHTHOUSE, TIERS } from './hub-island-plan';
+import { groundY } from './hub-island-plan';
 import { MarkBeam } from './mark-beam';
+import { pearlSpot } from './hub-rough-town';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
@@ -361,8 +362,9 @@ function startHorizon(
   });
   view.stage.add(arches.group);
   // The great lighthouse lights the way to the marked course's arch.
-  const lamp = portPoint(sea.ports[0]!, LIGHTHOUSE.u, LIGHTHOUSE.v);
-  const beam = new MarkBeam({ x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
+  const pearl = pearlSpot();
+  const lamp = portPoint(sea.ports[0]!, pearl.u, pearl.v);
+  const beam = new MarkBeam({ x: lamp.x, y: pearl.y, z: lamp.z });
   view.stage.add(beam.group);
   // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
   const far = new FarBeam();

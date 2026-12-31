@@ -14,6 +14,7 @@ import { buildHill } from './hub-island-hill';
 import { beachDepth, hubLand } from './hub-island-land';
 import { APRON, AVENUE, CAMP, coastRadius, fromPolar, GARDEN, GROVES, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from './hub-island-plan';
 import { roughModels, roughParts } from './hub-rough';
+import { houseSpot, PLOTS, roughTown } from './hub-rough-town';
 import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
@@ -27,7 +28,7 @@ const ROCK_TINT = 0xf0e2f4;
 const TRUNK = 0.4;
 const CROWN = 2.1;
 /** The lighthouse's plinth reach (m) and its top over the hill (the pennant's foot). */
-const LIGHT_FOOT = 3.3;
+const LIGHT_FOOT = 4.4;
 const LIGHT_TOP = 18.9;
 /** The golden angle: a grove's trees on a sunflower spiral, evenly spread at any count. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -72,21 +73,19 @@ class Town {
     this.terrain.push(...hill.terrain);
     this.keep = hill.stairs.flatMap((s) => Object.values(stairBoxes(s)));
     this.fixtures();
-    this.houses();
     this.lamps();
     this.benches();
     this.camp();
     this.park();
-    this.market();
     this.garden();
-    this.rough();
+    const town = this.rough();
     this.trees();
     this.flowers();
     this.flags();
     this.creatures();
     this.walks();
     this.ground();
-    const district: District = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: hill.glow, blockers: [] };
+    const district: District = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [...hill.glow, ...town], blockers: [] };
     const light = this.world(LIGHTHOUSE);
     const start = portPoint(this.port, -3, 0);
     return {
@@ -128,7 +127,7 @@ class Town {
   }
 
   /** The kit houses, doors to the plaza, roofs in the Mooblox colours; some with a smoking chimney. */
-  private houses(): void {
+  protected houses(): void {
     for (const h of HOUSES) {
       const yaw = this.port.yaw + h.face + Math.PI;
       if (!this.model(h.id, h, h.h, h.face + Math.PI, { solid: true, roof: h.roof })) continue;
@@ -213,7 +212,7 @@ class Town {
   }
 
   /** The harbour market: a red and a green stall side by side, a cart, barrels, crates and banners, stools kids sit on. */
-  private market(): void {
+  protected market(): void {
     const face = Math.atan2(MARKET_FACE.v - MARKET.v, MARKET_FACE.u - MARKET.u);
     const local = (dx: number, dz: number): UV => ({ u: MARKET.u + Math.cos(face) * dz - Math.sin(face) * dx, v: MARKET.v + Math.sin(face) * dz + Math.cos(face) * dx });
     for (const [id, dx] of [['town/stall-red', -1.5], ['town/stall-green', 1.5]] as const) this.model(id, local(dx, 0), 2.6, face + Math.PI, { solid: true });
@@ -260,9 +259,17 @@ class Town {
   }
 
   /** ROUGH: the new land's places. */
-  private rough(): void {
+  private rough(): BufferGeometry[] {
+    const night = typeof location === 'undefined' ? false : /night=1/.test(location.search);
+    const town = roughTown(this.port, this.p, night ? 3 : 0);
+    for (const geometry of [...town.solid, ...town.panes]) this.terrain.push({ geometry, solid: true, detail: false });
+    for (const s of Object.values(PLOTS)) this.take(s, 3.9, true);
+    this.take(houseSpot('kettle', 4.6, 0), 1.2, true);
+    const spout = this.world(town.steam);
+    this.smoke.push({ x: spout.x, y: town.steam.y, z: spout.z, kind: 'chimney' });
     for (const geometry of roughParts(this.port, this.p)) this.terrain.push({ geometry, solid: true, detail: false });
-for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw, { solid: true, sway: true, y: groundY({ u, v }), tint: LEAF_TINT, reach: TRUNK });
+    for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw, { solid: true, sway: true, y: groundY({ u, v }), tint: LEAF_TINT, reach: TRUNK });
+    return town.glow;
   }
 
   /** Rock groups on the bare coast: the left inlet, the hill's seaward flank, the cove's horns. */
@@ -296,6 +303,8 @@ for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw,
 
   private tree(q: UV): boolean {
     if (!this.free(q, CROWN * 0.6, true) || this.crowns.hits(this.world(q).x, this.world(q).z, CROWN)) return false;
+    // Nothing stands before a house's front.
+    for (const s of Object.values(PLOTS)) if (segment(q, s, { u: s.to[0], v: s.to[1] }) < 3.6) return false;
     // The sightline from the quay up the axis to the lighthouse stays open.
     if (Math.abs(q.v - LIGHTHOUSE.v * ((q.u - 0) / (LIGHTHOUSE.u - 0))) < 4.5 && q.u > LIGHTHOUSE.u) return false;
     const [id, h] = TREES[Math.floor(this.random() * TREES.length)]!;
@@ -318,7 +327,7 @@ for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw,
     const beside = (q: UV, face: number, out: number, side: number): void => {
       for (const s of [-1, 1]) bed(at(at(q, face, out), face + Math.PI / 2, s * side));
     };
-    for (const h of HOUSES) beside(h, h.face, (FOOT[h.id]!.r * h.h) / FOOT[h.id]!.h + 1, 1.8);
+    for (const s of Object.values(PLOTS)) beside(s, Math.atan2(s.to[1] - s.v, s.to[0] - s.u), 3.4, 2.6);
     for (const shop of Object.values(SHOPS)) beside(shopDoor(shop), shop.turn, -0.4, 2.1);
     for (const a of [40, -40, 130, -130]) bed(at(PLAZA, a * DEG, PLAZA.r + 1.5));
     for (let a = 30; a < 360; a += 60) bed(at(LIGHTHOUSE, a * DEG, LIGHT_FOOT + 1));
@@ -333,8 +342,6 @@ for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw,
       this.take(q, 0.4, true);
       this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
     }
-    const top = this.world(LIGHTHOUSE);
-    this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: top.x, y: TIERS[1]!.y + LIGHT_TOP, z: top.z, yaw: this.port.yaw, height: 1.6 });
   }
 
   /** A cat by the plaza, a dog in the park, butterflies over the beds, ducks in the cove, a buoy off the beach. */

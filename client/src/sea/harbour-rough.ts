@@ -1,7 +1,7 @@
-import { CatmullRomCurve3, IcosahedronGeometry, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { CatmullRomCurve3, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { beastHead, type BeastKind } from '../world/beasts';
 import { DECK_Y, WATER_Y, type LifeSpot, type Placement } from '../world/dressing';
-import { facet } from '../world/landmarks/shapes';
+import { cone, disc, facet } from '../world/landmarks/shapes';
 import { block, join, limb, plate, tag } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { Surface } from '../world/surfaces';
@@ -46,18 +46,6 @@ export function deck(p: LookPalette, x0: number, x1: number, z0: number, z1: num
   return out;
 }
 
-/** A market stall: counter with goods, four posts and a striped awning; its front to +z. */
-export function stall(p: LookPalette, colour: number, goods: readonly number[]): BufferGeometry {
-  const parts: BufferGeometry[] = [wood(block(2.6, 0.95, 0.9, p.wood, 0, 0.48, 0.5)), wood(block(2.8, 0.12, 1.1, p.woodDark, 0, 1.0, 0.5))];
-  for (const x of [-1.35, 1.35]) for (const [z, h] of [[-0.9, 3.1], [1.1, 2.35]] as const) parts.push(wood(limb([[x, 0, z, 0.08], [x, h, z, 0.08]], p.woodDark, 5)));
-  for (let k = 0; k < 6; k++) {
-    const x0 = -1.65 + k * 0.55;
-    parts.push(plate([[x0, 3.2, -1.1], [x0 + 0.55, 3.2, -1.1], [x0 + 0.55, 2.35, 1.5], [x0, 2.35, 1.5]], 0.1, k % 2 ? 0xfdf6e6 : colour), plate([[x0, 2.4, 1.5], [x0 + 0.55, 2.4, 1.5], [x0 + 0.27, 1.95, 1.55]], 0.08, k % 2 ? 0xfdf6e6 : colour));
-  }
-  Array.from({ length: 8 }, (_, k) => goods[k % goods.length]!).forEach((c, k) => parts.push(facet(new IcosahedronGeometry(0.24, 0), c, -1 + (k % 5) * 0.5, 1.25, 0.35 + Math.floor(k / 5) * 0.35)));
-  return join(parts);
-}
-
 /** A tall harbour crane: a stone foot, a mast with a tread wheel, a jib out along +z with a crate on its hook. */
 function crane(p: LookPalette): BufferGeometry[] {
   const parts = [wood(limb([[0, 0, 0, 0.5], [0, 9.4, 0, 0.32]], p.woodDark, 7)), wood(limb([[0, 8.4, -2.6, 0.24], [0, 9.2, 0, 0.3], [0, 11.4, 8.4, 0.18]], p.wood, 5)), wood(limb([[0, 4.4, 0.2, 0.18], [0, 10.0, 4.2, 0.16]], p.woodDark, 5))];
@@ -85,8 +73,12 @@ function mole(path: readonly (readonly [number, number])[], top: number, half: n
   return out;
 }
 
+const PAW: Readonly<Record<BeastKind, number>> = { dragon: 0x4f9483, fox: 0xc97a4c, owl: 0x8d7dab, bear: 0x94705a, whale: 0x6488b8 };
+/** Where the open eyes go over the shut ones, in the head's own frame before `beastHead` scales it: across, up. */
+const EYES: Readonly<Record<BeastKind, readonly [number, number]>> = { fox: [1.2, 0.35], bear: [1.3, 0.55], dragon: [0.95, 1.38], owl: [1.2, 0.1], whale: [2.1, 0.75] };
+
 /** One of the pair at the harbour mouth: a round stone tower with the island's beast on it, a lamp in its bowl. */
-function guardian(kind: BeastKind, side: number, glow: BufferGeometry[]): BufferGeometry[] {
+function guardian(kind: BeastKind, side: number, glow: BufferGeometry[], lit: boolean): BufferGeometry[] {
   const { u, v } = BIG.tower;
   const x = side * v;
   const rings = [[-0.9, 4.3], [0.4, 3.9], [3.6, 3.15], [4.1, 3.7], [4.6, 3.7]] as const;
@@ -98,14 +90,20 @@ function guardian(kind: BeastKind, side: number, glow: BufferGeometry[]): Buffer
   const head = beastHead(kind);
   const size = kind === 'whale' ? 2.9 : 3.5;
   out.push(put(head.scale(size, size, size), x, top + 3.6, u + 0.7, -side * 0.35, 1));
-  const lamp = put(new SphereGeometry(0.62, 8, 6).toNonIndexed(), x - side * 1.3, top + 0.9, u + 3.0);
-  out.push(stone(limb([[x - side * 1.3, top - 0.1, u + 3.0, 0.5], [x - side * 1.3, top + 0.45, u + 3.0, 0.9]], 0xf6c445, 8)));
-  glow.push(facet(lamp, side < 0 ? 0xff5a4a : 0x58e07a));
+  // The bowl between its paws: dark until the island is finished, then its flame is the port's light and its eyes open.
+  const bz = u + 3.3;
+  out.push(stone(limb([[x, top - 0.1, bz, 0.45], [x, top + 0.4, bz, 0.6], [x, top + 0.95, bz, 1.25]], lit ? 0xf6c445 : 0xc9b48c, 8)));
+  for (const s of [-1, 1]) out.push(stone(limb([[x + s * 2.3, top + 0.6, u + 1.4, 0.85], [x + s * 1.9, top + 0.3, u + 2.9, 0.62], [x + s * 1.6, top + 0.25, u + 3.5, 0.3]], PAW[kind], 6)));
+  if (!lit) return void out.push(facet(new SphereGeometry(1.02, 8, 3).scale(1, 0.25, 1), 0x4a4258, x, top + 0.95, bz)), out;
+  for (const [dx, dz, r, high, c] of [[0, 0, 0.95, 2.5, 0xffb63c], [0.42, 0.2, 0.55, 1.5, 0xffd977], [-0.42, 0.25, 0.5, 1.3, 0xffd977]] as const) glow.push(cone(r, high, 6, c, x + dx, top + 0.9, bz + dz), cone(r, 0.5, 6, c).rotateX(Math.PI).translate(x + dx, top + 0.85, bz + dz));
+  const [ex, ey] = EYES[kind];
+  for (const s of [-1, 1]) glow.push(put(disc(0.72, 0.16, 10, 0xffd84a, s * ex, ey, 2.55).scale(size * 0.29, size * 0.29, size * 0.29), x, top + 3.6, u + 0.7, -side * 0.35, 1));
   return out;
 }
 
 /** The big harbour's shapes round port `h`; the lobby has its dragon and its arm of land for walls. */
 export function bigHarbour(h: Harbour, p: LookPalette, kind: BeastKind, lobby: boolean): { solid: BufferGeometry; glow: BufferGeometry[]; placements: Placement[]; life: LifeSpot[] } {
+  const lit = typeof location !== 'undefined' && /lit=1/.test(location.search);
   const parts: BufferGeometry[] = [];
   const glow: BufferGeometry[] = [];
   const placements: Placement[] = [];
@@ -116,7 +114,7 @@ export function bigHarbour(h: Harbour, p: LookPalette, kind: BeastKind, lobby: b
     placements.push({ id, x: q.x, y: at, z: q.z, yaw: h.yaw + yaw, height, solid: true, detail: false });
   };
   // Boardwalks either side of the landing. Left: the fishing pier (the hub's is the wharf under the wing). Right: the ship and its crane.
-  for (const s of [-1, 1]) {
+  if (lobby) for (const s of [-1, 1]) {
     const [a, b] = [Math.min(s * PORT.stageHalf, s * BIG.walk), Math.max(s * PORT.stageHalf, s * BIG.walk)];
     parts.push(...deck(p, a, b, BIG.walkIn, PORT.stageEnd, y, 'x'));
     if (lobby && s < 0) continue;
@@ -125,19 +123,20 @@ export function bigHarbour(h: Harbour, p: LookPalette, kind: BeastKind, lobby: b
     parts.push(wood(limb([[x, y, u, 0.13], [x, y + 3.6, u, 0.1]], p.woodDark, 5)));
     glow.push(facet(new SphereGeometry(0.34, 8, 6), 0xffd27a, x, y + 3.75, u));
   }
-  if (!lobby) parts.push(put(stall(p, 0x2fa39a, [0x8fb0d8, 0xf07a5f, 0xc4d0e8, 0xf6c445]), -14.8, y, 8.7));
-  parts.push(stone(block(4.4, DECK_Y - WATER_Y + 1, 4.4, STONE[0], 12.6, (DECK_Y + WATER_Y - 1) / 2, 5.2, 0.94)), stone(block(4.8, 0.35, 4.8, 0xf4e6cc, 12.6, DECK_Y + 0.1, 5.2)));
-  parts.push(...crane(p).map((g) => put(g, 12.6, DECK_Y + 0.2, 5.2, -0.1, 1)));
-  model('pirate/ship-small', 21.5, 10.6, WATER_Y - 0.35, 8.4, Math.PI);
+  if (lobby) {
+    parts.push(stone(block(4.4, DECK_Y - WATER_Y + 1, 4.4, STONE[0], 12.6, (DECK_Y + WATER_Y - 1) / 2, 5.2, 0.94)), stone(block(4.8, 0.35, 4.8, 0xf4e6cc, 12.6, DECK_Y + 0.1, 5.2)));
+    parts.push(...crane(p).map((g) => put(g, 12.6, DECK_Y + 0.2, 5.2, -0.1, 1)));
+    model('pirate/ship-small', 21.5, 10.6, WATER_Y - 0.35, 8.4, Math.PI);
+  }
   if (!lobby) {
     const v0 = Math.min(17, h.radius * 0.88);
     const u0 = Math.sqrt(h.radius ** 2 - v0 ** 2) - h.radius + 0.5;
     const top = WATER_Y + 1.9;
     parts.push(...mole([[-v0, u0], [-20.6, 6], [-22.4, 17], [-20.4, 28], [-15.8, 36], [-BIG.tower.v - 2, 40]], top, 1.25), ...mole([[21, 9], [22.4, 17], [20.4, 28], [15.8, 36], [BIG.tower.v + 2, 40]], top, 1.25));
     parts.push(stone(limb([[21, WATER_Y - 0.8, 8, 2.9], [21, top + 0.4, 8, 2.3]], STONE[1], 9)), stone(limb([[21, top + 0.4, 8, 2.6], [21, top + 0.75, 8, 2.6]], 0xf4e6cc, 9)));
-    for (const s of [-1, 1]) parts.push(...guardian(kind, s, glow));
+    for (const s of [-1, 1]) parts.push(...guardian(kind, s, glow, lit));
     const { u, v } = BIG.tower;
-    parts.push(...progressFlags([-v + 1.4, 7, u], [v - 1.4, 7, u], 1.3, 4, 7));
+    parts.push(...progressFlags([-v + 1.4, 7, u], [v - 1.4, 7, u], 1.3, lit ? 7 : 4, 7));
   }
   const world = (g: BufferGeometry): BufferGeometry => g.rotateY(h.yaw).translate(h.x, 0, h.z);
   return { solid: world(join(parts)), glow: glow.map((g) => (g.deleteAttribute('surface'), world(g))), placements, life };

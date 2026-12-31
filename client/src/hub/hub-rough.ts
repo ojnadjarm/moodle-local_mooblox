@@ -4,7 +4,7 @@ import { portPoint, type Harbour } from '../sea/ports';
 import { beastHead } from '../world/beasts';
 import { WATER_Y } from '../world/dressing';
 import type { HomeLand } from '../world/island-builder';
-import { alternate, cone, facet, gore, hipRoof, lathe } from '../world/landmarks/shapes';
+import { cone, facet } from '../world/landmarks/shapes';
 import type { Circle } from '../world/layout';
 import { block, join, limb, plate, tag } from '../world/loft';
 import type { LookPalette } from '../world/look';
@@ -219,9 +219,6 @@ function theatre(p: LookPalette): BufferGeometry[] {
   const { u } = THEATRE;
   const stage = 37;
   const out: BufferGeometry[] = [tag(limb([[stage - 1.5, WATER_Y - 0.8, u, 4.4], [stage - 1.5, 0.35, u, 4.9]], p.trim, 14), Surface.rock), tag(limb([[stage - 1.5, 0.35, u, 4.5], [stage - 1.5, 0.5, u, 4.5]], p.wood, 14), Surface.wood)];
-  const shell = alternate(lathe([[4.7, 0], [4.55, 1.8], [3.9, 3.6], [2.5, 5], [0.05, 5.6]], 12, 0xf07a5f, 0, 0, 0, false, Math.PI, Math.PI), 0xfdf6e6, gore(5));
-  const inner = alternate(lathe([[0.05, 5.4], [2.35, 4.85], [3.7, 3.5], [4.35, 1.75], [4.5, 0]], 12, 0x2fa39a, 0, 0, 0, false, Math.PI, Math.PI), 0x1f7a78, gore(5));
-  out.push(shell.translate(stage - 1.2, 0.5, u), inner.translate(stage - 1.2, 0.5, u));
   for (let row = 0; row < 4; row++) {
     const r = 6.2 + row * 1.75;
     const m = Math.round(r * 1.55);
@@ -255,16 +252,13 @@ function wharf(p: LookPalette): BufferGeometry[] {
   const y = -0.9;
   const out = [...deck(p, -29.2, -25.2, -8.5, 29, y), ...deck(p, -25.2, -17, 9, 11.6, -2.1, 'x')];
   const [x, z] = [-33.4, 2.5];
-  out.push(...deck(p, x - 3.4, x + 4, z - 4, z + 4, y), tag(block(5, 3.3, 6, 0xf6ead3, x, y + 1.65, z), Surface.plaster), tag(hipRoof(7, 8, 3.2, 0xf6c445, x, y + 3.3, z), Surface.roof));
-  out.push(tag(block(0.16, 2.2, 1.5, p.woodDark, x + 2.55, y + 1.1, z), Surface.wood));
-  // The sign: a big fish over the door.
-  out.push(limb([[x + 2.9, y + 3.6, z - 1.5, 0.05], [x + 2.9, y + 3.6, z - 0.4, 0.62, 0.8], [x + 2.9, y + 3.6, z + 0.6, 0.42, 0.8], [x + 2.9, y + 3.6, z + 1.2, 0.1]], 0x2f7fe0, 6), plate([[x + 2.9, y + 3.6, z + 1], [x + 2.9, y + 4.3, z + 1.9], [x + 2.9, y + 2.9, z + 1.9]], 0.15, 0x2f7fe0));
+  out.push(...deck(p, x - 3.4, x + 4, z - 4, z + 4, y));
   return out;
 }
 
 /** The rope slide from the lighthouse gallery to the beach by the boats. */
 function ropeSlide(p: LookPalette): BufferGeometry[] {
-  const from = [-2, 16.4, -54] as const;
+  const from = [-1.2, 19.4, -52.4] as const;
   const to = [34, 3.4, -13] as const;
   const out = [limb(Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;
@@ -272,7 +266,7 @@ function ropeSlide(p: LookPalette): BufferGeometry[] {
   }), 0x5d4a3a, 5)];
   for (const s of [-1, 1]) out.push(tag(limb([[34 + s * 1.3, 0, -13 + s * 1.2, 0.24], [34 + s * 0.2, 4.2, -13 + s * 0.2, 0.18]], p.woodDark, 6), Surface.wood));
   const t = 0.62;
-  const [x, y, z] = [from[0] + 36 * t, 16.4 - 13 * t - 9 * t * (1 - t), -54 + 41 * t];
+  const [x, y, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - 9 * t * (1 - t), from[2] + (to[2] - from[2]) * t];
   out.push(limb([[x, y, z, 0.06], [x, y - 1.6, z, 0.06]], 0x5d4a3a, 4), block(1.5, 0.3, 1.1, 0xe5484d, x, y - 1.7, z), ...[-1, 1].map((s) => limb([[x, y - 0.2, z, 0.04], [x + s * 0.7, y - 1.6, z, 0.04]], 0xd9c38f, 3)));
   return out;
 }

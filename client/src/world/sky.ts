@@ -11,6 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CLIMATE } from './climate';
 import { cloudPuffs, overviewPuffs, type CloudPuff } from './sky-data';
 import type { Look, SkyScript } from './look';
 
@@ -155,7 +156,7 @@ function domeGeometry(): BufferGeometry {
 /** The sky's one material (no fog, no tone mapping): dome = `skyColour` plus a soft sun disc, clouds = their paint. */
 function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uMap: map },
+    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uMap: map, uCloudTint: CLIMATE.uCloudTint },
     side: DoubleSide,
     fog: false,
     toneMapped: false,
@@ -164,7 +165,7 @@ function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }
       attribute vec3 color;
       attribute float sky;
       uniform float uDrift;
-      uniform vec3 uMap;
+      uniform vec3 uMap, uCloudTint;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
@@ -177,7 +178,7 @@ function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }
         bool dome = abs(sky - 1.0) < 0.5;
         vSky = dome ? 1.0 : 0.0;
         // The gradient per vertex (rings dense at the horizon); only the sun disc is per pixel.
-        vColor = dome ? pow(skyColour(normalize(position)), vec3(2.2)) : color;
+        vColor = dome ? pow(skyColour(normalize(position)), vec3(2.2)) : color * uCloudTint;
         vec3 world = cameraPosition + position * ${DOME}.0;
         if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position, uDrift);
         // Behind everything on the horizon, just before the dome.

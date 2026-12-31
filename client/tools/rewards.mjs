@@ -465,7 +465,7 @@ const modes = {
       const page = await open(w, h);
       await page.evaluate(() => void window.mooblox.picker.open());
       await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
-      await page.waitForSelector('.mooblox-ward-item');
+      await page.waitForSelector('.mooblox-tile');
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
       const tabs = await page.evaluate(() => [...document.querySelectorAll('.mooblox-creator-tab')].map((b) => b.scrollWidth <= b.clientWidth + 1 || `${b.textContent} ${b.scrollWidth}>${b.clientWidth}`));
       if (!tabs.every((t) => t === true)) console.log(tabs);
@@ -478,11 +478,12 @@ const modes = {
     const before = await tris(page);
     await page.evaluate(() => void window.mooblox.picker.open());
     await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
-    const locked = page.locator('.mooblox-ward-item[data-item="hat-glasses"]');
-    check((await locked.isDisabled()) && (await locked.innerText()).includes('Finish Lava lab to unlock'), `locked item disabled with its sentence ("${(await locked.innerText()).replace(/\s+/g, ' ')}")`);
-    await page.click('.mooblox-ward-item[data-item="hat-cap"]');
-    check((await page.getAttribute('.mooblox-ward-item[data-item="hat-cap"]', 'aria-pressed')) === 'true', 'tap an unlocked hat marks it worn');
-    await page.click('.mooblox-ward-item[data-item="outfit-candy"]');
+    const locked = page.locator('.mooblox-tile[data-item="hat-glasses"]');
+    check((await locked.getAttribute('aria-disabled')) === 'true' && (await locked.innerText()).includes('Finish Lava lab to unlock'), `locked item disabled with its sentence ("${(await locked.innerText()).replace(/\s+/g, ' ')}")`);
+    await page.click('.mooblox-tile[data-item="hat-cap"]');
+    check((await page.getAttribute('.mooblox-tile[data-item="hat-cap"]', 'aria-pressed')) === 'true', 'tap an unlocked hat marks it worn');
+    await page.click('[data-group="outfit"]');
+    await page.click('.mooblox-tile[data-item="outfit-candy"]');
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(out, 'wardrobe-preview-1366.png') });
     await page.click('.mooblox-creator-save');

@@ -77,6 +77,7 @@ export function colourOf(field: Field, id: string): number | null {
 
 /** English label of an option id. */
 export function labelOf(id: string): string {
+  if (id in SKIN) return `Skin ${id.slice(1)}`;
   return LABELS[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 

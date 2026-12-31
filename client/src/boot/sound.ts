@@ -80,7 +80,7 @@ function callers(view: WorldView, island: Circle | null): Caller[] {
 
 /** The effect a button click makes: wardrobe items rustle, book tabs turn a page, the rest click. */
 function clickSound(button: Element): 'equip' | 'page' | 'click' {
-  if (button.closest('.mooblox-ward-item')) return 'equip';
+  if (button.closest('.mooblox-tile[data-slot]')) return 'equip';
   if (button.closest('.mooblox-book-tab')) return 'page';
   return 'click';
 }

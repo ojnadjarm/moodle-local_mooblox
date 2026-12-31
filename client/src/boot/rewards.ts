@@ -1,6 +1,6 @@
 import { NO_LOOK, type Look, type Rewards } from '../domain/rewards';
 import type { MoodleGateway } from '../moodle/gateway';
-import type { Outfitter } from '../player/attachments';
+import { hatWearable, type Outfitter } from '../player/attachments';
 import { HatLibrary } from '../player/hats';
 import { PetFollower } from '../player/pet';
 import { PetLibrary } from '../player/pets';
@@ -95,6 +95,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     (o) => view.stage.add(o),
   );
   let pets: Promise<PetLibrary> | null = null;
+  const petLibrary = (): Promise<PetLibrary> => (pets ??= PetLibrary.load(deps.assets));
   let shownPet = '';
   /** Walks the worn pet in the world (shadow on high and xhigh); on low only the HUD badge shows it. */
   const syncPet = async (): Promise<void> => {
@@ -109,7 +110,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
       return;
     }
     const id = worn.pet;
-    const library = await (pets ??= PetLibrary.load(deps.assets));
+    const library = await petLibrary();
     if (shownPet !== key || !library.has(id)) return;
     pet.wear(library.create(id), tier === 'high' || tier === 'xhigh');
     view.gate.invalidate();
@@ -137,6 +138,8 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
           get worn() {
             return worn;
           },
+          hat: (id) => hatWearable(id, deps.outfitter.hats),
+          pet: async (id) => (await petLibrary()).create(id),
           preview: (draft) => (deps.outfitter.worn = draft),
           keep: (draft) => {
             const before = worn;

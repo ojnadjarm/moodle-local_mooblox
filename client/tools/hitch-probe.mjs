@@ -128,8 +128,8 @@ async function collect(page, kind, label) {
 async function wardrobe(page, item) {
   await page.evaluate(() => void window.mooblox.picker.open());
   await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
-  await page.waitForSelector('.mooblox-ward-item');
-  if (item) await page.click(`.mooblox-ward-item[data-item="${item}"]`);
+  await page.waitForSelector('.mooblox-tile[data-item]');
+  if (item) await page.click(`.mooblox-tile[data-item="${item}"]`);
 }
 
 const rows = [];
@@ -150,7 +150,7 @@ try {
     log({ ...tag, ...(await collect(page, 'star', 'collect star 1st')) });
     log({ ...tag, ...(await openAndClose(page, 42, (close) => measure(page, 'fireworks 1st', close, 3500))) });
     log({ ...tag, ...(await measure(page, 'wardrobe open 1st', () => wardrobe(page, null), 1200)) });
-    log({ ...tag, ...(await measure(page, 'wardrobe wear hat 1st', () => page.click('.mooblox-ward-item[data-item="hat-cap"]'), 1200)) });
+    log({ ...tag, ...(await measure(page, 'wardrobe wear hat 1st', () => page.click('.mooblox-tile[data-item="hat-cap"]'), 1200)) });
     log({ ...tag, ...(await measure(page, 'wardrobe save 1st', () => page.click('.mooblox-creator-save'), 1500)) });
     log({ ...tag, ...(await measure(page, 'wardrobe open 2nd', () => wardrobe(page, null), 1200)) });
     log({ ...tag, ...(await measure(page, 'wardrobe save 2nd', () => page.click('.mooblox-creator-save'), 1500)) });

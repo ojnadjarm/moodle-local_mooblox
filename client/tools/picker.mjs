@@ -32,13 +32,27 @@ try {
   check('world paused behind the creator', await page.evaluate(() => window.mooblox.gate.isPaused));
   await page.waitForFunction(() => window.mooblox.picker.preview.frames > 10, null, { timeout: 10000 });
   check('preview draws one call per character', await page.evaluate(() => window.mooblox.picker.preview.calls) === 1);
+  /** Whether every tile of the group shown has a picture, and no two the same. */
+  const pictures = () => page.waitForFunction(() => {
+    const drawn = [...document.querySelectorAll('.mooblox-tile canvas')].map((c) => c.toDataURL());
+    const blank = Object.assign(document.createElement('canvas'), { width: 192, height: 192 }).toDataURL();
+    return drawn.length > 0 && !drawn.includes(blank) && new Set(drawn).size === drawn.length;
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  check('every hairstyle has its own picture', await pictures());
+  await page.locator('[data-option="buzz"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  check('arrows and Enter pick a tile', await page.evaluate(() => window.mooblox.picker.current.hair === 'spiky'));
   await pick(page, 'hair', 'afro');
   await pick(page, 'hairc', 'blonde');
   await page.locator('[data-tab="face"]').click();
   await pick(page, 'eyec', 'green');
+  await page.locator('[data-group="glasses"]').click();
   await pick(page, 'glasses', 'round');
   await page.locator('[data-tab="clothes"]').click();
   await pick(page, 'top', 'hoodie');
+  check('every top has its own picture', await pictures());
   check('pressed state follows the pick', await page.evaluate(() => document.querySelector('[data-field="top"][data-option="hoodie"]').getAttribute('aria-pressed') === 'true'));
   const before = await page.evaluate(() => JSON.stringify(window.mooblox.picker.current));
   await page.locator('.mooblox-creator-random').click();

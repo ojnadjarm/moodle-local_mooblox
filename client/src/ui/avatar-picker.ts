@@ -4,7 +4,8 @@ import { randomLook, withField, type CharacterLook } from '../player/character/l
 import { toCharacter } from '../player/look';
 import { LookHistory } from './creator/history';
 import { CreatorPreview } from './creator/preview';
-import { TABS } from './creator/tabs';
+import { TABS, type FieldGroup } from './creator/tabs';
+import { TileSheet, type TileGroup } from './creator/tiles';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
@@ -27,27 +28,31 @@ const CSS = `
   touch-action: none; cursor: grab; overflow: hidden; }
 .mooblox-creator-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mooblox-creator-tools { position: absolute; z-index: 1; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 10px; }
-.mooblox-creator-panel { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; background: #fff; border-radius: 24px;
+.mooblox-creator-panel { min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; background: #fff; border-radius: 24px;
   padding: 12px; box-shadow: 0 10px 30px rgba(0, 30, 70, .18); }
 .mooblox-creator-tabs { display: flex; gap: 8px; }
 .mooblox-creator-tab { flex: 1 1 0; min-width: max-content; min-height: 56px; border-radius: 16px; border: 0; background: #eef4fb; color: #2b2f3a; font: 900 clamp(15px, 1.4vw, 20px) ${UI_FONT};
   cursor: pointer; touch-action: manipulation; }
 .mooblox-creator-tab[aria-selected="true"] { background: #1e88e5; color: #fff; }
-.mooblox-creator-options { overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 14px; align-content: start; }
-.mooblox-creator-label { font-size: 14px; color: #5b6475; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
-.mooblox-creator-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.mooblox-chip { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 3px solid #dde6f0; background: #f7fafd; color: #2b2f3a;
-  font: 800 16px ${UI_FONT}; cursor: pointer; touch-action: manipulation; }
-.mooblox-swatch { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #fff; cursor: pointer; box-shadow: 0 0 0 2px #dde6f0;
-  touch-action: manipulation; }
-.mooblox-creator [aria-pressed="true"] { border-color: #1e88e5; box-shadow: 0 0 0 3px #1e88e5; }
+.mooblox-creator-tabs, .mooblox-creator-groups { overflow-x: auto; padding: 4px; }
+.mooblox-creator-options { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.mooblox-creator-groups { display: flex; flex: none; gap: 8px; }
+.mooblox-creator-group { flex: none; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 0; background: none; color: #5b6475; font: 800 16px ${UI_FONT};
+  cursor: pointer; touch-action: manipulation; }
+.mooblox-creator-group[aria-pressed="true"] { background: #e3effb; color: #1566b0; }
+.mooblox-creator .mooblox-tiles { flex: 1; }
+.mooblox-creator .mooblox-swatches { flex: none; }
+.mooblox-tile[aria-pressed="true"], .mooblox-swatch[aria-pressed="true"] { border-color: #1e88e5; box-shadow: 0 0 0 3px #1e88e5; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
   .mooblox-creator-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 38%) minmax(0, 1fr); }
   .mooblox-creator-title { font-size: 20px; }
   .mooblox-creator-btn { padding: 0 14px; }
 }
 @media (max-width: 420px) {
+  .mooblox-creator-title { font-size: 18px; }
+  .mooblox-creator-tabs { gap: 4px; }
   .mooblox-creator-tab { min-height: 48px; padding: 0 2px; font-size: 14px; }
+  .mooblox-creator-group { padding: 0 12px; font-size: 15px; }
 }
 `;
 
@@ -96,8 +101,8 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
 export interface CreatorTab {
   readonly id: string;
   readonly label: string;
-  /** Fills the options panel; `changed` re-renders the preview. */
-  render(into: HTMLElement, changed: () => void): void;
+  /** What the tab shows now; a picked tile edits the draft. */
+  groups(): readonly TileGroup[];
   /** Keeps the draft on Save; true when it changed what the player wears. */
   commit(): boolean;
   /** Drops the draft (on open and Cancel). */
@@ -125,6 +130,9 @@ export class AvatarPicker {
   private tab: string = 'hair';
   /** The built-in tab whose options are in the panel (laid out while hidden, so opening on it only repaints). */
   private rendered: string | null = null;
+  private sheet: TileSheet | null = null;
+  /** The group last open in each tab. */
+  private readonly groupOf = new Map<string, string>();
   private readonly extra: CreatorTab[] = [];
   private readonly tabsElement: HTMLElement;
   private keptLook: CharacterLook;
@@ -222,11 +230,6 @@ export class AvatarPicker {
     this.actions.closed();
   }
 
-  /** Sets one field (what an option button does). */
-  set(field: Field, id: string): void {
-    this.change(withField(this.current, field, id));
-  }
-
   private change(look: CharacterLook): void {
     this.history.push(look);
     this.show(this.current);
@@ -248,52 +251,59 @@ export class AvatarPicker {
   private selectTab(id: string): void {
     this.tab = id;
     for (const [t, b] of this.tabButtons) b.setAttribute('aria-selected', String(t === id));
-    this.options.replaceChildren();
     const extra = this.extra.find((t) => t.id === id);
     this.rendered = extra ? null : id;
-    if (extra) {
-      extra.render(this.options, () => void this.preview.show(this.current));
-      this.undoButton.disabled = !this.history.canUndo;
-      return;
+    const groups = extra ? extra.groups() : TABS.find((t) => t.id === id)!.groups.map((g) => this.fieldGroup(g));
+    this.showGroup(groups, this.groupOf.get(id) ?? groups[0]!.id);
+  }
+
+  /** Fills the panel with one of the tab's `groups`, under the names of all when there are more. */
+  private showGroup(groups: readonly TileGroup[], id: string): void {
+    this.groupOf.set(this.tab, id);
+    this.sheet = new TileSheet(groups.find((g) => g.id === id)!, this.preview.portraits, () => this.show(this.current));
+    const names = document.createElement('div');
+    names.className = 'mooblox-creator-groups';
+    for (const g of groups) {
+      const b = this.button_('mooblox-creator-group', g.label, () => {
+        this.showGroup(groups, g.id);
+        this.options.querySelector<HTMLElement>(`[data-group="${g.id}"]`)?.focus();
+      });
+      b.dataset['group'] = g.id;
+      b.setAttribute('aria-pressed', String(g.id === id));
+      names.append(b);
     }
-    for (const field of (TABS.find((t) => t.id === id) ?? TABS[0]!).fields) {
-      const group = document.createElement('div');
-      const label = document.createElement('div');
-      label.className = 'mooblox-creator-label';
-      label.id = `mooblox-creator-${field}`;
-      label.textContent = this.strings[`creator_field_${field}`] ?? field;
-      const row = document.createElement('div');
-      row.className = 'mooblox-creator-row';
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-labelledby', label.id);
-      for (const option of OPTIONS[field]) {
-        const hex = colourOf(field, option);
-        const b = this.button_(hex === null ? 'mooblox-chip' : 'mooblox-swatch', labelOf(option), () => this.set(field, option), hex === null);
-        if (hex !== null) b.style.background = `#${hex.toString(16).padStart(6, '0')}`;
-        b.dataset['field'] = field;
-        b.dataset['option'] = option;
-        row.appendChild(b);
-      }
-      group.append(label, row);
-      this.options.appendChild(group);
-    }
+    this.options.replaceChildren(...(groups.length > 1 ? [names] : []), ...this.sheet.elements);
     this.mark();
+    this.sheet.reveal();
+  }
+
+  /** The tiles of one field, each a picture of this kid with that option, and its colours. */
+  private fieldGroup({ field, view, colour }: FieldGroup): TileGroup {
+    const choice = (f: Field, id: string) => ({
+      name: labelOf(id),
+      data: { field: f, option: id },
+      on: () => this.current[f] === id,
+      pick: () => this.history.push(withField(this.current, f, id)),
+    });
+    const label = (f: Field) => this.strings[`creator_field_${f}`] ?? f;
+    return {
+      id: field,
+      label: label(field),
+      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), portrait: (look) => ({ view: typeof view === 'function' ? view(id) : view, look: withField(look, field, id) }) })),
+      ...(colour && { colours: { label: label(colour), swatches: OPTIONS[colour].map((id) => ({ ...choice(colour, id), colour: colourOf(colour, id)! })) } }),
+    };
   }
 
   private mark(): void {
-    const look = this.current;
-    for (const b of this.options.querySelectorAll<HTMLButtonElement>('[data-field]')) {
-      b.setAttribute('aria-pressed', String(look[b.dataset['field'] as Field] === b.dataset['option']));
-    }
+    this.sheet?.mark(this.current);
     this.undoButton.disabled = !this.history.canUndo;
   }
 
-  private button_(className: string, label: string, onClick: () => void, text = true): HTMLButtonElement {
+  private button_(className: string, label: string, onClick: () => void): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = className;
-    if (text) b.textContent = label;
-    else b.setAttribute('aria-label', label);
+    b.textContent = label;
     b.title = label;
     b.addEventListener('click', onClick);
     return b;

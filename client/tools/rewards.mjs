@@ -337,7 +337,7 @@ const modes = {
       await page.keyboard.press('KeyB');
       await page.locator('.mooblox-book-tabs').waitFor({ timeout: 5000 });
       const tabs = await page.evaluate(() => [...document.querySelectorAll('.mooblox-book-tab')].map((t) => t.textContent));
-      check(tabs.join() === 'Course,Quests,Collection,Trophies', `${w}: book tabs ${tabs.join('/')}`);
+      check(tabs.join() === 'Course,Quests,Collection,Trophies,Departures', `${w}: book tabs ${tabs.join('/')}`);
       for (const id of ['quests', 'collection', 'trophies']) {
         await page.click(`.mooblox-book-tab[data-page="${id}"]`);
         await page.waitForTimeout(250);
@@ -367,7 +367,7 @@ const modes = {
     const off = await open(1366, 768, 'off');
     await off.keyboard.press('KeyB');
     await off.waitForSelector('.mooblox-book', { timeout: 5000 });
-    check(await off.evaluate(() => !document.querySelector('.mooblox-book-tabs')), 'rewards off: the book has no tabs');
+    check((await off.evaluate(() => [...document.querySelectorAll('.mooblox-book-tab')].map((t) => t.textContent).join())) === 'Course,Departures', 'rewards off: the book has no rewards tabs');
     await off.close();
   },
   async collect() {

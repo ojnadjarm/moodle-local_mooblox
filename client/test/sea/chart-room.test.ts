@@ -3,7 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { chartType } from '../../src/sea/chart-ink';
 import { chartLayout, hitAt, hitsCircle, type ChartLayout } from '../../src/sea/chart-plan';
-import { landDisc, portDiscs, portOf, type ChartIsland, type Disc } from '../../src/sea/chart-room';
+import { landDisc, markSpots, portDiscs, portOf, type ChartIsland, type Disc } from '../../src/sea/chart-room';
 import { harbours, wrap } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -50,7 +50,7 @@ for (const n of SECTIONS) {
   }
 }
 
-describe.each(cases)('the course map, $tag', ({ isl, bar, plan, parts }) => {
+describe.each(cases)('the course map, $tag', ({ isl, u, bar, plan, parts }) => {
   it('draws no island, port or lighthouse on another', () => {
     for (let i = 0; i < parts.length; i++)
       for (let j = i + 1; j < parts.length; j++)
@@ -102,6 +102,16 @@ describe.each(cases)('the course map, $tag', ({ isl, bar, plan, parts }) => {
         const p = plan.at(x, z);
         for (const d of plan.discs) expect(Math.hypot(p.x - d.x, p.y - d.y)).toBeGreaterThan(d.r - 0.01);
       }
+  });
+
+  it('draws treasures and sights off every island, port and name, and off each other', () => {
+    const r = 12 * u;
+    const at = markSpots(isl.flatMap((c) => [plan.at(c.x, c.z + c.radius + 25), plan.at(c.x * 0.5 + 9, c.z * 0.5)]).slice(0, 12), r, parts.flat(), [...plan.spots, bar], plan.sea);
+    at.forEach((p, i) => {
+      for (const d of parts.flat()) expect(Math.hypot(p.x - d.x, p.y - d.y)).toBeGreaterThanOrEqual(d.r + r);
+      for (const b of plan.spots) expect(hitsCircle(b, { ...p, r })).toBe(false);
+      for (const q of at.slice(0, i)) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(r * 2);
+    });
   });
 
   it('gives a tap on an island or its port to that island', () => {

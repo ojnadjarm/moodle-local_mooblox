@@ -211,3 +211,23 @@ export function chartPoint(islands: readonly Circle[], discs: readonly Disc[], k
   }
   return at;
 }
+
+/** Where marks of radius `r` at `points` are drawn: each on the free water nearest to it, off `discs`, `boxes` and the marks before it, inside `area`. */
+export function markSpots(points: readonly Pt[], r: number, discs: readonly Disc[], boxes: readonly Box[], area: Box): Pt[] {
+  const out: Pt[] = [];
+  const free = (p: Pt): boolean =>
+    p.x - r > area.x && p.x + r < area.x + area.w && p.y - r > area.y && p.y + r < area.y + area.h &&
+    !discs.some((d) => Math.hypot(p.x - d.x, p.y - d.y) < d.r + r) && !boxes.some((b) => hitsCircle(b, { ...p, r })) && !out.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < r * 2);
+  for (const p of points) {
+    let spot = p;
+    search: for (let far = 0; far < r * 24; far += r / 4)
+      for (let k = 0; k < 24; k++) {
+        const q = { x: p.x + Math.cos((k / 24) * Math.PI * 2) * far, y: p.y + Math.sin((k / 24) * Math.PI * 2) * far };
+        if (!free(q)) continue;
+        spot = q;
+        break search;
+      }
+    out.push(spot);
+  }
+  return out;
+}

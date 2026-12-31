@@ -3,8 +3,8 @@ import { injectStyle, UI_FONT } from '../ui/style';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
-import { chartLayout, chartWay, freeSpot, hitAt, hitsCircle, placeLabels, spread, type Box, type ChartLayout, type Pt } from './chart-plan';
-import { portDiscs, portOf } from './chart-room';
+import { chartLayout, chartWay, freeSpot, hitAt, type Box, type ChartLayout, type Pt } from './chart-plan';
+import { landDisc, markSpots, portDiscs, portOf } from './chart-room';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import { chartWords, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import type { PathStop } from './course-path';
@@ -131,6 +131,8 @@ export class SeaMap {
   private paperKey = '';
   private at: ChartLayout['at'] = (x, y) => ({ x, y });
   private shown: Shown[] = [];
+  /** Treasures then sights as drawn. */
+  private marks: Pt[] = [];
   private type: ChartType = chartType(560, 560);
   private dpr = 1;
   private isOpen = false;
@@ -331,7 +333,7 @@ export class SeaMap {
     this.syncBar(cw);
     const key = cw
       ? `world|${w}x${h}|${dpr}|${cw.stops.map((x) => x.state[0]).join('')}|${cw.routes.length}|${[...this.found].join(',')}`
-      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}|${s.path.map((p) => `${p.island}${p.state[0]}`).join(',')}`;
+      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}|${s.path.map((p) => `${p.island}${p.state[0]}`).join(',')}|${s.treasures.length}|${s.sights.length}`;
     if (key !== this.paperKey) {
       this.paperKey = key;
       this.dpr = dpr;
@@ -582,16 +584,15 @@ export class SeaMap {
         ? [{ x: d.isl.x, y: d.isl.y, r: Math.max(d.isl.r * 1.1, 22 * dpr), port: { ...d.port.badge, r: d.port.badgeR + 2 * u }, dest: { kind: 'island', course: here, section: isl.section } as const, name: isl.name, here: false, island: i }]
         : [];
     });
-    const marks = this.marks(s, u).map((p) => ({ ...p, r: 12 * u }));
-    const ports = [...shown.flatMap((d) => portDiscs(d.port, u)), ...marks];
-    const below = title.box.y + title.box.h + 4 * u;
-    const room = { x: sea.x + 6 * u, y: below, w: sea.w - 12 * u, h: sea.y + sea.h - below - 6 * u };
-    const lands = shown.map((d) => ({ x: d.isl.x, y: d.isl.y + d.isl.r * 0.1, r: d.isl.r * 1.3 }));
-    // A name keeps the place the plan gave it; one a treasure or sight lies on looks for another beside its island.
-    const boxes = plan.spots.map((b, i) => {
-      if (plan.named === null || !marks.some((p) => hitsCircle(b, p))) return b;
-      return placeLabels([{ ...lands[i]!, w: b.w, h: b.h }], room, 3 * u, [...lands, ...ports], [...plan.spots.filter((_, k) => k !== i), ...(bar ? [bar] : [])])[0]!;
-    });
+    this.marks = markSpots(
+      [...s.treasures, ...s.sights].map((p) => plan.at(p.x, p.z)),
+      12 * u,
+      shown.flatMap((d) => [landDisc(d.isl, u), ...portDiscs(d.port, u)]),
+      [...plan.spots, ...(bar ? [bar] : [])],
+      sea,
+    );
+    const ports = [...shown.flatMap((d) => portDiscs(d.port, u)), ...this.marks.map((p) => ({ ...p, r: 12 * u }))];
+    const boxes = plan.spots;
     const discs = [...shown.map((d) => ({ x: d.isl.x, y: d.isl.y, r: d.isl.r * 1.35 })), ...ports];
     const closeBtn: Box = { x: w - 64 * dpr, y: 0, w: 64 * dpr, h: 64 * dpr };
     const taken = [...boxes, title.box, closeBtn, ...(bar ? [bar] : [])];
@@ -844,7 +845,7 @@ export class SeaMap {
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     ctx.drawImage(this.ink, 0, 0);
-    const marks = this.marks(s, u);
+    const marks = this.marks;
     s.treasures.forEach((x, i) => {
       if (!x.claimed) cross(ctx, marks[i]!.x, marks[i]!.y, 7 * u, u);
     });
@@ -866,16 +867,6 @@ export class SeaMap {
       const b = this.onWater(you.x, you.y);
       drawBoat(ctx, b.x, b.y, s.boat.yaw, hex(s.colours.hull), hex(s.colours.sail), u, pulse);
     } else drawPin(ctx, you.x, you.y, u, pulse);
-  }
-
-  /** Treasures then sights as drawn: on their water and never on top of a port or each other. */
-  private marks(s: MapState, u: number): Pt[] {
-    const ports = this.shown.map((d) => d.port.badge);
-    const seen = [...s.treasures, ...s.sights].map((p) => {
-      const q = this.at(p.x, p.z);
-      return this.onWater(q.x, q.y);
-    });
-    return spread([...ports, ...seen], 23 * u).slice(ports.length);
   }
 
   /** A mark at sea beside an island drawn larger than life stays on its water. */

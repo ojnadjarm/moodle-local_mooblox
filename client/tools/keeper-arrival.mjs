@@ -35,7 +35,7 @@ function seen(k) {
   const h = v.ports[k];
   let keeper = null;
   v.stage.scene.traverse((o) => {
-    if (o.name === 'rainbow-keeper' && Math.hypot(o.position.x - h.x, o.position.z - h.z) < 12) keeper = o;
+    if (o.name === 'rainbow-keeper' && Math.hypot(o.position.x - h.x, o.position.z - h.z) < 22) keeper = o;
   });
   if (!keeper) return { found: false };
   const cam = v.stage.camera;

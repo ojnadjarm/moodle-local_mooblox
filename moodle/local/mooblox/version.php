@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.106 (the harbour mouth: two guardians that wake, a flag per activity, and a hop down the rainbow)';
-$plugin->version = 2026123137;
+$plugin->release = '0.3.107 (the harbour mouth: two guardians that wake, a flag per activity, and a hop down the rainbow)';
+$plugin->version = 2026123138;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

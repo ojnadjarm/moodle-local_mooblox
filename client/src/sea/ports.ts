@@ -67,21 +67,22 @@ type UV = { readonly u: number; readonly v: number };
 
 /**
  * The rainbow's landing at the end of the dock's left arm (port space): its middle and radius, the way its rainbow leaves, the
- * keeper's step, the arm's middle line (from the stage, its bend, to the landing) and the rails on its rim (angles from out to
+ * way a kid come down it faces (inland, the rainbow well to the side of the view), the keeper's step, the arm's middle line (from the stage, its bend, to the landing) and the rails on its rim (angles from out to
  * sea to the right, posts).
  */
 export interface Landing extends UV {
   readonly r: number;
   readonly out: UV;
+  readonly face: UV;
   readonly keeper: UV;
   readonly arm: readonly [UV, UV, UV];
   readonly rails: readonly (readonly [number, number, number])[];
 }
 
 const LANDINGS: Readonly<Record<PortKind, Landing | null>> = {
-  walled: { u: 16, v: -13.2, r: 4.2, out: { u: -0.2, v: -0.98 }, keeper: { u: 16.5, v: -10.55 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.7, v: -8.6 }, { u: 13.2, v: -10.4 }], rails: [[-0.95, 1.55, 4], [3.1, 4.15, 2]] },
+  walled: { u: 16, v: -13.2, r: 4.2, out: { u: -0.2, v: -0.98 }, face: { u: -0.77, v: 0.64 }, keeper: { u: 16.5, v: -10.55 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.7, v: -8.6 }, { u: 13.2, v: -10.4 }], rails: [[-0.95, 1.55, 4], [3.1, 4.15, 2]] },
   // The dragon sleeps to the left of the Lobby's port, so its rainbow leaves over the open water.
-  lobby: { u: 18.4, v: -13.2, r: 4.2, out: { u: 0.8, v: -0.6 }, keeper: { u: 17.8, v: -10.6 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.6, v: -10 }, { u: 14.4, v: -12.2 }], rails: [[0.1, 0.85, 1], [3.7, 4.9, 2]] },
+  lobby: { u: 18.4, v: -13.2, r: 4.2, out: { u: 0.8, v: -0.6 }, face: { u: -0.9, v: -0.43 }, keeper: { u: 17.8, v: -10.6 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.6, v: -10 }, { u: 14.4, v: -12.2 }], rails: [[0.1, 0.85, 1], [3.7, 4.9, 2]] },
   small: null,
 };
 export const landingOf = (h: Pick<Harbour, 'kind'>): Landing | null => LANDINGS[h.kind];
@@ -300,7 +301,7 @@ const KEEPER = { u: STAND.u, v: STAND.v, y: DECK_Y + STAND.rise, land: { u: STAN
 /** How far (m) from the keeper a kid stops to talk on the landing. */
 const TALK = 2;
 
-/** Where port `h`'s keeper stands and faces, where a kid walks up to him, and where a hop sets one down: the sun in the landing's middle, facing inland. */
+/** Where port `h`'s keeper stands and faces, where a kid walks up to him, and where a hop sets one down: the sun in the landing's middle. */
 export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw' | 'kind'>): Pose & { readonly y: number; readonly land: Pose; readonly talk: { readonly x: number; readonly z: number } } {
   const l = landingOf(h);
   if (!l) {
@@ -314,7 +315,7 @@ export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw' | 'kind'>): Pose 
     ...portPoint(h, l.keeper.u, l.keeper.v),
     y: PORT.stageY + 0.34,
     yaw: wrap(h.yaw + 0.9),
-    land: { ...portPoint(h, l.u, l.v), yaw: wrap(h.yaw + Math.atan2(-l.v, -l.u)) },
+    land: { ...portPoint(h, l.u, l.v), yaw: wrap(h.yaw + Math.atan2(l.face.v, l.face.u)) },
     talk: portPoint(h, l.keeper.u + du * d, l.keeper.v + dv * d),
   };
 }

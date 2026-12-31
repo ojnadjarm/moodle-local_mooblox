@@ -12,7 +12,7 @@ const RUN_S = 1.1;
 /** Where the kid's way down starts (m of rainbow above the floor), how deep the feet hang in the red band where it lies flatter, the share of the ride spent on it. */
 const RIDE = { from: 19, off: -0.2, sink: 1.3, on: 0.84 } as const;
 /** A landing in its own space: the middle at 0, its rainbow leaving along x. */
-const OWN: Landing = { u: 0, v: 0, r: 0, out: { u: 0, v: 1 }, keeper: { u: 0, v: 0 }, arm: [{ u: 0, v: 0 }, { u: 0, v: 0 }, { u: 0, v: 0 }], rails: [] };
+const OWN: Landing = { u: 0, v: 0, r: 0, out: { u: 0, v: 1 }, face: { u: -1, v: 0 }, keeper: { u: 0, v: 0 }, arm: [{ u: 0, v: 0 }, { u: 0, v: 0 }, { u: 0, v: 0 }], rails: [] };
 
 /** The light of a hop: the seven rings of a landing's floor, and the rainbow going on from its stone bands to past the horizon. One mesh, set on the port it serves. */
 export class HopRainbow {

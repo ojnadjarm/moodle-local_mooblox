@@ -49,7 +49,8 @@ export class Sights implements SeaSystem {
   readonly list: Sight[] = [];
   /** Hull clearance circles for the boat. */
   readonly solids: Circle[] = [];
-  private readonly mesh: Mesh;
+  /** One mesh per sight: only those in view of the boat or the kid are drawn. */
+  private readonly meshes: Mesh[];
 
   constructor(
     private readonly env: SeaEnv,
@@ -57,21 +58,21 @@ export class Sights implements SeaSystem {
     models: ModelLibrary,
     first = 0,
   ) {
-    const parts: BufferGeometry[] = [];
     const placed = placeSights(lanes, first);
     this.list.push(...placed.list);
     this.solids.push(...placed.solids);
-    for (const { name, x, z, yaw } of placed.list) {
-      const local = name === 'Palm Sandbar' ? sandbarParts() : name === 'Rock Arch' ? archParts() : [wreck(models)];
-      for (const g of local) parts.push(g.rotateY(yaw).translate(x, WATER_Y, z));
-    }
-    this.mesh = new Mesh(mergeParts(parts), env.kit.scenery);
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    env.add(this.mesh);
+    this.meshes = placed.list.map(({ name, x, z, yaw }) => {
+      const m = new Mesh(mergeParts(name === 'Palm Sandbar' ? sandbarParts() : name === 'Rock Arch' ? archParts() : [wreck(models)]), env.kit.scenery);
+      m.position.set(x, WATER_Y, z);
+      m.rotation.y = yaw;
+      m.castShadow = m.receiveShadow = true;
+      env.add(m);
+      return m;
+    });
   }
 
   update(ctx: SeaContext): void {
+    this.list.forEach((s, i) => (this.meshes[i]!.visible = ctx.sees(s.x, s.z)));
     for (const s of this.list) {
       if (s.seen || Math.hypot(s.x - ctx.boat.x, s.z - ctx.boat.z) > SPOT) continue;
       s.seen = true;
@@ -80,8 +81,7 @@ export class Sights implements SeaSystem {
   }
 
   dispose(): void {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
+    for (const m of this.meshes) m.removeFromParent(), m.geometry.dispose();
   }
 }
 

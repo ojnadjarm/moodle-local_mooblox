@@ -1,8 +1,5 @@
 import { clockTower, library, lighthouse, science, stadium, theatre, type LandmarkBuilder } from './landmarks';
 
-/** The dressed corners of a plaza island. */
-export type Corner = 'park' | 'market' | 'plaza';
-
 export type ThemeId = 'library' | 'science' | 'sports' | 'arts' | 'harbour';
 
 /** A district's identity (art bible section 5): hero landmark, one accent colour repeated on roofs and flags. */

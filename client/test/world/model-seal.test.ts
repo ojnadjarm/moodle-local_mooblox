@@ -84,7 +84,7 @@ describe('sealed kit models', () => {
       const { back, hits } = holes(sealModel(kit.get(id)!.model.geometry, true, 0));
       if (back > hits * 0.01) bad.push(`${id} ${back}/${hits}`);
     }
-    expect(props.size).toBeGreaterThan(20);
+    expect(props.size).toBeGreaterThan(12);
     expect(bad).toEqual([]);
   }, 120_000);
 

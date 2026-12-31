@@ -1,3 +1,4 @@
+import { quayHalf } from '../world/quay-edge';
 import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { openWay } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
@@ -27,16 +28,6 @@ export const PORT = {
 
 /** The round heads of the piers: their middle and radius. */
 export const PIER_HEAD = { u: PORT.tip - 0.5, v: PORT.finger + 0.7, r: 1.9 } as const;
-
-/** Half the quay's width (m): the plaza ports are the wider ones. */
-export function quayHalf(big: boolean): number {
-  return big ? 9.6 : 8.6;
-}
-
-/** Where the quay's back edge lies `v` m aside of the axis of a port on an island of `radius`: under the lawn's rim. */
-export function quayBack(radius: number, v: number): number {
-  return Math.sqrt(radius * radius - v * v) - radius - 0.5;
-}
 
 /** Whether (u, v) in port `h`'s frame is on its quay, off the island's own ground. */
 export function onQuay(h: Pick<Harbour, 'radius' | 'big'>, u: number, v: number): boolean {

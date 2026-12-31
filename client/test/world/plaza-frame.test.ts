@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { frameArcs, planterRun, runFootprint } from '../../src/world/landmarks/plaza-frame';
 import { CAMPUS } from '../../src/world/look';
-import { seededRandom } from '../../src/world/random';
 
 const TAU = Math.PI * 2;
 const dist = (a: number, b: number) => Math.abs(((((a - b) % TAU) + TAU + Math.PI) % TAU) - Math.PI);
@@ -32,7 +31,7 @@ describe('planter run', () => {
   const arc = { a0: 0.2, a1: 0.8 };
 
   it('is one finite coloured mesh inside the ring, under 600 triangles', () => {
-    const g = planterRun(arc, ring, CAMPUS.palette, seededRandom(3));
+    const g = planterRun(arc, ring, CAMPUS.palette);
     const pos = g.getAttribute('position');
     expect(g.getAttribute('color').count).toBe(pos.count);
     expect(pos.count / 3).toBeLessThan(600);

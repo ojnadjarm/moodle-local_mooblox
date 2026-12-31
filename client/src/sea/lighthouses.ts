@@ -23,7 +23,8 @@ const BEAM = { length: 60, turn: 0.9 } as const;
 export class Lighthouses implements SeaSystem {
   /** Hull clearance circles for the boat. */
   readonly solids: Circle[];
-  private readonly towers: Mesh;
+  /** One tower per light, all of one shape: only those in sight cost anything. */
+  private readonly towers: Mesh[];
   private readonly lamps: Herd;
   private readonly beams: Herd;
   private readonly beamMaterial = new MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: AdditiveBlending });
@@ -37,9 +38,14 @@ export class Lighthouses implements SeaSystem {
     private readonly isLit: (l: Light) => boolean,
     private readonly isReady: (l: Light) => boolean,
   ) {
-    this.towers = new Mesh(towerGeometry(lights), env.kit.scenery);
-    this.towers.castShadow = true;
-    env.add(this.towers);
+    const tower = lights.length ? mergeParts(lighthouseParts()) : new BufferGeometry();
+    this.towers = lights.map((l) => {
+      const m = new Mesh(tower, env.kit.scenery);
+      m.position.set(l.x, WATER_Y - 0.4, l.z);
+      m.castShadow = true;
+      env.add(m);
+      return m;
+    });
     this.lamps = new Herd(paintPlace(new SphereGeometry(0.5, 10, 8), 0xffe38a, 0, 0, 0, 0), env.kit.glowInstanced, lights.length);
     env.add(this.lamps.mesh);
     this.beams = new Herd(new CylinderGeometry(3, 0.35, BEAM.length, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, BEAM.length / 2), this.beamMaterial, lights.length * 2);
@@ -56,13 +62,11 @@ export class Lighthouses implements SeaSystem {
   drop(island: number): void {
     if (!this.lights.some((l) => l.island === island) || this.gone.has(island)) return;
     this.gone.add(island);
-    const old = this.towers.geometry;
-    this.towers.geometry = towerGeometry(this.lights.filter((l) => !this.gone.has(l.island)));
-    old.dispose();
   }
 
   update(ctx: SeaContext, dt: number): void {
     this.lights.forEach((l, i) => {
+      this.towers[i]!.visible = !this.gone.has(l.island) && ctx.sees(l.x, l.z);
       if (this.gone.has(l.island)) {
         this.lamps.hide(i);
         this.beams.hide(i * 2);
@@ -91,16 +95,10 @@ export class Lighthouses implements SeaSystem {
   }
 
   dispose(): void {
-    this.towers.removeFromParent();
-    this.towers.geometry.dispose();
+    for (const m of this.towers) m.removeFromParent();
+    this.towers[0]?.geometry.dispose();
     this.lamps.dispose();
     this.beams.dispose();
     this.beamMaterial.dispose();
   }
-}
-
-/** The towers of `lights` merged into one geometry. */
-function towerGeometry(lights: readonly Light[]): BufferGeometry {
-  if (!lights.length) return new BufferGeometry();
-  return mergeParts(lights.flatMap((l) => lighthouseParts().map((g) => g.translate(l.x, WATER_Y - 0.4, l.z))));
 }

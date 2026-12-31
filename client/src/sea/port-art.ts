@@ -8,7 +8,8 @@ import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { Surface } from '../world/surfaces';
 import { RAINBOW } from '../travel/keeper';
-import { breakwater, PIER_HEAD, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
+import { breakwater, PIER_HEAD, PORT, portPoint, STAND, type Harbour } from './ports';
+import { quayHalf } from '../world/quay-edge';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
 
 /** Gate over the quay's root: post spread, beam height, the name board's size and centre height (its frame clears `HEADROOM`). */

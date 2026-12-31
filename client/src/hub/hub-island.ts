@@ -98,7 +98,6 @@ class Town {
       smoke: this.smoke,
       landmarks: [{ theme: 'hub', x: light.x, z: light.z, y: TIERS[1]!.y, reach: LIGHT_FOOT, top: TIERS[1]!.y + LIGHT_TOP }],
       stairs: hill.stairs,
-      lawns: TIERS.map((t) => ({ ...this.world(t), r: t.r, h: t.y })),
       lookouts: [],
       kerbs: [],
       focus: light,

@@ -1,7 +1,7 @@
-import { OctahedronGeometry, type BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LookPalette } from '../look';
-import { bakeAo, box, facet, lathe } from './shapes';
+import { bakeAo, box, lathe } from './shapes';
 
 /** One planter run round a plaza: from angle `a0` to `a1` (radians, a0 < a1). */
 export interface FrameArc {
@@ -17,10 +17,11 @@ export interface FrameRing {
 }
 
 const TAU = Math.PI * 2;
-/** Clipped hedge block length along the arc and gap between blocks (metres). */
-const BLOCK = 1.25;
-const BLOCK_GAP = 0.35;
-const FLOWERS = [0xf06c8a, 0xf6c445, 0x9a7be0, 0xfff4e0];
+/** Metres of planter to a bush. */
+const BUSH = 1.7;
+/** Height (m) of the soil and of an end post's top over a kerb of height `h`. */
+export const SOIL = 0.04;
+export const POST = 0.41;
 
 /**
  * The planter runs of a ring round a plaza: the circle minus an opening of `open` radians either side of every entry bearing,
@@ -43,10 +44,10 @@ export function frameArcs(entries: readonly number[], open: number, run: number,
 }
 
 /**
- * A raised planter run on `ring` from a0 to a1, in plaza-local metres: terracotta kerb walls, cream cap rim, soil, puffy clipped
- * hedge blocks with flowers between, and a cream square post at each end, merged. Kerb and posts crisp, hedges soft (bible §5).
+ * A raised planter run on `ring` from a0 to a1, in plaza-local metres: terracotta kerb walls, cream cap rim, soil and a cream
+ * square post at each end, merged; its bushes (`planterBushes`) and flowers (`planterBeds`) grow in the soil.
  */
-export function planterRun(arc: FrameArc, ring: FrameRing, p: LookPalette, random: () => number): BufferGeometry {
+export function planterRun(arc: FrameArc, ring: FrameRing, p: LookPalette): BufferGeometry {
   const { r0, r1, h } = ring;
   const sweep = arc.a1 - arc.a0;
   const mid = (r0 + r1) / 2;
@@ -59,7 +60,7 @@ export function planterRun(arc: FrameArc, ring: FrameRing, p: LookPalette, rando
     bakeAo(ring2([[r0, h], [r0, 0]], p.path[1] ?? p.dirt), 0, 0.35, 0.35),
     ring2([[r1 + 0.05, h], [r1 + 0.05, h + 0.09], [r1 - 0.13, h + 0.09]], p.trim),
     ring2([[r0 + 0.13, h + 0.09], [r0 - 0.05, h + 0.09], [r0 - 0.05, h]], p.trim),
-    ring2([[r1 - 0.13, h + 0.04], [r0 + 0.13, h + 0.04]], p.dirtDark),
+    ring2([[r1 - 0.13, h + SOIL], [r0 + 0.13, h + SOIL]], p.dirtDark),
   ];
   const at = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
   const yaw = (a: number) => -a;
@@ -70,29 +71,28 @@ export function planterRun(arc: FrameArc, ring: FrameRing, p: LookPalette, rando
     const cap = box(depth + 0.26, 0.09, 0.56, p.trimShade, 0, h + 0.32, 0);
     for (const g of [bakeAo(post, 0, 0.3, 0.3), cap]) parts.push(g.rotateY(yaw(a)).translate(x, 0, z));
   }
-  const usable = sweep * mid - 0.5;
-  const blocks = Math.max(1, Math.floor((usable + BLOCK_GAP) / (BLOCK + BLOCK_GAP)));
-  const len = (usable - (blocks - 1) * BLOCK_GAP) / blocks;
-  const width = depth - 0.3;
-  for (let k = 0; k < blocks; k++) {
-    const s = 0.25 + k * (len + BLOCK_GAP) + len / 2;
-    const a = arc.a0 + s / mid;
-    const [x, z] = at(a, mid);
-    const hh = 0.62 + random() * 0.16;
-    const hedge = lathe([[1, 0], [1.05, 0.4], [0.94, 0.78], [0.6, 0.97], [0, 1]], 4, p.leaves[0] ?? p.grass, 0, 0, 0, true, Math.PI / 4)
-      .scale(width / Math.SQRT2, hh, len / Math.SQRT2);
-    parts.push(bakeAo(hedge, 0, 0.25, 0.4).rotateY(yaw(a)).translate(x, h + 0.04, z));
-    if (k === blocks - 1) break;
-    const ga = a + (len / 2 + BLOCK_GAP / 2) / mid;
-    for (let f = 0; f < 3; f++) {
-      const [fx, fz] = at(ga + (random() - 0.5) * (BLOCK_GAP * 0.6) / mid, mid + (f - 1) * width * 0.32);
-      const colour = FLOWERS[Math.floor(random() * FLOWERS.length)]!;
-      parts.push(facet(new OctahedronGeometry(0.13, 0), colour, fx, h + 0.17, fz));
-    }
-  }
   const merged = mergeGeometries(parts, false)!;
   for (const g of parts) g.dispose();
   return merged;
+}
+
+/** Where the bushes of a run stand, plaza-local: a big one and a small one at its foot, evenly along the soil. */
+export function planterBushes(arc: FrameArc, ring: FrameRing, random: () => number): { c: Vector3; r: number }[] {
+  const mid = (ring.r0 + ring.r1) / 2;
+  const n = Math.max(1, Math.round(((arc.a1 - arc.a0) * mid - 0.5) / BUSH));
+  return Array.from({ length: n }, (_, k) => {
+    const a = arc.a0 + ((k + 0.5) / n) * (arc.a1 - arc.a0);
+    const at = (d: number, out: number, up: number): Vector3 => new Vector3(Math.cos(a + d / mid) * (mid + out), ring.h + up, Math.sin(a + d / mid) * (mid + out));
+    const side = random() < 0.5 ? -1 : 1;
+    return [{ c: at(0, 0, 0.2), r: 0.42 + random() * 0.06 }, { c: at(side * 0.42, side * 0.08, 0.12), r: 0.27 }];
+  }).flat();
+}
+
+/** The flower beds of a run (x, z, r), plaza-local: its soil from post to post. */
+export function planterBeds(arc: FrameArc, ring: FrameRing): { x: number; z: number; r: number }[] {
+  const mid = (ring.r0 + ring.r1) / 2;
+  const n = Math.ceil(((arc.a1 - arc.a0) * mid) / 0.4);
+  return Array.from({ length: n - 1 }, (_, i) => arc.a0 + ((i + 1) / n) * (arc.a1 - arc.a0)).map((a) => ({ x: Math.cos(a) * mid, z: Math.sin(a) * mid, r: (ring.r1 - ring.r0) / 2 - 0.16 }));
 }
 
 /**

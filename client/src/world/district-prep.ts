@@ -20,14 +20,16 @@ export interface PrepInput {
   readonly terrain: readonly TerrainPart[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly BufferGeometry[];
-  readonly meadow?: Meadow | undefined;
+  readonly meadows?: readonly Meadow[] | undefined;
   /** Keep the minor dressing (all tiers but low). */
   readonly minor: boolean;
   /** Keep the rich dressing and tag surfaces (xhigh). */
   readonly rich: boolean;
+  /** Small parts in a mesh of their own, for the tiers that draw them near only and without a shadow. */
+  readonly apart?: boolean | undefined;
 }
 
-/** A district's merged meshes (big shapes, detail, minor; welded per chunk), each chunk's bounding sphere and the collision tree. */
+/** A district's merged meshes (big shapes, detail, minor, what throws no shadow, small parts; welded per chunk), each chunk's bounding sphere and the collision tree. */
 export interface Prepped {
   readonly meshes: readonly (WeldedMesh | null)[];
   /** Per mesh: x, y, z, radius of each CHUNK_VERTICES chunk. */
@@ -46,11 +48,11 @@ export const CHUNK_VERTICES = 3 * 8192;
 export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<void, Prepped> {
   const tag = (g: BufferGeometry, id: string) => (input.rich && !g.getAttribute('surface') ? tagSurface(g, id) : g);
   // Each part is appended to its mesh as it is placed: no merge pass, nothing big left for one slice.
-  const meshes = [new MeshMerge(), new MeshMerge(), new MeshMerge()];
+  const meshes = [new MeshMerge(), new MeshMerge(), new MeshMerge(), new MeshMerge(), new MeshMerge()];
   const solid = new SolidsMerge();
   const add = (g: BufferGeometry, mesh: number, isSolid: boolean) => {
     const p = partArrays(g);
-    meshes[mesh]!.add(p);
+    meshes[mesh === 0 ? baseMesh(p.position, input.apart === true) : mesh]!.add(p);
     if (isSolid) solid.add(p.position);
   };
   for (const t of input.terrain) {
@@ -70,9 +72,27 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   const spheres = merged.map(chunkSpheres);
   const welded: (WeldedMesh | null)[] = [];
   for (const m of merged) welded.push(m ? yield* weldChunks(m, CHUNK_VERTICES) : null);
-  if (input.meadow) yield;
-  const plants = input.meadow ? plantZone(input.meadow) : [];
+  const plants: PlantCell[] = [];
+  for (const m of input.meadows ?? []) {
+    yield;
+    plants.push(...plantZone(m));
+  }
   return { meshes: welded, spheres, tree: position ? solidsTree(position) : null, plants };
+}
+
+/** A part no bigger than this (m) is small: a barrel, a bucket, a window's trim. */
+const SMALL = 1.75;
+
+/** A part no higher than this (m) lies flat: paving, a step. */
+const FLAT = 0.21;
+
+/** The mesh a big shape belongs to: 3 what throws no shadow to be seen (a cliff or a rock over the water, a flat part), 4 a small part, else 0. */
+function baseMesh(p: Float32Array, apart: boolean): number {
+  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  for (let i = 0; i < p.length; i++) low[i % 3] = Math.min(low[i % 3]!, p[i]!), high[i % 3] = Math.max(high[i % 3]!, p[i]!);
+  if (low[1]! < -1 && high[1]! < 0.6) return 3;
+  if (apart && high.every((h, k) => h - low[k]! < SMALL)) return 4;
+  return high[1]! - low[1]! < FLAT ? 3 : 0;
 }
 
 /** The bounding sphere (centre of the box, farthest vertex) of each CHUNK_VERTICES chunk of a merged mesh. */

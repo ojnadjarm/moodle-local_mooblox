@@ -54,9 +54,10 @@ export interface PackedInput {
   readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean }[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly PackedGeometry[];
-  readonly meadow?: Meadow | undefined;
+  readonly meadows?: readonly Meadow[] | undefined;
   readonly minor: boolean;
   readonly rich: boolean;
+  readonly apart?: boolean | undefined;
 }
 
 /** The build worker behind a promise per job (one worker, jobs in order). */
@@ -130,7 +131,7 @@ export class WorkerPrep implements DistrictPrepper {
       }
     }
     if (!this.ok) return Promise.reject(new Error('mooblox: build worker failed'));
-    const packed: PackedInput = { ...part, meadow: input.meadow, minor: input.minor, rich: input.rich };
+    const packed: PackedInput = { ...part, meadows: input.meadows, minor: input.minor, rich: input.rich, apart: input.apart };
     return this.ask({ kind: 'prep', id, input: packed }).then((r) => (r as { prepped: Prepped }).prepped);
   }
 

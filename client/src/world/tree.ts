@@ -49,7 +49,7 @@ class Skins {
 }
 const SUN = new Vector3(0.35, 0.85, 0.4).normalize();
 
-interface Lump {
+export interface Lump {
   readonly c: Vector3;
   readonly r: number;
 }
@@ -306,6 +306,14 @@ export function grove(species: Species, seed: number): Grove {
   solid.push(...bush.solid);
   loose.push(painted(bush.pos, bush.col), ...[1.1, 3.0, 5.2].map((a) => fern(Math.cos(base + a) * 1.15, Math.sin(base + a) * 1.15, 0.62, random)));
   return { solid: swaying(bakeAo(join(solid), 0, 1.6, 0.34)), loose: swaying(join(loose)), trunks: spots.map(([x, z]) => [x, z] as const) };
+}
+
+/** Leafy bushes as at a grove's feet, one cushion per lump. */
+export function bushes(lumps: readonly Lump[], seed: number): BufferGeometry {
+  const random = seededRandom(seed);
+  const out = new Skins(GREENS.oak);
+  for (const l of lumps) cushion(out, l, 9, random, new Vector3(1, 0.82, 1), lumps);
+  return join([...out.solid, painted(out.pos, out.col)]);
 }
 
 /** Crowns move in the wind, more the higher they are. */

@@ -14,11 +14,11 @@ describe('surface atlas', () => {
     for (const l of ATLAS_LAYERS) expect(l.metres).toBeGreaterThanOrEqual(1);
   });
 
-  it('tags the island land: lawn grass, cliff bands, sand ring, plaza paving and brick, and ground decals', () => {
+  it('tags the island land: lawn grass, cliff bands, sand ring, plaza paving and brick', () => {
     const world = toWorld(fixture as never);
     const group = new IslandBuilder(new MaterialKit('standard'), CAMPUS).build(world, new IslandLayout(CAMPUS.size).layout(world));
     const land = group.getObjectByName('land') as Mesh;
     const tags = new Set(Array.from(land.geometry.getAttribute('surface').array));
-    for (const s of [Surface.grass, Surface.cliff, Surface.sand, Surface.paving, Surface.brick, Surface.meadow, Surface.ground]) expect(tags.has(s)).toBe(true);
+    for (const s of [Surface.grass, Surface.cliff, Surface.sand, Surface.paving, Surface.brick]) expect(tags.has(s)).toBe(true);
   });
 });

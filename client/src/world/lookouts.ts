@@ -2,12 +2,36 @@ import { CylinderGeometry, type BufferGeometry } from 'three';
 import type { LookPalette } from './look';
 import { sealParts } from './model-seal';
 import { bakeAo, cone, facet, prism } from './landmarks/shapes';
-import type { Recipe } from './recipes';
 
 /**
  * Destinations at the head of a shelf stair (art data): a lookout bench pair or a picnic spot (kit props), a telescope or a small
  * gazebo (built: no kit model fits). Local frame: +z faces the sea, y 0 = the shelf top.
  */
+
+/** One item of a cluster, in the cluster's local frame (metres; +z = the cluster's front). */
+export interface RecipeItem {
+  readonly id: string;
+  readonly dx: number;
+  readonly dz: number;
+  readonly height: number;
+  /** Yaw relative to the cluster's facing; omitted = random. */
+  readonly yaw?: number;
+  readonly solid?: boolean;
+  /** Ground radius (m) a solid blocks when wider than a trunk (default: its reach, at most 0.5). */
+  readonly block?: number;
+  readonly sway?: boolean;
+  readonly detail?: boolean;
+  readonly minor?: boolean;
+  readonly tint?: number;
+  /** A lamp: gets a glowing lantern pane. */
+  readonly light?: boolean;
+}
+
+/** A cluster: its items, and its ground reach. */
+export interface Recipe {
+  readonly items: readonly RecipeItem[];
+  readonly radius: number;
+}
 
 /** A destination: a kit recipe, or built solid parts reaching `reach` round their centre and `top` high. */
 export type Lookout =

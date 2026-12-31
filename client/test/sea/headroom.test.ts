@@ -10,7 +10,8 @@ import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { toPort } from '../../src/sea/harbour';
 import { ARCH, HEADROOM, portArt } from '../../src/sea/port-art';
-import { harbours, PORT, portPoint, quayHalf, type Harbour } from '../../src/sea/ports';
+import { harbours, PORT, portPoint, type Harbour } from '../../src/sea/ports';
+import { quayHalf } from '../../src/world/quay-edge';
 import { SeaLayout } from '../../src/sea/sea-layout';
 
 /** The tallest hat in cosmetics/hats.glb (m above the head top), read from its accessors' bounds. */

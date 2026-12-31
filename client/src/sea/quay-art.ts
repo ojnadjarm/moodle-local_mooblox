@@ -5,7 +5,8 @@ import { block, limb, painted, skin, tag, type Paint } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { Surface } from '../world/surfaces';
 import { Color } from 'three';
-import { PIER_HEAD, PORT, quayBack } from './ports';
+import { PIER_HEAD, PORT } from './ports';
+import { quayBack } from '../world/quay-edge';
 
 /** Everything here is in the port's own space: x to the right (`v`), y up, z out to sea (`u`). */
 

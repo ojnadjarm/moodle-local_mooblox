@@ -31,6 +31,7 @@ import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, t
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { GroundScatter, lawnTest } from './ground-scatter';
+import type { Circle } from './layout';
 import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
@@ -61,7 +62,6 @@ const SIGHTS: Readonly<Record<string, { readonly r: number; readonly up: number 
   'town/stall-red': { r: 1.3, up: 0.05 },
   'town/stall-green': { r: 1.3, up: 0.05 },
   'nature/sign': { r: 0.4, up: -0.45 },
-  'town/fountain-round': { r: 1.6, up: -0.9 },
   'town/fountain-round-detail': { r: 1.6, up: -0.9 },
 };
 
@@ -94,7 +94,9 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       const camps = d.smoke.filter((s) => s.kind === 'campfire');
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
-    movers.push(birds(view, teardown), scatter(view, teardown));
+    movers.push(birds(view, teardown));
+    const bare = view.layout.hubs.filter((_, i) => !view.dressing.districts[i]?.meadows);
+    if (bare.length) movers.push(scatter(view, bare, teardown));
   };
   build();
   view.onRebuild(build);
@@ -126,11 +128,11 @@ function trackPlayer(dt: number): void {
   PLAYER.z = focus.z;
 }
 
-/** Grass tufts and pebbles on the hubs' open lawn ahead of the camera, one draw (low: fewer, nearer). */
-function scatter(view: WorldView, teardown: (() => void)[]): Mover {
+/** Grass tufts and pebbles on the open lawn of the islands without planting ahead of the camera, one draw (low: fewer, nearer). */
+function scatter(view: WorldView, islands: readonly Circle[], teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
-  const { layout, dressing } = view;
-  const open = lawnTest(layout.hubs, [], dressing.paths, dressing.occupancy, 8.5);
+  const { dressing } = view;
+  const open = lawnTest(islands, [], dressing.paths, dressing.occupancy, 8.5);
   const p = CAMPUS.palette;
   const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
   view.stage.add(s.mesh);

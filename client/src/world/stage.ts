@@ -101,7 +101,7 @@ export class Stage {
   }
 
   render(): void {
-    this.sky.update();
+    this.sky.update(this.camera);
     this.renderer.info.reset();
     if (this.post) {
       this.post.render();

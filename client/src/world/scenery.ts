@@ -9,7 +9,7 @@ import { plantMeshes } from './planting';
 import { prepDistrict, withSway, type PrepInput, type Prepped } from './district-prep';
 
 /** Distance past which a district drops its detail (flowers, bushes, hedges, lamps, small props) per tier. */
-export const DETAIL_DISTANCE = { low: 20, medium: 70, high: 90, xhigh: 130 } as const;
+export const DETAIL_DISTANCE = { low: 20, medium: 50, high: 90, xhigh: 130 } as const;
 /** Distance past which a district drops its minor dressing (grass tufts, pebbles, rich extras) per tier. */
 export const MINOR_DISTANCE = { low: 0, medium: 25, high: 40, xhigh: 70 } as const;
 
@@ -25,8 +25,8 @@ export interface DressingLevel {
 }
 
 /**
- * One district's dressing, built in slices (`step`) and freed again (`unload`): a group with the big shapes, a detail
- * group and a minor group over the shared scenery material, plus the world-space solid triangles for collision. Placement,
+ * One district's dressing, built in slices (`step`) and freed again (`unload`): a group with the big shapes, a small, a detail
+ * and a minor group over the shared scenery material, plus the world-space solid triangles for collision. Placement,
  * merge and the collision BVH run in the build worker (`district-prep.ts`); inline, one model per slice, where there is no
  * worker or on `finish`.
  */
@@ -105,7 +105,7 @@ export class DistrictBuild<C = unknown> {
   private *slices(): Generator<void, void> {
     const d = this.district;
     const level = this.level;
-    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadow: level.plants && d.meadow, minor: level.minor, rich: level.rich };
+    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadows: level.plants && d.meadows, minor: level.minor, rich: level.rich, apart: level.detailShadows === false };
     let prepped: Prepped | null = null;
     if (this.worker && !this.inline) {
       // Placement, merge and the collision BVH run in the build worker; the slices wait for it without blocking a frame.
@@ -135,14 +135,15 @@ export class DistrictBuild<C = unknown> {
     const { meshes: merged, spheres, tree, plants } = prepped as Prepped;
     // Meshes come in chunks of at most CHUNK_VERTICES: each is one short GPU upload with its culling sphere from the prep;
     // the group takes them all at once, so `cullDistricts` never sees a half-built district.
-    const parts: Mesh[][] = [[], [], []];
-    for (let k = 0; k < 3; k++) {
+    const parts: Mesh[][] = [[], [], [], [], []];
+    for (let k = 0; k < 5; k++) {
       const sphere = spheres[k]!;
       chunks(merged[k] ?? null).forEach((g, c) => {
         const m = mesh(g, this.material);
         if (k === 1) m.castShadow = level.detailShadows !== false;
-        // Minor and rich dressing is too small to need a shadow.
-        if (k === 2) m.castShadow = false;
+        // Minor dressing and small parts are too small to need a shadow; the water under the rim shows none, a flat slab throws none.
+        if (k >= 2) m.castShadow = false;
+        m.userData['casts'] = m.castShadow;
         g.boundingSphere = new Sphere(new Vector3(sphere[c * 4], sphere[c * 4 + 1], sphere[c * 4 + 2]), sphere[c * 4 + 3]);
         parts[k]!.push(m);
       });
@@ -156,12 +157,17 @@ export class DistrictBuild<C = unknown> {
     minor.name = 'minor';
     if (parts[2]!.length) minor.add(...parts[2]!);
     if (parts[0]!.length) this.group.add(...parts[0]!);
-    this.group.add(near, minor);
+    if (parts[3]!.length) this.group.add(...parts[3]!);
+    const small = new Group();
+    small.name = 'small';
+    if (parts[4]!.length) small.add(...parts[4]!);
+    this.group.add(small, near, minor);
     this.group.traverse((o) => {
       o.updateMatrix();
       o.matrixAutoUpdate = false;
     });
-    this.group.userData['tris'] = merged.map((m) => (m ? m.index.length / 3 : 0));
+    const tris = merged.map((m) => (m ? m.index.length / 3 : 0));
+    this.group.userData['tris'] = [tris[0]! + tris[3]!, tris[1]!, tris[2]!, tris[4]!];
     if (tree) {
       const t = tree;
       const solids = new BufferGeometry();
@@ -195,6 +201,11 @@ export function buildGlow(dressing: Dressing, glow: Material): Group {
 
 let edges = new Float64Array(64);
 
+/** Farther from the eye than this (m) at most a strip of an island's beach lies in the shadow map (30 m round the kid): it casts none. */
+const SHADOW_REACH = 40;
+/** Distance past which an island drops its small parts, on the tiers that keep them apart (`PrepInput.apart`). */
+const SMALL_DISTANCE = 50;
+
 /**
  * Shows districts within `distance` of (x, z), their detail and minor dressing within each one's ranges.
  * Nearest first, a district only shows while the scenery stays within `budget` triangles (its base alone when the detail
@@ -221,13 +232,16 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     const n = d.children.length;
     const near = edge < u.detail;
     const close = edge < u.minor;
-    const full = u.tris[0]! + (near ? u.tris[1]! : 0) + (close ? u.tris[2]! : 0);
+    const small = edge < SMALL_DISTANCE ? u.tris[3]! : 0;
+    const full = u.tris[0]! + small + (near ? u.tris[1]! : 0) + (close ? u.tris[2]! : 0);
     const fits = used + full <= budget;
-    const baseFits = fits || used + u.tris[0]! <= budget;
+    const baseFits = fits || used + u.tris[0]! + small <= budget;
     d.visible = edge < distance && baseFits;
+    for (let m = 0; m < n - 3; m++) d.children[m]!.castShadow = edge < SHADOW_REACH && d.children[m]!.userData['casts'] === true;
+    d.children[n - 3]!.visible = small > 0;
     d.children[n - 2]!.visible = near && fits;
     d.children[n - 1]!.visible = close && fits;
-    if (d.visible) used += fits ? full : u.tris[0]!;
+    if (d.visible) used += fits ? full : u.tris[0]! + small;
   }
 }
 

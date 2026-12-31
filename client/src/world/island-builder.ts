@@ -23,7 +23,7 @@ import { paint } from './landmarks/shapes';
 import type { Circle, WorldLayout, Zone } from './layout';
 import type { MaterialKit } from './material-kit';
 import { Palette, PurposeColor } from './palette';
-import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
+import { lawnColour } from './lawn-colour';
 import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
 import { headlandDiscs } from './land';
@@ -36,8 +36,6 @@ const WATER_Y = -3;
 const PLAZA = 7;
 const PAD = 3.6;
 const PAD_H = 0.3;
-/** Ground decals sit just under the 6 cm walks and every pad, plaza and building, so only open lawn shows them. */
-const DECAL_Y = 0.025;
 
 /** A home island's own ground (the hub's): the discs the water's shore follows, and its land parts in world space. */
 export interface HomeLand {
@@ -90,7 +88,6 @@ export class IslandBuilder {
         return;
       }
       this.island(hub);
-      this.decals(hub, world.courseId * 31 + i, [{ x: 0, z: 0, r: PLAZA + 2 }, { x: hub.x, z: hub.z, r: Math.min(hub.radius * 0.45, 9) }]);
     });
     this.owner = 0;
     if (!home) this.plaza();
@@ -198,38 +195,6 @@ export class IslandBuilder {
     this.add(this.land, new CylinderGeometry(c.radius * 0.93, c.radius * 0.85, 3, seg, 1, true), this.p.dirtDark, c.x, -2.8, c.z);
     this.surface = Surface.sand;
     this.add(this.land, new CylinderGeometry(c.radius + 0.9, c.radius + 1.6, 0.3, seg), this.p.sand, c.x, WATER_Y + 0.12, c.z);
-    this.surface = Surface.plain;
-  }
-
-  /**
-   * Painted ground decals on open lawn: flower meadows, worn dirt patches and puddles, seeded per island, kept off the plaza,
-   * the pads and the rim. Merged into the land (no draw of their own); anything built on top hides them.
-   */
-  private decals(c: Circle, seed: number, keepOut: readonly { x: number; z: number; r: number }[]): void {
-    const random = seededRandom(seed);
-    const count = Math.round((c.radius * c.radius) / 22);
-    const kinds = [
-      { surface: Surface.meadow, colour: this.p.grass, r: [2, 3.4], share: 0.55 },
-      { surface: Surface.ground, colour: this.p.dirt, r: [0.9, 1.7], share: 0.3 },
-      { surface: Surface.metal, colour: 0x8fb6cf, r: [0.45, 0.85], share: 0.15 },
-    ] as const;
-    const placed: { x: number; z: number; r: number }[] = [];
-    for (let i = 0; i < count; i++) {
-      const a = random() * Math.PI * 2;
-      const d = Math.sqrt(random()) * (c.radius - 3);
-      const x = c.x + Math.cos(a) * d;
-      const z = c.z + Math.sin(a) * d;
-      const roll = random();
-      const kind = roll < kinds[0].share ? kinds[0] : roll < kinds[0].share + kinds[1].share ? kinds[1] : kinds[2];
-      const r = kind.r[0] + random() * (kind.r[1] - kind.r[0]);
-      // Decals share one height: one overlapping another would z-fight.
-      if (keepOut.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + r) || placed.some((k) => Math.hypot(x - k.x, z - k.z) < (k.r + r) * 1.15)) continue;
-      placed.push({ x, z, r });
-      this.surface = kind.surface;
-      const g = softBlob(r, random);
-      this.add(this.land, g, kind.colour, x, DECAL_Y, z, random() * 6);
-      if (kind.surface === Surface.meadow) fadeBlob(g, x, z, 1, (px, pz, out) => lawnColour(this.p, px, pz, out));
-    }
     this.surface = Surface.plain;
   }
 

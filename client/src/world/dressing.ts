@@ -1,37 +1,37 @@
-import { Box3, BoxGeometry, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Box3, BoxGeometry, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { buildLandmark, type Landmark } from './landmarks/landmarks';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountain';
-import { frameArcs, planterRun, runFootprint, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
+import { frameArcs, planterBeds, planterBushes, planterRun, POST, runFootprint, SOIL, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
-import { paint } from './landmarks/shapes';
+import { bakeAo, box, paint } from './landmarks/shapes';
 import { chimney } from './chimney';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
-import { grove, SPECIES } from './tree';
+import { bushes, grove, SPECIES, type Species } from './tree';
 import type { Meadow } from './planting';
-import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, pondLife, seaRocks, streamParts } from './land';
+import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, FLAME, islet, lantern, pondLife, seaRocks, streamParts } from './land';
 import { BEAST_TURN, beastDiscs, beastScale, beastSpot, BRIDGE, headland, landPlan, landReach, ROW_WALK, rowPoint, seaArchFeet, streamOf, WALK_HALF, zoneFrame, type LandPlan, type Stream, type UV } from './land-plan';
 import { join } from './loft';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
 import { outlinePrism, shelfArcs, shelfCentre, shelfOutline, shelfSamples, shelfSite, onShelf, type Shelf } from './shelf';
-import { HUB_THEME, pickThemes, THEMES as DISTRICT_THEMES, type Corner, type DistrictTheme, type ThemeId } from './landmarks/themes';
+import { HUB_THEME, pickThemes, THEMES as DISTRICT_THEMES, type DistrictTheme, type ThemeId } from './landmarks/themes';
 import { segmentDistance } from './island-layout';
 import type { Circle, WorldLayout, Zone } from './layout';
 import type { LookPalette } from './look';
 import FOOTPRINTS from './model-footprints.json';
 import { Occupancy, type GroundQuery } from './occupancy';
 import { PurposeColor } from './palette';
+import { tone } from './props/craft';
+import { PropColour } from './props/prop-shapes';
 import { SegmentIndex } from './segment-index';
-import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { randomFrom, seededRandom } from './random';
-import { recipe, WAYSIDE, type Recipe, type RecipeKind } from './recipes';
-import { centrepieces } from './centrepieces';
-import { lookoutParts, lookoutReach, lookouts, type Lookout } from './lookouts';
-import { pathPoints, SIGHT_IDS, wayStops } from './path-stops';
+import { quayBack, quayHalf } from './quay-edge';
+import { lookoutParts, lookoutReach, lookouts, type Lookout, type Recipe } from './lookouts';
 import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier, type Stair, type StairBox, type StairColours } from './stair';
 import type { SmokeSource } from './smoke';
-import { ARCH, BEDS, COAST, COTTAGES, GROVES, HALL, homePoint, homeYaw, LAMPS, MARKET, PARK, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
-import { ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
+import { SWING_BED, swings } from './swings';
+import { ARCH, BEDS, COTTAGES, GROVES, HALL, homePoint, homeYaw, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
+import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
 import type { ShopParts } from '../hub/hub-shops';
 
 export const WATER_Y = -3;
@@ -45,10 +45,6 @@ const PLAZA = 7;
 const SMALL_PLAZA = 6;
 /** Top of the island cliff: just under the grass lip, which overhangs it. */
 const RIM_TOP = -0.42;
-/** How far a raised lawn's cliff foot reaches past its rim (its obstacle). */
-const LAWN_FOOT = 0.3;
-/** Raised lawn sizes, largest first (radius range, clearance round the cliff foot); the small ones only fill what the large miss. */
-const LAWNS = [{ r: [2.2, 3], clear: 0.8 }, { r: [1.8, 2.2], clear: 0.5 }] as const;
 /** The kid capsule's radius: room kept between a stair landing and the nearest solid. */
 const KID_RADIUS = 0.5;
 const KID_HEIGHT = 2.6;
@@ -68,9 +64,6 @@ const PIER_SIDE = 0.2;
 const STAIR_TURNS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, Math.PI];
 /** Thickness of a raised lawn's grass lip over its cliff. */
 const TERRACE_LIP = 0.16;
-/** Wayside stops keep at most this far (m) between sights along a walk, so strollers can link them (24 m reach). */
-const WAYSIDE_SPACING = 11;
-const HUB_AREA = 22 * 22;
 /** Spawn plaza frame: planter ring just outside the paving, openings (half width), runs and walk-through gaps along the rim (m). */
 const FRAME: FrameRing = { r0: PLAZA + 0.1, r1: PLAZA + 1.25, h: 0.48 };
 const FRAME_OPEN = 2.5;
@@ -89,8 +82,6 @@ export function attached(a: string, b: string): boolean {
   if ((/rock/.test(a) && /rock/.test(b)) || (/lily/.test(a) && /lily/.test(b)) || (/crop/.test(a) && /crop/.test(b))) return true;
   return a === b && /hedge|fence/.test(a);
 }
-/** Colour scale at the middle of a grounding patch; it fades to the ground's own colour at the rim. */
-const PATCH_SHADE = 0.86;
 /** Shelf spots nearest a stair head tried per destination kind. */
 const LOOKOUT_TRIES = 80;
 /** Half width (m) of the walk a shelf destination leaves from the stair head to the shelf's landmark. */
@@ -183,8 +174,8 @@ export interface District {
   readonly glow: BufferGeometry[];
   /** Collision-only shapes: walls round low basins the capsule would otherwise step over (fountains), plain ones for a bridge of many stones and for trunks. */
   readonly blockers: BufferGeometry[];
-  /** What a section island's planting grows from. */
-  meadow?: Meadow;
+  /** What the island's planting grows from: its lawn, and any ground above it. */
+  meadows?: readonly Meadow[];
 }
 
 /** Everything the designer decides for a course; pure data, the same for the same layout and seed. */
@@ -201,8 +192,6 @@ export interface Dressing {
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */
   readonly stairs: readonly Stair[];
-  /** Every raised lawn: centre, radius and top height. */
-  readonly lawns: readonly { readonly x: number; readonly z: number; readonly r: number; readonly h: number }[];
   /** The destination at the head of every shelf stair (`kind` null: none fitted), its spot and the stair's foot. */
   readonly lookouts: readonly { readonly kind: Lookout['kind'] | null; readonly x: number; readonly z: number; readonly y: number; readonly stair: { readonly x: number; readonly z: number } }[];
   /** Every kerb laid along a walk (ground plan). */
@@ -255,6 +244,13 @@ export interface HallSite {
   readonly face: number;
 }
 
+/** What stands on a shelf's top that its planting keeps off. */
+type ShelfTop = Pick<Meadow, 'walks' | 'trunks' | 'stones'>;
+
+/** Half width (m) of the walk in from a plaza island's port, and the trees of those islands. */
+const WALK_IN = 1.3;
+const GREEN: Species = 'oak';
+
 /** Monument footprint radius and its distance from the plaza centre (between the spawn pad and the plaza rim). */
 const MONUMENT_R = 1.4;
 const MONUMENT_D = 4.9;
@@ -272,13 +268,8 @@ interface Footprint {
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, Footprint>>;
 
-const TREES: readonly (readonly [string, number])[] = [['suburb/tree-large', 5], ['town/tree-high-round', 5.4], ['nature/tree_detailed', 4.6], ['nature/tree_oak', 4.2], ['nature/tree_default', 4.8], ['nature/tree_fat', 3.6], ['nature/tree_pineRoundA', 4.4], ['nature/tree_blocks', 3.8], ['suburb/tree-small', 3.4]];
-const BUSHES: readonly (readonly [string, number])[] = [['nature/plant_bushDetailed', 0.9], ['nature/plant_bushLarge', 1]];
-const FLOWERS = ['nature/flower_redA', 'nature/flower_yellowA', 'nature/flower_purpleA', 'nature/flower_redB', 'nature/flower_yellowB', 'nature/flower_purpleB', 'nature/flower_redC', 'nature/flower_purpleC'];
-const TUFTS = ['nature/grass_large', 'nature/grass_leafs', 'nature/grass_leafsLarge', 'nature/plant_flatTall', 'nature/plant_flatShort', 'nature/plant_bushSmall'];
 const SHORE_ROCKS = ['nature/rock_largeA', 'nature/rock_largeC', 'nature/rock_smallA', 'nature/rock_smallC'];
 const ROCKS = ['nature/rock_largeA', 'nature/rock_largeB', 'nature/rock_largeC', 'nature/rock_tallA', 'nature/rock_tallB'];
-const LEAF_TINT = 0xc8eaa0;
 /** Warm lavender over the kit's grey rocks (the bible's rock colour, never neutral grey). */
 const ROCK_TINT = 0xf0e2f4;
 
@@ -286,10 +277,22 @@ const ROCK_TINT = 0xf0e2f4;
 export function modelIds(): string[] {
   return [
     ...new Set([
-      ...TREES.map((t) => t[0]),
-      ...BUSHES.map((t) => t[0]),
-      ...FLOWERS,
-      ...TUFTS,
+      'suburb/tree-large',
+      'town/tree-high-round',
+      'nature/tree_detailed',
+      'nature/tree_oak',
+      'nature/tree_default',
+      'nature/tree_fat',
+      'nature/tree_pineRoundA',
+      'nature/plant_bushDetailed',
+      'nature/plant_bushLarge',
+      'nature/flower_redA',
+      'nature/flower_yellowA',
+      'nature/flower_purpleA',
+      'nature/flower_redB',
+      'nature/flower_yellowB',
+      'nature/flower_purpleC',
+      'nature/grass_large',
       'nature/crop_pumpkin',
       'nature/crop_carrot',
       'nature/crops_cornStageC',
@@ -299,7 +302,6 @@ export function modelIds(): string[] {
       'town/fountain-round-detail',
       'suburb/building-type-a',
       'suburb/building-type-h',
-      'suburb/planter',
       'pirate/flag-pennant',
       'pirate/boat-row-small',
       'town/lantern',
@@ -309,11 +311,8 @@ export function modelIds(): string[] {
       'town/cart',
       'town/banner-red',
       'town/banner-green',
-      'town/fountain-round',
       'pirate/barrel',
       'pirate/crate',
-      'pirate/rocks-sand-a',
-      'pirate/rocks-b',
       'pirate/grass-plant',
       'pirate/ship-small',
       'nature/crops_dirtRow',
@@ -325,7 +324,6 @@ export function modelIds(): string[] {
       'nature/sign',
       'nature/lily_large',
       'nature/lily_small',
-      'nature/statue_obelisk',
     ]),
   ];
 }
@@ -366,8 +364,6 @@ class Designer {
   private readonly obstacles: Obstacle[] = [];
   private readonly streams: { water: Obstacle[]; bridge: Segment }[] = [];
   private readonly spans: Segment[] = [];
-  /** Grounding patches stamped so far (centre, ground height, radius). */
-  private readonly patches: { x: number; y: number; z: number; r: number }[] = [];
   /** Plaza walks: from each hub's centre out to its port. */
   private readonly walks: Segment[] = [];
   private readonly occ = new Occupancy();
@@ -387,10 +383,7 @@ class Designer {
   /** Waterline rocks of the current island's cliff, laid in `shore` once its bridges and dock are known. */
   private toes: CliffToe[] = [];
   private readonly landmarks: { theme: string; x: number; z: number; y: number; reach: number; top: number }[] = [];
-  /** Islands that got a broad shelf (they need fewer raised lawns). */
-  private readonly shelves = new Set<Circle>();
   private readonly stairs: Stair[] = [];
-  private readonly lawns: { x: number; z: number; r: number; h: number }[] = [];
   private readonly lookouts: { kind: Lookout['kind'] | null; x: number; z: number; y: number; stair: { x: number; z: number } }[] = [];
   /** Raised levels (shelves, terraces, raised lawns): their top height and whether a footprint circle lies wholly on them. */
   private readonly levels: { y: number; holds: (x: number, z: number, r: number) => boolean }[] = [];
@@ -406,8 +399,6 @@ class Designer {
   private draw: () => number;
   private drawn = 0;
   private readonly random = (): number => (this.drawn++, this.draw());
-  /** Wayside stops draw from their own stream so the rest of the world keeps its seeded layout. */
-  private readonly wayRandom: () => number;
   private district!: District;
 
   constructor(
@@ -420,7 +411,6 @@ class Designer {
     themes?: readonly (ThemeId | undefined)[],
   ) {
     this.draw = seededRandom(seed ^ WORLD_SEED);
-    this.wayRandom = seededRandom(seed ^ 0x5eed57a1);
     this.themes = pickThemes(layout.zones.map((z) => z.plots.map((pl) => purposeOf?.(pl.activityId) ?? ''))).map((t, i) => DISTRICT_THEMES[themes?.[i] ?? t]);
     this.circles = [...layout.hubs, ...layout.zones];
     for (const pt of ports) {
@@ -450,9 +440,6 @@ class Designer {
         return;
       }
       this.plaza(hub, i);
-      this.themed(hub, ['plaza'], 1);
-      const stops = this.waysides(hub, this.walks.filter((w) => w.ax === hub.x && w.az === hub.z), []);
-      this.fillIsland(hub, SMALL_PLAZA + 0.8, stops);
       this.shore(hub);
     });
     zones.forEach((z, i) => (!part || part.zones.has(i)) && this.layPaths(z));
@@ -475,7 +462,7 @@ class Designer {
     if (!part) this.sea(districts);
     return {
       districts, life: this.life, paths: this.paths, obstacles: this.obstacles, streams: this.streams,
-      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lawns: this.lawns, lookouts: this.lookouts, kerbs: this.kerbPieces,
+      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
       hall: this.hall,
@@ -621,22 +608,55 @@ class Designer {
     return streamOf(this.plan(z), z.plots.length, z.radius, this.whale);
   }
 
-  /** Paved walks from the plaza edge out to each bridge on this hub. */
+  /** Paved walks from the plaza edge out to the paving of each quay on this hub. */
   private hubWalks(hub: Circle, plaza: number): void {
     const colour = this.p.path[1] ?? this.p.stone;
     for (const w of this.walks) {
       if (w.ax !== hub.x || w.az !== hub.z) continue;
       const len = Math.hypot(w.bx - w.ax, w.bz - w.az);
-      this.avenue(hub, (w.bx - w.ax) / len, (w.bz - w.az) / len, plaza, len, colour, 2.6);
+      this.avenue(hub, (w.bx - w.ax) / len, (w.bz - w.az) / len, plaza, len + quayBack(hub.radius, quayHalf(true)), colour, WALK_IN * 2, hub === this.layout.hub ? [SHOPS.yard.u] : []);
     }
   }
 
-  /** A straight paved walk with cream edging along (ux, uz) from `from` to `to` metres off the hub centre. */
-  private avenue(hub: Circle, ux: number, uz: number, from: number, to: number, colour: number, width: number): void {
+  /** A straight paved walk with cream edging along (ux, uz) from `from` to `to` metres off the hub centre, `y` m up; its kerbs open for a side path at each of `opens`. */
+  private avenue(hub: Circle, ux: number, uz: number, from: number, to: number, colour: number, width: number, opens: readonly number[] = [], y = 0): void {
     const mid = (from + to) / 2;
     const yaw = Math.atan2(ux, uz);
-    this.terrain(dropUndersides(new BoxGeometry(width, 0.08, to - from + 0.4)), colour, hub.x + ux * mid, 0.035, hub.z + uz * mid, yaw, false, false);
-    this.kerbs(hub.x + ux * mid, hub.z + uz * mid, yaw, to - from, width / 2);
+    this.terrain(dropUndersides(new BoxGeometry(width, 0.08, to - from + 0.4)), colour, hub.x + ux * mid, y + 0.035, hub.z + uz * mid, yaw, false, false);
+    const w = DOOR / 2 - 0.1 + KERB.w - 0.08;
+    const cuts = [from, ...opens.flatMap((o) => [o - w, o + w]), to];
+    for (let k = 0; k < cuts.length; k += 2) this.kerbs(hub.x + (ux * (cuts[k]! + cuts[k + 1]!)) / 2, hub.z + (uz * (cuts[k]! + cuts[k + 1]!)) / 2, yaw, cuts[k + 1]! - cuts[k]!, width / 2, y);
+  }
+
+  /** The round end of a walk `half` wide that comes from the hub's centre along (ux, uz) and stops `at` m out, kerbed but where the walk comes in. */
+  private roundEnd(hub: Circle, ux: number, uz: number, at: number, half: number, colour: number): void {
+    const [x, z, R] = [hub.x + ux * at, hub.z + uz * at, 1.75];
+    this.terrain(dropUndersides(new CylinderGeometry(R, R, 0.07, 28)), colour, x, 0.035, z, 0, false, false);
+    const back = Math.atan2(-uz, -ux);
+    const open = Math.asin((half + KERB.w / 2) / R);
+    this.kerbRing(x, z, R, back + open, back - open + 2 * Math.PI);
+  }
+
+  /** A kerb round paving of radius `R` from angle `a0` to `a1`. */
+  private kerbRing(x: number, z: number, R: number, a0: number, a1: number): void {
+    const r = R + KERB.w / 2 - 0.08;
+    this.district.terrain.push({ geometry: kerbArc(r, a0, a1, this.p.trim, Math.round(R * 100 + a0 * 10)).translate(x, 0.005, z), solid: false, detail: true });
+    this.kerbPieces.push({ kind: 'arc', x, z, r, a0, a1 });
+  }
+
+  /** A lantern as on the sections' bridges, its foot at (x, y, z). */
+  private light(x: number, y: number, z: number): void {
+    lantern((geometry) => void this.district.terrain.push({ geometry, solid: false, detail: true }), x, y, z);
+    this.district.glow.push(paintPlace(new CylinderGeometry(0.13, 0.11, 0.32, 6), PropColour.lamp, x, y + FLAME, z, 0));
+  }
+
+  /** A lantern on a cut-stone post of its own, on ground at height `y`. */
+  private lightPost(x: number, y: number, z: number, yaw: number): void {
+    const [post, cap] = [box(0.5, 0.86, 0.5, this.p.trim, 0, 0, 0), box(0.62, 0.1, 0.62, this.p.trimShade, 0, 0.86, 0)];
+    for (const g of [bakeAo(post, 0, 0.4, 0.3), cap]) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(x, y, z), solid: true, detail: false });
+    if (y < LEVEL_MIN) this.obstacles.push({ x, z, r: 0.35 });
+    this.reserve(x, z, 0.5);
+    this.light(x, y + 0.96, z);
   }
 
   /**
@@ -677,7 +697,7 @@ class Designer {
     this.placeLandmark(lm, lx, 1.6, lz, face, 1);
     this.focus = { x: lx, z: lz };
     this.fountain(hub);
-    if (shelf) this.shelfTop(hub, shelf, 1.6, { x: lx, z: lz, r: 3.8 });
+    const upper = shelf && this.shelfTop(hub, shelf, 1.6, { x: lx - hub.x, z: lz - hub.z, r: 3.8, foot: lm.reach });
     const end = shelf ? shelf.edge + 0.2 : lr - 3.6;
     this.avenue(hub, Math.cos(back), Math.sin(back), PLAZA, end, colour, 2.4);
     this.walks.push({ ax: hub.x, az: hub.z, bx: hub.x + Math.cos(back) * end, bz: hub.z + Math.sin(back) * end });
@@ -687,7 +707,8 @@ class Designer {
       const e = at(Math.cos(w.at), Math.sin(w.at));
       const ux = e.x - hub.x;
       const uz = e.z - hub.z;
-      this.avenue(hub, ux, uz, PLAZA, w.to, colour, w.half * 2);
+      this.avenue(hub, ux, uz, PLAZA, w.to - 3, colour, w.half * 2);
+      this.roundEnd(hub, ux, uz, w.to - 1.75, w.half, colour);
       this.walks.push({ ax: hub.x, az: hub.z, bx: hub.x + ux * w.to, bz: hub.z + uz * w.to });
       entries.push(Math.atan2(uz, ux));
     }
@@ -701,45 +722,71 @@ class Designer {
     this.reserve(mx, mz, MONUMENT_R);
     this.monument = { x: mx, z: mz, r: MONUMENT_R, face: Math.atan2(hub.x - mx, hub.z - mz) };
     this.plazaBenches(hub);
-    for (const l of LAMPS) for (const side of [-1, 1]) {
-      const p = at(l.u, l.v * side);
-      this.lamp(p.x, p.z, 2.8);
-    }
     // The market at the end of the left walk, the playground on the front-right lawn, the cottages on the back diagonals.
     const market = at(MARKET.u, MARKET.v);
-    this.vignette('market', market.x, market.z, inward(market));
+    this.market(market.x, market.z, inward(market));
     const park = at(PARK.u, PARK.v);
-    this.vignette('park', park.x, park.z, inward(park));
+    this.playground(park, inward(park));
     for (const c of COTTAGES) {
       const p = at(c.u, c.v);
       this.building(c.id, c.h, p.x, p.z, homeYaw(b, c.turn), c.roof);
     }
-    for (const g of GROVES) {
+    // A kerbed slab from the walk to each shop's door.
+    const slabs: Segment[] = [];
+    const line = (a: { x: number; z: number }, q: { x: number; z: number }): Segment => ({ ax: a.x, az: a.z, bx: q.x, bz: q.z });
+    for (const shop of [SHOPS.yard, SHOPS.tailor]) {
+      const side = Math.sign(shop.v);
+      const [v0, v1] = [WALK_IN - 0.05, Math.abs(shopDoor(shop).v) + 0.3];
+      const e = at(shop.u, (side * (v0 + v1)) / 2);
+      const yaw = homeYaw(b, shop.turn);
+      this.terrain(dropUndersides(new BoxGeometry(DOOR, 0.058, v1 - v0)), colour, e.x, 0.029, e.z, yaw, false, false);
+      const k = at(shop.u, (side * (v0 + v1 + 0.35)) / 2);
+      this.kerbs(k.x, k.z, yaw, v1 - v0 - 0.45, DOOR / 2 - 0.1, 0.01);
+      slabs.push(line(at(shop.u, 0), at(shop.u, side * v1)));
+    }
+    for (const c of COTTAGES) slabs.push(line(at(c.u, c.v), at(...(Object.values(shopPoint(c, 0, 4)) as [number, number]))));
+    slabs.push(line(at(0, -SIDE_WALKS[1]!.to), market));
+    const trunks = GROVES.flatMap((g) => {
       const p = at(g.u, g.v);
-      const rec = recipe('treeClump', this.random);
-      if (!this.near(p.x, p.z, rec.radius - 1)) this.stamp(rec, p.x, 0, p.z, inward(p), true);
-    }
-    for (const t of COAST) {
-      const p = at(Math.cos(t.at) * (hub.radius - t.in), Math.sin(t.at) * (hub.radius - t.in));
-      this.tree(p.x, p.z, 0.5);
-    }
-    for (const bed of BEDS) {
-      const p = at(bed.u, bed.v);
-      this.flowerBed(p.x, p.z);
-    }
+      return this.near(p.x, p.z, 1.5) ? [] : this.grove(GREEN, p.x, 0, p.z);
+    });
+    this.green(hub, b, {
+      stones: [{ x: hub.x, z: hub.z, r: FRAME.r1 + 0.05 }, { ...hall, r: HALL.r }],
+      walks: this.walks.filter((w) => w.ax === hub.x && w.az === hub.z).map((w, i) => ({ ...w, half: [WALK_IN, 1.2, SIDE_WALKS[0]!.half, SIDE_WALKS[1]!.half][i]! })),
+      ends: SIDE_WALKS.map((w) => at(...([Math.cos(w.at) * (w.to - 1.75), Math.sin(w.at) * (w.to - 1.75)] as const))),
+      slabs, trunks,
+      beds: BEDS.map((q) => ({ ...at(q.u, q.v), r: q.r, colour: q.colour })),
+    }, shelf, 1.6, upper);
+    this.district.meadows = [...this.district.meadows!, this.planters(hub, b)];
     this.pets(hub);
   }
 
-  /** A small round bed of flowers round a bush, its blooms in two colours (decor: nothing blocks). */
-  private flowerBed(x: number, z: number): void {
-    if (this.near(x, z, 0.9)) return;
-    this.reserve(x, z, 0.9);
-    this.model('nature/plant_bushDetailed', x, 0, z, this.random() * 6, 0.7, { sway: true, detail: true, rich: true, tint: LEAF_TINT });
-    const pair = [this.pick(FLOWERS), this.pick(FLOWERS)];
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2 + this.random() * 0.3;
-      this.model(pair[k % 2]!, x + Math.cos(a) * 0.7, 0, z + Math.sin(a) * 0.7, this.random() * 6, 0.45, { sway: true, detail: true, rich: true });
+  /** What grows on a plaza island: round all that stands on its lawn, and on its shelf at `h`. */
+  private green(hub: Circle, b: number, lawn: Pick<Meadow, 'stones' | 'walks' | 'ends' | 'slabs' | 'trunks' | 'beds'>, shelf: Shelf | null, h: number, upper: ShelfTop | null): void {
+    const base = { x: hub.x, z: hub.z, radius: hub.radius, angle: b - Math.PI, plots: [], water: [], gate: { x: hub.x + Math.cos(b) * hub.radius, z: hub.z + Math.sin(b) * hub.radius } };
+    const c = shelf && shelfCentre(shelf);
+    const up = (o: Obstacle): boolean => !!shelf && onShelf(shelf, o.x - hub.x, o.z - hub.z);
+    const mine = this.obstacles.filter((o) => Math.hypot(o.x - hub.x, o.z - hub.z) < hub.radius && !up(o));
+    const wall = c && shelf ? [{ x: hub.x + c.x, z: hub.z + c.z, r: shelf.radius + 0.1 }] : [];
+    this.district.meadows = [{ ...base, ...lawn, lawn: 'plaza', stones: [...mine.filter((o) => !lawn.trunks.some((t) => t.x === o.x && t.z === o.z)), ...lawn.stones, ...wall] }];
+    if (!shelf || !upper) return;
+    const stones = this.props.filter((q) => Math.abs(q.y0 - h) < 0.1).map(({ x, z, r }) => ({ x, z, r }));
+    this.district.meadows = [...this.district.meadows, { ...base, lawn: shelf, y: h, ends: [], slabs: [], ...upper, stones: [...stones, ...upper.stones] }];
+  }
+
+  /** The flowers in the plaza's planters, a colour to each quarter, and in the gateway's boxes, each round its bush. */
+  private planters(hub: Circle, b: number): Meadow {
+    const beds = this.frame.flatMap((arc) => {
+      const q = Math.floor(((((arc.a0 + arc.a1) / 2 - b) / (2 * Math.PI) + 2) % 1) * 4);
+      return planterBeds(arc, FRAME).map((d) => ({ x: hub.x + d.x, z: hub.z + d.z, r: d.r, colour: QUARTERS[q]! }));
+    });
+    const singles: { x: number; z: number; colour: number }[] = [];
+    if (hub === this.layout.hub) for (const [x, z] of ARCH_BOXES) {
+      const c = homePoint(hub, b, ARCH.u + z, x);
+      this.district.terrain.push({ geometry: bushes([{ c: new Vector3(c.x, FRAME.h + 0.1, c.z), r: 0.25 }], Math.round(x * 100 + z)), solid: false, detail: true });
+      for (const [du, dv] of [[-0.12, -0.32], [0.12, -0.22], [-0.1, 0.25], [0.12, 0.33]] as const) singles.push({ ...homePoint(hub, b, ARCH.u + z + du, x + dv), colour: QUARTERS[1]! });
     }
+    return { x: hub.x, z: hub.z, radius: ARCH.u + 2, angle: b - Math.PI, lawn: null, y: FRAME.h + SOIL, plots: [], beds, singles, walks: [], slabs: [], ends: [], water: [], trunks: [], stones: [], gate: hub };
   }
 
   /** The name gateway, the boat-repair hut and the tailor's kiosk at their spots: solid parts collide, light trim does not. */
@@ -770,7 +817,7 @@ class Designer {
 
   /**
    * The spawn plaza's tiered fountain (hub concept) at its centre: solid stone (its moving water is not), ringed by a collision wall above any jump so nothing
-   * passes into the basin; the player starts in front of it on the side away from the landmark, facing both.
+   * passes into the basin; on the main island the player starts in front of it on the side away from the landmark, facing both.
    */
   private fountain(hub: Circle): void {
     const lm = tieredFountain(this.p, HUB_THEME.accent);
@@ -778,27 +825,28 @@ class Designer {
     this.district.blockers.push(new CylinderGeometry(FOUNTAIN_LIP, FOUNTAIN_LIP, FOUNTAIN_WALL, 24, 1, true).translate(hub.x, FOUNTAIN_WALL / 2, hub.z));
     this.reserve(hub.x, hub.z, FOUNTAIN_STEP + 0.2);
     this.obstacles.push({ x: hub.x, z: hub.z, r: FOUNTAIN_LIP });
+    if (hub !== this.layout.hub) return;
     const a = this.focus ? Math.atan2(this.focus.z - hub.z, this.focus.x - hub.x) : 0;
     const x = hub.x - Math.cos(a) * START_D;
     const z = hub.z - Math.sin(a) * START_D;
     this.start = { x, z, face: Math.atan2(hub.x - x, hub.z - z) };
   }
 
-  /** The spawn plaza's frame (art bible: hub concept): raised hedge planters round the rim, open with a lamp pair at every entry. */
+  /** The spawn plaza's frame (art bible: hub concept): raised planters round the rim, open at every entry between two posts with lanterns. */
   private plazaFrame(hub: Circle, entries: readonly number[]): void {
     const mid = (FRAME.r0 + FRAME.r1) / 2;
     this.frame = frameArcs(entries, FRAME_OPEN / mid, FRAME_RUN / mid, FRAME_GAP / mid);
     const random = seededRandom(0x91a2a);
     for (const arc of this.frame) {
-      const g = planterRun(arc, FRAME, this.p, random).translate(hub.x, 0, hub.z);
+      const g = planterRun(arc, FRAME, this.p).translate(hub.x, 0, hub.z);
       this.district.terrain.push({ geometry: g, solid: true, detail: false });
+      this.district.terrain.push({ geometry: bushes(planterBushes(arc, FRAME, random), Math.round(arc.a0 * 1000)).translate(hub.x, 0, hub.z), solid: false, detail: true });
       for (const f of runFootprint(arc, FRAME)) this.reserve(hub.x + f.x, hub.z + f.z, f.r);
       for (const f of runFootprint(arc, FRAME, true)) this.obstacles.push({ x: hub.x + f.x, z: hub.z + f.z, r: f.r });
     }
-    for (const a of entries) {
-      const ux = Math.cos(a);
-      const uz = Math.sin(a);
-      for (const side of [-1, 1]) this.lamp(hub.x + ux * (FRAME.r1 + 0.3) + uz * side * 1.9, hub.z + uz * (FRAME.r1 + 0.3) - ux * side * 1.9, 2.8);
+    for (const a of entries) for (const side of [-1, 1]) {
+      const t = a + (side * FRAME_OPEN) / mid;
+      this.light(hub.x + Math.cos(t) * mid, FRAME.h + POST, hub.z + Math.sin(t) * mid);
     }
   }
 
@@ -816,16 +864,53 @@ class Designer {
     }
   }
 
-  /** A further plaza: paving, a fountain in the middle, lamps between its bridges and a shelf over its widest gap. */
+  /** A further plaza: a kerbed round of paving about the fountain, two benches, a shelf over its widest gap, a grove either side, and planting. */
   private plaza(hub: Circle, index: number): void {
-    const shelf = this.shelf(hub, widestGap(this.bearingsAt(index), 0), SMALL_PLAZA + 2.5, hub.radius - 4, 1.2, null);
-    if (shelf) this.shelfTop(hub, shelf, 1.2, { x: 0, z: 0, r: 0 });
-    this.terrain(new CylinderGeometry(SMALL_PLAZA, SMALL_PLAZA, 0.1, 40), this.p.path[1] ?? this.p.stone, hub.x, 0.03, hub.z, 0, false, false);
-    this.model('town/fountain-round-detail', hub.x, 0.05, hub.z, this.random() * 6, 1.3, { solid: true });
-    this.hangouts.push({ kind: 'sit', x: hub.x + 3.2, z: hub.z, face: Math.PI / 2 });
-    for (const [a] of gaps(this.bearingsAt(index))) {
-      this.lamp(hub.x + Math.cos(a) * (SMALL_PLAZA + 1), hub.z + Math.sin(a) * (SMALL_PLAZA + 1), 2.6);
+    const ports = this.bearingsAt(index);
+    const b = ports[0]!;
+    const shelf = this.shelf(hub, widestGap(ports, 0), SMALL_PLAZA + 2.5, hub.radius - 4, 1.2, null);
+    const upper = shelf && this.shelfTop(hub, shelf, 1.2, { x: 0, z: 0, r: 0, foot: 0 });
+    const paved = SMALL_PLAZA - 0.4;
+    this.terrain(new CylinderGeometry(paved, paved, 0.1, 40), this.p.path[1] ?? this.p.stone, hub.x, 0.03, hub.z, 0, false, false);
+    this.fountain(hub);
+    // The kerb opens to the walk in and to the shelf's stair, which gets a slab.
+    const colour = this.p.path[1] ?? this.p.stone;
+    const st = shelf && this.shelfStairs.get(shelf);
+    const doors = [{ a: b, half: WALK_IN + KERB.w / 2 - 0.08 }];
+    const slabs: Segment[] = [];
+    if (st) {
+      const [fx, fz] = [st.x + Math.sin(st.face) * st.run - hub.x, st.z + Math.cos(st.face) * st.run - hub.z];
+      const [a, d] = [Math.atan2(fz, fx), Math.hypot(fx, fz)];
+      doors.push({ a, half: DOOR / 2 + KERB.w / 2 - 0.1 });
+      if (d > paved + 0.9) this.avenue(hub, Math.cos(a), Math.sin(a), paved + 0.2, d, colour, DOOR);
+      slabs.push({ ax: hub.x, az: hub.z, bx: hub.x + Math.cos(a) * (d + st.run + st.pier), bz: hub.z + Math.sin(a) * (d + st.run + st.pier) });
     }
+    doors.sort((p, q) => p.a - q.a).forEach((d, i) => {
+      const n = doors[(i + 1) % doors.length]!;
+      this.kerbRing(hub.x, hub.z, paved, d.a + d.half / paved, n.a - n.half / paved + (i === doors.length - 1 ? 2 * Math.PI : 0));
+    });
+    for (const side of [-1, 1]) {
+      const [t, r] = [b + (side * (WALK_IN + 0.75)) / (paved + 0.7), paved + 0.7];
+      this.lightPost(hub.x + Math.cos(t) * r, 0, hub.z + Math.sin(t) * r, -t);
+      const s = b + side * 1.75;
+      const [x, z] = [hub.x + Math.cos(s) * (paved - 0.8), hub.z + Math.sin(s) * (paved - 0.8)];
+      const face = Math.atan2(hub.x - x, hub.z - z);
+      if (this.model('town/stall-bench', x, 0, z, face + Math.PI / 2, 0.55, { solid: true, wall: 0.5 })) this.hangouts.push({ kind: 'sit', x, z, face, seat: 0.55 });
+    }
+    const trunks: { x: number; z: number }[] = [];
+    for (const side of [-1, 1]) {
+      const turn = [1.5, 1.7, 1.3, 1.9, 2.1, 2.3].find((t) => {
+        const [x, z] = [hub.x + Math.cos(b + side * t) * (hub.radius - 2.7), hub.z + Math.sin(b + side * t) * (hub.radius - 2.7)];
+        return !this.near(x, z, 2.6);
+      });
+      if (turn !== undefined) trunks.push(...this.grove(GREEN, hub.x + Math.cos(b + side * turn) * (hub.radius - 2.7), 0, hub.z + Math.sin(b + side * turn) * (hub.radius - 2.7)));
+    }
+    this.green(hub, b, {
+      stones: [{ x: hub.x, z: hub.z, r: paved + KERB.w }],
+      walks: this.walks.filter((w) => w.ax === hub.x && w.az === hub.z).map((w) => ({ ...w, half: WALK_IN })),
+      ends: [], slabs, trunks,
+    }, shelf, 1.2, upper);
+    this.pets(hub);
   }
 
   /** The island's hill: a stone beast asleep by the far rim with the landmark on its back. */
@@ -874,7 +959,7 @@ class Designer {
     }
     for (const u of [-1, 1]) for (const v of [-1, 1]) {
       const q = f.at(st.bridge + u * BRIDGE.half, v * BRIDGE.wide);
-      this.district.glow.push(paintPlace(new CylinderGeometry(0.13, 0.11, 0.32, 6), 0xffd890, q.x, BRIDGE_LIGHT, q.z, f.yaw));
+      this.district.glow.push(paintPlace(new CylinderGeometry(0.13, 0.11, 0.32, 6), PropColour.lamp, q.x, BRIDGE_LIGHT, q.z, f.yaw));
     }
     this.district.terrain.push({ geometry: pondLife(f, st), solid: false, detail: true });
     const [a, b] = [f.at(st.bridge - BRIDGE.half, 0), f.at(st.bridge + BRIDGE.half, 0)];
@@ -939,7 +1024,6 @@ class Designer {
     const turns = STAIR_TURNS.filter((t) => Math.abs(t) < arcs.wall - (half + 1) / s.radius);
     const turn = turns.find((t) => this.stairFits(flight(back + t), above));
     if (turn === undefined) return null;
-    this.shelves.add(c);
     this.levels.push({ y: h, holds: (x, z, r) => onShelf(s, x - c.x, z - c.z, r) });
     const bearing = back + turn;
     const st = flight(bearing);
@@ -967,33 +1051,31 @@ class Designer {
     return s;
   }
 
-  /** Dressing on a shelf's top at `h`: a lamp pair at the stair head and up to three clusters, clear of the landmark `keep`. */
-  private shelfTop(c: Circle, s: Shelf, h: number, keep: { x: number; z: number; r: number }): void {
+  /** Dressing on a shelf's top at `h`: lanterns at the stair head, a destination, a paved walk to the landmark `keep` (island-local; else to the destination) and a grove aside. */
+  private shelfTop(c: Circle, s: Shelf, h: number, keep: { x: number; z: number; r: number; foot: number }): ShelfTop {
     const st = this.shelfStairs.get(s)!;
     const ux = -Math.sin(st.face);
     const uz = -Math.cos(st.face);
     const head = { x: st.x - c.x + ux * (st.pier + 1.3), z: st.z - c.z + uz * (st.pier + 1.3) };
-    for (const side of [-1, 1]) {
-      const x = c.x + head.x - uz * side * 1.7;
-      const z = c.z + head.z + ux * side * 1.7;
-      this.model('town/lantern', x, h, z, 0, 2.6, { detail: true });
-      this.district.glow.push(paintPlace(new CylinderGeometry(0.17, 0.17, 0.27, 8), 0xffd890, x, h + 2.6 * 0.875, z, 0));
-    }
+    for (const side of [-1, 1]) this.lightPost(c.x + head.x - uz * side * 1.6 - ux * 0.6, h, c.z + head.z + ux * side * 1.6 - uz * 0.6, st.face);
     const taken = [keep, { ...head, r: 2.2 }];
     const spot = this.lookout(c, s, h, ux, uz, head, keep);
     this.lookouts.push({ kind: spot?.kind ?? null, x: c.x + (spot?.x ?? head.x), z: c.z + (spot?.z ?? head.z), y: h, stair: { x: st.x, z: st.z } });
     if (spot) taken.push(spot);
-    for (const kind of ['treeClump', 'gardenBed', 'readingNook'] as const) {
-      const rec = recipe(kind, this.random);
-      const spots = shelfSamples(s, 1, rec.radius + 0.4);
-      for (let k = 0; k < 12 && spots.length; k++) {
-        const p = spots[Math.floor(this.random() * spots.length)]!;
-        if (taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + rec.radius + 0.4)) continue;
-        this.stamp(rec, c.x + p.x, h, c.z + p.z, Math.atan2(-p.x, -p.z), true);
-        taken.push({ ...p, r: rec.radius });
-        break;
-      }
+    const from = { x: st.x - c.x + ux * st.pier, z: st.z - c.z + uz * st.pier };
+    const goal = keep.r ? { ...keep, r: keep.foot } : spot;
+    const walks: { ax: number; az: number; bx: number; bz: number; half: number }[] = [];
+    if (goal) {
+      const [dx, dz] = [goal.x - from.x, goal.z - from.z];
+      const far = Math.hypot(dx, dz);
+      const len = far - goal.r + 0.1;
+      if (len > 0.5) this.avenue({ x: c.x + from.x, z: c.z + from.z, radius: 0 }, dx / far, dz / far, 0.1, len, this.p.path[1] ?? this.p.stone, 2.2, [], h);
+      walks.push({ ax: c.x + from.x, az: c.z + from.z, bx: c.x + goal.x, bz: c.z + goal.z, half: 1.1 });
     }
+    const spots = shelfSamples(s, 0.8, 2.4).filter((p) => taken.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > t.r + 3.2) && walks.every((w) => segmentDistance(c.x + p.x, c.z + p.z, w) > 4));
+    const place = spots[Math.floor(this.random() * spots.length)];
+    const trunks = place ? this.grove(GREEN, c.x + place.x, h, c.z + place.z) : [];
+    return { walks, trunks, stones: keep.r ? [{ x: c.x + keep.x, z: c.z + keep.z, r: keep.foot }] : [] };
   }
 
   /**
@@ -1027,7 +1109,7 @@ class Designer {
         const iz = z - it.dx * sn + it.dz * cs;
         if (!this.supported(it.id, ix, y, iz, it.height, it) || this.clashes(it.id, ix, y, iz, it.height, it) || (it.solid && this.blocksLanding(it.id, ix, y, iz, it.height, it))) return false;
       }
-      this.stamp(l.recipe, x, y, z, face, false);
+      this.stamp(l.recipe, x, y, z, face);
       return true;
     }
     const top = y + l.top;
@@ -1148,29 +1230,17 @@ class Designer {
     this.toes = toes;
   }
 
-  private lamp(x: number, z: number, h: number): void {
-    if (!this.model('town/lantern', x, 0, z, 0, h, { solid: true, detail: true, margin: 0.5 })) return;
-    this.district.glow.push(paintPlace(new CylinderGeometry(0.17, 0.17, 0.27, 8), 0xffd890, x, h * 0.875, z, 0));
-  }
-
-  /** Wayside stops beside the island's walks wherever no stall, sign or fountain stands within WAYSIDE_SPACING, facing the walk; returns how many. */
-  private waysides(c: Circle, walks: readonly Segment[], sights: readonly { x: number; z: number }[]): number {
-    const own = this.district.placements.filter((p) => SIGHT_IDS.has(p.id));
-    const first = Math.floor(this.wayRandom() * WAYSIDE.length);
-    return wayStops(pathPoints(walks, 1.5), [...sights, ...own], WAYSIDE_SPACING, (p, n) => {
-      const rec = recipe(WAYSIDE[(first + n) % WAYSIDE.length]!, this.wayRandom);
-      for (const off of [0.6, 1.2, 1.9, 2.6]) {
-        for (const side of n % 2 ? [1, -1] : [-1, 1]) {
-          const x = p.x + p.nx * side * (rec.radius + off);
-          const z = p.z + p.nz * side * (rec.radius + off);
-          const face = Math.atan2(p.x - x, p.z - z);
-          if (Math.hypot(x - c.x, z - c.z) > c.radius || !this.free(x, z, 2 * rec.radius - 1, 0.2) || !this.sightFits(rec, x, z, face)) continue;
-          this.stamp(rec, x, 0, z, face, false);
-          return { x, z };
-        }
-      }
-      return null;
-    }).length;
+  /** A grove on ground at height `y`; returns where its trunks stand. */
+  private grove(species: Species, x: number, y: number, z: number): { x: number; z: number }[] {
+    const g = grove(species, Math.round(x * 97 + z * 7919) >>> 0);
+    this.district.terrain.push({ geometry: g.solid.translate(x, y, z), solid: false, detail: false }, { geometry: g.loose.translate(x, y, z), solid: false, detail: true });
+    this.reserve(x, z, 3);
+    return g.trunks.map(([tx, tz]) => {
+      const t = { x: x + tx, z: z + tz };
+      if (y < LEVEL_MIN) this.obstacles.push({ ...t, r: 0.45 });
+      this.district.blockers.push(new CylinderGeometry(TRUNK, TRUNK, 4, 6, 1, true).translate(t.x, y + 2, t.z));
+      return t;
+    });
   }
 
   /** A section island between its activities: open lawn, groves only round the rim and out of the view from the bridge to an activity, and what its planting grows from. */
@@ -1189,15 +1259,7 @@ class Designer {
       const r = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
       const [x, zz] = [z.x + Math.cos(a) * r, z.z + Math.sin(a) * r];
       if (!this.free(x, zz, 6, 0.2) || !open(x, zz, 4)) continue;
-      const g = grove(SPECIES[this.theme.id as ThemeId], Math.round(x * 97 + zz * 7919) >>> 0);
-      this.district.terrain.push({ geometry: g.solid.translate(x, 0, zz), solid: false, detail: false }, { geometry: g.loose.translate(x, 0, zz), solid: false, detail: true });
-      for (const [tx, tz] of g.trunks) {
-        const t = { x: x + tx, z: zz + tz };
-        trunks.push(t);
-        this.obstacles.push({ ...t, r: 0.45 });
-        this.district.blockers.push(new CylinderGeometry(TRUNK, TRUNK, 4, 6, 1, true).translate(t.x, 2, t.z));
-      }
-      this.reserve(x, zz, 3);
+      trunks.push(...this.grove(SPECIES[this.theme.id as ThemeId], x, 0, zz));
       placed++;
     }
     const f = zoneFrame(z);
@@ -1205,8 +1267,8 @@ class Designer {
     const st = this.stream(z);
     const flat = ([u, v]: UV): { x: number; z: number } => (({ x, z: y }) => ({ x, z: y }))(f.at(u, v));
     const line = (a: UV, b: UV): Segment => (([p, q]) => ({ ax: p!.x, az: p!.z, bx: q!.x, bz: q!.z }))([a, b].map(flat));
-    this.district.meadow = {
-      x: z.x, z: z.z, radius: z.radius, angle: z.angle, trunks, stones,
+    this.district.meadows = [{
+      x: z.x, z: z.z, radius: z.radius, angle: z.angle, lawn: 'section', trunks, stones,
       plots: z.plots.map((p) => ({ x: p.x, z: p.z, colour: PurposeColor[this.purposeOf?.(p.activityId) ?? 'other'] ?? PurposeColor['other']! })),
       walks: this.paths.filter((s) => Math.hypot(s.ax - z.x, s.az - z.z) < z.radius + 4),
       slabs: plan.spots.map(([u, v]) => line([u, v], rowPoint(plan, Math.hypot(plan.off - u, v), Math.atan2(v, plan.off - u), ROW_WALK))),
@@ -1214,62 +1276,12 @@ class Designer {
       water: st.line.map(([u, v, r]) => ({ ...flat([u, v]), r })),
       bridge: line([st.bridge - BRIDGE.half, 0], [st.bridge + BRIDGE.half, 0]),
       gate: flat([z.radius, 0]),
-    };
+    }];
   }
 
-  /** Curated clusters over an island (art bible section 6): raised lawns, tree clumps, beds, rock groups, nooks (one fewer per wayside stop); calm lawn between. */
-  private fillIsland(c: Circle, inner: number, stops: number): void {
-    const k = (c.radius * c.radius) / HUB_AREA;
-    const landmark = this.landmarks.some((l) => Math.hypot(l.x - c.x, l.z - c.z) < c.radius) ? 1 : 0;
-    this.lawnTerraces(c, inner, (k < 1.3 ? 2 : 3) - landmark - (this.shelves.has(c) ? 1 : 0));
-    this.clusters(c, inner, 'treeClump', Math.max(2, Math.round(5 * k)));
-    this.clusters(c, inner, 'gardenBed', Math.max(1, Math.round(3 * k)));
-    this.clusters(c, inner, 'rockGroup', Math.max(1, Math.round(2.5 * k)));
-    this.clusters(c, inner, 'readingNook', Math.max(0, Math.max(1, Math.round(1.5 * k)) - stops));
-    this.fill(c, Math.max(inner, c.radius * 0.7), Math.round(5 * k), 3.2, 1.4, (x, z, s) => this.tree(x, z, s));
-    this.pets(c);
-  }
-
-  /** Up to `count` clusters of one recipe on free lawn, each facing the island centre. */
-  private clusters(c: Circle, inner: number, kind: RecipeKind, count: number): void {
-    const outer = c.radius - 2.4;
-    for (let i = 0, placed = 0; i < count * 15 && placed < count; i++) {
-      const rec = recipe(kind, this.random);
-      const a = this.random() * 2 * Math.PI;
-      const r = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
-      const x = c.x + Math.cos(a) * r;
-      const z = c.z + Math.sin(a) * r;
-      if (!this.free(x, z, 2 * rec.radius - 2, 0.2)) continue;
-      this.stamp(rec, x, 0, z, Math.atan2(c.x - x, c.z - z), true);
-      placed++;
-    }
-  }
-
-  /** Whether a ground-level recipe's sights (its sign or stall) would be laid at (x, z): a stop without its sight is no stop. */
-  private sightFits(rec: Recipe, x: number, z: number, face: number): boolean {
-    return rec.items.every((it) => {
-      if (!SIGHT_IDS.has(it.id)) return true;
-      const ix = x + it.dx * Math.cos(face) + it.dz * Math.sin(face);
-      const iz = z - it.dx * Math.sin(face) + it.dz * Math.cos(face);
-      const r = it.block ?? Math.min(0.5, this.reach(it.id, it.height));
-      return !(it.solid && this.occ.hits(ix, iz, r)) && !this.clashes(it.id, ix, 0, iz, it.height, it) && this.supported(it.id, ix, 0, iz, it.height, it);
-    });
-  }
-
-  private stamp(rec: Recipe, x: number, y: number, z: number, face: number, patch: boolean): void {
+  private stamp(rec: Recipe, x: number, y: number, z: number, face: number): void {
     const cs = Math.cos(face);
     const sn = Math.sin(face);
-    // Patches share one height above their ground: one overlapping another would z-fight, so it is left out.
-    if (patch && rec.patch && !this.patches.some((p) => p.y === y && Math.hypot(p.x - x, p.z - z) < (p.r + rec.patch!.r) * 1.25)) {
-      this.patches.push({ x, y, z, r: rec.patch.r });
-      const g = paintPlace(softBlob(rec.patch.r / 1.15, seededRandom(Math.round(x * 97 + z * 7919) >>> 0)).scale(1.25, 1, 1), this.p.grass, x, y + 0.016, z, face);
-      const ground = (px: number, pz: number, out: Color): Color => (y < LEVEL_MIN ? lawnColour(this.p, px, pz, out) : out.set(this.p.grass));
-      this.district.terrain.push({ geometry: fadeBlob(g, x, z, PATCH_SHADE, ground), solid: false, detail: true });
-      for (let i = 0; i < 5; i++) {
-        const a = this.random() * 2 * Math.PI;
-        this.model(this.pick(TUFTS), x + Math.cos(a) * rec.patch.r * 1.1, y, z + Math.sin(a) * rec.patch.r * 1.1, this.random() * 6, 0.35 + this.random() * 0.2, { sway: true, detail: true, rich: true, tint: LEAF_TINT });
-      }
-    }
     this.group = ++this.groups;
     for (const it of rec.items) {
       const ix = x + it.dx * cs + it.dz * sn;
@@ -1282,80 +1294,10 @@ class Designer {
         this.obstacles.push({ x: ix, z: iz, r });
       }
       this.model(it.id, ix, y, iz, it.yaw === undefined ? this.random() * 6 : face + it.yaw, it.height, { ...it, ground: true });
-      if (it.light) this.district.glow.push(paintPlace(new CylinderGeometry(0.17, 0.17, 0.27, 8), 0xffd890, ix, y + it.height * 0.875, iz, 0));
+      if (it.light) this.district.glow.push(paintPlace(new CylinderGeometry(0.17, 0.17, 0.27, 8), PropColour.lamp, ix, y + it.height * 0.875, iz, 0));
     }
     this.group = 0;
     this.reserve(x, z, rec.radius);
-  }
-
-  /** Raised lawns 0.9-1.4 m high (art bible §3), each with stone steps towards the centre and a cluster on top; large sizes first. */
-  private lawnTerraces(c: Circle, inner: number, count: number): void {
-    const outer = c.radius - 2;
-    let placed = 0;
-    for (const size of LAWNS) {
-      for (let i = 0; i < count * 100 && placed < count && outer > inner; i++) {
-        const r = size.r[0] + this.random() * (size.r[1] - size.r[0]);
-        const a = this.random() * 2 * Math.PI;
-        const d = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
-        const x = c.x + Math.cos(a) * d;
-        const z = c.z + Math.sin(a) * d;
-        if (!this.free(x, z, 2 * r + size.clear, 0) || this.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + LAWN_FOOT)) continue;
-        const h = 0.9 + this.random() * 0.5;
-        const face = this.raisedLawn(x, z, r, h, Math.atan2(c.x - x, c.z - z));
-        if (face === null) continue;
-        this.lawns.push({ x, z, r, h });
-        this.centrepiece(x, z, r, h, face);
-        placed++;
-      }
-    }
-  }
-
-  /**
-   * A seeded centrepiece on a raised lawn (`centrepieces.ts`), set back from the stair so its landing keeps KID_RADIUS clear, facing
-   * the stair: the first variant whose anchor would land (held by the lawn, clear of other props and the landing).
-   */
-  private centrepiece(x: number, z: number, r: number, h: number, face: number): void {
-    const room = r - STAIR.landing - KID_RADIUS + 0.98;
-    const back = r - room - 0.01;
-    const cx = x - Math.sin(face) * back;
-    const cz = z - Math.cos(face) * back;
-    for (const rec of centrepieces(this.random, room)) {
-      const it = rec.items[0]!;
-      if (!this.supported(it.id, cx, h, cz, it.height, it) || (!it.sway && this.clashes(it.id, cx, h, cz, it.height, it))) continue;
-      if (it.solid && this.blocksLanding(it.id, cx, h, cz, it.height, it)) continue;
-      this.stamp(rec, cx, h, cz, face, false);
-      return;
-    }
-  }
-
-  /** A lawn platform on the terrace cliff with a short stone stair facing `face` or the nearest clear bearing; returns the stair's bearing, or null (nothing built) when no stair fits. */
-  private raisedLawn(x: number, z: number, r: number, h: number, face: number): number | null {
-    const st = this.stairRound(x, z, r, h, face, 1.8);
-    if (!st) return null;
-    this.reserve(x, z, r + 1.4);
-    this.obstacles.push({ x, z, r: r + LAWN_FOOT });
-    this.terraceSides(x, z, r, h, st.face, st.width / 2 + PIER_SIDE);
-    this.layStair(st, { tread: this.p.trim, riser: this.p.trimShade, side: this.p.trimShade });
-    return st.face;
-  }
-
-  private fill(c: Circle, inner: number, tries: number, gap: number, clearPath: number, make: (x: number, z: number, s: number) => void): void {
-    const outer = c.radius - 1.9;
-    for (let i = 0; i < tries * 3; i++) {
-      const a = this.random() * 2 * Math.PI;
-      const r = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
-      const x = c.x + Math.cos(a) * r;
-      const z = c.z + Math.sin(a) * r;
-      if (this.free(x, z, gap, clearPath)) {
-        make(x, z, this.random());
-        this.reserve(x, z, gap / 2);
-      }
-    }
-  }
-
-  private tree(x: number, z: number, s: number): void {
-    const [id, h] = this.pick(TREES);
-    this.model(id, x, 0, z, this.random() * 6, h * (0.8 + s * 0.3), { sway: true, solid: true, ...(id.startsWith('nature/') ? { tint: LEAF_TINT } : {}) });
   }
 
   private addPath(s: Segment): void {
@@ -1500,76 +1442,38 @@ class Designer {
     return this.model(id, x, 0, z, yaw, height, o);
   }
 
-  /** Own-built solid geometry (playground kit): all parts or none, claiming one footprint of radius r. */
-  private structure(x: number, z: number, yaw: number, r: number, parts: readonly (readonly [BufferGeometry, number, number, number, number])[]): boolean {
-    if (!this.free(x, z, 2 * r, 0.1)) return false;
-    this.occ.add(x, z, r + 0.2);
-    this.obstacles.push({ x, z, r });
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    for (const [g, colour, px, py, pz] of parts) {
-      this.terrain(g, colour, x + px * c + pz * s, py, z - px * s + pz * c, yaw, true, false);
-    }
-    return true;
+  /** The swings on their kerbed sand, a bench to watch from beside them; `face` looks to the plaza. */
+  private playground(c: { x: number; z: number }, face: number): void {
+    const r = SWING_BED + KERB.w;
+    const at = (u: number, v: number): [number, number] => [c.x + u * Math.sin(face) + v * Math.cos(face), c.z + u * Math.cos(face) - v * Math.sin(face)];
+    this.occ.add(c.x, c.z, r + 0.2);
+    this.obstacles.push({ x: c.x, z: c.z, r });
+    this.terrain(dropUndersides(new CylinderGeometry(SWING_BED, SWING_BED, 0.07, 28)), this.p.sand, c.x, 0.035, c.z, 0, false, false);
+    this.kerbRing(c.x, c.z, SWING_BED, 0, 2 * Math.PI);
+    const { solid, loose } = swings(HUB_THEME.accent, PropColour.coral, tone(this.p.sand, 0.8));
+    for (const g of [solid, loose]) this.district.terrain.push({ geometry: g.rotateY(face).translate(c.x, 0.07, c.z), solid: g === solid, detail: g !== solid });
+    const [px, pz] = at(r + 0.6, 0);
+    this.hangouts.push({ kind: 'play', x: px, z: pz, face: face + Math.PI });
+    const [bx, bz] = at(-0.4, r + 1.5);
+    this.item('town/stall-bench', bx, bz, Math.atan2(c.x - bx, c.z - bz) + Math.PI / 2, 0.55, { solid: true });
   }
 
-  /** Themed corners of an island (playgrounds, market stalls, fountain squares), as many as fit. */
-  private themed(c: Circle, themes: readonly Corner[], count: number): void {
-    let placed = 0;
-    for (let k = 0; k < count * 30 && placed < count; k++) {
-      const a = this.random() * 2 * Math.PI;
-      const r = Math.sqrt(this.random()) * (c.radius - 3);
-      const x = c.x + Math.cos(a) * r;
-      const z = c.z + Math.sin(a) * r;
-      if (!this.free(x, z, 4, 0.2)) continue;
-      if (this.vignette(themes[placed % themes.length]!, x, z, Math.atan2(c.x - x, c.z - z))) placed++;
-    }
-  }
-
-  private vignette(theme: Corner, x: number, z: number, face: number): boolean {
+  /** The market stall with its goods, two stools before the counter. */
+  private market(x: number, z: number, face: number): void {
     const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(face) + dz * Math.sin(face), z - dx * Math.sin(face) + dz * Math.cos(face)];
-    const accent = this.theme.accent;
-    if (theme === 'park') {
-      const piece = playground(Math.floor(this.random() * 3), accent, this.p.trim, this.p.wood);
-      if (!this.structure(x, z, face, piece.r, piece.parts)) return false;
-      this.hangouts.push({ kind: 'play', x: at(0, -piece.r - 0.6)[0], z: at(0, -piece.r - 0.6)[1], face });
-      const [bx, bz] = at(0, piece.r + 1.8);
-      this.item('town/stall-bench', bx, bz, face + Math.PI, 0.55, { solid: true });
-      for (const [dx, dz] of [[-piece.r - 1.2, 0.6], [piece.r + 1.2, -0.4]] as const) {
-        const [fx, fz] = at(dx, dz);
-        this.item(this.pick(FLOWERS), fx, fz, this.random() * 6, 0.55, { sway: true, detail: true, minor: true });
-      }
-      return true;
+    if (!this.item(this.random() < 0.5 ? 'town/stall-red' : 'town/stall-green', x, z, face + Math.PI, 2.6, { solid: true })) return;
+    const goods: [string, number, number, number][] = [['pirate/barrel', -2.1, 0.4, 0.8], ['pirate/crate', 2.1, 0.5, 0.65], ['town/cart', 2.6, -2, 1.1], ['town/banner-red', -2.4, -1.4, 2.4]];
+    for (const [id, dx, dz, h] of goods) {
+      const [gx, gz] = at(dx, dz);
+      this.item(id === 'town/banner-red' && this.random() < 0.5 ? 'town/banner-green' : id, gx, gz, face + this.random() * 0.6, h, { solid: true, detail: true });
     }
-    if (theme === 'market') {
-      if (!this.item(this.random() < 0.5 ? 'town/stall-red' : 'town/stall-green', x, z, face + Math.PI, 2.6, { solid: true })) return false;
-      const goods: [string, number, number, number][] = [['pirate/barrel', -2.1, 0.4, 0.8], ['pirate/crate', 2.1, 0.5, 0.65], ['town/cart', 2.6, -2, 1.1], ['town/banner-red', -2.4, -1.4, 2.4]];
-      for (const [id, dx, dz, h] of goods) {
-        const [gx, gz] = at(dx, dz);
-        this.item(id === 'town/banner-red' && this.random() < 0.5 ? 'town/banner-green' : id, gx, gz, face + this.random() * 0.6, h, { solid: true, detail: true });
-      }
-      let stools = 0;
-      for (const dx of [-0.7, 0.7]) {
-        const [sx, sz] = at(dx, -1.9);
-        if (this.item('town/stall-stool', sx, sz, this.random() * 6, 0.45, { detail: true, minor: true })) stools++;
-      }
-      const [hx, hz] = at(0, stools === 2 ? -1.9 : -2.4);
-      this.hangouts.push(stools === 2 ? { kind: 'sit', x: hx, z: hz, face: face + Math.PI, seat: 0.45 } : { kind: 'sit', x: hx, z: hz, face: face + Math.PI });
-      return true;
+    let stools = 0;
+    for (const dx of [-0.7, 0.7]) {
+      const [sx, sz] = at(dx, -1.9);
+      if (this.item('town/stall-stool', sx, sz, this.random() * 6, 0.45, { detail: true, minor: true })) stools++;
     }
-    if (this.patches.some((p) => p.y === 0.012 && Math.hypot(p.x - x, p.z - z) < p.r + 3.1)) return false;
-    if (!this.item('town/fountain-round', x, z, this.random() * 6, 0.6, { solid: true })) return false;
-    this.patches.push({ x, y: 0.012, z, r: 3.1 });
-    this.terrain(new CylinderGeometry(3.1, 3.1, 0.04, 24), this.p.path[1] ?? this.p.stone, x, 0.012, z, 0, false, false);
-    for (const side of [-1, 1]) {
-      const [bx, bz] = at(side * 3.6, 0);
-      this.item('town/stall-bench', bx, bz, face + (side * Math.PI) / 2, 0.55, { solid: true });
-      const [qx, qz] = at(0, side * 3.4);
-      this.item('suburb/planter', qx, qz, this.random() * 6, 0.7, { detail: true });
-    }
-    this.hangouts.push({ kind: 'sit', x: at(0, -2.6)[0], z: at(0, -2.6)[1], face });
-    this.critters.push({ kind: 'butterfly', x, y: 1.4, z, r: 2.4 });
-    return true;
+    const [hx, hz] = at(0, stools === 2 ? -1.9 : -2.4);
+    this.hangouts.push(stools === 2 ? { kind: 'sit', x: hx, z: hz, face: face + Math.PI, seat: 0.45 } : { kind: 'sit', x: hx, z: hz, face: face + Math.PI });
   }
 
   /** Shore dressing in groups (art bible section 6): rock groups and one sheltered reed-and-lily cove on a sand crescent; a duck and a buoy offshore. */
@@ -1679,7 +1583,7 @@ class Designer {
       this.reserve(x, z, 4);
       const home = islands.reduce((best, c, i) => (Math.hypot(x - c.x, z - c.z) < Math.hypot(x - islands[best]!.x, z - islands[best]!.z) ? i : best), 0);
       this.district = districts[home]!;
-      this.model(this.random() < 0.5 ? 'pirate/rocks-sand-a' : 'pirate/rocks-b', x, WATER_Y - 1.1, z, this.random() * 6, 2.6 + this.random(), {});
+      this.district.terrain.push({ geometry: islet(this.p, this.random).translate(x, WATER_Y, z), solid: false, detail: false });
       this.model('pirate/grass-plant', x + 0.4, WATER_Y + 1.2, z - 0.3, this.random() * 6, 0.8, { sway: true, detail: true, minor: true });
       if (placed.length === 1) this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x, y: WATER_Y + 1.4, z, yaw: 0, height: 2.2 });
     }

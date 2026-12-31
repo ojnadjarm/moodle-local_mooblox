@@ -4,6 +4,7 @@ import {
   DoubleSide,
   IcosahedronGeometry,
   Mesh,
+  type PerspectiveCamera,
   ShaderMaterial,
   BufferGeometry,
   Float32BufferAttribute,
@@ -77,12 +78,68 @@ const DOME = 800;
 const EYE_HEIGHTS = [-5, 200] as const;
 
 /**
- * Designed sky: gradient dome with sun disc and halo plus soft cumulus, centred on the camera. One mesh, one draw and one
- * program: `sky` = 0 the camera's cloud ring, 1 dome (colour from `skyColour`).
+ * Faces round the camera in order of their compass angle, each listed twice, so what a view shows of them is always one run.
+ */
+export class FaceRing {
+  private readonly angles: Float64Array;
+  /** The faces' numbers in that order. */
+  readonly order: number[];
+  /** The widest a face reaches past its middle (radians). */
+  private reach = 0;
+
+  constructor(position: ArrayLike<number>) {
+    const turns = Array.from({ length: position.length / 9 }, (_, f) => {
+      const [a, b, c] = [0, 3, 6].map((k) => Math.atan2(position[f * 9 + k + 2]!, position[f * 9 + k]!)) as [number, number, number];
+      const [db, dc] = [turned(b - a), turned(c - a)];
+      const low = Math.min(0, db, dc);
+      const high = Math.max(0, db, dc);
+      this.reach = Math.max(this.reach, (high - low) / 2);
+      return turned(a + (low + high) / 2);
+    });
+    const once = turns.map((_, f) => f).sort((f, g) => turns[f]! - turns[g]!);
+    this.order = [...once, ...once];
+    this.angles = Float64Array.from(this.order, (f, i) => turns[f]! + (i < once.length ? 0 : 2 * Math.PI));
+  }
+
+  /** The run of `order` a view towards `at` shows that is `half` wide to either side (radians). */
+  run(at: number, half: number): { start: number; count: number } {
+    const wide = half + this.reach;
+    if (wide >= Math.PI) return { start: 0, count: this.order.length / 2 };
+    const from = turned(at - wide);
+    const start = this.first(from);
+    return { start, count: this.first(from + 2 * wide) - start };
+  }
+
+  private first(angle: number): number {
+    let [a, b] = [0, this.angles.length];
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (this.angles[m]! < angle) a = m + 1;
+      else b = m;
+    }
+    return a;
+  }
+}
+
+/** An angle brought into -pi..pi. */
+const turned = (a: number): number => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+
+/** How far either side of its compass direction (radians) a camera sees; pi when straight up or down is in the picture. */
+export function compassHalf(camera: PerspectiveCamera, dirY: number): number {
+  const [w, h] = [1 / camera.projectionMatrix.elements[0]!, 1 / camera.projectionMatrix.elements[5]!];
+  const cone = Math.sin(Math.atan(Math.hypot(w, h))) / Math.sqrt(Math.max(0, 1 - dirY * dirY));
+  return cone < 1 ? Math.asin(cone) : Math.PI;
+}
+
+/**
+ * Designed sky: gradient dome with sun disc and halo plus soft cumulus, centred on the camera. One mesh and one program, only
+ * the faces in view drawn: `sky` = 0 the camera's cloud ring, 1 dome (colour from `skyColour`).
  */
 export class Sky {
   readonly mesh: Mesh;
   private readonly drift = { value: 0 };
+  private readonly rings: readonly FaceRing[];
+  private readonly look = new Vector3();
 
   constructor(look: Look, seed: number) {
     setSkyScript(look.sky, look.sun.dir);
@@ -93,23 +150,37 @@ export class Sky {
       if (g.getAttribute('normal')) g.deleteAttribute('normal');
       g.setAttribute('sky', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1));
     }
+    this.rings = parts.map((g) => new FaceRing(g.getAttribute('position').array));
     const geometry = mergeGeometries(parts, false)!;
+    const clouds = parts[0]!.getAttribute('position').count / 3;
+    geometry.setIndex(this.rings.flatMap((r, i) => r.order.flatMap((f) => [0, 1, 2].map((k) => (f + i * clouds) * 3 + k))));
     for (const g of parts) g.dispose();
-    this.mesh = new Mesh(geometry, skyMaterial(look.sky.disc, this.drift));
+    const material = skyMaterial(look.sky.disc, this.drift);
+    this.mesh = new Mesh(geometry, [material, material]);
     this.mesh.name = 'sky';
     // Drawn after every opaque part: depth test rejects the covered pixels before shading.
     this.mesh.renderOrder = 2;
     this.mesh.frustumCulled = false;
   }
 
-  /** Turns the cloud layer by the wall clock (drifts on, whatever the frame rate). */
-  update(): void {
+  /** Turns the cloud layer by the wall clock (drifts on, whatever the frame rate) and picks the faces `camera` sees. */
+  update(camera: PerspectiveCamera): void {
     this.drift.value = (performance.now() / 1000) * DRIFT;
+    camera.getWorldDirection(this.look);
+    const at = Math.atan2(this.look.z, this.look.x);
+    const half = compassHalf(camera, this.look.y);
+    let offset = 0;
+    this.mesh.geometry.groups = this.rings.map((ring, i) => {
+      const { start, count } = ring.run(i === 0 ? at + this.drift.value : at, half);
+      const group = { start: (offset + start) * 3, count: count * 3, materialIndex: i };
+      offset += ring.order.length;
+      return group;
+    });
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
-    (this.mesh.material as ShaderMaterial).dispose();
+    (this.mesh.material as ShaderMaterial[])[0]!.dispose();
   }
 }
 

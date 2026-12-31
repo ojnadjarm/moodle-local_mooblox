@@ -3,6 +3,7 @@ import { beam, boards, bunting, mannequin, ring, roof, tag, tri, type NameBoard,
 import { box, cone, disc, gable, prism } from './landmarks/shapes';
 import type { LookPalette } from './look';
 import { ARCH } from './home-plan';
+import { PropColour } from './props/prop-shapes';
 import { grainTops, Surface } from './surfaces';
 
 /**
@@ -13,7 +14,7 @@ import { grainTops, Surface } from './surfaces';
 
 const IRON = 0x4a4f5c;
 const ROPE = 0xf4e6cc;
-const LIT = 0xffd68a;
+const LIT = PropColour.lamp;
 const RED = 0xe5484d;
 const YELLOW = 0xf6c445;
 const GREEN = 0x5db761;
@@ -171,15 +172,11 @@ export function archParts(p: LookPalette): ShopParts {
     for (const y of [1.6, 3.0]) solid.push(tag(box(post + 0.08, 0.16, post + 0.08, TEAL, x, y, 0), Surface.metal));
     solid.push(tag(box(post + 0.24, 0.3, post + 0.24, p.trimShade, x, top - 0.4, 0), Surface.rock));
     solid.push(tag(cone(0.36, 0.6, 4, TEAL, x, top - 0.1, 0, Math.PI / 4), Surface.roof), tag(prism(0.12, 0.12, 0.12, 8, BRASS, x, top + 0.5, 0), Surface.metal));
-    // Lantern on an iron bracket off the post's inner face, flower boxes front and back at its foot.
+    // Lantern on an iron bracket off the post's inner face, flower boxes front and back at its foot (`ARCH_BOXES`).
     const lx = x - s * (post / 2 + 0.45);
     trim.push(tag(beam([x - s * post * 0.5, 3.75, 0], [lx, 3.75, 0], 0.07, IRON), Surface.metal), tag(box(0.26, 0.34, 0.26, LIT, lx, 3.25, 0), Surface.metal), tag(cone(0.22, 0.18, 4, IRON, lx, 3.59, 0, Math.PI / 4), Surface.metal));
-    for (const z of [-1, 1]) {
-      const bz = z * (post / 2 + 0.42);
-      solid.push(tag(box(post + 0.1, 0.42, 0.5, p.wood, x, 0, bz), Surface.wood));
-      for (let i = 0; i < 4; i++) trim.push(tag(prism(0.13, 0.09, 0.24 + (i % 2) * 0.04, 6, i % 2 ? GREEN : [RED, YELLOW][i >> 1]!, x - 0.3 + i * 0.2, 0.42, bz + (i % 2) * 0.06), Surface.metal));
-    }
   }
+  for (const [x, z] of ARCH_BOXES) solid.push(tag(box(post + 0.1, 0.5, 0.5, p.wood, x, 0, z), Surface.wood), tag(box(post - 0.06, 0.02, 0.34, p.dirtDark, x, 0.5, z), Surface.ground));
   // The beam between the posts under their caps and the board's frame hung from it (the name quads sit on the board's two faces).
   const inner = half * 2 - post;
   const beamY = top - 0.4 - 0.36;
@@ -200,6 +197,9 @@ export function archParts(p: LookPalette): ShopParts {
   for (const s of [-1, 1]) for (const [dx, dy, r] of [[0, 0, 0.36], [s * 0.34, -0.04, 0.28], [-s * 0.3, 0.02, 0.26]] as const) solid.push(tag(prism(r, r * 0.9, r * 1.1, 7, CREAM, s * 1.12 + dx, base - 0.2 + dy, 0), Surface.plaster));
   return { solid, trim };
 }
+
+/** The gateway's flower boxes (its own frame: [x, z]); their soil lies as high as the plaza planters'. */
+export const ARCH_BOXES: readonly (readonly [number, number])[] = [-1, 1].flatMap((s) => [-1, 1].map((z) => [s * ARCH.half, z * (ARCH.post / 2 + 0.42)] as const));
 
 /** Footprint discs of the gateway's posts and flower boxes (its own frame: [x, z, r]). */
 export const ARCH_DISCS: readonly (readonly [number, number, number])[] = [

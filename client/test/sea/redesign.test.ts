@@ -32,8 +32,8 @@ describe('an activity that appears', () => {
     const old = design(before);
     const whole = design(after);
     const part = design(after, { zones: new Set([2]), draws: old.draws });
-    // The whole design strews a few rocks over the open sea after the islands.
-    const own = (d: District): District => ({ ...d, placements: d.placements.filter((p) => !/^pirate\/(rocks-|grass-plant)/.test(p.id)) });
+    // The whole design strews a few islets over the open sea after the islands.
+    const own = (d: District): District => ({ ...d, placements: d.placements.filter((p) => p.id !== 'pirate/grass-plant'), terrain: d.terrain.slice(0, part.districts[3]!.terrain.length) });
     expect(pieces(own(part.districts[3]!))).toBe(pieces(own(whole.districts[3]!)));
     for (const i of [0, 1, 2, 4]) expect(part.districts[i]!.placements).toEqual([]);
   }, 30_000);

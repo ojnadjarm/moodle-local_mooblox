@@ -6,6 +6,7 @@ import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { type KerbPiece, type Segment } from '../../src/world/dressing';
 import { seaWorld } from '../helpers/sea-world';
+import { inBox, stairBoxes } from '../../src/world/stair';
 import { dropUndersides, KERB, kerbArc, kerbRun } from '../../src/world/landmarks/kerb';
 
 const tris = (g: BufferGeometry) => g.getAttribute('position').count / 3;
@@ -128,7 +129,8 @@ describe('kerbs in the world', () => {
     const w = world();
     const d = seaWorld(w).designed;
     // The round ends of a section's walks have a ring of their own, open to the walk and to the slab of its activity.
-    const curved = d.kerbs.flatMap((k) => (k.kind === 'arc' ? [k] : []));
+    // A full circle (the swings' sand) has no opening to check.
+    const curved = d.kerbs.flatMap((k) => (k.kind === 'arc' && k.a1 - k.a0 < 2 * Math.PI - 0.01 ? [k] : []));
     const ends = curved.filter((k) => k.r < 2);
     const arcs = curved.filter((k) => k.r >= 2);
     const rings = arcs.filter((k, i) => arcs.findIndex((o) => o.x === k.x && o.z === k.z && Math.abs(o.r - k.r) < 2 * OFF + 0.01) === i);
@@ -175,7 +177,9 @@ describe('kerbs in the world', () => {
         const near = d.kerbs.some((o) => o.kind === 'run' && samples(o, 0.05, 0).some((p) => Math.hypot(p.x - x, p.z - z) < KERB.w / 2 + 0.3));
         const head = !closed(k) && walks.some((s) => axisDistance(s, x, z) < OFF + 0.1);
         const end = ends.some((o) => Math.abs(Math.hypot(x - o.x, z - o.z) - o.r) < KERB.w / 2 + 0.3);
-        if (!near && !tip(k, a) && !head && !end) gaps++;
+        // At an extra plaza the ring opens straight onto the stair of its shelf.
+        const flight = d.stairs.some((s) => Object.values(stairBoxes(s)).some((b) => inBox(b, x, z, 0.75)));
+        if (!near && !tip(k, a) && !head && !end && !flight) gaps++;
       }
     }
     expect({ overlaps, crossings, gaps }).toEqual({ overlaps: 0, crossings: 0, gaps: 0 });

@@ -155,11 +155,8 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   planter + lamp + bush clump); beach set
   (2 umbrellas + towels + lifebuoy); garden bed (raised planter + flowers in 2 colours + low hedge).
 - **Flowers only in beds or along edges**, in 2-3 colours per bed, never sprinkled across lawns.
-- **Lamps in pairs** along the main island's avenues, at bridge heads and at plaza entries.
-- **Walks have wayside stops** (district and hub concepts, round 16; `world/path-stops.ts`): beside every walk, wherever no
-  stall, sign or fountain stands within 11 m, a stop faces the walk: a signpost with a flower box and bush, a bench by a notice
-  post, or a market stall with barrel, crate and banner. Each holds one sight walkers visit; each island gets one lawn nook
-  fewer per stop, so the dressing moves to the walks instead of growing.
+- **Lamps only where they guide, on every island:** a pair where a walk begins or crosses something (a bridge, a plaza's entry,
+  the head of a stair, a quay). None along a walk, none on a lawn.
 - **A section island is one landscape** (`world/land-plan.ts`, `land.ts`): two low headlands and a sea arch around open lawn, a
   coast of cut rock bands over a beach, a stream from the hill to a waterfall by the quay, one small stone bridge where the
   avenue crosses it, the activities on crescents behind. Few things, uncrowded, each rich in well-made detail:
@@ -172,10 +169,14 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
      the bridge to a sign.
   6. The strongest colours belong to the activities. Flowers beside one take its colour.
   7. Every walk ends at something, with a slab to each activity.
-  8. Lamps only where they guide: on the bridge.
-  9. One hero per view, its landmark clear of its head.
-  10. One tree species per island, in groves of three sizes, with a bush and ferns at their feet (`tree.ts`).
-  11. An island at play height stays under 133,000 triangles on a computer and 87,000 on a phone.
+  8. One hero per view, its landmark clear of its head.
+  9. One tree species per island, in groves of three sizes, with a bush and ferns at their feet (`tree.ts`).
+  10. An island at play height stays under 133,000 triangles on a computer and 87,000 on a phone.
+- **The main island and the extra plazas are the same land** (`home()` and `plaza()` in `world/dressing.ts`, places in
+  `world/home-plan.ts`): the rules above, with a plaza where a section has its stream. Kerbed walks from the quay's paving to the
+  plaza, the hall, the market and each shop's door; four groves at the rim, off every line from the quay to a name or a door; a
+  flower bed in the shop's colour beside its door, a colour to each quarter of the plaza's planters; swings on a kerbed sand bed
+  (`world/swings.ts`).
 - **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
   and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
@@ -191,7 +192,7 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
 - **The horizon is scenery** (`sea/far-shapes.ts`): sights, pale ridges and balloons that never come nearer, in front of the clouds
   and never behind a rainbow arch.
 - **The spawn plaza is framed, not open lawn** (hub concept): a ring of raised planters just outside the paving (terracotta
-  kerb, cream cap rim, puffy clipped hedge blocks, flowers between), cut into runs with walk-through gaps, open at every
+  kerb, cream cap rim, leafy bushes with grass and flowers between), cut into runs with walk-through gaps, open at every
   entry, cream square posts at each run end, a lamp pair at each entry, benches inside facing the plaza centre.
 - **The plaza centre is a tiered fountain** (hub concept, round 15; `world/landmarks/fountain.ts`): a cream stone step,
   a round teal basin under a rolled cream lip holding rippled water, a fluted pedestal with a wide teal bowl and a small

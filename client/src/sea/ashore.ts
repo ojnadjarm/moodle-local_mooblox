@@ -3,7 +3,8 @@ import { landReach } from '../world/land-plan';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
 import { toPort } from './harbour';
-import { onQuay, PORT, portPoint, quayHalf, type Harbour } from './ports';
+import { onQuay, PORT, portPoint, type Harbour } from './ports';
+import { quayHalf } from '../world/quay-edge';
 import { LANDING_IN } from './sea-dressing';
 
 /** A guided walk's waypoint. */

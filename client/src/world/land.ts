@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, IcosahedronGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
 import { WATER_Y } from './dressing';
 import { facet, rock } from './landmarks/shapes';
 import { beachAt, BRIDGE, headland, HEADLANDS, HILL, seaArch, seaArchFeet, type Frame, type Stream } from './land-plan';
@@ -310,8 +310,10 @@ export function bridgeParts(f: Frame, s: Stream, p: LookPalette): { readonly bod
 }
 const DAMP = new Color(0x6f8a55);
 
+/** The flame's middle over its lantern's foot (m). */
+export const FLAME = 0.36;
 /** An iron lantern on a post: a foot, four bars round the flame, a little pitched roof with its ring. */
-function lantern(place: (g: BufferGeometry, s?: SurfaceId) => void, x: number, y: number, z: number): void {
+export function lantern(place: (g: BufferGeometry, s?: SurfaceId) => void, x: number, y: number, z: number): void {
   const IRON = 0x3b4152;
   const hex = (r: number, h: number): Vector3[] => Array.from({ length: 6 }, (_, i) => new Vector3(x + Math.cos((i * Math.PI) / 3) * r, y + h, z + Math.sin((i * Math.PI) / 3) * r));
   place(skin([hex(0.2, 0), hex(0.2, 0.05), hex(0.15, 0.1)], IRON), Surface.metal);
@@ -368,6 +370,14 @@ export function seaRocks(f: Frame, p: LookPalette): BufferGeometry[] {
     }
   }
   return out;
+}
+
+/** A rocky islet of the open sea about the origin (the waterline at 0): one tall stone, two leaning on it, one awash. */
+export function islet(p: LookPalette, random: () => number): BufferGeometry {
+  const turn = random() * 6;
+  const size = 0.9 + random() * 0.3;
+  const stones = [[1.5, 0, 0.5, 0, 1.15, p.cliffLow], [1.05, 1.35, 0.15, 0.5, 0.95, p.rock], [0.85, -0.9, 0.1, 1.15, 0.9, p.cliffLow], [0.6, -1.9, -0.05, -0.9, 0.6, p.rock]] as const;
+  return tag(join(stones.map(([r, x, y, z, tall, colour], i) => facet(new IcosahedronGeometry(r, 0).scale(1, tall, 1).rotateY(i), colour, x, y, z))).scale(size, size, size).rotateY(turn), Surface.rock);
 }
 
 /** A flat walk along part of a circle about the origin (x = r cos a, z = r sin a), its top at `h`. */

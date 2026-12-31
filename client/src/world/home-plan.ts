@@ -54,30 +54,24 @@ export const COTTAGES: readonly (HomeSpot & { readonly id: string; readonly h: n
   { u: -8.6, v: -14.8, turn: 1.04, id: 'suburb/building-type-h', h: 3.8, roof: 0x2fa39a },
 ];
 
-/** Tree clumps: the front corners (out of the walk's view), behind the hall and the market, flanking the cottages. */
+/** Groves framing the island: the front corners (out of the walk's view) and between the cottages and the side walks' ends. */
 export const GROVES: readonly { readonly u: number; readonly v: number }[] = [
-  { u: 13.6, v: -18.6 },
-  { u: -1.5, v: 22 },
-  { u: 6, v: -21 },
-  { u: -15.5, v: 18.2 },
-  { u: -15.5, v: -18.2 },
+  { u: 13.6, v: -18.4 },
+  { u: -4.4, v: 22.4 },
+  { u: -4.4, v: -22.4 },
+  { u: 16.4, v: 16.6 },
 ];
 
-/** Coast trees framing the island: bearings off the harbour axis (rad), m in from the rim; the port's arc stays open to the sea. */
-export const COAST: readonly { readonly at: number; readonly in: number }[] = Array.from({ length: 15 }, (_, k) => ({ at: 1.05 + k * 0.3, in: k % 2 ? 3.6 : 2.4 }));
-
-/** Flower beds: at the shops' corners, the gateway's feet and along the walk's quay end. */
-export const BEDS: readonly { readonly u: number; readonly v: number }[] = [
-  { u: 16.6, v: -4.6 },
-  { u: 16.6, v: 4.6 },
-  { u: 22.6, v: -3.4 },
-  { u: 22.6, v: 3.4 },
-  { u: 8.4, v: 12.4 },
-  { u: 8.4, v: -12.4 },
+/** Flower beds either side of the shops' doors, in each shop's own colour. */
+export const BEDS: readonly { readonly u: number; readonly v: number; readonly r: number; readonly colour: number }[] = [
+  { u: 17.1, v: -2.9, r: 0.75, colour: 0x4fc3e8 },
+  { u: 20.9, v: -2.9, r: 0.75, colour: 0x4fc3e8 },
+  { u: 17.1, v: 2.9, r: 0.75, colour: 0xa678ee },
+  { u: 20.9, v: 2.9, r: 0.75, colour: 0xa678ee },
 ];
 
-/** Lamp pairs along the walk (u, v either side). */
-export const LAMPS: readonly { readonly u: number; readonly v: number }[] = [{ u: 21.6, v: 2.1 }];
+/** The flowers of the plaza's planters, a colour to each quarter between two walks (from the harbour walk on, towards the hall). */
+export const QUARTERS: readonly number[] = [0xf06c8a, 0xf6c445, 0x9a7be0, 0xfff4e0];
 
 /** How far back (m from the centre) the clock tower's shelf may begin: the cottages and side lawns keep the ground before it. */
 export const SHELF_NEAR = 13.6;

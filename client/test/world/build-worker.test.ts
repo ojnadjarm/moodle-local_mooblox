@@ -27,7 +27,7 @@ class FakeWorker {
     for (const k of order) {
       const m = this.jobs[k]!;
       const i = m.input;
-      const input: PrepInput = { terrain: [], placements: i.placements, blockers: i.blockers.map(unpackGeometry), minor: i.minor, rich: i.rich };
+      const input: PrepInput = { terrain: [], placements: i.placements, blockers: i.blockers.map(unpackGeometry), minor: i.minor, rich: i.rich, apart: i.apart };
       this.onmessage?.({ data: { id: m.id, prepped: runPrep(prepDistrict(input, lib)) } });
     }
   }
@@ -41,6 +41,19 @@ const placement = (x: number, solid = true): Placement => ({ id: 'kit/box', x, y
 const input = (n: number): PrepInput => ({ terrain: [], placements: Array.from({ length: n }, (_, i) => placement(i * 2)), blockers: [], minor: true, rich: false });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('small parts', () => {
+  it('get a mesh of their own only where asked, in the page and through the worker', async () => {
+    const mixed: PrepInput = { ...input(3), placements: [placement(0), { ...placement(4), height: 4 }] };
+    const counts = (r: { meshes: readonly ({ index: Uint16Array } | null)[] }) => [r.meshes[0]?.index.length, r.meshes[4]?.index.length];
+    expect(counts(runPrep(prepDistrict(mixed, lib)))).toEqual([2 * 36, undefined]);
+    expect(counts(runPrep(prepDistrict({ ...mixed, apart: true }, lib)))).toEqual([36, 36]);
+    vi.stubGlobal('Worker', FakeWorker);
+    const sent = new WorkerPrep().prep({ ...mixed, apart: true }, lib);
+    FakeWorker.last!.reply([0]);
+    expect(counts(await sent)).toEqual([36, 36]);
+  });
+});
 
 describe('build worker', () => {
   it('has no shared prepper where workers do not exist (districts prepare inline)', () => {

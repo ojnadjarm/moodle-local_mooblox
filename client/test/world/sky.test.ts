@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { IcosahedronGeometry, Vector3 } from 'three';
+import { IcosahedronGeometry, PerspectiveCamera, SphereGeometry, Vector3 } from 'three';
 import { CLOUD_HIGH, CLOUD_RING, cloudPuffs } from '../../src/world/sky-data';
-import { facing } from '../../src/world/sky';
+import { compassHalf, FaceRing, facing } from '../../src/world/sky';
 
 describe('cloud layer design', () => {
   it('is the same for the same seed', () => {
@@ -51,5 +51,31 @@ describe('cloud faces kept for the eye-level ring', () => {
     for (const y of [-5, 0, 3, 12, 40, 41, 120, 200]) for (const t of all) if (front(t, y)) expect(kept.has(key(t))).toBe(true);
     expect(kept.size).toBeLessThan(all.length * 0.75);
     expect(kept.size).toBeGreaterThan(all.length * 0.4);
+  });
+});
+
+describe('sky faces drawn for a view', () => {
+  const ball = new SphereGeometry(50, 40, 18, 0, 2 * Math.PI, 0.01, Math.PI - 0.02).toNonIndexed().getAttribute('position').array;
+  const ring = new FaceRing(ball);
+
+  it('hold every face the camera sees, and less than half of all in a level view', () => {
+    const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 200);
+    const v = new Vector3();
+    for (const pitch of [0, 0.4, -0.7, 1.5]) for (let yaw = -3.1; yaw < 3.2; yaw += 0.31) {
+      camera.lookAt(v.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)));
+      camera.updateMatrixWorld();
+      const dir = camera.getWorldDirection(new Vector3());
+      const { start, count } = ring.run(Math.atan2(dir.z, dir.x), compassHalf(camera, dir.y));
+      const drawn = new Set(ring.order.slice(start, start + count));
+      expect(drawn.size).toBe(count);
+      if (pitch === 0) expect(count).toBeLessThan(ball.length / 9 / 2);
+      for (let f = 0; f < ball.length / 9; f++) {
+        const seen = [0, 3, 6].some((k) => {
+          v.fromArray(ball, f * 9 + k).project(camera);
+          return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1;
+        });
+        if (seen) expect(drawn.has(f)).toBe(true);
+      }
+    }
   });
 });

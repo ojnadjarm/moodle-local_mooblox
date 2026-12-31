@@ -44,10 +44,10 @@ describe('boardRows', () => {
 });
 
 describe('toHubData', () => {
-  const wire = { courses: [{ ...base, extra: 1 }], paths: [], badges: [{ ...trophy, courseid: 3 }], mark: 'c3' };
+  const wire = { courses: [{ ...base, extra: 1 }], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: [{ part: 'fox', owned: false, left: 2 }], mark: 'c3' };
 
   it('keeps the rows, their state and reason, the badges and the mark', () => {
-    expect(toHubData(wire)).toEqual({ courses: [base], paths: [], badges: [{ ...trophy, courseid: 3 }], mark: 'c3' });
+    expect(toHubData(wire)).toEqual({ courses: [base], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: wire.boats, mark: 'c3' });
   });
 
   it('refuses a broken payload', () => {

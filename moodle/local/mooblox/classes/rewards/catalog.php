@@ -42,13 +42,19 @@ final class catalog {
     /** @var string[] Pedestal styles in the trophy hall. */
     public const TROPHIES = ['trophy-bronze', 'trophy-silver', 'trophy-gold'];
 
+    /** @var bool Where rewards are off: true gives everyone the showpieces there, false shows them only to those who earned them. */
+    public const FREE_WITHOUT_REWARDS = true;
+
+    /** @var string[] Boat parts, in the order they are earned (`boat_parts`). */
+    public const BOATS = ['boat-fox', 'boat-tallship', 'boat-puffs', 'boat-narwhal', 'boat-trail', 'boat-skyboat'];
+
     /**
      * All cosmetic ids in catalog order.
      *
      * @return string[]
      */
     public static function ids(): array {
-        return array_merge(self::HATS, self::OUTFITS, self::PETS, self::TROPHIES);
+        return array_merge(self::HATS, self::OUTFITS, self::PETS, self::TROPHIES, self::BOATS);
     }
 
     /**

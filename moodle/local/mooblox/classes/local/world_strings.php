@@ -66,7 +66,8 @@ final class world_strings {
         }
         $yard = ['title', 'undo', 'redo', 'done', 'tab_boat', 'tab_sail', 'tab_front', 'tab_extras', 'sail', 'flag',
             'draw', 'hull', 'sailc', 'trim', 'sailboat', 'outrigger', 'paddle', 'plain', 'stripes', 'half', 'checks',
-            'drawing', 'dragon', 'lanterns', 'bunting', 'petbed'];
+            'drawing', 'dragon', 'lanterns', 'bunting', 'petbed', 'tallship', 'narwhal', 'skyboat', 'fox', 'trail', 'puffs',
+            'locked_one'];
         foreach ($yard as $key) {
             $strings['yard_' . $key] = get_string('yard_' . $key, 'local_mooblox');
         }
@@ -109,6 +110,7 @@ final class world_strings {
             'hud_weeks' => '{weeks}',
             'hud_welcome' => null,
             'hud_xp' => (object) ['xp' => '{xp}', 'next' => '{next}'],
+            'levelup_boatyard' => null,
             'levelup_skip' => null,
             'levelup_tailor' => null,
             'levelup_title' => '{level}',
@@ -139,6 +141,7 @@ final class world_strings {
             'wardrobe_outfit' => null,
             'wardrobe_pet' => null,
             'wardrobe_tab' => null,
+            'yard_locked' => '{n}',
         ];
         foreach (\local_mooblox\rewards\catalog::ids() as $id) {
             $placeholders['item_' . str_replace('-', '_', $id)] = null;

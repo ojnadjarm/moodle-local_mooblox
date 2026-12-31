@@ -38,7 +38,8 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
     expect(cap).toBeDefined();
     const mat = cap!.material as MeshBasicMaterial;
     expect(mat.depthWrite && mat.depthTest && !mat.transparent).toBe(true);
-    for (const m of meshes) if (m !== cap) expect(m.renderOrder).toBeLessThan(cap!.renderOrder);
+    // The rainbow lies on the water, over it.
+    for (const m of meshes) if (m !== cap && m.name !== 'rainbow-trail') expect(m.renderOrder).toBeLessThan(cap!.renderOrder);
     expect(cap!.renderOrder).toBeLessThan(WATER_ORDER);
     const top = new Box3().setFromBufferAttribute(cap!.geometry.getAttribute('position') as never);
     // From gunwale to gunwale along the whole sheer.

@@ -16,12 +16,12 @@ export function lanterns(add: Add, glow: Add, plan: BoatPlan): void {
 
 /** Where the bunting's line to the bow starts, and the top of each front it ends at. */
 const MASTHEAD: P3 = [0, 5.5, 0.66];
-const BOW: Readonly<Record<BoatFront, P3>> = { dragon: [0, 2.82, 3.3], plain: [0, 2.12, 3.6] };
+const BOW: Readonly<Record<BoatFront, P3>> = { dragon: [0, 2.82, 3.3], plain: [0, 2.12, 3.6], fox: [0, 2.6, 3.4] };
 const FLAGS = [Role.trim, Role.hull, Role.sail] as const;
 
 /** Pennants in the boat's own colours on lines from the mast to the bow and the gunwale. */
 export function bunting(add: Add, plan: BoatPlan, front: BoatFront): void {
-  for (const [from, to] of [[MASTHEAD, BOW[front]] as const, ...plan.bunting]) {
+  for (const [from, to] of [...(plan.mast ? [] : [[MASTHEAD, BOW[front]] as const]), ...plan.bunting]) {
     const n = Math.round(Math.hypot(...from.map((v, i) => to[i]! - v)) / 0.55);
     const at = (t: number): P3 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - 0.3 * Math.sin(Math.PI * t), from[2] + (to[2] - from[2]) * t];
     const line = [0, 0.25, 0.5, 0.75, 1].map(at);

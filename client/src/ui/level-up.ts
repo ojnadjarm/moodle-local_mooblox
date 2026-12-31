@@ -1,4 +1,5 @@
 import type { LevelUp } from '../rewards/level-up';
+import { COSMETICS } from '../rewards/catalog';
 import { itemName } from '../rewards/item-names';
 import { playChime } from './chime';
 import { confetti } from './confetti';
@@ -10,6 +11,7 @@ export interface LevelUpStrings {
   readonly levelup_title: string;
   readonly levelup_unlocked: string;
   readonly levelup_tailor: string;
+  readonly levelup_boatyard: string;
   readonly levelup_skip: string;
 }
 
@@ -17,6 +19,7 @@ export const DEFAULT_LEVELUP_STRINGS: LevelUpStrings = {
   levelup_title: 'Level {level}!',
   levelup_unlocked: 'You unlocked: {item}',
   levelup_tailor: 'It is waiting for you at the Tailor.',
+  levelup_boatyard: 'It is waiting for you at the Boatyard.',
   levelup_skip: 'Tap or press any key to go on',
 };
 
@@ -84,18 +87,25 @@ export class LevelUpMoment {
     el.className = `mooblox-levelup${calm ? ' is-calm' : ''}`;
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    const item = up.items[0];
     el.innerHTML = `<div class="mooblox-levelup-card"><div class="mooblox-levelup-badge">${STAR}<span></span></div>
-      <h2 class="mooblox-levelup-title"></h2><p class="mooblox-levelup-item"></p><p class="mooblox-levelup-tailor"></p><p class="mooblox-levelup-skip"></p></div>`;
+      <h2 class="mooblox-levelup-title"></h2><p class="mooblox-levelup-skip"></p></div>`;
     el.querySelector('.mooblox-levelup-badge span')!.textContent = String(up.level);
     el.querySelector('.mooblox-levelup-title')!.textContent = fill(s.levelup_title, { level: up.level });
-    const line = el.querySelector<HTMLElement>('.mooblox-levelup-item')!;
-    line.textContent = item ? fill(s.levelup_unlocked, { item: itemName(item, s) }) : '';
-    line.hidden = !item;
-    el.querySelector('.mooblox-levelup-skip')!.textContent = s.levelup_skip;
-    const tailor = el.querySelector<HTMLElement>('.mooblox-levelup-tailor')!;
-    tailor.textContent = s.levelup_tailor;
-    tailor.hidden = !item;
+    const skip = el.querySelector('.mooblox-levelup-skip')!;
+    skip.textContent = s.levelup_skip;
+    // A boat part comes first: it is the rare one.
+    const isBoat = (id: string): boolean => COSMETICS[id]?.slot === 'boat';
+    const first = [up.items.find(isBoat), up.items.find((id) => !isBoat(id))].filter((id) => id !== undefined);
+    for (const id of first) {
+      const line = (name: string, text: string): void => {
+        const p = document.createElement('p');
+        p.className = `mooblox-levelup-${name}`;
+        p.textContent = text;
+        skip.before(p);
+      };
+      line('item', fill(s.levelup_unlocked, { item: itemName(id, s) }));
+      line('tailor', isBoat(id) ? s.levelup_boatyard : s.levelup_tailor);
+    }
     el.addEventListener('pointerdown', () => this.close());
     this.host.appendChild(el);
     this.element = el;

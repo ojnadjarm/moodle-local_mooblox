@@ -2,6 +2,7 @@ import { Portraits } from '../ui/creator/portraits';
 import { CreatorPreview } from '../ui/creator/preview';
 import { TileSheet } from '../ui/creator/tiles';
 import { injectStyle, UI_FONT } from '../ui/style';
+import type { EarnedPart } from '../domain/rewards';
 import type { Boat } from './boat';
 import { FLAG_COLOURS, FLAG_H, FLAG_W, presetFlag, type BoatLook } from './boat-look';
 import { BoatModel, BoatSitters, frameBoat, yardGroups, type YardStrings, type YardTab } from './boatyard-tiles';
@@ -115,6 +116,7 @@ export class Boatyard {
   private sheet: TileSheet<BoatLook> | null = null;
   private tab: YardTab = 'boat';
   private drawingFlag = false;
+  private earned: readonly EarnedPart[] = [];
   private readonly refreshers: (() => void)[] = [];
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
@@ -257,6 +259,11 @@ export class Boatyard {
     this.onOpen(open);
   }
 
+  /** The parts to earn it shows, from the next tab on. */
+  setEarned(earned: readonly EarnedPart[]): void {
+    this.earned = earned;
+  }
+
   /** Opens on the drawing board. */
   draw(): void {
     this.tab = 'sail';
@@ -295,7 +302,7 @@ export class Boatyard {
   }
 
   private tilesOf(tab: YardTab): ReturnType<typeof yardGroups>[YardTab] {
-    return yardGroups({ words: this.words, sitters: this.show!.sitters, look: () => this.look, keep: (change) => this.keep(change), draw: () => this.openTab('sail', true) })[tab];
+    return yardGroups({ words: this.words, sitters: this.show!.sitters, earned: this.earned, look: () => this.look, keep: (change) => this.keep(change), draw: () => this.openTab('sail', true) })[tab];
   }
 
   /** Turns the boat so that the part on the panel is seen. */

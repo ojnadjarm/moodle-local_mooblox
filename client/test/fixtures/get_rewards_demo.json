@@ -217,6 +217,13 @@
     "outfit-candy",
     "hat-cap"
   ],
+  "boats": [
+    {
+      "part": "fox",
+      "owned": false,
+      "left": 2
+    }
+  ],
   "look": {
     "hat": "",
     "outfit": "",

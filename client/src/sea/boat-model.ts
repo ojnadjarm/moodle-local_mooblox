@@ -2,9 +2,11 @@ import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { block, join, limb, loft, plate, tag } from '../world/loft';
 import { Surface } from '../world/surfaces';
 import { bunting, lanterns, petBed } from './boat-extras';
+import { fox } from './boat-showpieces';
+import { chimney } from './boat-puffs';
 import { shownPattern, type BoatFront, type BoatLook, type BoatType, type SailPattern } from './boat-look';
 import { bench, BOAT, CREAM, flat, INK, LAMP, merged, planked, Role, ROPE, timberTo, WOOD, WOOD_DARK, type Add, type BoatPart, type Frames, type P3, type Part, type Timber } from './boat-planks';
-import { OTHER_PLANS, type BoatPlan, type Print } from './boat-types';
+import { OTHER_PLANS, type BoatPlan, type Masthead, type Print } from './boat-types';
 
 export { BOAT, hullCap } from './boat-planks';
 
@@ -35,6 +37,7 @@ const sailboat: BoatPlan = {
   sail: wing,
   print: { dir: [-Math.sin(SWING), -Math.cos(SWING)], from: 0.12, w: 2.35, top: 3.75 },
   fold: 'mast',
+  puff: { at: [-0.45, 1.75, -2.1], pipe: BOAT.deck },
   pet: [0.5, BOAT.deck, 1.05],
   lanterns: [[0.86, 0.84, 1.6], [-0.86, 0.84, 1.6], [0.58, 0.96, -2.4], [-0.58, 0.96, -2.4]],
   bunting: [[[0.05, 4.75, 0.6], [1.06, 0.76, 1.15]], [[-0.05, 4.75, 0.6], [-1.06, 0.76, 1.15]]],
@@ -50,24 +53,38 @@ function gather(): { parts: Part[]; add: Add; timber: Timber } {
 }
 
 /** The kid's boat without its sails, facing +z, waterline at y 0; the panes of its lanterns apart, for they glow. */
-export function boatGeometry(look: Pick<BoatLook, 'type' | 'front' | 'lanterns' | 'bunting' | 'petbed'>): BoatPart & { readonly panes: BufferGeometry | null } {
+export function boatGeometry(look: Pick<BoatLook, 'type' | 'front' | 'lanterns' | 'bunting' | 'petbed' | 'puffs'>): BoatPart & { readonly panes: BufferGeometry | null } {
   const plan = PLANS[look.type];
   const [boat, glow] = [gather(), gather()];
-  plan.hull(boat.add, boat.timber);
-  FRONT_ART[look.front](boat.add);
+  plan.hull(boat.add, boat.timber, glow.add);
+  const front = plan.front === undefined ? { y: 0, z: 0, stern: true } : plan.front;
+  if (front) FRONT_ART[look.front]((role, ...g) => boat.add(role, ...g.map((x) => x.translate(0, front.y, front.z))), front.stern ? boat.add : () => undefined);
   // The mast's golden knob.
-  boat.add(Role.fixed, limb([[0, BOAT.mast - 0.02, BOAT.mastZ, 0.09], [0, BOAT.mast + 0.08, BOAT.mastZ, 0.14], [0, BOAT.mast + 0.2, BOAT.mastZ, 0.03]], LAMP, 6));
+  const { x = 0, y, z } = mastOf(look.type);
+  boat.add(Role.fixed, limb([[x, y - 0.02, z, 0.09], [x, y + 0.08, z, 0.14], [x, y + 0.2, z, 0.03]], LAMP, 6));
+  if (look.puffs) chimney(boat.add, plan.puff);
   if (look.lanterns) lanterns(boat.add, glow.add, plan);
   if (look.bunting) bunting(boat.add, plan, look.front);
   if (look.petbed) petBed(boat.add, plan.pet);
   return { ...merged(boat.parts), panes: glow.parts.length ? merged(glow.parts).geometry : null };
 }
 
-/** What turns on a boat of `type`, round its axle. */
-export function wheelGeometry(type: BoatType): BoatPart | null {
-  const { parts, add } = gather();
-  PLANS[type].wheel?.build(add);
-  return parts.length ? merged(parts) : null;
+/** The top of the pole a boat's flag flies from. */
+export const mastOf = (type: BoatType): Masthead => PLANS[type].mast ?? { y: BOAT.mast, z: BOAT.mastZ };
+
+/** The top of its bow, where a gull sits. */
+export function crownOf({ type, front }: Pick<BoatLook, 'type' | 'front'>): { readonly z: number; readonly y: number } {
+  const { front: at, crown } = PLANS[type];
+  return crown ?? { z: CROWN[front].z + (at?.z ?? 0), y: CROWN[front].y + (at?.y ?? 0) };
+}
+
+/** What moves on a boat of `type`, each in its own space. */
+export function moverGeometries(type: BoatType): readonly BoatPart[] {
+  return (PLANS[type].movers ?? []).map((m) => {
+    const { parts, add } = gather();
+    m.build(add);
+    return merged(parts);
+  });
 }
 
 /** Whether the mainsail wears a picture rather than painted panels. */
@@ -80,10 +97,16 @@ export function sailGeometry(type: BoatType, print: boolean): BoatPart & { reado
   plan.sail(print ? main.add : rest.add, rest.add, rest.timber);
   const part = rest.parts.length ? merged(rest.parts) : { geometry: new BufferGeometry(), roles: new Uint8Array() };
   part.geometry.translate(0, 0, -BOAT.mastZ);
+  part.geometry.userData['yards'] = yardsOf(rest.parts);
   if (!print) return { ...part, print: null };
   const cloth = join(main.parts.map((p) => p.g)).translate(0, 0, -BOAT.mastZ);
+  cloth.userData['yards'] = yardsOf(main.parts);
   return { ...part, print: withPicture(cloth, plan.print) };
 }
+
+/** The height of the yard each vertex hangs from, NaN for what does not hang. */
+const yardsOf = (parts: readonly Part[]): Float32Array =>
+  Float32Array.from(parts.flatMap(({ g }) => new Array<number>(g.getAttribute('position').count).fill((g.userData['yard'] as number | undefined) ?? NaN)));
 
 /** Lays a picture over flat triangles, the right way round from whichever side a triangle is seen. */
 function withPicture(g: BufferGeometry, { dir, from, w, top }: Print): BufferGeometry {
@@ -99,7 +122,7 @@ function withPicture(g: BufferGeometry, { dir, from, w, top }: Print): BufferGeo
 }
 
 /** The dragon the hull is: neck and head at the bow, wide awake; at the stern the tail, curled aside, carrying the lantern. */
-function dragon(add: Add): void {
+function dragon(add: Add, stern: Add): void {
   const z = BOAT.bow;
   add(Role.hull, limb([[0, -0.15, 2.72, 0.2], [0, 0.55, 3.0, 0.3], [0, 1.2, 3.22, 0.3], [0, 1.8, 3.26, 0.26], [0, 2.3, 3.28, 0.26]], 0xffffff, 6));
   const y = 2.42;
@@ -118,26 +141,28 @@ function dragon(add: Add): void {
     ...[-1, 1].map((s) => limb([[s * 0.24, y + 0.34, z - 0.28, 0.13], [s * 0.42, y + 0.68, z - 0.56, 0.11], [s * 0.46, y + 1.05, z - 0.66, 0.07], [s * 0.4, y + 1.3, z - 0.56, 0.015]], 0xffffff, 5)),
     ...[[2.3, 2.98], [1.75, 2.98], [1.2, 2.92]].map(([h, d], i) => plate([[0, h! - 0.2, d! + 0.06], [0, h! + 0.24, d! - 0.3 + i * 0.03], [0, h! + 0.2, d! + 0.06]], 0.09, 0xffffff)),
     ...[0.62, 1.02, 1.42, 1.82].map((h, i) => block(0.4 - i * 0.03, 0.26, 0.12, 0xffffff, 0, h, [3.34, 3.48, 3.55, 3.54][i]!, 0.7)));
-  add(Role.hull, limb([[0, -0.1, -2.72, 0.16], [0, 0.6, -3.02, 0.24], [-0.1, 1.2, -3.3, 0.21], [-0.45, 1.72, -3.46, 0.17], [-0.92, 1.95, -3.32, 0.13], [-1.16, 1.86, -3.04, 0.09]], 0xffffff, 6));
-  add(Role.trim, plate([[-1.0, 1.98, -3.2], [-1.5, 2.36, -3.0], [-1.56, 1.9, -2.72], [-1.2, 1.78, -2.95]], 0.08, 0xffffff), ...([[-0.02, 1.0, -3.42], [-0.3, 1.62, -3.6]] as const).map(([x, h, d]) => plate([[x, h - 0.2, d + 0.06], [x - 0.04, h + 0.16, d - 0.24], [x - 0.02, h + 0.2, d + 0.08]], 0.08, 0xffffff)));
-  add(Role.fixed, limb([[-1.16, 1.84, -2.98, 0.02], [-1.16, 1.56, -2.98, 0.02]], INK, 4), block(0.24, 0.28, 0.24, LAMP, -1.16, 1.38, -2.98), block(0.3, 0.06, 0.3, INK, -1.16, 1.55, -2.98, 1.1), block(0.28, 0.05, 0.28, INK, -1.16, 1.22, -2.98));
+  stern(Role.hull, limb([[0, -0.1, -2.72, 0.16], [0, 0.6, -3.02, 0.24], [-0.1, 1.2, -3.3, 0.21], [-0.45, 1.72, -3.46, 0.17], [-0.92, 1.95, -3.32, 0.13], [-1.16, 1.86, -3.04, 0.09]], 0xffffff, 6));
+  stern(Role.trim, plate([[-1.0, 1.98, -3.2], [-1.5, 2.36, -3.0], [-1.56, 1.9, -2.72], [-1.2, 1.78, -2.95]], 0.08, 0xffffff), ...([[-0.02, 1.0, -3.42], [-0.3, 1.62, -3.6]] as const).map(([x, h, d]) => plate([[x, h - 0.2, d + 0.06], [x - 0.04, h + 0.16, d - 0.24], [x - 0.02, h + 0.2, d + 0.08]], 0.08, 0xffffff)));
+  stern(Role.fixed, limb([[-1.16, 1.84, -2.98, 0.02], [-1.16, 1.56, -2.98, 0.02]], INK, 4), block(0.24, 0.28, 0.24, LAMP, -1.16, 1.38, -2.98), block(0.3, 0.06, 0.3, INK, -1.16, 1.55, -2.98, 1.1), block(0.28, 0.05, 0.28, INK, -1.16, 1.22, -2.98));
 }
 
 /** A bare bow and stern: the stem and the sternpost run up into a carved curl. */
-function plain(add: Add): void {
+function plain(add: Add, stern: Add): void {
   const curl = (z: number, y: number, r: number, out: 1 | -1): [number, number, number, number][] =>
     Array.from({ length: 8 }, (_, i) => {
       const [a, k] = [Math.PI * (1.05 - i * 0.24), r * (1 - i * 0.1)];
       return [0, y + Math.sin(a) * k, z + out * Math.cos(a) * k, 0.12 - i * 0.008];
     });
-  add(Role.hull, tag(limb([[0, -0.15, 2.72, 0.14], [0, 0.6, 3.04, 0.18], [0, 1.2, 3.2, 0.16], [0, 1.68, 3.26, 0.13]], 0xffffff, 6), Surface.wood), tag(limb([[0, -0.1, -2.72, 0.13], [0, 0.6, -3.02, 0.17], [0, 1.1, -3.14, 0.14], [0, 1.4, -3.18, 0.11]], 0xffffff, 6), Surface.wood));
-  add(Role.trim, limb(curl(3.6, 1.76, 0.36, 1), 0xffffff, 6), limb(curl(-3.44, 1.46, 0.27, -1), 0xffffff, 6), block(0.36, 0.14, 0.36, 0xffffff, 0, 1.3, 3.22), block(0.32, 0.12, 0.32, 0xffffff, 0, 1.12, -3.13));
+  add(Role.hull, tag(limb([[0, -0.15, 2.72, 0.14], [0, 0.6, 3.04, 0.18], [0, 1.2, 3.2, 0.16], [0, 1.68, 3.26, 0.13]], 0xffffff, 6), Surface.wood));
+  stern(Role.hull, tag(limb([[0, -0.1, -2.72, 0.13], [0, 0.6, -3.02, 0.17], [0, 1.1, -3.14, 0.14], [0, 1.4, -3.18, 0.11]], 0xffffff, 6), Surface.wood));
+  add(Role.trim, limb(curl(3.6, 1.76, 0.36, 1), 0xffffff, 6), block(0.36, 0.14, 0.36, 0xffffff, 0, 1.3, 3.22));
+  stern(Role.trim, limb(curl(-3.44, 1.46, 0.27, -1), 0xffffff, 6), block(0.32, 0.12, 0.32, 0xffffff, 0, 1.12, -3.13));
 }
 
 /** The top of each front: metres ahead of the middle, over the water. */
-export const CROWN: Readonly<Record<BoatFront, { readonly z: number; readonly y: number }>> = { dragon: { z: BOAT.bow, y: BOAT.crown }, plain: { z: 3.6, y: 2.2 } };
+const CROWN: Readonly<Record<BoatFront, { readonly z: number; readonly y: number }>> = { dragon: { z: BOAT.bow, y: BOAT.crown }, plain: { z: 3.6, y: 2.2 }, fox: { z: 3.4, y: 2.55 } };
 
-const FRONT_ART: Readonly<Record<BoatFront, (add: Add) => void>> = { dragon, plain };
+const FRONT_ART: Readonly<Record<BoatFront, (add: Add, stern: Add) => void>> = { dragon, plain, fox };
 
 /** The wrist on the mast the wing's fingers spread from, and their tips: [metres aft of the mast, height]. */
 const WRIST = 4.45;
@@ -187,17 +212,21 @@ function panel(w: P3, a: P3, m: P3, b: P3, A: P3, M: P3, B: P3): BufferGeometry 
   return tag(flat(tris.flatMap(([p, q, r]) => [[p, q, r], [p, r, q]]), 0xffffff), Surface.cloth);
 }
 
+/** How bright the hull's deeper shade is. */
+const DEEP = 0.62;
+
 /** Recolours the boat's roles in place (one colour upload): hull, sail with its pattern, trim. */
 export function paintBoat(g: BufferGeometry, roles: Uint8Array, look: BoatLook): void {
   const colour = g.getAttribute('color') as BufferAttribute;
   const hull = new Color(look.hull);
   const sail = new Color(look.sail);
   const trim = new Color(look.trim);
+  const deep = hull.clone().multiplyScalar(DEEP);
   const pattern = printed(look) ? 'plain' : shownPattern(look);
   for (let i = 0; i < roles.length; i++) {
     const r = roles[i]!;
     if (r === Role.fixed) continue;
-    const c = r === Role.hull ? hull : r === Role.trim || inTrim(r, pattern) ? trim : sail;
+    const c = r === Role.hull ? hull : r === Role.deep ? deep : r === Role.trim || inTrim(r, pattern) ? trim : sail;
     colour.setXYZ(i, c.r, c.g, c.b);
   }
   colour.needsUpdate = true;
@@ -207,7 +236,7 @@ export function paintBoat(g: BufferGeometry, roles: Uint8Array, look: BoatLook):
 export const FLAG_SIZE = { w: 1.25, h: 0.92 } as const;
 
 /** The flag cloth: a grid hanging off the mast top towards -z, uv over the drawing (left edge at the pole). */
-export function flagGeometry(): BufferGeometry {
+export function flagGeometry(mast: Masthead = { y: BOAT.mast, z: BOAT.mastZ }): BufferGeometry {
   const cols = 8;
   const rows = 4;
   const pos: number[] = [];
@@ -215,7 +244,7 @@ export function flagGeometry(): BufferGeometry {
   const idx: number[] = [];
   for (let r = 0; r <= rows; r++) {
     for (let c = 0; c <= cols; c++) {
-      pos.push(0, BOAT.mast + 0.1 - (r / rows) * FLAG_SIZE.h, BOAT.mastZ - 0.08 - (c / cols) * FLAG_SIZE.w);
+      pos.push(0, mast.y + 0.1 - (r / rows) * FLAG_SIZE.h, mast.z - 0.08 - (c / cols) * FLAG_SIZE.w);
       uv.push(c / cols, 1 - r / rows);
     }
   }

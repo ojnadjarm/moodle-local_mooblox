@@ -1,6 +1,7 @@
 import type { Object3D } from 'three';
 import type { AudioEngine } from '../audio/engine';
 import type { Destination } from '../domain/destination';
+import type { EarnedPart } from '../domain/rewards';
 import type { WorldData } from '../domain/types';
 import type { Pointing } from '../interaction/pointing';
 import type { Outfitter } from '../player/attachments';
@@ -165,6 +166,8 @@ export interface SeaView {
   readonly pointing: Pointing;
   /** The course's rewards are on or off: the HUD counter row, or only the finds so far. */
   setRewards(on: boolean): void;
+  /** The boat parts to earn that the boatyard shows. */
+  setEarned(parts: readonly EarnedPart[]): void;
   setLook(look: string): void;
   fish(): void;
   /** Where the chart's treasures lie (dev and probes). */

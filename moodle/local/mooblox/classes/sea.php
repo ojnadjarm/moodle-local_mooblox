@@ -16,6 +16,8 @@
 
 namespace local_mooblox;
 
+use local_mooblox\rewards\boat_parts;
+
 /**
  * The sea's preferences: the kid's boat and flag, and the sea progress kept per course.
  *
@@ -30,18 +32,21 @@ class sea {
     /** @var string Prefix of the per-course sea progress preference (the course id follows). */
     const PROGRESS = 'local_mooblox_sea_';
 
-    /** @var string[] Boat parts by letter: colours, sail pattern, flag pixels, type, front, lanterns, bunting, pet's bed. */
+    /** @var string[] Boat parts by letter: colours, sail pattern, flag pixels, type, front, lanterns, bunting, pet's bed,
+     * rainbow trail, puffs. */
     const BOAT_PARTS = [
         'h' => '/^[0-9a-f]{6}$/D',
         's' => '/^[0-9a-f]{6}$/D',
         't' => '/^[0-9a-f]{6}$/D',
         'p' => '/^[0-4]$/D',
         'f' => '/^[0-7]{192}$/D',
-        'b' => '/^[0-2]$/D',
-        'n' => '/^[01]$/D',
+        'b' => '/^[0-5]$/D',
+        'n' => '/^[0-2]$/D',
         'l' => '/^[01]$/D',
         'g' => '/^[01]$/D',
         'y' => '/^[01]$/D',
+        'r' => '/^[01]$/D',
+        'u' => '/^[01]$/D',
     ];
 
     /** @var int Largest boat value accepted (bytes). */
@@ -54,24 +59,44 @@ class sea {
     const PROGRESS_MAX = 65536;
 
     /**
-     * Cleans a boat value: its known, valid parts joined by dots, '' when none is.
+     * Cleans the current user's boat: its known, valid parts joined by dots, '' when none is; in place of a part they have not
+     * earned the one they had stays.
      *
      * @param mixed $value the submitted value
      * @param string $name the preference name
      * @return string
      */
     public static function clean_boat($value, string $name = ''): string {
+        global $USER;
         if (!is_string($value) || strlen($value) > self::BOAT_MAX) {
             return '';
         }
-        $clean = [];
-        foreach (explode('.', $value) as $part) {
-            $letter = substr($part, 0, 1);
-            if (isset(self::BOAT_PARTS[$letter]) && preg_match(self::BOAT_PARTS[$letter], substr($part, 1))) {
-                $clean[$letter] = $part;
+        $clean = self::parts($value);
+        $saved = null;
+        foreach ($clean as $letter => $part) {
+            if (!boat_parts::allowed($USER->id, $letter, substr($part, 1))) {
+                $saved ??= self::parts((string) get_user_preferences(self::BOAT, ''));
+                $clean[$letter] = $saved[$letter] ?? '';
             }
         }
         return implode('.', array_filter(array_replace(array_fill_keys(array_keys(self::BOAT_PARTS), ''), $clean)));
+    }
+
+    /**
+     * The known, valid parts of a boat value.
+     *
+     * @param string $value a boat
+     * @return string[] by letter
+     */
+    private static function parts(string $value): array {
+        $parts = [];
+        foreach (explode('.', $value) as $part) {
+            $letter = substr($part, 0, 1);
+            if (isset(self::BOAT_PARTS[$letter]) && preg_match(self::BOAT_PARTS[$letter], substr($part, 1))) {
+                $parts[$letter] = $part;
+            }
+        }
+        return $parts;
     }
 
     /**

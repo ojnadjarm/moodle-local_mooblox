@@ -32,6 +32,12 @@ const NAMES: Readonly<Record<string, string>> = {
   'trophy-bronze': 'Bronze trophy',
   'trophy-silver': 'Silver trophy',
   'trophy-gold': 'Gold trophy',
+  'boat-fox': 'Fox front',
+  'boat-tallship': 'Tall ship',
+  'boat-puffs': 'Heart and star puffs',
+  'boat-narwhal': 'Narwhal boat',
+  'boat-trail': 'Rainbow trail',
+  'boat-skyboat': 'Sky boat',
 };
 
 /** Lang key of an item name (`hat-cap` → `item_hat_cap`). */

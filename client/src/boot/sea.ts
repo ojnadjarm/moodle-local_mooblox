@@ -62,7 +62,6 @@ import { SailCamera } from '../sea/sail-camera';
 import { SeaEffects } from '../sea/sea-effects';
 import { SeaSky } from '../sea/sea-sky';
 import type { SeaMesh } from '../sea/swell';
-import { BOAT } from '../sea/boat-model';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -550,7 +549,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
-    new Gulls(env, (x, z) => pickupSets.map((p) => p.nearest(x, z)).find((f) => f) ?? null, () => boat.crown),
+    new Gulls(env, (x, z) => pickupSets.map((p) => p.nearest(x, z)).find((f) => f) ?? null, () => boat),
     surprises,
     new Turtles(env),
     ...pickupSets,
@@ -726,7 +725,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return boat.seat.getWorldPosition(seat);
   };
   const behind = camera.behind;
-  const sailCamera = new SailCamera(camera, state, boat.group);
+  const sailCamera = new SailCamera(camera, state, boat);
   // Afloat the kid stays in the scene and takes the seat's world pose each frame (pets, pick-ups and sound read world positions).
   let riding = false;
   const seatTurn = new Quaternion();
@@ -888,7 +887,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         const body = [-2.2, 0, 2.2].map((k) => ({ x: state.x + Math.sin(state.yaw) * k, y: WATER_Y + 0.6, z: state.z + Math.cos(state.yaw) * k, r: 1.3 }));
         // From the island only the mast stands over the quay; from the dock it is close and thin.
         const p = player.body.position;
-        const mast = { ...hull, r: Math.hypot(p.x - state.x, p.z - state.z) < 12 ? 0.3 : 0.8, up: BOAT.mast - 2 };
+        const mast = { ...hull, r: Math.hypot(p.x - state.x, p.z - state.z) < 12 ? 0.3 : 0.8, up: boat.masthead.y - 2 };
         const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => [...body, mast].reduce<number | null>((d, b) => d ?? ballHit(origin, direction, b, slack), null);
         out.push({ key: 'boat', name: boatName, ...hull, hit, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const g = guards[h.island]!;
@@ -1900,6 +1899,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     openJournal: (o) => openJournal(o),
     pointing,
     setRewards: (on) => hud.setRewards(on),
+    setEarned: (parts) => yard.setEarned(parts),
     setLook: (l) => {
       boatLook = decodeBoat(l);
       boat.setLook(boatLook);

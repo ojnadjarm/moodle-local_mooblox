@@ -53,6 +53,13 @@ export interface ClassGoal {
   readonly timeReached: number;
 }
 
+/** A boat part to earn that the boatyard shows: the child's, or how many level-ups away. */
+export interface EarnedPart {
+  readonly part: string;
+  readonly owned: boolean;
+  readonly left: number;
+}
+
 export interface Rewards {
   readonly enabled: boolean;
   readonly xp: number;
@@ -64,6 +71,7 @@ export interface Rewards {
   readonly quests: readonly Quest[];
   readonly collectibles: readonly Collectible[];
   readonly unlocks: readonly string[];
+  readonly boats: readonly EarnedPart[];
   readonly look: Look;
   readonly trophies: readonly Trophy[];
   readonly weeks: LearningWeeks;

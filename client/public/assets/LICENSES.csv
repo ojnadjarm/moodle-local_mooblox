@@ -57,6 +57,7 @@ file,pack,author,license,source,sha256_16
 "kit/pirate/ship-small.glb","Kenney Pirate Kit","Kenney (kenney.nl)","CC0-1.0","https://kenney.nl/assets/pirate-kit","6fdabdfd358f345a"
 "cosmetics/pets.glb","Kenney Cube Pets 2.0","Kenney (kenney.nl)","CC0-1.0","https://kenney.nl/assets/cube-pets","0b6315598ba508ef"
 "cosmetics/hats.glb","MOOBLOX hats (client/tools/hats.py in Blender 5.0.1)","MOOBLOX contributors","CC0-1.0","client/tools/hats.py","449a6c868778b649"
+"built:boats","MOOBLOX designed boats, their fronts, trail and puffs (client/src/sea/boat-showpieces.ts)","MOOBLOX contributors","GPL-3.0-or-later","client/src/sea/boat-showpieces.ts",""
 "built:trophy-hall","MOOBLOX designed trophy pedestals and hall (client/src/world/trophy-hall.ts)","MOOBLOX contributors","GPL-3.0-or-later","client/src/world/trophy-hall.ts",""
 "kit.glb","Kenney Nature Kit + Fantasy Town Kit 2.0 + City Kit (Suburban) 2.0 + Pirate Kit (packed from kit-src/ by tools/pack-kit.mjs)","Kenney (kenney.nl)","CC0-1.0","https://kenney.nl/assets","4d4df8d990cad96e"
 "audio/step-grass-0.ogg","Kenney Impact Sounds 1.0","Kenney (kenney.nl)","CC0-1.0","https://kenney.nl/assets/impact-sounds","0827107a54ca0344"

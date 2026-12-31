@@ -177,7 +177,10 @@ export class CoursePlace implements Place {
       });
     }
     const rewards = await startRewards(view, interaction, { gateway, courseId: courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store, petPerch: () => sea.petPerch() });
-    const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
+    const counters = (): void => {
+      sea.setRewards(!!rewards.store.rewards?.enabled);
+      sea.setEarned(rewards.store.rewards?.boats ?? []);
+    };
     counters();
     rewards.store.subscribe(counters);
     sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges });

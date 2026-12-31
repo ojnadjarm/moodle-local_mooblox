@@ -126,11 +126,11 @@ async function boot(): Promise<void> {
   if (params.has('weeks')) rewards.weeks.weeks = Number(params.get('weeks'));
   const fake = new DevRewardsGateway(dto, rewards, Number(params.get('xp') ?? rewards.xp), params.get('collect') === 'all', devGoal(params.get('goal')), shaped);
   const here = { id: courseid, fullname: (await fake.getWorld(courseid)).courseName, summary: '', image: '', progress: 0, completed: false, lastaccess: 0, url: '', xp: 0, level: 0, gems: 0, gemstotal: 0, crystals: 0, stars: 0, trophies: [], state: 'open', reason: '' } satisfies HubRow;
-  const hub: HubData = { courses: [here], paths: [], badges: [], mark: '' };
+  const hub: HubData = { courses: [here], paths: [], badges: [], boats: [], mark: '' };
   const gateway = Object.assign(fake, { getHub: async () => hub });
   // The page's badges count as celebrated (`?fresh`: a first visit); `?earn` hands out "Island champion" 2.5 s after the start.
   if (!params.has('fresh')) localStorage.setItem(celebratedKey(0, courseid), JSON.stringify(rewards.trophies.map((t) => t.badgeid)));
-  const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', sound: params.get('sound') ?? '', rev: 1 }));
+  const config = readConfig(JSON.stringify({ wwwroot: location.origin, courseid, sesskey: '', firstname: 'Dev', avatar: params.get('avatar') ?? '', boat: params.get('boat') ?? '', sound: params.get('sound') ?? '', rev: 1 }));
   const shell = new WorldShell(root, config, new URL('/assets/', location.href).href, gateway as unknown as AjaxGateway);
   await shell.enterCourse(courseid);
   const live = (window as unknown as { mooblox: { rewards: RewardsRuntime } }).mooblox;

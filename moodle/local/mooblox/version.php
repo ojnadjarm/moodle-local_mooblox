@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.112 (the Draw your own button at the Boatyard is white on blue)';
-$plugin->version = 2026123143;
+$plugin->release = '0.3.113 (the small Tailor is a thread spool and the small Boatyard an old boat on its end, each with an apprentice at work)';
+$plugin->version = 2027010100;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

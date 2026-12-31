@@ -32,7 +32,9 @@ import type { SmokeSource } from './smoke';
 import { SWING_BED } from './swings';
 import { ARCH, BEDS, GROVES, type Guard, HALL, homePoint, homeYaw, HOUSES, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
 import { musicHouse, spyglassHouse } from './home-houses';
-import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
+import { ARCH_BOXES, ARCH_DISCS, archParts } from './home-gateway';
+import { boatHut, PAINTER_GUARD } from './trades/boat-hut';
+import { spoolShop, TAILOR_GUARD } from './trades/spool-shop';
 import type { ShopParts } from '../hub/hub-shops';
 import type { WorksSpot } from './clockwork';
 import { WORKS_GUARD } from './landmarks/timekeeper';
@@ -240,7 +242,7 @@ export interface HomeFixture {
   readonly yaw: number;
 }
 
-/** The course main island's name gateway, boat-repair hut and tailor's kiosk, the shops with the spot in front of their doors. */
+/** The course main island's name gateway, small Boatyard and small Tailor Shop, the shops with the spot in front of their doors. */
 export interface HomeFixtures {
   readonly arch: HomeFixture;
   readonly yard: HomeFixture & { readonly door: { readonly x: number; readonly z: number } };
@@ -662,8 +664,8 @@ class Designer {
   }
 
   /**
-   * The course's main island at sea, laid by hand (`home-plan.ts`): the walk from the quay between the boat-repair hut and the
-   * tailor's kiosk, under the name gateway to the fountain plaza, on to the stair and the Timekeeper straight across from the
+   * The course's main island at sea, laid by hand (`home-plan.ts`): the walk from the quay between the small Boatyard and the
+   * small Tailor Shop, under the name gateway to the fountain plaza, on to the stair and the Timekeeper straight across from the
    * port; side walks to the hall's lawn and the market, a playground, two houses, groves and flower beds framing it all.
    */
   private home(hub: Circle, b: number): void {
@@ -793,7 +795,7 @@ class Designer {
     return { x: hub.x, z: hub.z, radius: ARCH.u + 2, angle: b - Math.PI, lawn: null, y: FRAME.h + SOIL, plots: [], beds, singles, walks: [], slabs: [], ends: [], water: [], trunks: [], stones: [], gate: hub };
   }
 
-  /** The name gateway, the boat-repair hut and the tailor's kiosk at their spots: solid parts collide, light trim does not. */
+  /** The name gateway, the small Boatyard and the small Tailor Shop at their spots: solid parts collide, light trim does not. */
   private homeShops(hub: Circle, b: number): HomeFixtures {
     const lay = (s: HomeSpot, parts: ShopParts, discs: readonly (readonly [number, number, number])[]): HomeFixture => {
       const p = homePoint(hub, b, s.u, s.v);
@@ -812,11 +814,14 @@ class Designer {
       const d = shopDoor(s);
       return homePoint(hub, b, d.u, d.v);
     };
-    return {
+    const home = {
       arch: lay(ARCH, archParts(this.p), ARCH_DISCS),
-      yard: { ...lay(SHOPS.yard, hutParts(this.p), SHOPS.yard.discs), door: door(SHOPS.yard) },
-      tailor: { ...lay(SHOPS.tailor, kioskParts(this.p), SHOPS.tailor.discs), door: door(SHOPS.tailor) },
+      yard: { ...lay(SHOPS.yard, boatHut(this.p), SHOPS.yard.discs), door: door(SHOPS.yard) },
+      tailor: { ...lay(SHOPS.tailor, spoolShop(this.p), SHOPS.tailor.discs), door: door(SHOPS.tailor) },
     };
+    this.worksAt({ kind: 'yard', x: home.yard.x, y: 0, z: home.yard.z, yaw: home.yard.yaw }, PAINTER_GUARD);
+    this.worksAt({ kind: 'tailor', x: home.tailor.x, y: 0, z: home.tailor.z, yaw: home.tailor.yaw }, TAILOR_GUARD);
+    return home;
   }
 
   /**

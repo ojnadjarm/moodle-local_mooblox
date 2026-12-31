@@ -174,7 +174,7 @@ const offshore = async (name) => {
     const i = m.view.layout.hubs.length + m.view.layout.zones.findIndex((z) => z.sectionId === id);
     const [s, p] = [m.islands[i], m.ports[i]];
     const l = Math.hypot(p.x - s.x, p.z - s.z);
-    Object.assign(m.boat, { x: p.x + ((p.x - s.x) / l) * 60, z: p.z + ((p.z - s.z) / l) * 60 });
+    Object.assign(m.boat, { x: p.x + ((p.x - s.x) / l) * 90, z: p.z + ((p.z - s.z) / l) * 90 });
     m.player.camera.yaw = Math.atan2(m.boat.x - p.x, m.boat.z - p.z);
   }, name);
   await wait(2500);

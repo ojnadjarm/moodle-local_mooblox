@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.105 (the new port: a round harbour wall and the rainbow keeper\'s landing)';
-$plugin->version = 2026123135;
+$plugin->version = 2026123136;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

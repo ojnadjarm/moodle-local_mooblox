@@ -859,9 +859,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const k = teleporter.at(sea.current);
       if (moored === h) {
         const hull = { x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6 };
-        // From the island only the mast stands over the quay.
-        const mast = { ...hull, r: 0.8, up: BOAT.mast - 2 };
-        const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => ballHit(origin, direction, hull, slack) ?? ballHit(origin, direction, mast, slack);
+        // The view passes low over the hull to the island behind it: only the boat's own body counts.
+        const body = [-2.2, 0, 2.2].map((k) => ({ x: state.x + Math.sin(state.yaw) * k, y: WATER_Y + 0.6, z: state.z + Math.cos(state.yaw) * k, r: 1.3 }));
+        // From the island only the mast stands over the quay; from the dock it is close and thin.
+        const p = player.body.position;
+        const mast = { ...hull, r: Math.hypot(p.x - state.x, p.z - state.z) < 12 ? 0.3 : 0.8, up: BOAT.mast - 2 };
+        const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => [...body, mast].reduce<number | null>((d, b) => d ?? ballHit(origin, direction, b, slack), null);
         out.push({ key: 'boat', name: boatName, ...hull, hit, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: -1, z: l.z, r: 2, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });

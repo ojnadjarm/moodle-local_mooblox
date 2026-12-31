@@ -1,12 +1,14 @@
 import { painted } from '../../world/loft';
 import { CLOTH } from './catalog';
 import { sleeveOf } from './outfit';
-import { accent, block, mirrored, mix, type Part, type QuadPart } from './parts';
+import { accent, mirrored, mix, type Part, type QuadPart } from './parts';
 import { bands, dots, mesh, tinted, type P3 } from './shapes';
 import { TOPS } from './tops';
 
 /** How far a print stands off its cloth (m): enough not to flicker. */
 const LIFT = 0.006;
+/** The most a print stands off a sleeve (m): sleeves are thinner than what is on the body. */
+const SLEEVE = 0.056;
 const RAINBOW = ['purple', 'blue', 'green', 'yellow', 'orange', 'red'].map((id) => CLOTH[id]!);
 
 /** How far a top stands off the body, front and back (m). */
@@ -19,7 +21,7 @@ const CHEST: Readonly<Record<string, readonly [number, number]>> = { hoodie: [1.
 export function printParts(print: string, top: string, cloth: number, second: number, covered: boolean): Part[] {
   if (print === 'none') return [];
   const vest = top === 'vest';
-  if (print in PATTERNS) return PATTERNS[print]!(vest ? second : cloth, vest ? accent(second) : second, (vest ? 0 : thickOf(top)) + LIFT, sleeveOf(top));
+  if (print in PATTERNS) return PATTERNS[print]!(vest ? second : cloth, vest ? accent(second) : second, (vest ? 0 : thickOf(top)) + LIFT, top === 'layered' ? 1.44 : sleeveOf(top));
   const z = 0.3 + thickOf(top) + LIFT;
   const ratio = print === 'drawing' ? 4 / 3 : 7 / 9;
   const colour = print === 'drawing' ? 0xffffff : second;
@@ -43,12 +45,12 @@ const PATTERNS: Readonly<Record<string, Pattern>> = {
     const rows = [1.18, 1.44, 1.7];
     const [front, back] = [0.3 + lift, -0.3 - lift];
     return [
-      ...rows.map((y) => block('torso', -0.4 - lift, 0.4 + lift, y, y + 0.1, back, front, half, 0.07 + lift)),
+      ...rows.map((y) => bands('torso', round(lift), 0.07 + lift, [y, y + 0.1], [half], true)),
       ...[-0.22, 0, 0.22].flatMap((x) => [...strip(x, 1.06, 1.88, 0.1, half, 0.003, 'torso', front, back), ...rows.flatMap((y) => strip(x, y, y + 0.1, 0.1, second, 0.006, 'torso', front, back))]),
       ...mirrored((s) => {
-        const [x0, x1, z0, z1] = roundArm(s, lift + 0.015);
+        const [, , z0, z1] = roundArm(s, Math.min(lift, SLEEVE) + 0.002);
         const on = rows.filter((y) => y > sleeve + 0.05);
-        return sleeve > 1.8 ? [] : [...on.map((y) => block(arm(s), x0, x1, y, y + 0.1, z0, z1, half, 0.07)), ...strip(s * 0.6, sleeve + 0.1, 1.88, 0.1, half, 0.003, arm(s), z1, z0), ...on.flatMap((y) => strip(s * 0.6, y, y + 0.1, 0.1, second, 0.006, arm(s), z1, z0))];
+        return sleeve > 1.8 ? [] : [...on.map((y) => bands(arm(s), roundArm(s, Math.min(lift, SLEEVE) + 0.002), 0.06 + Math.min(lift, SLEEVE), [y, y + 0.1], [half], true)), ...strip(s * 0.6, sleeve + 0.1, 1.88, 0.1, half, 0.003, arm(s), z1, z0), ...on.flatMap((y) => strip(s * 0.6, y, y + 0.1, 0.1, second, 0.006, arm(s), z1, z0))];
       }),
     ];
   },
@@ -80,7 +82,7 @@ const PATTERNS: Readonly<Record<string, Pattern>> = {
     return [
       dots('torso', spots.flatMap(([x, y]) => [{ p: [x, y, z], out: 'front' as const }, { p: [x, y, -z], out: 'back' as const }]), 0.055, second),
       ...(on.length && sleeve < 1.8 ? mirrored((s) => {
-        const [x0, x1, z0, z1] = roundArm(s, lift + 0.002);
+        const [x0, x1, z0, z1] = roundArm(s, Math.min(lift, SLEEVE) + 0.002);
         const at = on.flatMap((y, i) => {
           const x = s * (i % 2 ? 0.52 : 0.68);
           const side: P3 = [s > 0 ? x1 : x0, y, i % 2 ? 0 : -0.2];
@@ -94,8 +96,8 @@ const PATTERNS: Readonly<Record<string, Pattern>> = {
     const edges = Array.from({ length: 7 }, (_, i) => 1.2 + i * 0.085);
     const from = edges.findIndex((y) => y > sleeve + 0.05);
     return [
-      bands('torso', round(lift), 0.07 + lift, edges, RAINBOW),
-      ...(from >= 0 && from < 6 ? mirrored((s) => [bands(arm(s), roundArm(s, lift + 0.002), 0.065, edges.slice(from), RAINBOW.slice(from))]) : []),
+      bands('torso', round(lift), 0.07 + lift, edges, RAINBOW, true),
+      ...(from >= 0 && from < 6 ? mirrored((s) => [bands(arm(s), roundArm(s, Math.min(lift, SLEEVE) + 0.002), 0.06 + Math.min(lift, SLEEVE), edges.slice(from), RAINBOW.slice(from), true)]) : []),
     ];
   },
 };

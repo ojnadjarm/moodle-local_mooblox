@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.85 (new clothes, bags and your own drawing on a shirt)';
-$plugin->version = 2026123114;
+$plugin->release = '0.3.86 (new clothes, bags and your own drawing on a shirt)';
+$plugin->version = 2026123115;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

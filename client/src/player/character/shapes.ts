@@ -74,10 +74,12 @@ export function within(parts: readonly Part[], half: Half): Part[] {
 const corners = ([x0, x1, z0, z1]: readonly [number, number, number, number], k: number): [number, number][] =>
   [[x1 - k, z1], [x1, z1 - k], [x1, z0 + k], [x1 - k, z0], [x0 + k, z0], [x0, z0 + k], [x0, z1 - k], [x0 + k, z1]];
 
-/** A chamfered block of stacked bands: `edges` are their heights from below, one colour each. */
-export function bands(bone: BoneName, sides: readonly [number, number, number, number], bevel: number, edges: readonly number[], colours: readonly number[]): MeshPart {
+/** A chamfered block of stacked bands: `edges` are their heights from below, one colour each. An `open` one has no top and bottom, for round something. */
+export function bands(bone: BoneName, sides: readonly [number, number, number, number], bevel: number, edges: readonly number[], colours: readonly number[], open = false): MeshPart {
   const paint = (p: Vector3): number => colours[Math.max(0, edges.findIndex((y) => y > p.y) - 1)] ?? colours[colours.length - 1]!;
-  return mesh(skin(edges.map((y) => corners(sides, bevel).map(([x, z]) => new Vector3(x, y, z))), paint), undefined, bone);
+  const m = mesh(skin(edges.map((y) => corners(sides, bevel).map(([x, z]) => new Vector3(x, y, z))), paint), undefined, bone);
+  const walls = (edges.length - 1) * 8 * 2 * 9;
+  return open ? { ...m, positions: m.positions.subarray(0, walls), colours: m.colours.subarray(0, walls) } : m;
 }
 
 /** One colour for `count` vertices. */

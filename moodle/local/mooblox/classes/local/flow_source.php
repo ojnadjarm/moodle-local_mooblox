@@ -56,12 +56,7 @@ final class flow_source {
         if (!$this->available()) {
             return null;
         }
-        try {
-            $graph = ($this->api)::student_graph($courseid, $userid);
-        } catch (\Throwable $e) {
-            debugging('Path flow could not be read: ' . $e->getMessage(), DEBUG_DEVELOPER);
-            return null;
-        }
+        $graph = $this->read(fn() => ($this->api)::student_graph($courseid, $userid));
         if (!is_array($graph)) {
             return null;
         }
@@ -90,55 +85,104 @@ final class flow_source {
      *
      * @param int $userid user id
      * @return array[] id, name, steps (courseid, name, order, state, reason, enforced, enter, progress) in path order and
-     *     links (from, to); [] when Path flow is absent or fails
+     *     links (from, to); a path that cannot be read is left out, [] when Path flow is absent
      */
     public function paths(int $userid): array {
         if (!$this->available()) {
             return [];
         }
-        try {
-            $paths = [];
-            foreach (($this->api)::paths_for_user($userid) as $summary) {
-                $graph = ($this->api)::path_graph((int) $summary['id'], $userid);
-                $steps = [];
-                foreach ($graph['steps'] ?? [] as $step) {
-                    $courseid = (int) ($step['courseid'] ?? 0);
-                    $enter = can_access_course(get_course($courseid), $userid, '', true);
-                    $enforced = !empty($step['enforced']);
-                    if (!$enter && $enforced && self::suspended($courseid, $userid)) {
-                        continue;
-                    }
-                    $steps[$courseid] = [
-                        'courseid' => $courseid,
-                        'name' => (string) ($step['name'] ?? ''),
-                        'order' => (int) ($step['order'] ?? 0),
-                        'state' => (string) ($step['state'] ?? ''),
-                        'reason' => (string) ($step['reason'] ?? ''),
-                        'enforced' => $enforced,
-                        'enter' => $enter,
-                        'progress' => (int) ($step['progress'] ?? 0),
-                    ];
-                }
-                $links = [];
-                foreach ($graph['edges'] ?? [] as $edge) {
-                    $from = (int) ($edge['from'] ?? 0);
-                    $to = (int) ($edge['to'] ?? 0);
-                    if (isset($steps[$from], $steps[$to])) {
-                        $links[] = ['from' => $from, 'to' => $to];
-                    }
-                }
-                $paths[] = [
-                    'id' => (int) ($graph['id'] ?? $summary['id']),
-                    'name' => (string) ($graph['name'] ?? ''),
-                    'steps' => array_values($steps),
-                    'links' => $links,
-                ];
+        $paths = [];
+        foreach ($this->read(fn() => ($this->api)::paths_for_user($userid)) ?? [] as $summary) {
+            $path = $this->read(fn() => $this->path((int) $summary['id'], $userid));
+            if ($path) {
+                $paths[] = $path;
             }
-            return $paths;
+        }
+        return self::one_reason($paths);
+    }
+
+    /**
+     * One path of a user; see paths().
+     *
+     * @param int $pathid path id
+     * @param int $userid user id
+     * @return array
+     */
+    private function path(int $pathid, int $userid): array {
+        $graph = ($this->api)::path_graph($pathid, $userid);
+        $steps = [];
+        foreach ($graph['steps'] ?? [] as $step) {
+            $courseid = (int) ($step['courseid'] ?? 0);
+            $enter = can_access_course(get_course($courseid), $userid, '', true);
+            $enforced = !empty($step['enforced']);
+            if (!$enter && $enforced && self::suspended($courseid, $userid)) {
+                continue;
+            }
+            $steps[$courseid] = [
+                'courseid' => $courseid,
+                'name' => (string) ($step['name'] ?? ''),
+                'order' => (int) ($step['order'] ?? 0),
+                'state' => (string) ($step['state'] ?? ''),
+                'reason' => (string) ($step['reason'] ?? ''),
+                'enforced' => $enforced,
+                'enter' => $enter,
+                'progress' => (int) ($step['progress'] ?? 0),
+            ];
+        }
+        $links = [];
+        foreach ($graph['edges'] ?? [] as $edge) {
+            $from = (int) ($edge['from'] ?? 0);
+            $to = (int) ($edge['to'] ?? 0);
+            if (isset($steps[$from], $steps[$to])) {
+                $links[] = ['from' => $from, 'to' => $to];
+            }
+        }
+        return ['id' => (int) ($graph['id'] ?? $pathid), 'name' => (string) ($graph['name'] ?? ''),
+            'steps' => array_values($steps), 'links' => $links];
+    }
+
+    /**
+     * Reads from Path flow; null, with a developer notice, when it fails.
+     *
+     * @param callable $read the call
+     * @return mixed
+     */
+    private function read(callable $read): mixed {
+        try {
+            return $read();
         } catch (\Throwable $e) {
             debugging('Path flow could not be read: ' . $e->getMessage(), DEBUG_DEVELOPER);
-            return [];
+            return null;
         }
+    }
+
+    /**
+     * Gives a course closed on several paths one reason: that of the path where the student can do what it waits for now,
+     * else the first path's.
+     *
+     * @param array[] $paths paths as paths() returns them
+     * @return array[]
+     */
+    private static function one_reason(array $paths): array {
+        $reasons = [];
+        foreach ($paths as $path) {
+            $steps = array_column($path['steps'], null, 'courseid');
+            foreach ($path['steps'] as $step) {
+                $before = array_filter($path['links'], fn($l) => $l['to'] === $step['courseid'] && $steps[$l['from']]['enter']);
+                if (!$step['enter'] && $step['reason'] !== '') {
+                    $reasons[$step['courseid']][$before ? 0 : 1][] = $step['reason'];
+                }
+            }
+        }
+        foreach ($paths as $p => $path) {
+            foreach ($path['steps'] as $s => $step) {
+                $found = $reasons[$step['courseid']] ?? [];
+                if (!$step['enter'] && $found) {
+                    $paths[$p]['steps'][$s]['reason'] = ($found[0] ?? $found[1])[0];
+                }
+            }
+        }
+        return $paths;
     }
 
     /**

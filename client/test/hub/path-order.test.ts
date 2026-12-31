@@ -88,6 +88,18 @@ describe('pathOrder', () => {
     expect(boardRows(o.courses, s, '', o.tags).map((r) => r.tag)).toEqual(['', '', '']);
   });
 
+  it('two paths: Next is the one of the path the student was last on, and each path keeps its Next tag', () => {
+    const step = (courseid: number, state: string): Step => ({ courseid, state, enter: true, reason: '' });
+    const paths = [path([step(452, 'upnext'), step(453, 'waiting')]), path([step(454, 'done'), step(453, 'upnext')])];
+    const rows = (algebra: number, volcanoes: number) => [row(452, { lastaccess: algebra }), row(453), row(454, { lastaccess: volcanoes, state: 'done' })];
+    const o = pathOrder({ courses: rows(100, 200), paths });
+    expect(o.next).toEqual([453, 452]);
+    expect([...o.tags].sort()).toEqual([[452, 'next'], [453, 'next']]);
+    expect(o.courses.map((c) => c.id)).toEqual([452, 453, 454]);
+    expect(pathOrder({ courses: rows(300, 200), paths }).next).toEqual([452, 453]);
+    expect(pathOrder({ courses: rows(0, 0), paths }).next).toEqual([452, 453]);
+  });
+
   it('ignores a malformed path', () => {
     const courses = [row(452)];
     expect(pathOrder({ courses, paths: [null, { steps: 'x' }] })).toMatchObject({ courses, next: [] });

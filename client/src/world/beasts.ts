@@ -33,33 +33,6 @@ export interface Beast {
 /** Rock from its face's height and tilt: moss where rain lies, darker below. */
 const cut = (r: Rock, top: number, moss = true): ((p: Vector3, n: Vector3) => number) => (p, n) => (moss && n.y > 0.8 && p.y > top * 0.45 ? (p.x * 3.1 + p.z * 2.3) % 2 < 1 ? MOSS : GRASS : n.y < -0.2 || p.y < top * 0.22 ? r.lo : r.hi);
 
-/** Rough: how the beast is doing: asleep, one eye on the kid, or awake. */
-export type Mood = 'asleep' | 'peek' | 'awake';
-export const MOOD: { now: Mood } = { now: 'asleep' };
-const AMBER = 0xffc23c;
-/** An open eye: a slanted almond, a slit in it and a glint. */
-function eye(k: number, x: number, y: number, z: number, s: number, open: number): BufferGeometry[] {
-  const at = (a: number, b: number): readonly [number, number, number] => [k * x + k * a * s, y + b * s, z];
-  return [
-    plate([at(-0.95, -0.28), at(-0.3, -0.5 * open - 0.12), at(0.5, -0.36 * open), at(1.05, 0.42 * open), at(0.3, 0.66 * open), at(-0.5, 0.36 * open)], 0.24, INK),
-    plate([at(-0.72, -0.2), at(-0.25, -0.38 * open - 0.05), at(0.42, -0.24 * open), at(0.82, 0.3 * open), at(0.26, 0.48 * open), at(-0.4, 0.24 * open)], 0.34, AMBER),
-    plate([at(-0.02, 0.42 * open), at(0.2, 0.05), at(0.02, -0.34 * open), at(-0.16, 0)], 0.42, INK),
-  ];
-}
-/** The fox's eyes in its mood; the open ones are also drawn glowing. */
-export function foxEyes(): BufferGeometry[] {
-  if (MOOD.now === 'asleep') return lids(1.2, 0.35, 2.06, 0.85);
-  if (MOOD.now === 'peek') return [...lids(1.2, 0.35, 2.06, 0.85).slice(0, 3), ...eye(1, 1.2, 0.35, 2.06, 0.85, 0.75)];
-  return [-1, 1].flatMap((k) => {
-    const oval = (w: number, h: number, dy: number, dx = 0): (readonly [number, number, number])[] => Array.from({ length: 9 }, (_, i) => (i / 9) * Math.PI * 2).map((a) => [k * (1.22 + dx) + Math.cos(a) * w, 0.42 + dy + Math.sin(a) * h + (Math.cos(a) * k > 0 ? 0.1 : -0.04), 2.06] as const);
-    return [plate(oval(0.8, 0.62, 0), 0.24, INK), plate(oval(0.64, 0.48, 0), 0.34, AMBER), plate(oval(0.24, 0.42, 0.03), 0.46, INK), plate(oval(0.1, 0.13, 0.24, k * 0.14), 0.56, 0xffffff)];
-  });
-}
-/** Where the fox's face sits on its body, and its turn. */
-export const foxFace = (): { at: Vector3; turn: number } => (MOOD.now === 'awake' ? { at: new Vector3(0, 7.9, 3.0), turn: -0.1 } : { at: new Vector3(0, 6.2, 3.4), turn: 0.25 });
-/** The tail of a fox that is up, as a path; the northern lights leave from its tip. */
-export const FOX_TAIL = [[2.4, 1.8, -8.4, 1.0], [5.6, 2.2, -9.6, 1.5], [8.2, 4.6, -9.8, 1.95], [9.4, 8.2, -9.6, 2.15], [8.8, 11.8, -9.4, 1.9], [7.4, 14.6, -9.4, 1.25], [6.6, 17, -9.6, 0.12]] as const;
-
 /** Two eyes asleep on a face at `z`: an arc of three stones each. */
 function lids(x: number, y: number, z: number, s: number): BufferGeometry[] {
   return [-1, 1].flatMap((k) =>
@@ -89,7 +62,7 @@ function face(kind: BeastKind, r: Rock): BufferGeometry[] {
         loft([{ z: -1.6, y: 0.1, w: 1.6, h: 1.3 }, { z: -0.7, y: 0.2, w: 2.7, h: 1.9, c: 0.5 }, { z: 1.6, y: 0, w: 2.3, h: 1.5, c: 0.5 }, { z: 1.95, y: -0.05, w: 1.95, h: 1.25 }, { z: 2.15, y: -0.5, w: 1.0, h: 0.75 }, { z: 4.0, y: -0.75, w: 0.55, h: 0.45 }], (p, n) => ((p.y < -0.35 && n.y < 0.6) || (Math.abs(p.x) > 1.6 && p.z > 0.6 && p.y < 0.1) ? r.pale : n.y > 0.86 && p.z < 0.6 ? MOSS : r.hi)),
         block(0.9, 0.6, 0.5, INK, 0, -0.5, 4.0),
         ...[-1, 1].flatMap((s) => [plate([[s * 0.55, 1.5, -0.2], [s * 2.6, 1.0, -0.3], [s * 2.15, 4.7, -0.6]], 0.7, r.hi), plate([[s * 0.95, 1.7, 0.2], [s * 2.2, 1.4, 0.15], [s * 1.95, 3.6, -0.1]], 0.3, r.pale), plate([[s * 1.98, 3.4, -0.5], [s * 2.36, 3.3, -0.5], [s * 2.18, 4.85, -0.62]], 0.78, INK)]),
-        ...foxEyes(),
+        ...lids(1.2, 0.35, 2.06, 0.85),
       ];
     case 'bear':
       return [
@@ -146,9 +119,7 @@ export function beast(kind: BeastKind): Beast {
   let back = { x: 0, y: 4.4, z: -4.6, r: 3.6 };
   if (kind === 'fox') {
     stone.push(...lying(r, 4.2, 4.4));
-    ({ at, turn } = foxFace());
-    if (MOOD.now === 'awake') stone.push(limb([[0, 3.4, 0.6, 2.3], [0, 5.2, 2.0, 2.0], [0, 6.8, 2.6, 1.7]], (_, n) => (n.z > 0.5 ? r.pale : r.hi), 7), limb(FOX_TAIL, (p, n) => (p.y > 10.8 ? r.pale : cut(r, 2, false)(p, n)), 7));
-    else stone.push(limb([[-3.2, 1.6, -8.6, 1.0], [-6.2, 1.5, -8.2, 1.5], [-8.2, 1.35, -5.2, 1.75], [-8.4, 1.15, -1.4, 1.7], [-7.4, 0.85, 1.8, 1.25], [-6.4, 0.5, 3.8, 0.3]], (p, n) => (p.z > -0.2 ? r.pale : cut(r, 2)(p, n)), 7));
+    stone.push(limb([[-3.2, 1.6, -8.6, 1.0], [-6.2, 1.5, -8.2, 1.5], [-8.2, 1.35, -5.2, 1.75], [-8.4, 1.15, -1.4, 1.7], [-7.4, 0.85, 1.8, 1.25], [-6.4, 0.5, 3.8, 0.3]], (p, n) => (p.z > -0.2 ? r.pale : cut(r, 2)(p, n)), 7));
   } else if (kind === 'bear') {
     stone.push(...lying(r, 4.6, 4.8));
     at = new Vector3(0, 6.4, 3.0);

@@ -11,6 +11,8 @@ export const CLIMATE = {
   uLawn: { value: new Color(0xc9b45a) },
   uPools: { value: Array.from({ length: POOLS }, () => new Vector4()) },
   uPoolTint: { value: new Color(0xffb45e) },
+  /** Snow lying on whatever faces up, 0 to 1. */
+  uSnow: { value: 0 },
   uCloudTint: { value: new Color(0xffffff) },
 };
 

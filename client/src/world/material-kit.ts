@@ -296,6 +296,8 @@ varying vec2 vLawnUv;
 uniform vec3 uLeafA, uLeafB, uLawn, uPoolTint, uSeason;
 uniform vec4 uPools[${POOLS}];
 varying vec3 vPool;
+uniform float uSnow;
+varying float vSnow;
 const float ATLAS_SCALE[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('metres')});
 const float ATLAS_STRENGTH[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('strength')});
 float atlasLayer(vec3 lin, float ny) { // twin: colourLayer (surfaces.ts)
@@ -337,6 +339,9 @@ ${leafy ? `if ((abs(atlasS - 2.0) < 0.5 || abs(atlasS - 15.0) < 0.5) && atlasW.y
   vColor.xyz = mix(vColor.xyz, leaf * (0.45 + 1.6 * dot(vColor.xyz, vec3(0.3, 0.6, 0.1))), uSeason.x);
 }` : ''}
 if (abs(vAtlasLayer - 1.0) < 0.5 || abs(vAtlasLayer - 12.0) < 0.5) vColor.xyz = mix(vColor.xyz, uLawn * (0.3 + 1.5 * vColor.g), uSeason.y);
+float walk = abs(vAtlasLayer - 8.0) < 0.5 || abs(vAtlasLayer - 11.0) < 0.5 || abs(vAtlasLayer - 16.0) < 0.5 || abs(vAtlasLayer - 7.0) < 0.5 ? 0.48 : 1.0;
+vSnow = uSnow * walk * smoothstep(0.4, 0.8, normalize(objectNormal).y) * smoothstep(-0.9, -0.1, atlasW.y);
+${leafy ? `if (sway > ${WATER_CODE.toFixed(2)}) vSnow = 0.0;` : ''}
 float pool = 0.0;
 for (int i = 0; i < ${POOLS}; i++) { vec4 q = uPools[i]; if (q.w > 0.0) pool += q.w * (1.0 - smoothstep(0.0, 1.0, length(vec3(atlasW.x - q.x, (atlasW.y - 1.0) * 0.6, atlasW.z - q.y)) / q.z)); }
 vPool = uPoolTint * min(pool, 1.6);
@@ -356,6 +361,7 @@ uniform highp sampler2DArray uAtlas;
 uniform vec4 uWind;
 uniform vec3 uSeason;
 varying vec3 vPool;
+varying float vSnow;
 flat varying float vAtlasLayer;
 varying vec2 vAtlasUv;
 varying float vAtlasK;
@@ -374,6 +380,10 @@ if (abs(vAtlasLayer - ${Surface.grass}.0) < 0.5 || abs(vAtlasLayer - ${Surface.m
 }
 diffuseColor.rgb *= 1.0 + (atlasT.r - 0.5) * 2.0 * atlasK;
 diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);
+if (vSnow > 0.0) {
+  float drift = texture(uAtlas, vec3(vLawnUv * 2.6, ${Surface.grass}.0)).g - 0.5;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.87, 1.0) * (1.0 + drift * 0.35), smoothstep(0.3, 0.62, vSnow + drift * 0.7));
+}
 vec3 lantern = diffuseColor.rgb * vPool;
 if (uSeason.z > 0.0) {
   float cloud = texture(uAtlas, vec3(vLawnUv * 0.42 - uWind.xy * uWind.w * 0.012, ${Surface.grass}.0)).g;

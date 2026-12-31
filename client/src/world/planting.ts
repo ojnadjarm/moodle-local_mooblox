@@ -11,12 +11,17 @@ import { GUST_GLSL, WIND } from './wind';
 
 type Spot = { readonly x: number; readonly z: number };
 
+/** A lawn with an outline of its own: how far it reaches (m) from the meadow's middle, at even bearings from +x towards +z. */
+export interface Outline {
+  readonly reach: readonly number[];
+}
+
 /** What an island's planting grows from: plain data, so that the build worker can grow it. */
 export interface Meadow extends Spot {
   readonly radius: number;
   readonly angle: number;
   /** The lawn it grows on: a section's with its headlands, a plaza island's, the top of its shelf, or none (only its beds). */
-  readonly lawn: 'section' | 'plaza' | Shelf | null;
+  readonly lawn: 'section' | 'plaza' | Shelf | Outline | null;
   /** Height of that ground (m). */
   readonly y?: number;
   readonly plots: readonly (Spot & { readonly colour: number })[];
@@ -46,10 +51,9 @@ export interface PlantCell {
 }
 export const STRIDE = 8;
 
-/** Metres between two places a plant may stand, places per block tested together, and an island's parts each way. */
+/** Metres between two places a plant may stand, and places per block tested together. */
 const STEP = 0.42;
 const BLOCK = 8;
-const PARTS = 3;
 const TIP = new Color(0xd3dd76);
 /** Flowers that belong to no activity: daisies along the way in, flags by the water. */
 const DAISY = 0xfff6e4;
@@ -79,6 +83,12 @@ const lawnLeft = (m: Meadow, x: number, z: number): number => {
   if (!m.lawn) return 99;
   const [ux, uz, dx, dz] = [(m.gate.x - m.x) / m.radius, (m.gate.z - m.z) / m.radius, x - m.x, z - m.z];
   const round = m.radius - 0.8 - Math.hypot(dx, dz);
+  if (typeof m.lawn === 'object' && 'reach' in m.lawn) {
+    const { reach } = m.lawn;
+    const t = ((Math.atan2(dz, dx) / (2 * Math.PI) + 1) % 1) * reach.length;
+    const [i, f] = [Math.floor(t) % reach.length, t % 1];
+    return reach[i]! * (1 - f) + reach[(i + 1) % reach.length]! * f - Math.hypot(dx, dz);
+  }
   if (typeof m.lawn === 'object') return Math.min(round + 0.4, m.lawn.radius - 0.25 - dist(shelfCentre(m.lawn), dx, dz));
   const rim = m.lawn === 'section' ? round + Math.min(0, headland(m.angle + Math.PI - Math.atan2(dz, dx), m.radius)) : round;
   const half = quayHalf(m.lawn === 'plaza');
@@ -110,14 +120,16 @@ export function swathes(m: Meadow): Obstacle[] {
 export function plantZone(m: Meadow): PlantCell[] {
   const rand = seededRandom(Math.round(m.x * 31 + m.z * 17 + (m.y ?? 0) * 101));
   const reach = m.radius + 8;
-  const size = (2 * reach) / PARTS;
-  const cells = Array.from({ length: PARTS * PARTS }, () => ({ grass: [] as number[][], flowers: [] as number[][] }));
-  const cellAt = (x: number, z: number) => cells[Math.min(PARTS - 1, Math.floor((x - m.x + reach) / size)) * PARTS + Math.min(PARTS - 1, Math.floor((z - m.z + reach) / size))]!;
+  // An island's parts each way: a wide one has more, so that what is far off can thin out.
+  const parts = m.radius > 30 ? 5 : m.radius < 10 ? 2 : 3;
+  const size = (2 * reach) / parts;
+  const cells = Array.from({ length: parts * parts }, () => ({ grass: [] as number[][], flowers: [] as number[][] }));
+  const cellAt = (x: number, z: number) => cells[Math.min(parts - 1, Math.floor((x - m.x + reach) / size)) * parts + Math.min(parts - 1, Math.floor((z - m.z + reach) / size))]!;
   const c = new Color();
   const hue = new Color();
   const tall = swathes(m);
   const width = STEP * BLOCK;
-  const shelf = typeof m.lawn === 'object' && m.lawn !== null;
+  const shelf = m.lawn !== null && !!m.y;
   for (let bx = m.x - reach; bx < m.x + reach; bx += width) for (let bz = m.z - reach; bz < m.z + reach; bz += width) {
     const [mx, mz] = [bx + width / 2, bz + width / 2];
     const half = width * 0.71;

@@ -2,14 +2,16 @@ import { Box3, BoxGeometry, CylinderGeometry, Matrix4, Quaternion, Vector3, type
 import { buildLandmark, type Landmark } from './landmarks/landmarks';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountain';
 import { frameArcs, planterBeds, planterBushes, planterRun, POST, runFootprint, SOIL, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
-import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
-import { bakeAo, box, paint } from './landmarks/shapes';
+import { dropUndersides, KERB, kerbArc } from './landmarks/kerb';
+import { paint } from './landmarks/shapes';
 import { chimney } from './chimney';
+import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, POST_R, swingBed } from './fittings';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
-import { bushes, grove, SPECIES, type Species } from './tree';
+import { bushes, SPECIES, type Species } from './tree';
+import type { PetalTree } from './petals';
 import type { Meadow } from './planting';
-import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, FLAME, islet, lantern, pondLife, seaRocks, streamParts } from './land';
+import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, islet, pondLife, seaRocks, streamParts } from './land';
 import { BEAST_TURN, beastDiscs, beastScale, beastSpot, BRIDGE, headland, landPlan, landReach, ROW_WALK, rowPoint, seaArchFeet, streamOf, WALK_HALF, zoneFrame, type LandPlan, type Stream, type UV } from './land-plan';
 import { join } from './loft';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
@@ -21,7 +23,6 @@ import type { LookPalette } from './look';
 import FOOTPRINTS from './model-footprints.json';
 import { Occupancy, type GroundQuery } from './occupancy';
 import { PurposeColor } from './palette';
-import { tone } from './props/craft';
 import { PropColour } from './props/prop-shapes';
 import { SegmentIndex } from './segment-index';
 import { randomFrom, seededRandom } from './random';
@@ -29,7 +30,7 @@ import { quayBack, quayHalf } from './quay-edge';
 import { lookoutParts, lookoutReach, lookouts, type Lookout, type Recipe } from './lookouts';
 import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier, type Stair, type StairBox, type StairColours } from './stair';
 import type { SmokeSource } from './smoke';
-import { SWING_BED, swings } from './swings';
+import { SWING_BED } from './swings';
 import { ARCH, BEDS, COTTAGES, GROVES, HALL, homePoint, homeYaw, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
 import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
 import type { ShopParts } from '../hub/hub-shops';
@@ -157,6 +158,8 @@ export interface TerrainPart {
   readonly geometry: BufferGeometry;
   readonly solid: boolean;
   readonly detail: boolean;
+  /** A face on a body that throws the same shadow: throws none of its own. */
+  readonly shadeless?: boolean;
 }
 
 /** Ground circle a solid thing takes up (its full reach round its axis). */
@@ -176,6 +179,8 @@ export interface District {
   readonly blockers: BufferGeometry[];
   /** What the island's planting grows from: its lawn, and any ground above it. */
   meadows?: readonly Meadow[];
+  /** An island so wide that a view holds only some of it: merged by place, so that the rest is not drawn, nor the fine detail of a far place. */
+  readonly wide?: boolean;
 }
 
 /** Everything the designer decides for a course; pure data, the same for the same layout and seed. */
@@ -188,6 +193,8 @@ export interface Dressing {
   readonly hangouts: readonly Hangout[];
   /** Chimney and campfire smoke sources. */
   readonly smoke: readonly SmokeSource[];
+  /** The tree that lets go of petals, where there is one. */
+  readonly petals?: PetalTree;
   /** Every placed hero landmark: its district theme, ground spot and top height. */
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */
@@ -277,21 +284,7 @@ const ROCK_TINT = 0xf0e2f4;
 export function modelIds(): string[] {
   return [
     ...new Set([
-      'suburb/tree-large',
-      'town/tree-high-round',
-      'nature/tree_detailed',
-      'nature/tree_oak',
-      'nature/tree_default',
-      'nature/tree_fat',
-      'nature/tree_pineRoundA',
       'nature/plant_bushDetailed',
-      'nature/plant_bushLarge',
-      'nature/flower_redA',
-      'nature/flower_yellowA',
-      'nature/flower_purpleA',
-      'nature/flower_redB',
-      'nature/flower_yellowB',
-      'nature/flower_purpleC',
       'nature/grass_large',
       'nature/crop_pumpkin',
       'nature/crop_carrot',
@@ -639,24 +632,14 @@ class Designer {
 
   /** A kerb round paving of radius `R` from angle `a0` to `a1`. */
   private kerbRing(x: number, z: number, R: number, a0: number, a1: number): void {
-    const r = R + KERB.w / 2 - 0.08;
-    this.district.terrain.push({ geometry: kerbArc(r, a0, a1, this.p.trim, Math.round(R * 100 + a0 * 10)).translate(x, 0.005, z), solid: false, detail: true });
-    this.kerbPieces.push({ kind: 'arc', x, z, r, a0, a1 });
-  }
-
-  /** A lantern as on the sections' bridges, its foot at (x, y, z). */
-  private light(x: number, y: number, z: number): void {
-    lantern((geometry) => void this.district.terrain.push({ geometry, solid: false, detail: true }), x, y, z);
-    this.district.glow.push(paintPlace(new CylinderGeometry(0.13, 0.11, 0.32, 6), PropColour.lamp, x, y + FLAME, z, 0));
+    this.kerbPieces.push({ kind: 'arc', x, z, r: kerbRing(this.district, this.p, x, z, R, a0, a1), a0, a1 });
   }
 
   /** A lantern on a cut-stone post of its own, on ground at height `y`. */
   private lightPost(x: number, y: number, z: number, yaw: number): void {
-    const [post, cap] = [box(0.5, 0.86, 0.5, this.p.trim, 0, 0, 0), box(0.62, 0.1, 0.62, this.p.trimShade, 0, 0.86, 0)];
-    for (const g of [bakeAo(post, 0, 0.4, 0.3), cap]) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(x, y, z), solid: true, detail: false });
-    if (y < LEVEL_MIN) this.obstacles.push({ x, z, r: 0.35 });
+    lightPost(this.district, this.p, x, y, z, yaw);
+    if (y < LEVEL_MIN) this.obstacles.push({ x, z, r: POST_R });
     this.reserve(x, z, 0.5);
-    this.light(x, y + 0.96, z);
   }
 
   /**
@@ -668,8 +651,7 @@ class Designer {
     for (const side of [-1, 1]) {
       const kx = x + Math.cos(yaw) * side * off;
       const kz = z - Math.sin(yaw) * side * off;
-      const seed = (Math.round(kx * 10) * 73856093) ^ (Math.round(kz * 10) * 19349663);
-      this.district.terrain.push({ geometry: kerbRun(len, this.p.trim, seed).rotateY(yaw).translate(kx, lift, kz), solid: false, detail: true });
+      kerbLine(this.district, this.p, kx, kz, yaw, len, lift);
       this.kerbPieces.push({ kind: 'run', x: kx, z: kz, yaw, len });
     }
   }
@@ -846,7 +828,7 @@ class Designer {
     }
     for (const a of entries) for (const side of [-1, 1]) {
       const t = a + (side * FRAME_OPEN) / mid;
-      this.light(hub.x + Math.cos(t) * mid, FRAME.h + POST, hub.z + Math.sin(t) * mid);
+      hangLantern(this.district, hub.x + Math.cos(t) * mid, FRAME.h + POST, hub.z + Math.sin(t) * mid);
     }
   }
 
@@ -1232,15 +1214,10 @@ class Designer {
 
   /** A grove on ground at height `y`; returns where its trunks stand. */
   private grove(species: Species, x: number, y: number, z: number): { x: number; z: number }[] {
-    const g = grove(species, Math.round(x * 97 + z * 7919) >>> 0);
-    this.district.terrain.push({ geometry: g.solid.translate(x, y, z), solid: false, detail: false }, { geometry: g.loose.translate(x, y, z), solid: false, detail: true });
     this.reserve(x, z, 3);
-    return g.trunks.map(([tx, tz]) => {
-      const t = { x: x + tx, z: z + tz };
-      if (y < LEVEL_MIN) this.obstacles.push({ ...t, r: 0.45 });
-      this.district.blockers.push(new CylinderGeometry(TRUNK, TRUNK, 4, 6, 1, true).translate(t.x, y + 2, t.z));
-      return t;
-    });
+    const trunks = plantGrove(this.district, species, x, y, z);
+    if (y < LEVEL_MIN) this.obstacles.push(...trunks.map((t) => ({ ...t, r: 0.45 })));
+    return trunks;
   }
 
   /** A section island between its activities: open lawn, groves only round the rim and out of the view from the bridge to an activity, and what its planting grows from. */
@@ -1448,10 +1425,8 @@ class Designer {
     const at = (u: number, v: number): [number, number] => [c.x + u * Math.sin(face) + v * Math.cos(face), c.z + u * Math.cos(face) - v * Math.sin(face)];
     this.occ.add(c.x, c.z, r + 0.2);
     this.obstacles.push({ x: c.x, z: c.z, r });
-    this.terrain(dropUndersides(new CylinderGeometry(SWING_BED, SWING_BED, 0.07, 28)), this.p.sand, c.x, 0.035, c.z, 0, false, false);
+    swingBed(this.district, this.p, c.x, c.z, face);
     this.kerbRing(c.x, c.z, SWING_BED, 0, 2 * Math.PI);
-    const { solid, loose } = swings(HUB_THEME.accent, PropColour.coral, tone(this.p.sand, 0.8));
-    for (const g of [solid, loose]) this.district.terrain.push({ geometry: g.rotateY(face).translate(c.x, 0.07, c.z), solid: g === solid, detail: g !== solid });
     const [px, pz] = at(r + 0.6, 0);
     this.hangouts.push({ kind: 'play', x: px, z: pz, face: face + Math.PI });
     const [bx, bz] = at(-0.4, r + 1.5);
@@ -1611,43 +1586,6 @@ interface ModelOptions {
   wall?: number;
   /** Extra clearance claimed round the footprint (default 0.2 m). */
   margin?: number;
-}
-
-type Part = readonly [BufferGeometry, number, number, number, number];
-
-/** Blocky playground kit built here: 0 swing, 1 slide, 2 seesaw. Parts are (geometry, colour, x, y, z) in local space. */
-export function playground(kind: number, main: number, second: number, wood: number): { r: number; parts: Part[] } {
-  if (kind === 0) {
-    const parts: Part[] = [];
-    for (const x of [-1.3, 1.3]) for (const z of [-0.5, 0.5]) parts.push([new BoxGeometry(0.14, 2.3, 0.14).rotateX(z > 0 ? -0.2 : 0.2), main, x, 1.1, z * 0.8]);
-    parts.push([new BoxGeometry(2.9, 0.14, 0.14), second, 0, 2.25, 0]);
-    for (const x of [-0.6, 0.6]) {
-      parts.push([new BoxGeometry(0.03, 1.6, 0.03), 0x555555, x - 0.2, 1.45, 0], [new BoxGeometry(0.03, 1.6, 0.03), 0x555555, x + 0.2, 1.45, 0]);
-      parts.push([new BoxGeometry(0.5, 0.06, 0.28), second, x, 0.62, 0]);
-    }
-    return { r: 1.6, parts };
-  }
-  if (kind === 1) {
-    return {
-      r: 1.9,
-      parts: [
-        [new BoxGeometry(0.9, 1.5, 0.9), main, -0.9, 0.75, 0],
-        [new BoxGeometry(1.0, 0.12, 1.0), second, -0.9, 1.56, 0],
-        [new BoxGeometry(0.7, 0.08, 2.3).rotateX(0.62).rotateY(Math.PI / 2), second, 0.45, 0.82, 0],
-        [new BoxGeometry(0.1, 0.3, 2.3).rotateX(0.62).rotateY(Math.PI / 2), main, 0.45, 1.0, 0.36],
-        [new BoxGeometry(0.1, 0.3, 2.3).rotateX(0.62).rotateY(Math.PI / 2), main, 0.45, 1.0, -0.36],
-      ],
-    };
-  }
-  return {
-    r: 1.6,
-    parts: [
-      [new BoxGeometry(0.3, 0.4, 0.4), wood, 0, 0.2, 0],
-      [new BoxGeometry(2.8, 0.08, 0.32).rotateZ(0.14), main, 0, 0.46, 0],
-      [new BoxGeometry(0.06, 0.32, 0.36), second, -1.2, 0.45, 0],
-      [new BoxGeometry(0.06, 0.32, 0.36), second, 1.2, 0.78, 0],
-    ],
-  };
 }
 
 function extend(s: Segment, by: number): Segment {

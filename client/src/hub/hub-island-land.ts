@@ -5,7 +5,7 @@ import type { HomeLand } from '../world/island-builder';
 import { lawnColour } from '../world/lawn-colour';
 import type { LookPalette } from '../world/look';
 import { Surface, type SurfaceId } from '../world/surfaces';
-import { APRON, BEACH, COAST_SEGMENTS, coastRadius, fromPolar, PLAZA, PROMENADE, shoreDiscs, STREETS, STREET_HALF, type UV } from './hub-island-plan';
+import { APRON, BEACH, COAST_SEGMENTS, coastRadius, DOOR_HALF, DOOR_WALKS, fromPolar, PLAZA, PROMENADE, shoreDiscs, STREETS, STREET_HALF, type UV } from './hub-island-plan';
 
 /** Harbour stone of the town's paving: cool cut stone in two shades (a course's walks are terracotta). */
 export const HARBOUR_STONE = [0xd7dde1, 0xc4ccd3] as const;
@@ -158,6 +158,7 @@ function paving(world: (p: UV) => { x: number; z: number }, p: LookPalette): Lan
     stone.quad([at(t0, PROMENADE.depth), Y.promenade, p.trimShade], [at(t1, PROMENADE.depth), Y.promenade, p.trimShade], [at(t1, PROMENADE.depth), 0, p.trimShade], [at(t0, PROMENADE.depth), 0, p.trimShade], at((t0 + t1) / 2, -20));
   }
   for (const [a, b] of STREETS) strip(stone, a, b, STREET_HALF, Y.street, HARBOUR_STONE[1]);
+  for (const [a, b] of DOOR_WALKS) strip(stone, a, b, DOOR_HALF, Y.street, HARBOUR_STONE[1]);
   const apron = [{ u: APRON.u0, v: -APRON.half }, { u: APRON.u1, v: -APRON.half }, { u: APRON.u1, v: APRON.half }, { u: APRON.u0, v: APRON.half }] as const;
   stone.quad([apron[0], Y.apron, HARBOUR_STONE[0]], [apron[3], Y.apron, HARBOUR_STONE[0]], [apron[2], Y.apron, HARBOUR_STONE[0]], [apron[1], Y.apron, HARBOUR_STONE[0]]);
   plaza(stone, world, p);

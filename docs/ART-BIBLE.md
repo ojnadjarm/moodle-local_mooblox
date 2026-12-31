@@ -177,7 +177,11 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   plaza, the hall, the market and each shop's door; four groves at the rim, off every line from the quay to a name or a door; a
   flower bed in the shop's colour beside its door, a colour to each quarter of the plaza's planters; swings on a kerbed sand bed
   (`world/swings.ts`).
-- **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
+- **The Lobby is the same land with a town on it** (`hub/hub-island.ts`, places in `hub/hub-island-plan.ts`): the rules above, six
+  groves off every line to a shop, a sign or a rainbow arch, a kerbed way from the plaza to each shop's door. Its one tree of another
+  kind is the blossom tree where the hall street leaves the plaza, and its petals (`world/petals.ts`) are the only thing that falls
+  there: from the crown, on the wind, a few at a time, and they lie under the tree until a gust takes them.
+- **One wind** (`world/wind.ts`) moves trees, grass, flowers and petals; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
   and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
   head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark or, from the bridge, before its face). Its head also sits on the pier's posts.

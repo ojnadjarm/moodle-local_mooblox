@@ -35,42 +35,6 @@
   "r": 0.707,
   "tris": 64
  },
- "nature/flower_purpleA": {
-  "h": 0.242,
-  "w": 0.181,
-  "r": 0.105,
-  "tris": 76
- },
- "nature/flower_purpleC": {
-  "h": 0.183,
-  "w": 0.181,
-  "r": 0.105,
-  "tris": 78
- },
- "nature/flower_redA": {
-  "h": 0.292,
-  "w": 0.181,
-  "r": 0.105,
-  "tris": 76
- },
- "nature/flower_redB": {
-  "h": 0.258,
-  "w": 0.239,
-  "r": 0.13,
-  "tris": 98
- },
- "nature/flower_yellowA": {
-  "h": 0.192,
-  "w": 0.181,
-  "r": 0.105,
-  "tris": 76
- },
- "nature/flower_yellowB": {
-  "h": 0.159,
-  "w": 0.239,
-  "r": 0.13,
-  "tris": 154
- },
  "nature/grass_large": {
   "h": 0.254,
   "w": 0.409,
@@ -100,12 +64,6 @@
   "w": 0.603,
   "r": 0.302,
   "tris": 104
- },
- "nature/plant_bushLarge": {
-  "h": 0.243,
-  "w": 0.374,
-  "r": 0.187,
-  "tris": 60
  },
  "nature/pot_large": {
   "h": 0.2,
@@ -167,36 +125,6 @@
   "r": 0.42,
   "tris": 224
  },
- "nature/tree_default": {
-  "h": 1.708,
-  "w": 0.755,
-  "r": 0.378,
-  "tris": 114
- },
- "nature/tree_detailed": {
-  "h": 1.332,
-  "w": 0.847,
-  "r": 0.467,
-  "tris": 402
- },
- "nature/tree_fat": {
-  "h": 1.15,
-  "w": 0.755,
-  "r": 0.378,
-  "tris": 50
- },
- "nature/tree_oak": {
-  "h": 1.226,
-  "w": 0.74,
-  "r": 0.37,
-  "tris": 196
- },
- "nature/tree_pineRoundA": {
-  "h": 1.366,
-  "w": 0.712,
-  "r": 0.356,
-  "tris": 204
- },
  "pirate/barrel": {
   "h": 1.229,
   "w": 1.336,
@@ -244,12 +172,6 @@
   "w": 1.3,
   "r": 0.776,
   "tris": 770
- },
- "suburb/tree-large": {
-  "h": 0.767,
-  "w": 0.243,
-  "r": 0.122,
-  "tris": 42
  },
  "town/banner-green": {
   "h": 0.839,
@@ -304,11 +226,5 @@
   "w": 0.26,
   "r": 0.167,
   "tris": 180
- },
- "town/tree-high-round": {
-  "h": 2.751,
-  "w": 1.019,
-  "r": 0.509,
-  "tris": 126
  }
 }

@@ -167,7 +167,7 @@ export class HubPlace implements Place {
     view.stage.add(scene.group);
     scope.defer(scene.dispose);
     const site = { x: spots.hall.x, z: spots.hall.z, r: HALL_R, face: spots.hall.yaw };
-    const showcase = new Showcase(view.kit, hub.badges, site, spots.treasury, () => view.gate.invalidate(), view.stage.renderer.shadowMap.enabled);
+    const showcase = new Showcase(view.kit, hub.badges, site, spots.treasury, () => view.gate.invalidate(), view.stage.renderer.shadowMap.enabled, view.quality.tier === 'high');
     view.stage.add(showcase.group);
     scope.defer(() => showcase.dispose());
     for (const m of [...scene.solids, showcase.hall]) m.updateMatrixWorld(true);

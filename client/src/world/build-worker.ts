@@ -51,13 +51,14 @@ export const PART_PLACEMENTS = 200;
 
 /** A prep input with its geometries packed. */
 export interface PackedInput {
-  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean }[];
+  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean; readonly shadeless?: boolean | undefined }[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly PackedGeometry[];
   readonly meadows?: readonly Meadow[] | undefined;
   readonly minor: boolean;
   readonly rich: boolean;
   readonly apart?: boolean | undefined;
+  readonly wide?: boolean | undefined;
 }
 
 /** The build worker behind a promise per job (one worker, jobs in order). */
@@ -107,7 +108,7 @@ export class WorkerPrep implements DistrictPrepper {
     };
     for (const t of input.terrain) {
       const geometry = packGeometry(t.geometry);
-      part.terrain.push({ geometry, solid: t.solid, detail: t.detail });
+      part.terrain.push({ geometry, solid: t.solid, detail: t.detail, shadeless: t.shadeless });
       bytes += packedBytes(geometry);
       if (full()) {
         flush();
@@ -131,7 +132,7 @@ export class WorkerPrep implements DistrictPrepper {
       }
     }
     if (!this.ok) return Promise.reject(new Error('mooblox: build worker failed'));
-    const packed: PackedInput = { ...part, meadows: input.meadows, minor: input.minor, rich: input.rich, apart: input.apart };
+    const packed: PackedInput = { ...part, meadows: input.meadows, minor: input.minor, rich: input.rich, apart: input.apart, wide: input.wide };
     return this.ask({ kind: 'prep', id, input: packed }).then((r) => (r as { prepped: Prepped }).prepped);
   }
 

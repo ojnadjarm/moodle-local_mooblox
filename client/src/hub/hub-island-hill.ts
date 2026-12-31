@@ -69,7 +69,7 @@ export function buildHill(port: Pick<Harbour, 'x' | 'z' | 'yaw'>, p: LookPalette
     terrain.push({ geometry: starPrism(world, tier, (phi) => tierRadius(k, phi) - 0.1, low - 0.05, tier.y - LIP, p.dirt, null, p), solid: true, detail: false });
     terrain.push({ geometry: starPrism(world, tier, (phi) => tierRadius(k, phi) + 0.1, tier.y - LIP, tier.y, p.grassLight, 'lawn', p), solid: true, detail: false });
     const wall = cliffWall(tier.r, low - 0.05, tier.y - 0.1, low, p, seededRandom(0x7e44 + k), TERRACE_CLIFF, gap);
-    terrain.push({ geometry: bend(wall.wall, tier.r, radius).translate(at.x, 0, at.z), solid: true, detail: false });
+    terrain.push({ geometry: bend(wall.wall, tier.r, radius).translate(at.x, 0, at.z), solid: true, detail: false, shadeless: true });
     for (const t of wall.toes) {
       if (Math.abs(wrapAngle(Math.atan2(t.z, t.x) - gap.at)) < (flight.width / 2 + t.r + 0.4) / tier.r) t.geometry.dispose();
       else terrain.push({ geometry: bend(t.geometry, tier.r, radius).translate(at.x, 0, at.z), solid: false, detail: true });

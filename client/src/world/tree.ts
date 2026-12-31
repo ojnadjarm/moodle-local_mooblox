@@ -130,14 +130,18 @@ const BIRCH = [
   [[0, 0.01, 0.85, 0.165], [2.6, 0.08, 0.6, 0.17]],
 ] as const;
 
+/** A blossom tree spreads wide and flat. */
+const BLOSSOM = [[[0, 0.03, 0.82, 0.2], [0.3, 0.29, 0.7, 0.19], [1.5, 0.34, 0.61, 0.17], [2.7, 0.28, 0.72, 0.19], [3.9, 0.35, 0.6, 0.18], [5.1, 0.3, 0.68, 0.19]]] as const;
+
+type Crown = readonly (readonly [bearing: number, out: number, up: number, size: number])[];
 type Size = 0 | 1 | 2;
 type Grow = (out: Skins, h: number, size: Size, random: Rand) => void;
 
-function crowned(crowns: typeof OAK | typeof BIRCH, bark: Bark, top: number, squash: Vector3, leaves: number, twig: number): Grow {
+function crowned(crowns: readonly Crown[], bark: Bark, top: number, squash: Vector3, leaves: number, twig: number): Grow {
   return (out, h, size, random) => {
     const turn = random() * 6;
     const lean = new Vector3((random() - 0.5) * h * 0.09, 0, (random() - 0.5) * h * 0.09);
-    const lumps = crowns[size].map(([a, o, y, r]): Lump => ({ c: new Vector3(Math.cos(a + turn) * o * h + lean.x, y * h, Math.sin(a + turn) * o * h + lean.z), r: r * h }));
+    const lumps = crowns[size]!.map(([a, o, y, r]): Lump => ({ c: new Vector3(Math.cos(a + turn) * o * h + lean.x, y * h, Math.sin(a + turn) * o * h + lean.z), r: r * h }));
     const fork = trunk(out, h, h * top, lean, bark, random);
     for (const { c } of lumps) branch(out, fork, c, h * bark.thick * twig, bark.groove);
     for (const l of lumps) cushion(out, l, leaves, random, squash, lumps);
@@ -306,6 +310,19 @@ export function grove(species: Species, seed: number): Grove {
   solid.push(...bush.solid);
   loose.push(painted(bush.pos, bush.col), ...[1.1, 3.0, 5.2].map((a) => fern(Math.cos(base + a) * 1.15, Math.sin(base + a) * 1.15, 0.62, random)));
   return { solid: swaying(bakeAo(join(solid), 0, 1.6, 0.34)), loose: swaying(join(loose)), trunks: spots.map(([x, z]) => [x, z] as const) };
+}
+
+/** The blossom tree's height, how far its crown reaches and how high it hangs (m). */
+export const BLOSSOM_TREE = { h: 7.4, reach: 3.1, hang: 3.9 } as const;
+/** Its blossom from the sun's side to underneath, the colours its petals fall in. */
+export const BLOSSOMS: Greens = [0xfff1f3, 0xffdfe5, 0xffd0d8, 0xffcdd2];
+
+/** One old tree in full blossom. */
+export function blossomTree(seed: number): Grove {
+  const random = seededRandom(seed);
+  const tree = new Skins(BLOSSOMS);
+  crowned(BLOSSOM, { ridge: 0xa87862, groove: 0x7a5247, sides: 8, thick: 0.05 }, 0.46, new Vector3(1, 0.66, 1), 24, 0.6)(tree, BLOSSOM_TREE.h, 0, random);
+  return { solid: swaying(bakeAo(join(tree.solid), 0, 1.6, 0.34)), loose: swaying(painted(tree.pos, tree.col)), trunks: [[0, 0]] };
 }
 
 /** Leafy bushes as at a grove's feet, one cushion per lump. */

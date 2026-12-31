@@ -85,14 +85,35 @@ function frame(p: Wood, top: number): BufferGeometry[] {
   ];
 }
 
+/** How far (m) a letter's cut outline may lie off the drawn one: less than a kid can see from the ground. */
+const CURVE = 0.03;
+
+/** A closed outline with only the corners that keep it within `off` of the drawn one. */
+function thinned(ring: readonly (readonly number[])[], off: number): readonly (readonly number[])[] {
+  const cut = (a: number, b: number): (readonly number[])[] => {
+    const [p, q] = [ring[a]!, ring[b % ring.length]!];
+    const [dx, dy] = [q[0]! - p[0]!, q[1]! - p[1]!];
+    const len = Math.hypot(dx, dy) || 1;
+    let [far, at] = [off, -1];
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((ring[i]![0]! - p[0]!) * dy - (ring[i]![1]! - p[1]!) * dx) / len;
+      if (d > far) [far, at] = [d, i];
+    }
+    return at < 0 ? [p] : [...cut(a, at), ...cut(at, b)];
+  };
+  const far = ring.reduce((best, r, i) => (Math.hypot(r[0]! - ring[0]![0]!, r[1]! - ring[0]![1]!) > Math.hypot(ring[best]![0]! - ring[0]![0]!, ring[best]![1]! - ring[0]![1]!) ? i : best), 0);
+  return [...cut(0, far), ...cut(far, ring.length)];
+}
+
 /** The wordmark's letters extruded `depth` m with a bevel, centred on x = 0, baseline at y = 0, backs at z = `back`. */
 function letters(scale: number, depth: number, back: number): BufferGeometry[] {
   const cx = (wordLeft() + wordRight()) / 2;
   const bevel = 0.05 / scale;
+  const line = (ring: readonly (readonly number[])[]): Vector2[] => thinned(ring, CURVE / scale).map(([x, y]) => new Vector2(x!, y!));
   return wordmark.glyphs.map((g) => {
     const shapes = g.shapes.map(({ outer, holes }) => {
-      const shape = new Shape(outer.map(([x, y]) => new Vector2(x!, y!)));
-      shape.holes = holes.map((h) => new Path(h.map(([x, y]) => new Vector2(x!, y!))));
+      const shape = new Shape(line(outer));
+      shape.holes = holes.map((h) => new Path(line(h)));
       return shape;
     });
     const solid = new ExtrudeGeometry(shapes, { depth: depth / scale - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 1, curveSegments: 1 });
@@ -105,7 +126,7 @@ function letters(scale: number, depth: number, back: number): BufferGeometry[] {
 function plate(scale: number, thick: number, back: number): BufferGeometry {
   const cx = (wordLeft() + wordRight()) / 2;
   const shape = new Shape();
-  wordmark.plate.forEach(([x, y], i) => (i ? shape.lineTo(x! - cx, y!) : shape.moveTo(x! - cx, y!)));
+  thinned(wordmark.plate, CURVE / scale).forEach(([x, y], i) => (i ? shape.lineTo(x! - cx, y!) : shape.moveTo(x! - cx, y!)));
   shape.closePath();
   const slab = new ExtrudeGeometry(shape, { depth: thick / scale, bevelEnabled: false, curveSegments: 1 }).scale(scale, scale, scale);
   return plain(paint(slab, ...COLOURS.cream).translate(0, 0, back));

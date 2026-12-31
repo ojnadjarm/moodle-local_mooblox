@@ -6,10 +6,12 @@ import type { ModelLibrary } from './model-library';
 import { sharedPrep, type DistrictPrepper } from './build-worker';
 import type { WeldedMesh } from './chunk-weld';
 import { plantMeshes } from './planting';
-import { prepDistrict, withSway, type PrepInput, type Prepped } from './district-prep';
+import { KINDS, prepDistrict, withSway, type PrepInput, type Prepped } from './district-prep';
 
 /** Distance past which a district drops its detail (flowers, bushes, hedges, lamps, small props) per tier. */
 export const DETAIL_DISTANCE = { low: 20, medium: 50, high: 90, xhigh: 130 } as const;
+/** Distance past which a place on a wide district drops its detail, where a view holds near and far at once. */
+export const PLACE_DETAIL = { low: [12, 15], medium: [17, 34], high: [60, 60], xhigh: [130, 130] } as const;
 /** Distance past which a district drops its minor dressing (grass tufts, pebbles, rich extras) per tier. */
 export const MINOR_DISTANCE = { low: 0, medium: 25, high: 40, xhigh: 70 } as const;
 
@@ -20,6 +22,8 @@ export interface DressingLevel {
   readonly detailShadows?: boolean;
   /** Edge distance (metres) within which the minor dressing shows. */
   readonly minorDistance?: number;
+  /** Distance (metres) within which a place of a wide district shows its detail. */
+  readonly placeDetail?: readonly [number, number];
   /** What the section islands' grass and flowers are drawn with; absent: none. */
   readonly plants?: { readonly material: Material; readonly low: boolean };
 }
@@ -55,7 +59,7 @@ export class DistrictBuild<C = unknown> {
   ) {
     const d = district.island;
     this.group.name = 'district';
-    this.group.userData = { x: d.x, z: d.z, radius: d.radius, detail: detailDistance, minor: level.minorDistance ?? detailDistance };
+    this.group.userData = { x: d.x, z: d.z, radius: d.radius, detail: detailDistance, minor: level.minorDistance ?? detailDistance, ...(district.wide ? { places: level.placeDetail ?? [detailDistance, detailDistance] } : {}) };
   }
 
   get isBuilt(): boolean {
@@ -105,7 +109,7 @@ export class DistrictBuild<C = unknown> {
   private *slices(): Generator<void, void> {
     const d = this.district;
     const level = this.level;
-    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadows: level.plants && d.meadows, minor: level.minor, rich: level.rich, apart: level.detailShadows === false };
+    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadows: level.plants && d.meadows, minor: level.minor, rich: level.rich, apart: level.detailShadows === false, wide: d.wide };
     let prepped: Prepped | null = null;
     if (this.worker && !this.inline) {
       // Placement, merge and the collision BVH run in the build worker; the slices wait for it without blocking a frame.
@@ -136,9 +140,10 @@ export class DistrictBuild<C = unknown> {
     // Meshes come in chunks of at most CHUNK_VERTICES: each is one short GPU upload with its culling sphere from the prep;
     // the group takes them all at once, so `cullDistricts` never sees a half-built district.
     const parts: Mesh[][] = [[], [], [], [], []];
-    for (let k = 0; k < 5; k++) {
-      const sphere = spheres[k]!;
-      chunks(merged[k] ?? null).forEach((g, c) => {
+    merged.forEach((list, i) => {
+      const k = i % KINDS;
+      const sphere = spheres[i]!;
+      chunks(list).forEach((g, c) => {
         const m = mesh(g, this.material);
         if (k === 1) m.castShadow = level.detailShadows !== false;
         // Minor dressing and small parts are too small to need a shadow; the water under the rim shows none, a flat slab throws none.
@@ -147,7 +152,7 @@ export class DistrictBuild<C = unknown> {
         g.boundingSphere = new Sphere(new Vector3(sphere[c * 4], sphere[c * 4 + 1], sphere[c * 4 + 2]), sphere[c * 4 + 3]);
         parts[k]!.push(m);
       });
-    }
+    });
     // The big shapes always, the detail group only within `detailDistance`, the minor one within its range (see `cullDistricts`).
     const near = new Group();
     near.name = 'detail';
@@ -166,7 +171,7 @@ export class DistrictBuild<C = unknown> {
       o.updateMatrix();
       o.matrixAutoUpdate = false;
     });
-    const tris = merged.map((m) => (m ? m.index.length / 3 : 0));
+    const tris = Array.from({ length: KINDS }, (_, k) => merged.reduce((n, m, i) => n + (m && i % KINDS === k ? m.index.length / 3 : 0), 0));
     this.group.userData['tris'] = [tris[0]! + tris[3]!, tris[1]!, tris[2]!, tris[4]!];
     if (tree) {
       const t = tree;
@@ -228,12 +233,13 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     const edge = edges[i]!;
     edges[i] = Infinity;
     const d = districts[i]!;
-    const u = d.userData as { detail: number; minor: number; tris: readonly number[] };
+    const u = d.userData as { detail: number; minor: number; tris: readonly number[]; places?: readonly [number, number] };
     const n = d.children.length;
     const near = edge < u.detail;
     const close = edge < u.minor;
-    const small = edge < SMALL_DISTANCE ? u.tris[3]! : 0;
-    const full = u.tris[0]! + small + (near ? u.tris[1]! : 0) + (close ? u.tris[2]! : 0);
+    const small = u.places ? showPlaces(d.children[n - 3]!, x, z, u.places[1]) : edge < SMALL_DISTANCE ? u.tris[3]! : 0;
+    const [fine, little] = [1, 2].map((k) => (u.places ? showPlaces(d.children[n - 3 + k]!, x, z, u.places[0]) : u.tris[k]!)) as [number, number];
+    const full = u.tris[0]! + small + (near ? fine : 0) + (close ? little : 0);
     const fits = used + full <= budget;
     const baseFits = fits || used + u.tris[0]! + small <= budget;
     d.visible = edge < distance && baseFits;
@@ -243,6 +249,18 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     d.children[n - 1]!.visible = close && fits;
     if (d.visible) used += fits ? full : u.tris[0]! + small;
   }
+}
+
+/** Shows of a wide district's `group` the places within `reach` of (x, z); returns their triangles. */
+function showPlaces(group: Object3D, x: number, z: number, reach: number): number {
+  let n = 0;
+  for (const m of group.children as Mesh[]) {
+    if (m.name === 'plants') continue;
+    const s = m.geometry.boundingSphere!;
+    m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < reach;
+    if (m.visible) n += m.geometry.index!.count / 3;
+  }
+  return n;
 }
 
 /** Own-built coloured geometry prepared for the scenery material (things that move). */

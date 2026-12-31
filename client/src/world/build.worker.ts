@@ -62,13 +62,14 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const prepped = runPrep(
     prepDistrict(
       {
-        terrain: i.terrain.map((t) => ({ geometry: unpackGeometry(t.geometry), solid: t.solid, detail: t.detail })),
+        terrain: i.terrain.map((t) => ({ geometry: unpackGeometry(t.geometry), solid: t.solid, detail: t.detail, ...(t.shadeless ? { shadeless: true } : {}) })),
         placements: i.placements,
         blockers: i.blockers.map(unpackGeometry),
         meadows: i.meadows,
         minor: i.minor,
         rich: i.rich,
         apart: i.apart,
+        wide: i.wide,
       },
       lib,
     ),

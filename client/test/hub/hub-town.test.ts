@@ -3,16 +3,25 @@ import { toPort } from '../../src/sea/harbour';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
-import { COAST_SEGMENTS, coastRadius, fromPolar, groundY, LIGHTHOUSE, onIsland, TIERS, tierRadius } from '../../src/hub/hub-island-plan';
+import { beachDepth } from '../../src/hub/hub-island-land';
+import { BLOSSOM, COAST_SEGMENTS, coastRadius, DOOR_HALF, DOOR_WALKS, fromPolar, groundY, GROVES, LIGHTHOUSE, onIsland, PLAZA, polar, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
+import { plantZone, STRIDE } from '../../src/world/planting';
 
 const home = hubIsland();
 const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: home.radius })).layout(HUB_WORLD);
 const port = harbours(layout, portSites(layout))[0]!;
 const town = home.design(layout, port, CAMPUS.palette);
 const placements = town.districts.flatMap((d) => d.placements);
+
+/** How far `q` lies from the line a-b. */
+function off(q: UV, a: UV, b: UV): number {
+  const [du, dv] = [b.u - a.u, b.v - a.v];
+  const t = Math.max(0, Math.min(1, ((q.u - a.u) * du + (q.v - a.v) * dv) / (du * du + dv * dv)));
+  return Math.hypot(q.u - a.u - du * t, q.v - a.v - dv * t);
+}
 
 /** Shoelace area of a closed outline in the port frame. */
 function area(points: readonly { u: number; v: number }[]): number {
@@ -74,6 +83,31 @@ describe('the hub town', () => {
     expect(count('nature/crops_dirtRow')).toBe(3);
     expect(count('nature/tent_smallOpen')).toBe(1);
     expect(town.hangouts.filter((h) => h.kind === 'play').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('plants its lawn and both terraces, nothing on the walks, the plaza, the sand or before a door', () => {
+    const [lawn, low, high] = town.districts[0]!.meadows!;
+    expect([lawn!.y, low!.y, high!.y]).toEqual([0, TIERS[0]!.y, TIERS[1]!.y]);
+    for (const m of [lawn!, low!, high!]) {
+      const cells = plantZone(m);
+      expect(cells.length).toBeGreaterThan(0);
+      for (const c of cells) for (let i = 0; i < c.grass.length; i += STRIDE) {
+        const q = toPort(port, c.grass[i]!, c.grass[i + 1]!);
+        const { theta, rho } = polar(q);
+        expect(groundY(q)).toBe(m.y);
+        expect(rho).toBeLessThan(coastRadius(theta) - beachDepth(theta));
+        expect(Math.hypot(q.u - PLAZA.u, q.v - PLAZA.v)).toBeGreaterThan(PLAZA.r);
+        for (const [a, b, half] of [...STREETS.map((s) => [...s, STREET_HALF] as const), ...DOOR_WALKS.map((s) => [...s, DOOR_HALF] as const)]) expect(off(q, a, b)).toBeGreaterThan(half);
+      }
+    }
+  });
+
+  it('keeps the crowns off the streets and the way up from the quay to the lighthouse', () => {
+    for (const g of [...GROVES, BLOSSOM]) {
+      for (const [a, b] of STREETS) expect(off(g, a, b)).toBeGreaterThan(STREET_HALF + 2);
+      expect(off(g, { u: 0, v: 0 }, LIGHTHOUSE)).toBeGreaterThan(5);
+    }
+    expect(town.petals).toMatchObject({ y: 0 });
   });
 
   it('starts the kid on the quay facing out to sea', () => {

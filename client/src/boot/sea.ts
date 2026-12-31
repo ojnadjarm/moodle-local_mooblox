@@ -50,7 +50,7 @@ import { MaterialKit } from '../world/material-kit';
 import { createProp } from '../world/props/catalog';
 import { PropsLayer } from '../world/props/props-layer';
 import { CanvasSignPainter } from '../world/props/sign-painter';
-import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANCE } from '../world/scenery';
+import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANCE, PLACE_DETAIL } from '../world/scenery';
 import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
 import type { PlayerRig, WorldView } from './app';
@@ -210,7 +210,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   }
   let dressing = laid?.dressing ?? dress(world, layout);
   sharedPrep()?.share(models.ids, models);
-  const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier], plants: { material: kit.plants, low: tier === 'low' } };
+  const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier], placeDetail: PLACE_DETAIL[tier], plants: { material: kit.plants, low: tier === 'low' } };
   const districtBuild = (d: Dressing['districts'][number]): DistrictBuild<BvhCollider> => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g));
   let builds: DistrictBuild<BvhCollider>[] = dressing.districts.map(districtBuild);
   const scenery = new Group();

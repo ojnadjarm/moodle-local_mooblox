@@ -22,7 +22,7 @@ const AWNING = THEMES.arts;
 const GLOBE = { base: 0.95, plinth: 1.0, stand: 0.45, r: 1.35, tilt: 0.41 } as const;
 const BRASS = 0xd9a441;
 
-/** The hub's own fixtures: one merged solid mesh, one of light trim, the sign atlas they show, and the meshes the kid collides with. */
+/** The hub's own fixtures: a solid mesh for each place they stand at, light trim of its own for each shop, the sign atlas they show, and the meshes the kid collides with. */
 export interface HubScene {
   readonly group: Group;
   readonly signs: SignAtlas;
@@ -32,24 +32,26 @@ export interface HubScene {
 
 /** Builds the departure board, the treasury plinths, the tailor's shop, the boatyard and the logo gateway at `spots`, on ground `y` per spot. */
 export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
-  const parts: BufferGeometry[] = [];
-  const light: BufferGeometry[] = [];
-  const put = (g: BufferGeometry[], s: Spot, into = parts): void => {
-    const y = ground(s);
-    for (const x of g) into.push(x.rotateY(s.yaw).translate(s.x, y, s.z));
+  // A mesh for each place, so that a view draws and shades only the ones it holds.
+  const solids: Mesh[] = [];
+  const mesh = (name: string, list: readonly (readonly [BufferGeometry[], Spot])[], casts = false): Mesh => {
+    const m = merged(name, list.flatMap(([g, s]) => g.map((x) => x.rotateY(s.yaw).translate(s.x, ground(s), s.z))), plastic);
+    m.castShadow = casts;
+    return m;
   };
-  put(boardParts(p), spots.board);
-  for (const s of spots.treasury) put([prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)], s);
-  for (const [shop, s] of [[tailorParts(p), spots.shops.tailor], [boatyardParts(p), spots.shops.boatyard]] as const) {
-    put(shop.solid, s);
-    put(shop.trim, s, light);
-  }
-  put(logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo);
-  put(globeParts(p), spots.globe);
-  const solid = merged('hub-fixtures', parts, plastic);
-  solid.castShadow = true;
-  const trim = merged('hub-trim', light, plastic);
-  trim.castShadow = true;
+  // Small parts are too small to need a shadow.
+  const put = (...list: (readonly [BufferGeometry[], Spot])[]): void => {
+    const [big, small] = [false, true].map((k) => list.map(([g, s]) => [g.filter((x) => isSmall(x) === k), s] as const));
+    for (const some of [big!, small!]) if (some.some(([g]) => g.length)) solids.push(mesh('hub-fixtures', some, some === big));
+  };
+  put([boardParts(p), spots.board]);
+  const plinth = (): BufferGeometry[] => [prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)];
+  put(...spots.treasury.map((s) => [plinth(), s] as const), [globeParts(p), spots.globe]);
+  const [tailor, yard] = [tailorParts(p), boatyardParts(p)];
+  put([tailor.solid, spots.shops.tailor]);
+  put([yard.solid, spots.shops.boatyard]);
+  put([logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo]);
+  const trim = [mesh('hub-trim', [[tailor.trim, spots.shops.tailor]]), mesh('hub-trim', [[yard.trim, spots.shops.boatyard]])];
 
   const signs = new SignAtlas();
   const material = new MeshBasicMaterial({ map: signs.texture, alphaTest: 0.5, toneMapped: false });
@@ -72,19 +74,26 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
 
   const group = new Group();
   group.name = 'hub';
-  group.add(solid, trim, signMesh);
+  group.add(...solids, ...trim, signMesh);
   return {
     group,
     signs,
-    solids: [solid],
+    solids,
     dispose: () => {
-      solid.geometry.dispose();
-      trim.geometry.dispose();
+      for (const m of [...solids, ...trim]) m.geometry.dispose();
       signMesh.geometry.dispose();
       signs.dispose();
       material.dispose();
     },
   };
+}
+
+/** Whether a part is under SMALL (m) each way. */
+const SMALL = 1.75;
+function isSmall(g: BufferGeometry): boolean {
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  return Math.max(max.x - min.x, max.y - min.y, max.z - min.z) < SMALL;
 }
 
 /** The departure board: two wooden posts, a deep-blue face in a cream frame under a little roof; it faces +z. */

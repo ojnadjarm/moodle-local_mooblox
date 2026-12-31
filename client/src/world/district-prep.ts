@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type InterleavedBufferAttribute } from 'three';
+import { BufferGeometry, BufferAttribute, Color, Matrix4, Quaternion, Vector3, type InterleavedBufferAttribute } from 'three';
 import type { Placement, TerrainPart } from './dressing';
 import type { BakedModel } from './model-library';
 import { plantZone, type Meadow, type PlantCell } from './planting';
@@ -27,9 +27,16 @@ export interface PrepInput {
   readonly rich: boolean;
   /** Small parts in a mesh of their own, for the tiers that draw them near only and without a shadow. */
   readonly apart?: boolean | undefined;
+  /** Merge by place (`District.wide`). */
+  readonly wide?: boolean | undefined;
 }
 
-/** A district's merged meshes (big shapes, detail, minor, what throws no shadow, small parts; welded per chunk), each chunk's bounding sphere and the collision tree. */
+/** Meshes a district's parts are merged into, by what they are. */
+export const KINDS = 5;
+/** Metres each way of a place on a wide island. */
+const PLACE = 24;
+
+/** A district's merged meshes (big shapes, detail, minor, what throws no shadow, small parts; a wide one these five for each place; welded per chunk), each chunk's bounding sphere and the collision tree. */
 export interface Prepped {
   readonly meshes: readonly (WeldedMesh | null)[];
   /** Per mesh: x, y, z, radius of each CHUNK_VERTICES chunk. */
@@ -48,20 +55,34 @@ export const CHUNK_VERTICES = 3 * 8192;
 export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<void, Prepped> {
   const tag = (g: BufferGeometry, id: string) => (input.rich && !g.getAttribute('surface') ? tagSurface(g, id) : g);
   // Each part is appended to its mesh as it is placed: no merge pass, nothing big left for one slice.
-  const meshes = [new MeshMerge(), new MeshMerge(), new MeshMerge(), new MeshMerge(), new MeshMerge()];
+  const meshes = Array.from({ length: KINDS }, () => new MeshMerge());
+  const places = new Map<string, number>();
   const solid = new SolidsMerge();
   const add = (g: BufferGeometry, mesh: number, isSolid: boolean) => {
     const p = partArrays(g);
-    meshes[mesh === 0 ? baseMesh(p.position, input.apart === true) : mesh]!.add(p);
+    const kind = mesh === 0 ? baseMesh(p.position, input.apart === true) : mesh;
+    for (const [key, some] of input.wide ? byPlace(p) : [['', p] as const]) {
+      if (!places.has(key)) {
+        places.set(key, places.size);
+        if (places.size > 1) meshes.push(...Array.from({ length: KINDS }, () => new MeshMerge()));
+      }
+      meshes[places.get(key)! * KINDS + kind]!.add(some);
+    }
     if (isSolid) solid.add(p.position);
   };
   for (const t of input.terrain) {
-    add(tag(withSway(t.geometry, false, 1), ''), t.detail ? 1 : 0, t.solid);
+    add(tag(withSway(t.geometry, false, 1), ''), t.detail ? 1 : t.shadeless ? 3 : 0, t.solid);
     yield;
   }
   for (const p of input.placements) {
     if ((p.minor && !input.minor) || (p.rich && !input.rich)) continue;
-    add(tag(placeModel(p, lib), p.id), p.minor || p.rich ? 2 : p.detail ? 1 : 0, p.solid);
+    const kind = p.minor || p.rich ? 2 : p.detail ? 1 : 0;
+    const model = tag(placeModel(p, lib), p.id);
+    if (input.wide && input.apart && kind === 0) {
+      const { body, small } = byTouch(model);
+      if (body) add(body, 0, p.solid);
+      if (small) add(small, 4, p.solid);
+    } else add(model, kind, p.solid);
     yield;
   }
   for (const b of input.blockers) solid.add(floats((b.index ? b.toNonIndexed() : b).getAttribute('position')));
@@ -80,11 +101,73 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   return { meshes: welded, spheres, tree: position ? solidsTree(position) : null, plants };
 }
 
+/** The place a part stands in, or the pieces of one that runs through several. */
+function byPlace(p: PartArrays): Map<string, PartArrays> {
+  const at = p.position;
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < at.length; i += 3) x0 = Math.min(x0, at[i]!), x1 = Math.max(x1, at[i]!), z0 = Math.min(z0, at[i + 2]!), z1 = Math.max(z1, at[i + 2]!);
+  const key = (x: number, z: number): string => `${Math.round(x / PLACE)},${Math.round(z / PLACE)}`;
+  if (Math.max(x1 - x0, z1 - z0) < PLACE * 0.7) return new Map([[key((x0 + x1) / 2, (z0 + z1) / 2), p]]);
+  const lists = new Map<string, number[]>();
+  for (let t = 0; t < at.length / 9; t++) {
+    const k = key((at[t * 9]! + at[t * 9 + 3]! + at[t * 9 + 6]!) / 3, (at[t * 9 + 2]! + at[t * 9 + 5]! + at[t * 9 + 8]!) / 3);
+    if (lists.has(k)) lists.get(k)!.push(t);
+    else lists.set(k, [t]);
+  }
+  return new Map([...lists].map(([k, tris]) => [k, someOf(p, tris)]));
+}
+
+/** The triangles `tris` of a part. */
+function someOf(p: PartArrays, tris: readonly number[]): PartArrays {
+  const take = (from: Float32Array, size: number): Float32Array => {
+    const to = new Float32Array(tris.length * 3 * size);
+    tris.forEach((t, i) => to.set(from.subarray(t * 3 * size, (t + 1) * 3 * size), i * 3 * size));
+    return to;
+  };
+  return { position: take(p.position, 3), normal: take(p.normal, 3), color: take(p.color, p.colorSize), colorSize: p.colorSize, sway: take(p.sway, 1), surface: p.surface && take(p.surface, 1) };
+}
+
 /** A part no bigger than this (m) is small: a barrel, a bucket, a window's trim. */
 const SMALL = 1.75;
 
 /** A part no higher than this (m) lies flat: paving, a step. */
 const FLAT = 0.21;
+
+/** A model as its main body and its small parts (a window, a flower box): those that touch no part of the body. */
+function byTouch(g: BufferGeometry): Record<'body' | 'small', BufferGeometry | null> {
+  const p = floats(g.getAttribute('position'));
+  const n = p.length / 9;
+  const up = Int32Array.from({ length: n }, (_, i) => i);
+  const top = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
+  const corner = new Map<string, number>();
+  for (let v = 0; v < p.length; v += 3) {
+    const key = `${Math.round(p[v]! * 1000)},${Math.round(p[v + 1]! * 1000)},${Math.round(p[v + 2]! * 1000)}`;
+    const other = corner.get(key);
+    if (other === undefined) corner.set(key, Math.floor(v / 9));
+    else up[top(Math.floor(v / 9))] = top(other);
+  }
+  const box = new Map<number, number[]>();
+  for (let v = 0; v < p.length; v++) {
+    const t = top(Math.floor(v / 9));
+    const b = box.get(t) ?? [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    b[v % 3] = Math.min(b[v % 3]!, p[v]!), b[(v % 3) + 3] = Math.max(b[(v % 3) + 3]!, p[v]!);
+    box.set(t, b);
+  }
+  // Turned any way: a box round it is up to 1.4 times as wide.
+  const small = (t: number): boolean => [0, 1, 2].every((k) => box.get(t)![k + 3]! - box.get(t)![k]! < SMALL * 1.4);
+  const pick = (want: boolean): BufferGeometry | null => {
+    const mine = Array.from({ length: n }, (_, i) => i).filter((i) => small(top(i)) === want);
+    if (!mine.length) return null;
+    const some = someOf(partArrays(g), mine);
+    const out = new BufferGeometry();
+    for (const [name, a, size] of [['position', some.position, 3], ['normal', some.normal, 3], ['color', some.color, some.colorSize], ['sway', some.sway, 1], ['surface', some.surface, 1]] as const) if (a) out.setAttribute(name, new BufferAttribute(a, size));
+    return out;
+  };
+  return { body: pick(false), small: pick(true) };
+}
 
 /** The mesh a big shape belongs to: 3 what throws no shadow to be seen (a cliff or a rock over the water, a flat part), 4 a small part, else 0. */
 function baseMesh(p: Float32Array, apart: boolean): number {

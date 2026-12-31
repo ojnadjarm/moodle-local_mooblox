@@ -34,7 +34,7 @@ export class PortalGate {
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${glassTail('0.0')}`);
     };
     glass(material);
-    this.bands = new Mesh(archGeometry(false), material);
+    this.bands = new Mesh(archGeometry(), material);
     this.bands.name = 'portal-gate';
     this.bands.renderOrder = GLASS_ORDER;
     this.bands.position.set(spot.x, WATER_Y, spot.z);

@@ -63,11 +63,10 @@ function tag(g: BufferGeometry, part: number): BufferGeometry {
 
 /**
  * The arch facing +z, its feet in the water: six see-through bands round a half circle centred `ARCH.sink` m under the water
- * line (y 0), the red rim outside and the violet rim inside, a soft halo fading out beyond each rim; plus, with `cups`, two
- * gold cups on the crest (`part` 1, shown when finished). Colours are rgba: the bands are glass (`GLASS`), the cups opaque.
- * The halo comes last, so the bands are drawn before it.
+ * line (y 0), the red rim outside and the violet rim inside, a soft halo fading out beyond each rim. Colours are rgba: glass
+ * (`GLASS`). The halo comes last, so the bands are drawn before it.
  */
-export function archGeometry(cups = true): BufferGeometry {
+export function archGeometry(): BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const h = ARCH.depth / 2;
@@ -117,8 +116,12 @@ export function archGeometry(cups = true): BufferGeometry {
   bands.setAttribute('position', new Float32BufferAttribute(pos, 3));
   bands.setAttribute('color', new Float32BufferAttribute(col, 4));
   bands.computeVertexNormals();
-  const gold = cups ? [-1, 1].flatMap((side) => trophyModel('gold').parts.map((g) => g.clone().scale(CUP.scale, CUP.scale, CUP.scale).translate(side * CUP.x, CUP.y, CUP.z))) : [];
-  const parts = [...gold.map((g) => tag(g, 1)), tag(bands, 0)];
+  return tag(bands, 0);
+}
+
+/** The two gold cups on a finished arch's crest (`part` 1), in the arch's frame. */
+export function cupGeometry(): BufferGeometry {
+  const parts = [-1, 1].flatMap((side) => trophyModel('gold').parts.map((g) => tag(g.clone().scale(CUP.scale, CUP.scale, CUP.scale).translate(side * CUP.x, CUP.y, CUP.z), 1)));
   const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
   return merged;

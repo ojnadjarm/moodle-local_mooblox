@@ -1,4 +1,4 @@
-import { HUB_ISLAND_R } from './hub-layout';
+import { HUB_ISLAND_R, shopDoor, SHOPS } from './hub-layout';
 
 /**
  * The hub island's plan in its port's frame (`ports.ts`: `u` metres out to sea from the quay's rim point, `v` to the right;
@@ -112,6 +112,14 @@ export const STREETS: readonly (readonly [UV, UV])[] = [
   [{ u: -20, v: 8 }, { u: -24.5, v: 21 }],
   [{ u: -21, v: -6.5 }, { u: -38, v: -17 }],
 ];
+/** Paved ways from the plaza's rim to each shop's door, `DOOR_HALF` wide to each side. */
+export const DOOR_HALF = 0.95;
+export const DOOR_WALKS: readonly (readonly [UV, UV])[] = Object.values(SHOPS).map((shop) => {
+  const door = shopDoor(shop);
+  const d = Math.hypot(door.u - PLAZA.u, door.v - PLAZA.v);
+  const at = (k: number): UV => ({ u: PLAZA.u + ((door.u - PLAZA.u) * k) / d, v: PLAZA.v + ((door.v - PLAZA.v) * k) / d });
+  return [at(PLAZA.r + 0.2), at(d - 0.3)] as const;
+});
 /** Paved apron at the foot of the grand stair (u from..to, v ±half). */
 export const APRON = { u0: -38.6, u1: -34, half: 6.6 } as const;
 
@@ -206,18 +214,17 @@ export const MARKET_FACE: UV = { u: -30.3, v: -4.8 };
 /** The vegetable garden at the hill's left foot: three crop rows behind a fence. */
 export const GARDEN: Disc = { u: -50, v: -20, r: 2.8 };
 
-/** Street trees either side of the beach lane and the market street and outside the hall's streets: `off` m off their middle lines, every `step` m. */
-export const AVENUE = { off: 3.1, step: 4.6 } as const;
+/** The old tree in blossom on the green between the market street and the hall: seen from the plaza, the market and the streets. */
+export const BLOSSOM: UV = { u: -33.4, v: -9.9 };
 
-/** Groves (up to `n` trees each, filled from the middle out): the hill's two crowns, behind the lighthouse and on its terrace, the right back lawn, the green between the market street and the hall. */
-export const GROVES: readonly (Disc & { readonly n: number })[] = [
-  { u: -57.7, v: -12.5, r: 6, n: 7 },
-  { u: -56.8, v: 12, r: 6, n: 7 },
-  { u: -63, v: 0, r: 4, n: 4 },
-  { u: -58.5, v: -8.5, r: 2.5, n: 2 },
-  { u: -59, v: 2.5, r: 2.5, n: 2 },
-  { u: -48.5, v: 21.7, r: 4.5, n: 5 },
-  { u: -33.5, v: -9.8, r: 1.5, n: 2 },
+/** Groves of three round the town, behind what stands in front of them: the market, the boatyard, the park, the right lawn, and the hill's two flanks and crown. */
+export const GROVES: readonly UV[] = [
+  { u: -21, v: -22.5 },
+  { u: -15.5, v: 22.6 },
+  { u: -34.5, v: -26.5 },
+  { u: -52, v: 21 },
+  { u: -60, v: -16 },
+  { u: -58, v: 8.6 },
 ];
 
 /** Angles wrapped to (-π, π]. */

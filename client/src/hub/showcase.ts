@@ -25,7 +25,7 @@ export class Showcase {
   private readonly atlas: TrophyAtlas;
   private readonly materials: Material[] = [];
 
-  constructor(kit: MaterialKit, badges: readonly HubTrophy[], hall: { x: number; z: number; r: number; face: number }, displays: readonly Spot[], changed: () => void, shadows: boolean) {
+  constructor(kit: MaterialKit, badges: readonly HubTrophy[], hall: { x: number; z: number; r: number; face: number }, displays: readonly Spot[], changed: () => void, shadows: boolean, hallShadow = shadows) {
     this.group.name = 'showcase';
     this.atlas = new TrophyAtlas(changed);
     const hallMaterial = withShine(kit.paintedPlastic(this.atlas.texture), kit.time);
@@ -38,7 +38,7 @@ export class Showcase {
     this.atlas.paint(entries);
     this.hall = new Mesh(hallGeometry(hall, items, entries.map((_, i) => atlasCell(i)), ATLAS_WHITE).geometry, hallMaterial);
     this.hall.name = 'trophy-hall';
-    this.hall.castShadow = shadows;
+    this.hall.castShadow = hallShadow;
     this.hall.receiveShadow = true;
     this.shown = entries.filter((e) => e.kind === 'badge').length;
     this.group.add(this.hall);

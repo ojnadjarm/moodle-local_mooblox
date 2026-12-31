@@ -30,13 +30,11 @@ import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } fr
 import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
-import { GroundScatter, lawnTest } from './ground-scatter';
-import type { Circle } from './layout';
-import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
 import { GpuWarmup } from './gpu-warmup';
+import { petalCount, petalGeometry, Petals, type PetalTree } from './petals';
 import { QUALITY } from '../perf/quality';
 import { Smoke, type SmokeSource } from './smoke';
 import { sceneryGeometry, singleModel } from './scenery';
@@ -51,6 +49,8 @@ const SIT_SIDE = 0.8;
 const KID_SHORE = 2;
 /** Kids further than this from the camera are not drawn. */
 const KID_DRAW = 60;
+/** Ducks further than this (m) from the camera are not drawn. */
+const DUCK_DRAW = 28;
 /** Walker pace (m/s, base + per-kid spread: the walk clip's stride fits 3.3-6) and turn rate (1/s) towards the next heading. */
 const WALK_PACE = 3.3;
 const WALK_SPREAD = 0.6;
@@ -95,8 +95,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
     movers.push(birds(view, teardown));
-    const bare = view.layout.hubs.filter((_, i) => !view.dressing.districts[i]?.meadows);
-    if (bare.length) movers.push(scatter(view, bare, teardown));
+    if (d.petals) movers.push(petals(view, d.petals, teardown));
   };
   build();
   view.onRebuild(build);
@@ -126,28 +125,6 @@ function trackPlayer(dt: number): void {
   PLAYER.near = true;
   PLAYER.x = focus.x;
   PLAYER.z = focus.z;
-}
-
-/** Grass tufts and pebbles on the open lawn of the islands without planting ahead of the camera, one draw (low: fewer, nearer). */
-function scatter(view: WorldView, islands: readonly Circle[], teardown: (() => void)[]): Mover {
-  const low = view.quality.tier === 'low';
-  const { dressing } = view;
-  const open = lawnTest(islands, [], dressing.paths, dressing.occupancy, 8.5);
-  const p = CAMPUS.palette;
-  const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
-  view.stage.add(s.mesh);
-  teardown.push(() => {
-    s.mesh.removeFromParent();
-    s.dispose();
-  });
-  const cam = view.stage.camera;
-  return () => {
-    const e = cam.matrixWorld.elements;
-    const fx = -e[8]!;
-    const fz = -e[10]!;
-    const f = Math.hypot(fx, fz) || 1;
-    s.update(cam.position.x + (fx / f) * 7, cam.position.z + (fz / f) * 7);
-  };
 }
 
 const FRUSTUM = new Frustum();
@@ -242,11 +219,12 @@ function animals(view: WorldView, kind: 'duck' | 'cat' | 'dog', list: readonly C
   const m = new Object3D();
   const lo = new Vector3();
   const hi = new Vector3();
+  const eye = view.stage.camera.position;
   return (t, dt) => {
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const c = list[i]!;
-      if (!view.sees(c.x, c.z)) continue;
+      if (!view.sees(c.x, c.z) || (kind === 'duck' && Math.hypot(eye.x - c.x, eye.z - c.z) > DUCK_DRAW)) continue;
       const asleep = calm.asleep(i, c);
       let still = true;
       for (let k = 0; k < per; k++) {
@@ -388,6 +366,26 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
     }
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+
+/** Farther from the eye than this (m) a petal is too small to see. */
+const PETAL_DRAW = 32;
+
+/** Petals falling from a tree in blossom, one draw, only while the camera is near it. */
+function petals(view: WorldView, tree: PetalTree, teardown: (() => void)[]): Mover {
+  const p = new Petals(view.kit.sceneryInstanced, sceneryGeometry(petalGeometry()), tree, petalCount(view.quality.tier === 'low'));
+  p.mesh.receiveShadow = true;
+  view.stage.add(p.mesh);
+  teardown.push(() => {
+    p.mesh.removeFromParent();
+    p.mesh.geometry.dispose();
+    p.mesh.dispose();
+  });
+  return (_, dt) => {
+    const eye = view.stage.camera.position;
+    p.mesh.visible = Math.hypot(eye.x - tree.x, eye.z - tree.z) < PETAL_DRAW;
+    if (p.mesh.visible) p.update(view.kit.time.value, dt);
   };
 }
 

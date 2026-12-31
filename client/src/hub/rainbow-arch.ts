@@ -3,7 +3,7 @@ import type { WorldSign } from '../interaction/pointing';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
 import { NAME, NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
-import { archGeometry, cloudBankGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
+import { archGeometry, cloudBankGeometry, cupGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
 
@@ -44,7 +44,7 @@ interface Live {
  * The hub's course arches: a rainbow arch standing in open water on each course's slot, a cloud bank on its crest, the
  * course name over the clouds in plain letters (two gold cups beside it when finished, grey with a padlock when locked). Up to 10 courses
  * every arch stands; over 10 only the picked (else Next) course's, rising out of the sea when the pick moves. Bands, clouds
- * and names are 3 instanced, depth-tested meshes (3 draw calls): islands and the boat cover them; the bands are see-through
+ * and names are 3 instanced, depth-tested meshes, the cups of the finished ones a 4th: islands and the boat cover them; the bands are see-through
  * light, drawn far to near before any other see-through thing. The marked
  * arch shimmers; the open arch a boat heads for lights up as a portal; sailing under an arch sweeps it bright and calls
  * `onCross` (the crossing into the course).
@@ -54,6 +54,7 @@ export class RainbowArches {
   /** The one portal, lit inside the arch the boat sails for. */
   readonly portal = new ArchPortal();
   readonly bands: InstancedMesh;
+  readonly cups: InstancedMesh;
   readonly clouds: InstancedMesh;
   readonly names: InstancedMesh;
   /** Called when the boat sails under an arch: +1 out to sea, -1 back towards the hub. */
@@ -62,6 +63,7 @@ export class RainbowArches {
   private readonly materials: Material[] = [];
   private readonly states: InstancedBufferAttribute;
   private readonly fx: InstancedBufferAttribute;
+  private readonly cupFx: InstancedBufferAttribute;
   private readonly cellUv: InstancedBufferAttribute;
   private readonly time = { value: 0 };
   private readonly spots = new Map<number, ArchSpot>();
@@ -92,6 +94,10 @@ export class RainbowArches {
     this.fx = new InstancedBufferAttribute(new Float32Array(n * 2), 2);
     arch.setAttribute('state', this.states);
     arch.setAttribute('fx', this.fx);
+    const cups = cupGeometry();
+    this.cupFx = new InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    cups.setAttribute('state', new InstancedBufferAttribute(new Float32Array(n).fill(2), 1));
+    cups.setAttribute('fx', this.cupFx);
     const bandMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
     bandMaterial.onBeforeCompile = (shader) => {
       shader.uniforms['archTime'] = this.time;
@@ -100,7 +106,6 @@ export class RainbowArches {
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-if (part > 0.5 && (state < 1.5 || state > 2.5)) transformed = vec3(0.0);
 vAlong = atan(position.y + ${ARCH.sink.toFixed(2)}, position.x) / PI;
 vFx = fx;
 vPart = part;`,
@@ -123,6 +128,8 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     // See-through bands blend over what is behind them: drawn first of the see-through things (the horizon is behind the
     // hub's smoke, beams and sparks), the arches far to near from the camera of each frame.
     this.bands.renderOrder = GLASS_ORDER;
+    this.cups = this.mesh(cups, bandMaterial, n, 'finish-cups');
+    this.cups.renderOrder = GLASS_ORDER - 1;
     this.bands.onBeforeRender = (_r, _s, camera) => {
       this.farFirst(camera.position);
       this.fold(camera);
@@ -259,7 +266,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
   dispose(): void {
     this.group.removeFromParent();
     this.portal.dispose();
-    for (const mesh of [this.bands, this.clouds, this.names]) {
+    for (const mesh of [this.bands, this.cups, this.clouds, this.names]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
@@ -322,6 +329,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
 
   /** Every drawn arch on its spot, risen out of the sea by an ease with a little overshoot. */
   private pose(): void {
+    let done = 0;
     this.live.forEach((l, k) => {
       const t = l.rise;
       const grow = t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
@@ -329,6 +337,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
       this.m.compose(this.p.set(l.spot.x, WATER_Y, l.spot.z), this.q, this.s.setScalar(Math.max(1e-4, grow)));
       for (const mesh of [this.bands, this.clouds, this.names]) mesh.setMatrixAt(k, this.m);
       const state = this.source.state(l.spot.course);
+      if (state === 'done') this.cups.setMatrixAt(done++, this.m);
       this.states.setX(k, state === 'locked' ? 1 : state === 'done' ? 2 : 0);
       const [u0, v0, u1, v1] = this.atlas.uv(l.cell);
       this.cellUv.setXYZW(k, u0, v0, u1, v1);
@@ -337,6 +346,8 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
       mesh.count = this.live.length;
       mesh.instanceMatrix.needsUpdate = true;
     }
+    this.cups.count = done;
+    this.cups.instanceMatrix.needsUpdate = true;
     this.states.needsUpdate = true;
     this.cellUv.needsUpdate = true;
   }
@@ -344,10 +355,14 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
   /** The shimmer: 1 on the picked arch, 2 (orange) on each path's Next one; each arch's crossing pulse, and the lit portal's sheen. */
   private mark(picked: number | null, next: readonly number[]): void {
     const portal = this.portal.course;
+    let done = 0;
     this.live.forEach((l, k) => {
       const c = l.spot.course;
-      this.fx.setXY(k, c === picked ? 1 : next.includes(c) ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0));
+      const [shimmer, pulse] = [c === picked ? 1 : next.includes(c) ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0)];
+      this.fx.setXY(k, shimmer, pulse);
+      if (this.source.state(c) === 'done') this.cupFx.setXY(done++, shimmer, pulse);
     });
+    this.cupFx.needsUpdate = true;
     this.fx.needsUpdate = true;
   }
 }

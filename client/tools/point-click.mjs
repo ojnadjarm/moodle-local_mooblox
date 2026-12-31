@@ -65,7 +65,7 @@ const state = () =>
       const q = c.position.clone().set(t.x, t.y, t.z).project(c);
       if (q.z >= 1) continue;
       const [cx, cy] = [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight];
-      const spot = [0, -12, 12, -30, 30, -60, 60].flatMap((dy) => [0, -12, 12, -30, 30, -60, 60].map((dx) => [cx + dx, cy + dy])).find(([x, y]) => {
+      const spot = [0, -12, 12, -30, 30, -60, 60, -90, -120].flatMap((dy) => [0, -12, 12, -30, 30, -60, 60].map((dx) => [cx + dx, cy + dy])).find(([x, y]) => {
         if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return false;
         p0.aim(x, y);
         return p0.pick(0, targets)?.key === t.key;
@@ -155,6 +155,17 @@ const near = () =>
     };
   });
 const any = (names) => new RegExp(`^(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+/** Stands the kid at the top of the quay, facing the boat: further in, a prop may hide it. */
+const quay = async () => {
+  await page.evaluate(() => {
+    const m = window.mooblox;
+    if (m.mode !== 'walk') return;
+    const [s, p] = [m.islands[m.view.island], m.ports[m.view.island]];
+    const l = Math.hypot(p.x - s.x, p.z - s.z);
+    m.player.teleport(p.x - ((p.x - s.x) / l) * 4, p.z - ((p.z - s.z) / l) * 4, Math.atan2(m.boat.x - p.x, m.boat.z - p.z));
+  });
+  await wait(1500);
+};
 /** Puts the boat 60 m off the port of the island `name`, facing it: from further out the haze hides an island. */
 const offshore = async (name) => {
   await page.evaluate((name) => {
@@ -170,6 +181,7 @@ const offshore = async (name) => {
 };
 /** From the island underfoot by boat to another one, then up to an activity there, and back out of it. */
 const trip = async (n) => {
+  await quay();
   await leg(`${n}: the boat puts out`, { button: /^(Set sail|Sail to)/, tag: /^Your boat$/ }, (s) => s.mode === 'sail');
   await wait(1500);
   const from = await near();

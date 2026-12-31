@@ -61,6 +61,7 @@ import { SailCamera } from '../sea/sail-camera';
 import { SeaEffects } from '../sea/sea-effects';
 import { SeaSky } from '../sea/sea-sky';
 import type { SeaMesh } from '../sea/swell';
+import { BOAT } from '../sea/boat-model';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -859,7 +860,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
+        const hull = { x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6 };
+        // From the island only the mast stands over the quay.
+        const mast = { ...hull, r: 0.8, up: BOAT.mast - 2 };
+        const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => ballHit(origin, direction, hull, slack) ?? ballHit(origin, direction, mast, slack);
+        out.push({ key: 'boat', name: boatName, ...hull, hit, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: -1, z: l.z, r: 2, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.89 (the fishing buttons sit side by side)';
-$plugin->version = 2026123118;
+$plugin->release = '0.3.90 (the fishing buttons and the logbook close button look right on a Moodle page)';
+$plugin->version = 2026123119;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

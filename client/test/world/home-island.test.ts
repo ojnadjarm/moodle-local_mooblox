@@ -4,10 +4,12 @@ import e2e from '../fixtures/get_world_e2e90.json';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { designWorld } from '../../src/world/dressing';
-import { HOME_R } from '../../src/world/home-plan';
+import { HOME_R, SHOPS } from '../../src/world/home-plan';
 import { fitHomeName } from '../../src/world/home-sign';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
+import { boatHut } from '../../src/world/trades/boat-hut';
+import { spoolShop } from '../../src/world/trades/spool-shop';
 import { WalkGrid } from '../../src/world/walk-grid';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
@@ -59,6 +61,17 @@ describe('fitHomeName', () => {
       const fit = fitHomeName(ctx(), name, 960, 320);
       expect(fit.lines.join(' ').replace(/\s+/g, '')).toBe(name.replace(/\s+/g, ''));
       for (const line of fit.lines) expect(line.length * fit.size * 0.6).toBeLessThanOrEqual(960);
+    }
+  });
+});
+
+describe('the small shops', () => {
+  it.each([['yard', boatHut], ['tailor', spoolShop]] as const)('%s: its discs cover all that stands on the ground', (id, build) => {
+    const pos = build(CAMPUS.palette).solid.flatMap((g) => Array.from(g.getAttribute('position').array));
+    for (let i = 0; i < pos.length; i += 3) {
+      const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+      if (y <= 0.3 || y > 2.8) continue;
+      expect(SHOPS[id].discs.some(([dx, dz, r]) => Math.hypot(x - dx, z - dz) <= r + 0.3), `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`).toBe(true);
     }
   });
 });

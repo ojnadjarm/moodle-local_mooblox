@@ -1,5 +1,5 @@
 // Course island shops checks (T2810): node tools/course-shops.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--dist <dir>]
-// On the course's main island, per rig and shop (Boatyard hut, Tailor kiosk): walked up to, the door's prompt shows; E (touch: a tap)
+// On the course's main island, per rig and shop (Boatyard, Tailor): walked up to, the door's prompt shows; E (touch: a tap)
 // opens the boat or look customiser and it closes; walking into the back and side walls keeps the kid out; facing away 3 m from the
 // back wall the camera stays out. Heap + GPU MB, page errors, an approach shot per shop and one of the name gateway.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,8 +26,8 @@ const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false
 const TYPES = { '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.gz': 'application/gzip', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.webm': 'audio/webm', '.m4a': 'audio/mp4', '.wasm': 'application/wasm' };
 /** Each shop: its prompt's name, the customiser it opens and how it closes, its walls in its own frame (x ±half, z back..front, height). */
 const SHOPS = {
-  yard: { name: 'Boatyard', panel: '.mooblox-yard', close: '.mooblox-yard .pill.done', half: 1.8, back: -1.8, front: 0.6, wall: 2.4 },
-  tailor: { name: 'Tailor', panel: '.mooblox-creator', close: '.mooblox-creator-cancel', half: 1.4, back: -1.4, front: 0.8, wall: 3.3 },
+  yard: { name: 'Boatyard', panel: '.mooblox-yard', close: '.mooblox-yard .pill.done', half: 1.4, back: -1.5, front: -0.3, wall: 3.4 },
+  tailor: { name: 'Tailor', panel: '.mooblox-creator', close: '.mooblox-creator-cancel', half: 1.5, back: -1.8, front: 1.2, wall: 5.3 },
 };
 const browser = await (await loadChromium()).launch({ headless: true, args: ['--mute-audio', '--enable-precise-memory-info', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = [];

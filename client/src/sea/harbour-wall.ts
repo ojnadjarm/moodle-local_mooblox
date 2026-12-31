@@ -1,17 +1,14 @@
 import { SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { sittingBeast, type BeastKind } from '../world/beasts';
 import { WATER_Y } from '../world/dressing';
-import { cone, facet } from '../world/landmarks/shapes';
+import { facet } from '../world/landmarks/shapes';
 import { block, limb, skin, tag, type Paint } from '../world/loft';
-import { PropColour } from '../world/props/prop-shapes';
 import { Surface } from '../world/surfaces';
 import { MOUTH, STUMP, WALL, wallLine } from './ports';
 
 const STONE = [0xe6d3b2, 0xd9c3a0, 0xeedfc2] as const;
 const CREAM = 0xf4e6cc;
 const WET = 0x9d8d74;
-const SLATE = 0x2f7284;
-const GOLD = 0xf6c445;
 const FOOT = WATER_Y - 0.7;
 /** How high the sea leaves the stone dark. */
 const TIDE = WATER_Y + 0.4;
@@ -22,12 +19,11 @@ const brick = (g: BufferGeometry): BufferGeometry => tag(g, Surface.brick);
 /**
  * The round wall of a port on an island of `radius` (port space): coursed stone on a wet foot under a cream coping, a buttress at every
  * third joint, a stump at its right end, a round tower either side of the mouth. On the towers sit two of `beast`, a dark bowl in their
- * paws; a port without one has a stone lantern on each, its lamp in `glow`.
+ * paws.
  */
-export function wallParts(radius: number, beast?: BeastKind): { solid: BufferGeometry[]; trim: BufferGeometry[]; glow: BufferGeometry[] } {
+export function wallParts(radius: number, beast: BeastKind): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
   const solid: BufferGeometry[] = [];
   const trim: BufferGeometry[] = [];
-  const glow: BufferGeometry[] = [];
   for (const side of [-1, 1] as const) {
     const line = wallLine(radius, side, 1.3);
     const turns = line.map((_, k) => {
@@ -50,15 +46,10 @@ export function wallParts(radius: number, beast?: BeastKind): { solid: BufferGeo
     }
     const at = (g: BufferGeometry): BufferGeometry => g.rotateY(-side * MOUTH.turn).translate(side * WALL.v, 0, WALL.u);
     solid.push(...tower(WALL.r, MOUTH.top).map(at));
-    if (beast) trim.push(at(sittingBeast(beast).translate(0, MOUTH.top, 0)), ...bowl().map(at));
-    else {
-      const l = lantern();
-      trim.push(...l.stone.map(at));
-      glow.push(at(l.lamp));
-    }
+    trim.push(at(sittingBeast(beast).translate(0, MOUTH.top, 0)), ...bowl().map(at));
   }
   solid.push(...tower(STUMP.r, WALL.top + 0.5).map((g) => g.translate(STUMP.v, 0, STUMP.u)));
-  return { solid, trim, glow };
+  return { solid, trim };
 }
 
 /** A round tower of radius `r` at the water, its floor at `top` on a ring of corbels where it is tall enough for them. */
@@ -80,22 +71,4 @@ function bowl(): BufferGeometry[] {
     rock(limb([[0, y - 0.14, z, 1.12], [0, y + 0.08, z, 1.16]], CREAM, 10)),
     tag(facet(new SphereGeometry(0.98, 8, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.28, 1), 0x4a4258, 0, y + 0.06, z), Surface.rock),
   ];
-}
-
-/** The main island's light: a lamp under a slate roof on four stone posts, on a step. */
-function lantern(): { stone: BufferGeometry[]; lamp: BufferGeometry } {
-  const y = MOUTH.top;
-  const posts = [0, 1, 2, 3].map((k) => rock(block(0.46, 2.1, 0.46, STONE[0], 1.12, y + 1.75, 1.12, 1.12).rotateY((k * Math.PI) / 2)));
-  return {
-    stone: [
-      rock(limb([[0, y - 0.02, 0, 2.6], [0, y + 0.34, 0, 2.5]], STONE[1], 8)),
-      rock(limb([[0, y + 0.34, 0, 2.1], [0, y + 0.7, 0, 2.0]], CREAM, 8)),
-      ...posts,
-      rock(limb([[0, y + 0.7, 0, 0.62], [0, y + 1.0, 0, 0.42], [0, y + 1.25, 0, 0.75]], STONE[1], 8)),
-      rock(block(3.3, 0.3, 3.3, CREAM, 0, y + 2.92, 0, 0.92)),
-      tag(limb([[0, y + 3.05, 0, 2.5], [0, y + 3.75, 0, 1.45], [0, y + 4.9, 0, 0.14]], SLATE, 4), Surface.roof),
-      tag(cone(0.2, 0.7, 6, GOLD, 0, y + 4.8, 0), Surface.plain),
-    ],
-    lamp: facet(new SphereGeometry(0.72, 8, 6), PropColour.lamp, 0, y + 1.9, 0),
-  };
 }

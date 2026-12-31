@@ -16,25 +16,25 @@ const random = seededRandom(3287);
 const KINDS: Record<string, () => number> = { few: () => 2, ten: () => 10, many: () => 30, mixed: () => Math.floor(random() * 31) };
 /** Each course's name, its sea as every island pushed out the same distance, and as the game lays it. */
 const COURSES: { name: string; was: WorldLayout; now: WorldLayout }[] = [];
-for (let n = 3; n <= 24; n++) {
+for (const n of [...Array.from({ length: 22 }, (_, k) => k + 3), 52]) {
   for (const [kind, count] of Object.entries(KINDS)) {
     const was = pushOut(base.layout(shapeWorld(n * 100 + kind.length, Array.from({ length: n }, count))), CROSSING);
     COURSES.push({ name: `${n} sections, ${kind}`, was, now: makeRoom(was) });
   }
 }
 
-/** Pairs of islands (index, hubs first) of which at least one is a section's and that lie too near each other. */
+/** Pairs of islands (index, hubs first) that lie too near each other. */
 function crowded(l: WorldLayout): string[] {
   const all = [...berthedHubs(l), ...l.zones.map(berthedZone)];
-  return all.flatMap((a, i) => all.flatMap((b, j) => (j > i && j >= l.hubs.length && !apart(a, b) ? [`${i}-${j}`] : [])));
+  return all.flatMap((a, i) => all.flatMap((b, j) => (j > i && !apart(a, b) ? [`${i}-${j}`] : [])));
 }
 
-describe('room round the section islands', () => {
+describe('room round the islands', () => {
   it('stands every island whole in open water, with room for a 45 m harbour and a way in', () => {
     expect(COURSES.flatMap(({ name, now }) => crowded(now).map((pair) => `${name}: ${pair}`))).toEqual([]);
   });
 
-  it('keeps a course that has the room as it was, and moves an island only straight out from the main one', () => {
+  it('keeps a course that has the room as it was, carries sections with their plaza, and moves a section on its own only straight out from the main island', () => {
     let kept = 0;
     let moved = 0;
     const wrong: string[] = [];
@@ -43,16 +43,18 @@ describe('room round the section islands', () => {
       const changed = now.zones.filter((z, k) => z !== was.zones[k]);
       if (!crowded(was).length) {
         kept++;
-        if (changed.length || now.extent !== was.extent) wrong.push(`${name}: had room and changed`);
+        if (changed.length || now.extent !== was.extent || now.hubs.some((h, k) => h !== was.hubs[k])) wrong.push(`${name}: had room and changed`);
       }
-      if (now.hubs !== was.hubs) wrong.push(`${name}: a plaza moved`);
+      if (now.hubs[0] !== was.hubs[0]) wrong.push(`${name}: the main island moved`);
       now.zones.forEach((z, k) => {
         const o = was.zones[k]!;
         if (z === o) return;
         moved++;
-        const [a, b] = [Math.hypot(o.x, o.z), Math.hypot(z.x, z.z)];
-        const out = b > a && near(z.x / b, o.x / a) && near(z.z / b, o.z / a);
-        const same = z.angle === o.angle && z.radius === o.radius && z.anchor === o.anchor;
+        const hub = was.hubs.indexOf(o.anchor);
+        const [x, y] = [o.x + now.hubs[hub]!.x - o.anchor.x, o.z + now.hubs[hub]!.z - o.anchor.z];
+        const [a, b] = [Math.hypot(x, y), Math.hypot(z.x, z.z)];
+        const out = b > a - 1e-9 && near(z.x / b, x / a) && near(z.z / b, y / a);
+        const same = z.angle === o.angle && z.radius === o.radius && z.anchor === now.hubs[hub];
         const carried = z.plots.every((p, i) => near(p.x - z.x, o.plots[i]!.x - o.x) && near(p.z - z.z, o.plots[i]!.z - o.z) && p.facing === o.plots[i]!.facing);
         if (!out || !same || !carried) wrong.push(`${name}: section ${k}`);
       });

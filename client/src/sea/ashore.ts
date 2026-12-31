@@ -27,11 +27,11 @@ export function ashoreLead(h: Harbour): Leg[] {
   ];
 }
 
-/** Where the slip starts left of the boat: past it a port without a left pier has no walk (port space). */
+/** Where the slip starts left of the boat: past it there is no walk (port space). */
 const SLIP = -2.5;
 
-/** Whether (u, v) in port `h`'s frame is over its stair, stage or a pier. */
-const onStage = (h: Harbour, u: number, v: number): boolean => u > PORT.quay && u <= PORT.tip + 1.5 && Math.abs(v) <= BESIDE && (h.kind === 'small' || u <= PORT.stageEnd || v > SLIP);
+/** Whether (u, v) in port `h`'s frame is over its stair, stage or pier. */
+const onStage = (u: number, v: number): boolean => u > PORT.quay && u <= PORT.tip + 1.5 && Math.abs(v) <= BESIDE && (u <= PORT.stageEnd || v > SLIP);
 
 /** The turns a walk takes from port `h`'s quay out to a spot on its stair, stage, piers, arm or landing; none on the quay, null off the port. */
 function turnsTo(h: Harbour, p: GroundPoint): Leg[] | null {
@@ -39,7 +39,7 @@ function turnsTo(h: Harbour, p: GroundPoint): Leg[] | null {
   const at = (q: { u: number; v: number }, r: number): Leg => ({ ...portPoint(h, q.u, q.v), r });
   if (onQuay(h, u, v)) return [];
   const down = [at({ u: STAIR_HEAD, v: 0 }, 0.6), at({ u: PORT.stage + 0.5, v: 0 }, 0.6)];
-  if (onStage(h, u, v)) return u <= PORT.stageEnd ? down : [...down, at({ u: PORT.stageEnd - 0.6, v: (v < SLIP ? -1 : 1) * PORT.finger }, 0.4)];
+  if (onStage(u, v)) return u <= PORT.stageEnd ? down : [...down, at({ u: PORT.stageEnd - 0.6, v: PORT.finger }, 0.4)];
   const l = landingOf(h);
   const on = onLanding(h, u, v);
   if (!l || !on) return null;
@@ -136,6 +136,6 @@ export function onLand(circles: readonly Circle[], ports: readonly Harbour[], x:
   if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM)) return true;
   return ports.some((h) => {
     const l = toPort(h, x, z);
-    return (l.u > -RIM && l.u <= PORT.quay && Math.abs(l.v) < quayHalf(h.big) + 0.5) || onStage(h, l.u, l.v) || onLanding(h, l.u, l.v) !== null;
+    return (l.u > -RIM && l.u <= PORT.quay && Math.abs(l.v) < quayHalf(h.big) + 0.5) || onStage(l.u, l.v) || onLanding(h, l.u, l.v) !== null;
   });
 }

@@ -10,6 +10,8 @@ const DRAG_SPEED = 0.008;
 /** How fast (1/s) the camera swings behind a guided walk, and the seconds a mouse turn holds that off. */
 const BEHIND_RATE = 2.5;
 const BEHIND_HOLD = 1.5;
+/** How far (rad) inside the picture's edge `sight` comes. */
+const SIGHT = 0.12;
 /** Camera height per metre of distance, between looking up at landmarks and looking down on the map. */
 const PITCH_MIN = 0.12;
 const PITCH_MAX = 0.85;
@@ -40,6 +42,8 @@ export class FollowCamera {
   yaw = 0;
   /** Whether it swings round behind the player's run (a guided walk). */
   behind = false;
+  /** A spot it softly turns towards until that is in the picture; the player's own turn or run ends it. */
+  sight: { readonly x: number; readonly z: number } | null = null;
   /** The player's own turning speed, times the usual one. */
   speed = 1;
   private sinceTurn = Infinity;
@@ -159,6 +163,7 @@ export class FollowCamera {
       // A leash on a narrow view: it turns by part of the angle a sideways run sweeps round it.
       this.yaw -= (swing * (velocity.x * Math.cos(this.yaw) - velocity.z * Math.sin(this.yaw)) * dt) / this.distance;
     }
+    this.turnToSight(target, dt, wide, velocity);
     // Across the view the look-ahead stays inside the frame (narrow screens, a pulled-in camera).
     const rx = Math.cos(this.yaw);
     const rz = -Math.sin(this.yaw);
@@ -217,6 +222,18 @@ export class FollowCamera {
     }
     if (this.collider) cam.add(this.collider.resolve(cam, cam, BODY));
     this.camera.lookAt(this.look);
+  }
+
+  /** One frame of the turn towards `sight`, only as far as it takes to see it. */
+  private turnToSight(target: Vector3, dt: number, wide: number, velocity?: { readonly x: number; readonly z: number }): void {
+    if (!this.sight) return;
+    const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const x = this.sight.x - target.x - s * this.reach;
+    const z = this.sight.z - target.z - c * this.reach;
+    const off = Math.atan2(x * c - z * s, -x * s - z * c);
+    const past = Math.abs(off) - Math.atan(wide) + SIGHT;
+    if (past <= 0 || this.dragging || this.sinceTurn < BEHIND_HOLD || (velocity && Math.hypot(velocity.x, velocity.z) > 1)) this.sight = null;
+    else this.yaw -= Math.sign(off) * (past + 0.05) * (1 - Math.exp(-BEHIND_RATE * dt));
   }
 
   /** First step of a spread-out probe: the centre line; a blocked one leaves the side lines to the next frames. */

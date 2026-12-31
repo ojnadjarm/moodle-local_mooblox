@@ -4,7 +4,7 @@ import { seededRandom } from './random';
 import { landPlan, landRadius, zoneFrame } from './land-plan';
 
 const HUB_RADIUS = 22;
-const PLAZA_RADIUS = 13;
+const PLAZA_RADIUS = 17.5;
 const PLOT_RADIUS = 2.5;
 /** How far inside the rim the kid stands that the props look at. */
 const GREET_IN = 4;

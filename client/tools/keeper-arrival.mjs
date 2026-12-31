@@ -1,5 +1,5 @@
 // Rainbow keeper on arrival (as a student): node tools/keeper-arrival.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--dist <dir>] [--islands 1,2]
-// Per rig and island: sail in and dock; the keeper is on screen as the boat comes to rest, and from the arm out to his rainbow's
+// Per rig and island: sail in and dock; the view turns until the keeper is on screen once ashore, and he is from the arm out to his rainbow's
 // landing (T3306); the island's entry does not offer his Hop; before him on the landing it shows (E on PC, the prompt's button on
 // touch) and opens his menu. Writes results.json and shots.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -97,11 +97,11 @@ async function rig(name) {
     await page.keyboard.press('KeyE');
     await page.evaluate(() => document.exitPointerLock());
     await page.waitForFunction(() => window.mooblox.mode === 'land', null, { timeout: 30000, polling: 'raf' }).catch(() => undefined);
+    await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 30000 }).catch(() => undefined);
+    await settle(page, 2000);
     const arrive = await page.evaluate(seen, k);
     await page.screenshot({ path: join(out, `${name}-island${k}-arrival.png`) });
-    await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 30000 }).catch(() => undefined);
-    await settle(page, 1500);
-    check(`island ${k}: as the boat docks the keeper is on screen`, arrive.found && arrive.shown && arrive.onScreen, JSON.stringify(arrive));
+    check(`island ${k}: once ashore the keeper is on screen, the kid not touching a thing`, arrive.found && arrive.shown && arrive.onScreen, JSON.stringify(arrive));
 
     // Along the arm to the landing, to the island's entry (the ashore walk's end), then before him (`keeperPoint().talk`) and ask.
     const walkTo = (u, v = 0, turn = Math.PI) => page.evaluate(([i, at, side, turn]) => {

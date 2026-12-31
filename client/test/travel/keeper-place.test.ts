@@ -14,7 +14,7 @@ import { harbours, keeperPoint, PORT, portPoint, portSites, type Harbour } from 
 import { seaDressing } from '../../src/sea/sea-dressing';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { KEEPER_REACH } from '../../src/travel/teleporter';
-import { DECK_Y, designWorld, WATER_Y } from '../../src/world/dressing';
+import { designWorld, WATER_Y } from '../../src/world/dressing';
 import { IslandBuilder } from '../../src/world/island-builder';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
@@ -113,18 +113,4 @@ describe('the rainbow keeper stands on his step on the rainbow\'s landing', () =
       expect(Math.cos(land.yaw - Math.atan2(h.x - land.x, h.z - land.z))).toBeCloseTo(1);
     }
   }, 60_000);
-
-  it('a further plaza keeps the small port and his stand on its quay', () => {
-    const small = ports16().filter((h) => h.kind === 'small');
-    expect(small.length).toBeGreaterThan(0);
-    for (const h of small) {
-      const k = keeperPoint(h);
-      expect(h.reach).toBe(PORT.mouth);
-      expect(k.y).toBeCloseTo(DECK_Y + 0.1);
-      expect(Math.hypot(k.land.x - k.x, k.land.z - k.z)).toBeLessThan(2);
-    }
-  });
 });
-
-/** The ports of a course of 16 long sections, which has further plazas. */
-const ports16 = (): Harbour[] => harbours(new SeaLayout(new IslandLayout(CAMPUS.size)).layout(shapeWorld(476, Array<number>(16).fill(30))));

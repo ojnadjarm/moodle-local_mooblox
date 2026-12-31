@@ -82,7 +82,7 @@ export interface SeaDeps {
   readonly away?: AwayHops;
 }
 
-/** A spot on an island, kept across a rebuild of the course: the island's section (0: the central island), the offset from its centre and the facing. */
+/** A spot on an island, kept across a rebuild of the course: the island's section (0: the central island, -n: the nth further plaza), the offset from its centre and the facing. */
 export interface SeaStay {
   readonly section: number;
   readonly dx: number;

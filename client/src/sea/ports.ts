@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { quayHalf } from '../world/quay-edge';
-import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
+import { PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { openWay, type Shore } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 import { LIGHTHOUSE } from './light-art';
@@ -8,8 +8,8 @@ import { LIGHTHOUSE } from './light-art';
 /**
  * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. A cut-stone quay to `quay`,
  * a grand stair to a broad landing at `stageY` (`stage` its foot, `stageEnd` its sea edge, `stageHalf` its half width), a
- * pier `fingerHalf` wide right of the slip out to a round head at `tip` (the small port has one on the left too), the boat
- * moored bow to the island at `berth`, the kid ashore at `step`, `stepV` aside of the bow. `mouth` and `light` are the small port's.
+ * pier `fingerHalf` wide right of the slip out to a round head at `tip`, the boat moored bow to the island at `berth`, the kid
+ * ashore at `step`, `stepV` aside of the bow. `mouth` is that of a port without a wall.
  */
 export const PORT = {
   quay: 5,
@@ -24,10 +24,9 @@ export const PORT = {
   berth: 15.9,
   mouth: 27,
   stageY: WATER_Y + 0.5,
-  light: { u: 26, v: -13 },
 } as const;
 
-/** The round heads of the piers: their middle and radius. */
+/** The round head of the pier: its middle and radius. */
 export const PIER_HEAD = { u: PORT.tip - 0.5, v: PORT.finger + 0.7, r: 1.9 } as const;
 
 /** Whether (u, v) in port `h`'s frame is on its quay, off the island's own ground. */
@@ -36,10 +35,10 @@ export function onQuay(h: Pick<Harbour, 'radius' | 'big'>, u: number, v: number)
 }
 
 /**
- * A section's and a course's main port: a round wall with a tower either side of its mouth and the rainbow's landing left of the
- * slip. The Lobby's has the landing, the open sea for a mouth and no wall. The further plazas of a big course keep the small port.
+ * Every port of a course: a round wall with a tower either side of its mouth and the rainbow's landing left of the slip. The
+ * Lobby's has the landing, the open sea for a mouth and no wall.
  */
-export type PortKind = 'walled' | 'lobby' | 'small';
+export type PortKind = 'walled' | 'lobby';
 
 /** The walled port (port space): its towers' middles and radius, the wall's half width and top, how wide its water is, its mouth's middle. */
 export const WALL = { u: 41, v: 11.5, r: 4.3, half: 1.6, top: WATER_Y + 1.9, wide: 24.5, mouth: 49 } as const;
@@ -79,13 +78,12 @@ export interface Landing extends UV {
   readonly rails: readonly (readonly [number, number, number])[];
 }
 
-const LANDINGS: Readonly<Record<PortKind, Landing | null>> = {
+const LANDINGS: Readonly<Record<PortKind, Landing>> = {
   walled: { u: 16, v: -13.2, r: 4.2, out: { u: -0.2, v: -0.98 }, face: { u: -0.77, v: 0.64 }, keeper: { u: 16.5, v: -10.55 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.7, v: -8.6 }, { u: 13.2, v: -10.4 }], rails: [[-0.95, 1.55, 4], [3.1, 4.15, 2]] },
   // The dragon sleeps to the left of the Lobby's port, so its rainbow leaves over the open water.
   lobby: { u: 18.4, v: -13.2, r: 4.2, out: { u: 0.8, v: -0.6 }, face: { u: -0.9, v: -0.43 }, keeper: { u: 17.8, v: -10.6 }, arm: [{ u: 10.5, v: -6.3 }, { u: 10.6, v: -10 }, { u: 14.4, v: -12.2 }], rails: [[0.1, 0.85, 1], [3.7, 4.9, 2]] },
-  small: null,
 };
-export const landingOf = (h: Pick<Harbour, 'kind'>): Landing | null => LANDINGS[h.kind];
+export const landingOf = (h: Pick<Harbour, 'kind'>): Landing => LANDINGS[h.kind];
 
 /** The arm's half width, and its middle line at `t` (0 the stage, 1 the landing). */
 export const ARM_HALF = 1.45;
@@ -97,19 +95,15 @@ export function armAt({ arm: [a, b, c] }: Landing, t: number): UV {
 /** Whether (u, v) in port `h`'s frame is on the rainbow's landing, or on the arm out to it. */
 export function onLanding(h: Pick<Harbour, 'kind'>, u: number, v: number): 'landing' | 'arm' | null {
   const l = landingOf(h);
-  if (!l) return null;
   if (Math.hypot(u - l.u, v - l.v) < l.r + 0.3) return 'landing';
   return [0, 0.25, 0.5, 0.75, 1].some((t) => Math.hypot(u - armAt(l, t).u, v - armAt(l, t).v) < ARM_HALF + 0.3) ? 'arm' : null;
 }
-
-/** The small port's hop stand: the keeper's on the quay's left wing (port space): his spot at the counter's inner end (his umbrella swings outward, off the gate), the floor's centre and rise. */
-export const STAND = { u: 1.1, v: -3.95, floor: -4.425, rise: 0.1 } as const;
 
 /** Hull clearance past a solid's own reach (the boat's half beam and a little). */
 const HULL = 1.3;
 /** Least water kept between a port's approach and any other island's rim. */
 const APPROACH_CLEAR = 14;
-/** Turns (rad) tried from a plaza's wanted bearing until its approach is open water. */
+/** Turns (rad) tried from the main island's wanted bearing until its approach is open water. */
 const TURNS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, 2.6, -2.6, Math.PI];
 
 /** A pose on the water: position and yaw (0 = +z). */
@@ -140,9 +134,9 @@ export interface Harbour {
   readonly mouth: Pose;
   /** Metres from the rim out to the mouth. */
   readonly reach: number;
-  /** The port's light: the lamp or bowl on the left tower, the lamp of the lighthouse on a breakwater's head. */
+  /** The port's light: the bowl on the left tower, the lamp of the Lobby's lighthouse. */
   readonly light: { readonly x: number; readonly y: number; readonly z: number };
-  /** Hull clearance circles: quay, stage, piers, landing, wall or breakwater. */
+  /** Hull clearance circles: quay, stage, pier, landing, wall or breakwater. */
   readonly solids: Circle[];
 }
 
@@ -172,21 +166,25 @@ export const HARBOUR_DISC = { u: 25, v: 0, r: 28 } as const;
 const wallDiscs = (ports: readonly Harbour[]): Shore[] => ports.filter((h) => h.kind === 'walled').map((h) => ({ ...portPoint(h, 21, 0), radius: 27, wall: true }));
 
 /**
- * Where each island's port goes: a section island faces its plaza (its entry walk already runs that way); a plaza faces the
- * first section island it serves (else away from the home plaza), turned until its approach is open water.
+ * Where each island's port goes: a section island faces its plaza (its entry walk already runs that way); the main island faces the
+ * first section island it serves, turned until its approach is open water; a further plaza has its water kept free (`makeRoom`).
  */
 export function portSites(l: WorldLayout): PortSite[] {
   const all: Circle[] = [...l.hubs, ...l.zones];
-  const out: PortSite[] = [];
-  l.hubs.forEach((hub, i) => {
-    const first = l.zones.find((z) => z.anchor === hub);
-    const toward = first ?? (i === 0 ? null : { x: hub.x * 2 - l.hubs[0]!.x, z: hub.z * 2 - l.hubs[0]!.z });
-    const want = toward ? Math.atan2(toward.z - hub.z, toward.x - hub.x) : 0;
-    const turn = TURNS.find((t) => approachClear(all, i, want + t)) ?? 0;
-    out.push({ island: i, bearing: want + turn });
-  });
-  l.zones.forEach((z, k) => out.push({ island: l.hubs.length + k, bearing: z.angle + Math.PI }));
-  return out;
+  const first = l.zones.find((z) => z.anchor === l.hub);
+  const want = first ? Math.atan2(first.z - l.hub.z, first.x - l.hub.x) : 0;
+  const turn = TURNS.find((t) => approachClear(all, 0, want + t)) ?? 0;
+  return [
+    { island: 0, bearing: want + turn },
+    ...l.hubs.slice(1).map((hub, k) => ({ island: k + 1, bearing: plazaBearing(l, hub) })),
+    ...l.zones.map((z, k) => ({ island: l.hubs.length + k, bearing: z.angle + Math.PI })),
+  ];
+}
+
+/** The way the port of further plaza `hub` faces, standing at `at`: its first section's, else away from the main island. */
+export function plazaBearing(l: WorldLayout, hub: Circle, at: Circle = hub): number {
+  const first = l.zones.find((z) => z.anchor === hub);
+  return first ? wrap(first.angle) : Math.atan2(at.z - l.hub.z, at.x - l.hub.x);
 }
 
 /** Whether the water from island i's rim out past its port's mouth along `bearing` keeps clear of every other island. */
@@ -214,7 +212,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
     const at = (u: number, v: number) => portPoint(base, u, v);
     const big = p.island < l.hubs.length;
     // Only the Lobby's island is this large among the plazas.
-    const kind: PortKind = big && p.island > 0 ? 'small' : big && c.radius > 30 ? 'lobby' : 'walled';
+    const kind: PortKind = big && c.radius > 30 ? 'lobby' : 'walled';
     const reach = kind === 'walled' ? WALL.mouth : PORT.mouth;
     const solids: Circle[] = [];
     const ring = (u: number, v: number, r: number) => solids.push({ ...at(u, v), radius: r + HULL });
@@ -224,15 +222,11 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
     };
     row(PORT.quay - 1, quayHalf(big) - 0.5, 1.6);
     row(PORT.stageEnd - 1.6, PORT.stageHalf - 1.2, 1.6);
-    for (const side of kind === 'small' ? [-1, 1] : [1]) {
-      for (let u = PORT.stageEnd + 0.4; u <= PORT.tip - 2; u += 1.6) ring(u, side * PORT.finger, PORT.fingerHalf);
-      ring(PIER_HEAD.u, side * PIER_HEAD.v, PIER_HEAD.r);
-    }
+    for (let u = PORT.stageEnd + 0.4; u <= PORT.tip - 2; u += 1.6) ring(u, PORT.finger, PORT.fingerHalf);
+    ring(PIER_HEAD.u, PIER_HEAD.v, PIER_HEAD.r);
     const landing = LANDINGS[kind];
-    if (landing) {
-      ring(landing.u, landing.v, landing.r);
-      for (const t of [0.25, 0.5, 0.75]) ring(armAt(landing, t).u, armAt(landing, t).v, ARM_HALF);
-    }
+    ring(landing.u, landing.v, landing.r);
+    for (const t of [0.25, 0.5, 0.75]) ring(armAt(landing, t).u, armAt(landing, t).v, ARM_HALF);
     if (kind === 'walled') {
       for (const side of [-1, 1] as const) {
         for (const q of wallLine(c.radius, side, 2)) ring(q.u, q.v, WALL.half);
@@ -240,9 +234,9 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       }
       ring(STUMP.u, STUMP.v, STUMP.r);
       // No boat squeezes in behind the landing.
-      ring(landing!.u, -19, 1.5);
-    } else for (const b of breakwater(c.radius, kind)) ring(b.u, b.v, b.r);
-    const light = kind !== 'walled' ? { ...LIGHTS[kind], y: LIGHT_FOOT + LIGHTHOUSE.lampY } : big ? { u: WALL.u, v: -WALL.v, y: MOUTH.top + 1.9 } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
+      ring(landing.u, -19, 1.5);
+    } else for (const b of breakwater(c.radius)) ring(b.u, b.v, b.r);
+    const light = kind === 'lobby' ? { ...LIGHT, y: LIGHT_FOOT + LIGHTHOUSE.lampY } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
     return {
       island: p.island,
       radius: c.radius,
@@ -260,23 +254,22 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
   });
 }
 
-/** Where the lighthouse stands on a breakwater's head (the Lobby's leaves the landing its room), and its foot's height. */
-export const LIGHTS = { small: PORT.light, lobby: { u: 20, v: -23 } } as const;
+/** Where the Lobby's lighthouse stands on its breakwater's head, and its foot's height. */
+export const LIGHT = { u: 20, v: -23 } as const;
 
 export const LIGHT_FOOT = WATER_Y - 0.4;
 
-/** The breakwater's boulders in port space, from the beach of an island of `radius` round to the light's rock. */
-export function breakwater(radius: number, kind: keyof typeof LIGHTS): { u: number; v: number; r: number }[] {
+/** The Lobby's breakwater's boulders in port space, from the beach of an island of `radius` round to the light's rock. */
+export function breakwater(radius: number): { u: number; v: number; r: number }[] {
   const out: { u: number; v: number; r: number }[] = [];
   const v0 = -Math.min(15.5, radius * 0.92);
   const u0 = Math.sqrt(radius * radius - v0 * v0) - radius + 1;
   const n = 11;
-  const light = LIGHTS[kind];
   for (let k = 0; k <= n; k++) {
     const t = k / n;
     // A gentle arc out from the beach on the left, bowing towards the slip, ending under the light.
-    const u = u0 + t * (light.u - u0);
-    const v = v0 + t * (light.v - v0) + Math.sin(t * Math.PI) * 1.4;
+    const u = u0 + t * (LIGHT.u - u0);
+    const v = v0 + t * (LIGHT.v - v0) + Math.sin(t * Math.PI) * 1.4;
     out.push({ u, v, r: k === n ? 2.8 : 1.5 + ((k * 7) % 3) * 0.25 });
   }
   return out;
@@ -296,18 +289,12 @@ export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[], ports: re
   return [{ x: a.x, z: a.z }, ...openWay(a2, b2, [...islands, ...wallDiscs(ports)]), { x: b.x, z: b.z }];
 }
 
-/** The keeper's spot at the small port (port space): behind his stand's counter; `land` where a hop sets the kid down, at the counter. */
-const KEEPER = { u: STAND.u, v: STAND.v, y: DECK_Y + STAND.rise, land: { u: STAND.u + 1.6, v: STAND.v } } as const;
 /** How far (m) from the keeper a kid stops to talk on the landing. */
 const TALK = 2;
 
 /** Where port `h`'s keeper stands and faces, where a kid walks up to him, and where a hop sets one down: the sun in the landing's middle. */
 export function keeperPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw' | 'kind'>): Pose & { readonly y: number; readonly land: Pose; readonly talk: { readonly x: number; readonly z: number } } {
   const l = landingOf(h);
-  if (!l) {
-    const land = portPoint(h, KEEPER.land.u, KEEPER.land.v);
-    return { ...portPoint(h, KEEPER.u, KEEPER.v), y: KEEPER.y, yaw: h.yaw, land: { ...land, yaw: wrap(h.yaw + Math.PI) }, talk: land };
-  }
   // Before him, between the arm's end and the sun.
   const [du, dv] = [(l.arm[2].u + l.u) / 2 - l.keeper.u, (l.arm[2].v + l.v) / 2 - l.keeper.v];
   const d = TALK / Math.hypot(du, dv);

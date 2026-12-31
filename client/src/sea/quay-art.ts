@@ -112,8 +112,8 @@ export function roseParts(p: LookPalette): BufferGeometry {
   return tag(flat(PORT.stageY + 0.015, polys), Surface.plain);
 }
 
-/** The timber: the stage's planks and those of the piers on `sides` with round heads, beams under them, piles, and rope rails on every sea side. */
-export function pierParts(p: LookPalette, rand: () => number, sides: readonly number[]): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
+/** The timber: the stage's planks and those of the pier with its round head, beams under them, piles, and rope rails on every sea side. */
+export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
   const solid: BufferGeometry[] = [];
   const trim: BufferGeometry[] = [];
   const y = PORT.stageY;
@@ -134,17 +134,15 @@ export function pierParts(p: LookPalette, rand: () => number, sides: readonly nu
   planks(stage - 0.3, stageEnd, () => [-stageHalf, stageHalf]);
   floor(-stageHalf + 0.05, stageHalf - 0.05, stage - 0.3, stageEnd);
   const neck = PIER_HEAD.u - 1.4;
-  for (const s of sides) {
-    planks(stageEnd, neck, () => [s * finger - fh, s * finger + fh]);
-    floor(s * finger - fh + 0.05, s * finger + fh - 0.05, stageEnd, neck);
-    floor(s * PIER_HEAD.v - 1.2, s * PIER_HEAD.v + 1.2, neck, PIER_HEAD.u + 1.4);
-    planks(neck, PIER_HEAD.u + PIER_HEAD.r, (z) => {
-      const c = Math.sqrt(Math.max(0.05, PIER_HEAD.r ** 2 - (z - PIER_HEAD.u) ** 2));
-      return [s * PIER_HEAD.v - c, s * PIER_HEAD.v + c];
-    });
-    // Beams along the piers and the landing's sea edge.
-    for (const x of [finger - fh, finger + fh]) solid.push(tag(block(0.16, 0.3, neck - stageEnd, p.woodDark, s * x, y - 0.3, (stageEnd + neck) / 2), Surface.wood));
-  }
+  planks(stageEnd, neck, () => [finger - fh, finger + fh]);
+  floor(finger - fh + 0.05, finger + fh - 0.05, stageEnd, neck);
+  floor(PIER_HEAD.v - 1.2, PIER_HEAD.v + 1.2, neck, PIER_HEAD.u + 1.4);
+  planks(neck, PIER_HEAD.u + PIER_HEAD.r, (z) => {
+    const c = Math.sqrt(Math.max(0.05, PIER_HEAD.r ** 2 - (z - PIER_HEAD.u) ** 2));
+    return [PIER_HEAD.v - c, PIER_HEAD.v + c];
+  });
+  // Beams along the pier and the landing's sea edge.
+  for (const x of [finger - fh, finger + fh]) solid.push(tag(block(0.16, 0.3, neck - stageEnd, p.woodDark, x, y - 0.3, (stageEnd + neck) / 2), Surface.wood));
   solid.push(tag(block(stageHalf * 2, 0.34, 0.18, p.woodDark, 0, y - 0.3, stageEnd - 0.05), Surface.wood));
   const pile = (x: number, z: number, up: number): void => {
     solid.push(tag(limb([[x, WATER_Y - 1.2, z, 0.27], [x, y + up, z, 0.2]], (q) => (q.y < WATER_Y + 0.5 ? 0x5d4a3a : p.woodDark), 6), Surface.wood));
@@ -156,23 +154,19 @@ export function pierParts(p: LookPalette, rand: () => number, sides: readonly nu
       trim.push(limb([at(0), at(0.33), at(0.67), at(1)], ROPE, 3));
     }
   };
-  if (!sides.includes(-1)) {
-    // The left arm is the rainbow's: a rope along the sea edge only.
-    const [a, b] = [-stageHalf + 0.12, -3.3].map((x): [number, number] => [x, stageEnd - 0.15]) as [[number, number], [number, number]];
-    for (const q of [a, b]) pile(...q, 1);
-    rope(a, b);
-  }
-  for (const s of sides) {
-    const out = s * (stageHalf - 0.12);
-    const side = s * (finger + fh + 0.05);
-    const rail: [number, number][] = [[out, stage + 0.1], [out, stageEnd - 0.15], [side, stageEnd + 0.15], [side, (stageEnd + neck) / 2], [side, neck + 0.1]];
-    rail.forEach(([x, z], k) => {
-      pile(x, z, 1);
-      if (k) rope(rail[k - 1]!, [x, z]);
-    });
-    for (const z of [stageEnd + 0.4, (stageEnd + neck) / 2, neck + 0.4]) pile(s * (finger - fh), z, -0.24);
-    for (const a of [0.2, 1.4, 2.6]) pile(s * PIER_HEAD.v + s * Math.sin(a) * (PIER_HEAD.r - 0.1), PIER_HEAD.u + Math.cos(a) * (PIER_HEAD.r - 0.1), -0.24);
-  }
+  // The left arm is the rainbow's: a rope along the sea edge only.
+  const [a, b] = [-stageHalf + 0.12, -3.3].map((x): [number, number] => [x, stageEnd - 0.15]) as [[number, number], [number, number]];
+  for (const q of [a, b]) pile(...q, 1);
+  rope(a, b);
+  const out = stageHalf - 0.12;
+  const side = finger + fh + 0.05;
+  const rail: [number, number][] = [[out, stage + 0.1], [out, stageEnd - 0.15], [side, stageEnd + 0.15], [side, (stageEnd + neck) / 2], [side, neck + 0.1]];
+  rail.forEach(([x, z], k) => {
+    pile(x, z, 1);
+    if (k) rope(rail[k - 1]!, [x, z]);
+  });
+  for (const z of [stageEnd + 0.4, (stageEnd + neck) / 2, neck + 0.4]) pile(finger - fh, z, -0.24);
+  for (const t of [0.2, 1.4, 2.6]) pile(PIER_HEAD.v + Math.sin(t) * (PIER_HEAD.r - 0.1), PIER_HEAD.u + Math.cos(t) * (PIER_HEAD.r - 0.1), -0.24);
   return { solid, trim };
 }
 

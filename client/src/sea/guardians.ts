@@ -9,11 +9,12 @@ import { mergeParts } from './creatures';
 import { MOUTH, onTower, portPoint, WALL, type Harbour } from './ports';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
-/** A port's light: its island, the section that lights it (none on a plaza), and the beast on its towers, if any. */
+/** A port's light: the id it is remembered lit by, the beast on its towers (none without towers) and its flags, which are in colour. */
 export interface Guard {
   readonly port: Harbour;
-  readonly sectionId: number | null;
+  readonly id: number;
   readonly beast: BeastKind | null;
+  readonly flags: readonly boolean[];
 }
 
 /** The light from a bowl: its length, how far it swings to either side of the way in (rad) and how fast (rad/s). */
@@ -28,7 +29,7 @@ const SIDES = [-1, 1] as const;
 
 /** The strings over the mouth: where they are tied (m either side, height), how they sag, how far the towers let them be seen, the room between two flags, the most on one string. */
 export const STRING = { v: 9.6, y: 6.5, drop: 1.15, sag: 0.95, seen: 7.7, pitch: 2.5, row: 20, cords: 12 } as const;
-/** Most flags over one mouth: a longer section's stand for the share it has done. */
+/** Most flags over one mouth: of a longer row they stand for the share done. */
 export const MOST_FLAGS = STRING.row * 2;
 const PLAIN = new Color(0xf4e6cc);
 const CORD = new Color(0xd9c38f);
@@ -36,7 +37,15 @@ const DONE = [0xf07a5f, 0xf6c445, 0x2f7fe0].map((c) => new Color(c));
 
 /** Which flags over a port's mouth are in colour: one per activity a student can finish, in the course's order. */
 export function flagsOf(section: Section | null): boolean[] {
-  const all = section?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).map((a) => isDone(a.completion)) ?? [];
+  return shared(section?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).map((a) => isDone(a.completion)) ?? []);
+}
+
+/** Which flags over a plaza's port are in colour: one per section a student can finish, a closed one's plain. */
+export function plazaFlags(sections: readonly Section[]): boolean[] {
+  return shared(sections.filter((s) => (s.available ? flagsOf(s).length : s.slots)).map((s) => s.available && flagsOf(s).every(Boolean)));
+}
+
+function shared(all: boolean[]): boolean[] {
   if (all.length <= MOST_FLAGS) return all;
   const done = all.filter(Boolean).length;
   const shown = done === all.length ? MOST_FLAGS : Math.min(MOST_FLAGS - 1, Math.ceil((done / all.length) * MOST_FLAGS));
@@ -60,9 +69,9 @@ export function flagSpots(n: number): { row: number; v: number; w: number; h: nu
 }
 
 /**
- * The harbour mouths of the section islands: two of the island's beast asleep on the towers, a string of flags between them, one in
- * colour per activity done. With the section finished the kid lights them from the landing stage: the bowls burn, the eyes open and
- * their light swings over the sea, without fog so it shows from anywhere (the course seen from the water).
+ * The harbour mouths: two of the island's beast asleep on the towers, a string of flags between them, one in colour per activity
+ * done, on a plaza per section done. With all in colour the kid lights them from the landing stage: the bowls burn, the eyes open
+ * and their light swings over the sea, without fog so it shows from anywhere (the course seen from the water).
  */
 export class Guardians implements SeaSystem {
   private readonly at: readonly { readonly guard: Guard; readonly beast: BeastKind; readonly island: number }[];
@@ -72,8 +81,8 @@ export class Guardians implements SeaSystem {
   private readonly flags: InstancedMesh;
   private readonly beamMaterial = new MeshBasicMaterial({ color: 0xfff1a8, vertexColors: true, transparent: true, opacity: 0.08, depthWrite: false, fog: false, blending: AdditiveBlending });
   private readonly waking = new Map<number, number>();
-  /** What the flags were last hung for: an island's section while it shows. */
-  private readonly hung: (Section | null | undefined)[];
+  /** The flags as last hung, of the islands that show. */
+  private readonly hung: (readonly boolean[] | undefined)[];
   private readonly o = new Object3D();
 
   constructor(
@@ -140,8 +149,8 @@ export class Guardians implements SeaSystem {
     this.flames.commit();
     this.beams.commit();
     let stale = false;
-    this.at.forEach(({ island }, i) => {
-      const now = this.shows(island) ? ctx.islands[island]!.section : undefined;
+    this.at.forEach(({ guard, island }, i) => {
+      const now = this.shows(island) ? guard.flags : undefined;
       if (now !== this.hung[i]) stale = true;
       this.hung[i] = now;
     });
@@ -161,9 +170,8 @@ export class Guardians implements SeaSystem {
       this.flags.setColorAt(n++, colour);
     };
     this.at.forEach(({ guard }, i) => {
-      const section = this.hung[i];
-      if (!section) return;
-      const flags = flagsOf(section);
+      const flags = this.hung[i];
+      if (!flags) return;
       const spots = flagSpots(flags.length);
       for (let row = 0; row <= (spots.at(-1)?.row ?? -1); row++) {
         for (let k = 0; k < STRING.cords; k++) {

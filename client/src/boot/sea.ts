@@ -34,7 +34,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { BEASTS, WATER_Y, type Dressing, type Redesign } from '../world/dressing';
+import { BEASTS, PLAZA_BEAST, WATER_Y, type Dressing, type Redesign } from '../world/dressing';
 import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { GpuWarmup } from '../world/gpu-warmup';
@@ -73,7 +73,7 @@ import { Dolphins } from '../sea/dolphins';
 import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
 import { Gulls } from '../sea/gulls';
-import { Guardians, type Guard } from '../sea/guardians';
+import { flagsOf, Guardians, plazaFlags, type Guard } from '../sea/guardians';
 import { laneEnds, Pickups, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { PADLOCK, SeaHud } from '../sea/sea-hud';
@@ -290,7 +290,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const units = builds.map((_, i) => unitFor(i));
   // The island the kid starts on is built in the worker while the page sets up the rest.
   const landed = deps.keeper === undefined ? -1 : Math.max(0, deps.keeper ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.keeper) : 0);
-  const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : 0;
+  const stayed = landed >= 0 || !deps.stay ? -1 : deps.stay.section > 0 ? circles.findIndex((_, i) => sectionOf(i)?.id === deps.stay!.section) : -deps.stay.section < layout.hubs.length ? -deps.stay.section : -1;
   const resumed = landed >= 0 ? landed : stayed;
   const startUnit = units[Math.max(0, resumed)]!;
   if (sharedPrep()) while (!startUnit.step() && !startUnit.busy);
@@ -404,13 +404,17 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
   const steps = [...world.sections].sort((a, b) => a.number - b.number).map((s) => ({ island: islandOfSection(s.id), finished: finished(s), open: s.available })).filter((s) => s.island >= 0);
   const currents: Current[] = currentEdges(steps).map(([from, to]) => ({ from, to, points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports) }));
-  /** Island `i`'s guard: its beast sleeps on the towers of a section's port. */
+  /** Island `i`'s guard: a section's own beast; a plaza's port stands for its sections, the main island's for the whole course. */
   const guardOf = (i: number): Guard => {
     const zone = layout.zones[i - layout.hubs.length];
-    return { port: ports[i]!, sectionId: zone?.sectionId ?? null, beast: zone ? BEASTS[themeOf.get(zone.sectionId)!] : null };
+    const port = ports[i]!;
+    if (zone) return { port, id: zone.sectionId, beast: BEASTS[themeOf.get(zone.sectionId)!], flags: flagsOf(sectionOf(i)) };
+    const own = layout.zones.filter((z) => z.anchor === layout.hubs[i]).map((z) => z.sectionId);
+    // Remembered under the plaza's first section, below zero so it never meets a section's own light.
+    return { port, id: i && -(own[0] ?? 0), beast: port.kind === 'walled' ? PLAZA_BEAST : null, flags: plazaFlags(i ? world.sections.filter((s) => own.includes(s.id)) : world.sections) };
   };
   const guards = circles.map((_, i) => guardOf(i));
-  const lightReady = ({ port: { island }, sectionId }: Guard): boolean => sectionId !== null && tracked(sectionOf(island)) > 0 && finished(sectionOf(island)) && !save.has('lit', sectionId);
+  const lightReady = ({ id, flags }: Guard): boolean => flags.length > 0 && flags.every(Boolean) && !save.has('lit', id);
   const treasures: Treasure[] = seaIslands
     .filter((s) => s.section && tracked(s.section) > 0 && finished(s.section))
     .map((s) => ({ sectionId: s.section!.id, island: s.index, ...treasureSpot(world.courseId, s.section!.id, circles[s.index]!, circles, currents) }));
@@ -500,7 +504,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
   const landShows = (i: number): boolean => landParts[i]!.visible;
-  const isLit = (g: Guard): boolean => g.sectionId !== null && !sunk.has(g.port.island) && save.has('lit', g.sectionId);
+  const isLit = (g: Guard): boolean => !sunk.has(g.port.island) && save.has('lit', g.id);
   /** The harbour mouths' guardians: the first set, then one per batch of islands that came into the course. */
   const guardianSets = [new Guardians(env, [...guards], landShows, isLit, lightReady)];
   const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
@@ -753,13 +757,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const waking: { i: number; front: number }[] = [];
   const lightUp = (g: Guard): void => {
     const { island } = g.port;
-    save.add('lit', g.sectionId!);
+    save.add('lit', g.id);
     for (const set of guardianSets) set.light(g);
     logbook.note('light', `${nameOf(island)}'s guardians`);
     engine.play('complete');
     const over = portPoint(g.port, WALL.u, 0);
     fireworks(over.x, over.z);
-    events.emit({ kind: 'light', island, payload: { sectionId: g.sectionId! } });
+    events.emit({ kind: 'light', island, payload: g.id > 0 ? { sectionId: g.id } : {} });
   };
 
   // Go there (and the dev start): the autopilot sails the route to a port, docks and goes ashore, then walks to `goPlot`.
@@ -980,6 +984,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       for (const s of seaIslands) {
         const sec = sectionOf(s.index);
         Object.assign(s, { section: sec, bloom: bloomLevel(doneOf(sec), tracked(sec)) });
+        Object.assign(guards[s.index]!, { flags: guardOf(s.index).flags });
       }
       nextAct = nextActivity(w);
       next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
@@ -1223,6 +1228,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           goPlot = null;
           if (plot) walkToPlot(view, rig, plot.activityId, ashoreLead(port));
         }
+        if (!guided.active) camera.sight = keeperPoint(port);
       }
     }
     fullSail.offer(mode);
@@ -1733,8 +1739,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   /** A hop beyond this sea: the keeper twirls while the place loads, and the shell crosses there under the sky. */
   let awayLoad: AwayLoad | null = null;
-  /** Whether the hop has a landing's rainbow to light. */
-  let shines = false;
   const rideLook = new Vector3();
   const startAway = (row: AwayRow): boolean => {
     const p = player.body.position;
@@ -1743,7 +1747,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     guided.cancel();
     awayLoad = deps.away.start(row);
     hop = new Hop(-1, { x: p.x, z: p.z });
-    shines = hopLight.at(ports[sea.current]!, false);
+    hopLight.at(ports[sea.current]!, false);
     teleporter.casting = k;
     engine.play('prompt');
     return true;
@@ -1756,20 +1760,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const shut = sectionOf(to);
     if (shut && !shut.available) return false;
     guided.cancel();
-    hop = new Hop(to, { x: p.x, z: p.z }, rideTo(ports[to]!));
-    shines = hopLight.at(ports[sea.current]!, false);
+    hop = new Hop(to, { x: p.x, z: p.z }, !reducedMotion());
+    hopLight.at(ports[sea.current]!, false);
     teleporter.casting = k;
     engine.play('prompt');
     return true;
   };
   /** One frame of the hop: cancel on walking away, close the sky once built, land the kid by the far keeper, clear. */
   const stepHop = (dt: number): void => {
-    hopLight.update(dt, shines && hop !== null && !hop.over);
+    hopLight.update(dt, hop !== null && !hop.over);
     if (!hop) return;
     const p = player.body.position;
     if (hop.phase === 'cast' && (mode !== 'walk' || awayLoad?.failed)) hop.cancel();
     const was = hop.phase;
-    if (!shines && hop.phase === 'cast' && Math.random() < dt * 20) sparkles.kick(p.x + (Math.random() - 0.5) * 2, p.y + 1 + Math.random() * 2, p.z + (Math.random() - 0.5) * 2, 3, 0.5);
     const built = awayLoad ? awayLoad.ready : builds[hop.to]!.isBuilt;
     if (hop.step(dt, built, p.x, p.z) === 'land') {
       if (awayLoad) {
@@ -1793,12 +1796,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       hop = null;
     }
   };
-  /** Whether the kid comes down a rainbow at port `h`. */
-  const rideTo = (h: Harbour): boolean => landingOf(h) !== null && !reducedMotion();
   /** One frame of the way down the rainbow, `k` of it done: the kid sits on the red band's back; the view swings from its side round behind them. */
   const rideDown = (k: number, dt: number): void => {
     const { land } = keeperPoint(port);
-    const { out } = landingOf(port)!;
+    const { out } = landingOf(port);
     const from = port.yaw + Math.atan2(-out.v, -out.u);
     const turn = MathUtils.smoothstep(k, 0.55, 1);
     const kid = player.avatar.root;
@@ -1816,11 +1817,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     teleporter.casting = teleporter.at(to) ?? null;
     logbook.arrive(nameOf(to));
     setAshore(ports[to]!, spot.x, PORT.stageY + 0.3, spot.z, spot.yaw);
-    shines = hopLight.at(ports[to]!, true);
+    hopLight.at(ports[to]!, true);
   };
-  if (landed >= 0 && rideTo(ports[landed]!)) {
+  if (landed >= 0 && !reducedMotion()) {
     hop = Hop.landing(landed);
-    shines = hopLight.at(ports[landed]!, true);
+    hopLight.at(ports[landed]!, true);
   }
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));

@@ -19,7 +19,7 @@ export function portParts(p: Pt, out: Pt, right: Pt, g: number, u: number, walle
 
 /**
  * A port: quay, piers, the anchor badge (orange for next), and round it a breakwater on its left with a lighthouse, or a wall with two
- * towers: the island's guardians on them, or a plain lamp (`lit` null: nobody to wake there).
+ * towers and the island's guardians on them (`lit` null: nobody to wake there).
  */
 export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: Pt, g: number, u: number, lit: boolean | null, next: boolean, walled = false): void {
   const parts = portParts(p, out, right, g, u, walled);
@@ -78,8 +78,8 @@ export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: P
   drawIcon(ctx, 'anchor', badge.x, badge.y + badgeR * 0.04, badgeR * 1.45, next ? '#fff' : undefined);
 }
 
-/** A tower of a harbour wall standing at (x, y): a guardian on it, asleep or awake (`lit`), or (null) a lamp under a roof. */
-export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: number, u: number, lit: boolean | null): void {
+/** A tower of a harbour wall standing at (x, y): a guardian on it, asleep or awake (`lit`). */
+export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: number, u: number, lit: boolean): void {
   const hgt = Math.max(9 * u, g * 1.05);
   const k = hgt / 10;
   const poly = (colour: string, at: readonly (readonly [number, number])[]): void => {
@@ -89,7 +89,7 @@ export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: nu
     ctx.fillStyle = colour;
     ctx.fill();
   };
-  if (lit !== false) {
+  if (lit) {
     const top = y - hgt * 0.7;
     const glow = ctx.createRadialGradient(x, top, 0, x, top, hgt);
     glow.addColorStop(0, 'rgba(255, 206, 90, 0.9)');
@@ -99,11 +99,6 @@ export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: nu
   }
   poly('#b7a587', [[-3.3, -1], [3.3, -1], [2.8, 4], [-2.8, 4]]);
   poly('#f0e2c4', [[-3.2, 3.4], [3.2, 3.4], [3.2, 4.4], [-3.2, 4.4]]);
-  if (lit === null) {
-    poly('#ffd65a', [[-1.5, 4.4], [1.5, 4.4], [1.5, 7.2], [-1.5, 7.2]]);
-    poly('#2f7284', [[-2.9, 7], [2.9, 7], [0, 10.4]]);
-    return;
-  }
   poly('#6f5f8d', [[-3.2, 8], [-3.3, 12], [-0.6, 9.6]]);
   poly('#6f5f8d', [[3.2, 8], [3.3, 12], [0.6, 9.6]]);
   poly('#8d7dab', [[-3.4, 5.4], [-2.4, 4.4], [2.4, 4.4], [3.4, 5.4], [3.4, 9], [2.4, 10], [-2.4, 10], [-3.4, 9]]);

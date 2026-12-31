@@ -40,16 +40,14 @@ export class HopRainbow {
     this.mesh.visible = false;
   }
 
-  /** Moves the light to port `h`, `lit` or dark; false where no rainbow lands. */
-  at(h: Harbour, lit: boolean): boolean {
+  /** Moves the light to port `h`, `lit` or dark. */
+  at(h: Harbour, lit: boolean): void {
     const l = landingOf(h);
-    this.run.value = l && lit ? 2 : 0;
-    if (!l) return false;
+    this.run.value = lit ? 2 : 0;
     const p = portPoint(h, l.u, l.v);
     this.mesh.position.set(p.x, 0, p.z);
     this.mesh.rotation.y = h.yaw + Math.atan2(-l.out.u, l.out.v);
     this.mesh.updateMatrixWorld();
-    return true;
   }
 
   /** One frame: the light runs out along the rainbow, or back into the stone. */

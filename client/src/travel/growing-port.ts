@@ -116,7 +116,7 @@ export class GrowingPort {
     for (let k = 0; k < PORT_DRESS.lanterns; k++) {
       for (const side of [-1, 1]) {
         // On the arm the lanterns stand in line with its rope posts.
-        const q = side < 0 && landing ? armSide(landing, ARM_POSTS[k]!, ARM_HALF - 0.02) : null;
+        const q = side < 0 ? armSide(landing, ARM_POSTS[k]!, ARM_HALF - 0.02) : null;
         const p = portPoint(h, q ? q.z : PORT.stageEnd + 1.2 + k * 2.2, q ? q.x : side * (PORT.finger - PORT.fingerHalf + 0.2));
         posts.push(new CylinderGeometry(0.07, 0.09, 1.7, 5).translate(p.x, PORT.stageY + 0.85, p.z));
         posts.push(new BoxGeometry(0.5, 0.08, 0.5).translate(p.x, PORT.stageY + 1.95, p.z));

@@ -20,6 +20,25 @@ describe('FollowCamera', () => {
     expect(cam.position.distanceTo(at)).toBeLessThan(0.01);
   });
 
+  it('turns towards a spot only until it is in the picture, and lets go at once when the player turns', () => {
+    const cam = new PerspectiveCamera(50, 0.5);
+    const f = new FollowCamera(cam, canvas);
+    const at = new Vector3();
+    const x = (): number => new Vector3(-8, 2, -4).project(cam).x;
+    f.follow(at, 0, true);
+    expect(x()).toBeLessThan(-1);
+    f.sight = { x: -8, z: -4 };
+    for (let i = 0; i < 180; i++) f.follow(at, 1 / 60);
+    expect(f.sight).toBeNull();
+    expect(x()).toBeGreaterThan(-0.7);
+    expect(x()).toBeLessThan(-0.4);
+    const yaw = f.yaw;
+    f.sight = { x: 8, z: 4 };
+    f.turn(10, 0);
+    for (let i = 0; i < 60; i++) f.follow(at, 1 / 60);
+    expect(f.yaw).toBeCloseTo(yaw - 0.08, 6);
+  });
+
   it("turns faster or slower at the player's own speed", () => {
     const f = new FollowCamera(new PerspectiveCamera(), canvas);
     f.speed = 0.5;

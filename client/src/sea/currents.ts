@@ -65,50 +65,82 @@ export function openWay(a: { x: number; z: number }, b: { x: number; z: number }
   return bent;
 }
 
+type Spot = { readonly x: number; readonly z: number };
+
 /** The islands the leg p-q passes within `keep` m of; one that a trip starts or ends near may be passed as near as that. */
-function blockers(p: { x: number; z: number }, q: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Shore[], keep: number): Shore[] {
+function blockers(p: Spot, q: Spot, a: Spot, b: Spot, islands: readonly Shore[], keep: number): Shore[] {
+  return hits(p, q, islands, reaches(a, b, islands, keep));
+}
+
+/** How near (m, from its middle) each island may be passed on a trip from a to b that keeps `keep` m off. */
+const reaches = (a: Spot, b: Spot, islands: readonly Shore[], keep: number): number[] =>
+  islands.map((c) => Math.min(off(c, keep), Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z)) - 0.5));
+
+function hits(p: Spot, q: Spot, islands: readonly Shore[], reach: readonly number[]): Shore[] {
   const [dx, dz] = [q.x - p.x, q.z - p.z];
   const len2 = dx * dx + dz * dz || 1;
-  return islands.filter((c) => {
+  const out: Shore[] = [];
+  for (let i = 0; i < islands.length; i++) {
+    const [c, r] = [islands[i]!, reach[i]!];
     const t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / len2));
-    const ends = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
-    return Math.hypot(p.x + dx * t - c.x, p.z + dz * t - c.z) < Math.min(off(c, keep), ends - 0.5);
-  });
+    const [x, z] = [p.x + dx * t - c.x, p.z + dz * t - c.z];
+    if (r > 0 && x * x + z * z < r * r) out.push(c);
+  }
+  return out;
 }
 
 /** The shortest way from a to b by points round the islands met on the way, `keep` m off every rim; null when there is none. */
-function shortestWay(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Shore[], keep: number): { x: number; z: number }[] | null {
-  const met = new Set<Shore>();
+function shortestWay(a: Spot, b: Spot, islands: readonly Shore[], keep: number): { x: number; z: number }[] | null {
+  const reach = reaches(a, b, islands, keep);
+  const met = new Map<Shore, Node[]>();
+  const [start, end]: [Node, Node] = [node(a), node(b)];
+  const round = (c: Shore): Node[] => {
+    const r = (off(c, keep) + 1) / Math.cos(Math.PI / RING);
+    return Array.from({ length: RING }, (_, k) => node({ x: c.x + Math.cos((k / RING) * 2 * Math.PI) * r, z: c.z + Math.sin((k / RING) * 2 * Math.PI) * r })).filter((p) => !hits(p, p, islands, reach).length);
+  };
   for (;;) {
-    const ring = [...met].flatMap((c) => Array.from({ length: RING }, (_, k) => {
-      const r = (off(c, keep) + 1) / Math.cos(Math.PI / RING);
-      return { x: c.x + Math.cos((k / RING) * 2 * Math.PI) * r, z: c.z + Math.sin((k / RING) * 2 * Math.PI) * r };
-    }));
-    const nodes = [{ ...a, d: 0, from: -1, done: false }, ...[...ring.filter((p) => !blockers(p, p, a, b, islands, keep).length), b].map((p) => ({ ...p, d: Infinity, from: -1, done: false }))];
-    const end = nodes.length - 1;
+    const nodes = [start, ...[...met.values()].flat(), end];
+    for (const n of nodes) Object.assign(n, { d: Infinity, from: null, done: false });
+    start.d = 0;
     const before = met.size;
     for (;;) {
-      let i = -1;
-      nodes.forEach((n, k) => !n.done && n.d < (nodes[i]?.d ?? Infinity) && (i = k));
-      if (i < 0 || i === end) break;
-      const n = nodes[i]!;
+      let n: Node | null = null;
+      for (const m of nodes) if (!m.done && m.d < (n?.d ?? Infinity)) n = m;
+      if (!n || n === end) break;
       n.done = true;
-      nodes.forEach((m) => {
+      for (const m of nodes) {
+        if (m.done) continue;
         const d = n.d + Math.hypot(m.x - n.x, m.z - n.z);
-        if (m.done || d >= m.d) return;
-        const hit = blockers(n, m, a, b, islands, keep);
-        if (hit.length) return hit.forEach((c) => met.add(c));
-        Object.assign(m, { d, from: i });
-      });
+        if (d >= m.d) continue;
+        // A leg looked at in an earlier round is as clear, or as blocked by islands already met, as it was.
+        let clear = n.legs.get(m);
+        if (clear === undefined) {
+          const hit = hits(n, m, islands, reach);
+          clear = !hit.length;
+          n.legs.set(m, clear);
+          m.legs.set(n, clear);
+          for (const c of hit) if (!met.has(c)) met.set(c, round(c));
+        }
+        if (clear) [m.d, m.from] = [d, n];
+      }
     }
-    if (nodes[end]!.d < Infinity) {
+    if (end.d < Infinity) {
       const way: { x: number; z: number }[] = [];
-      for (let k = end; k >= 0; k = nodes[k]!.from) way.unshift({ x: nodes[k]!.x, z: nodes[k]!.z });
+      for (let n: Node | null = end; n; n = n.from) way.unshift({ x: n.x, z: n.z });
       return way;
     }
     if (met.size === before) return null;
   }
 }
+
+/** A point a way may turn at: how far it is from the start, the point before it, and which legs to others are clear. */
+interface Node extends Spot {
+  d: number;
+  from: Node | null;
+  done: boolean;
+  readonly legs: Map<Node, boolean>;
+}
+const node = ({ x, z }: Spot): Node => ({ x, z, d: Infinity, from: null, done: false, legs: new Map() });
 
 /** The current's push at (x, z): along the nearest segment, full in the middle, fading to the ribbon's edge; written to `out`. */
 export function flowAt(currents: readonly Current[], x: number, z: number, out: { x: number; z: number }): { x: number; z: number } {

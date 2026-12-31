@@ -1581,6 +1581,8 @@ class Designer {
 
 /** Each theme's beast. */
 export const BEASTS: Readonly<Record<ThemeId, BeastKind>> = { library: 'owl', science: 'dragon', sports: 'bear', arts: 'fox', harbour: 'whale' };
+/** The beast on the towers of a plaza's port. */
+export const PLAZA_BEAST: BeastKind = 'dragon';
 
 interface ModelOptions {
   width?: number;

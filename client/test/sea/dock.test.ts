@@ -78,7 +78,7 @@ describe('dock prompt (FLAWS4 #10)', () => {
         for (let v = -27; v <= 27; v += 3) {
           const p = portPoint(h, u, v);
           // Behind the landing the wall leaves a closed pocket no boat gets into.
-          if (inSolid(h, p.x, p.z) || dockDistance(h, p.x, p.z) > 0 || (h.kind !== 'small' && u < 18 && v < -9)) continue;
+          if (inSolid(h, p.x, p.z) || dockDistance(h, p.x, p.z) > 0 || (u < 18 && v < -9)) continue;
           tried++;
           for (const yaw of [h.yaw, wrap(h.yaw + Math.PI), wrap(h.yaw + 1.3), wrap(h.yaw - 1.3)]) {
             const g = dockRun({ ...p, yaw }, 8, h);

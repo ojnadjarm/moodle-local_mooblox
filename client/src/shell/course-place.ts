@@ -369,7 +369,7 @@ export class CoursePlace implements Place {
     if (!r || !island) return { section: 0, dx: 0, dz: 0, yaw: 0 };
     const at = r.sea.mode === 'walk' ? r.player.body.position : r.sea.ports[i]!.step;
     const yaw = r.sea.mode === 'walk' ? r.player.avatar.root.rotation.y : r.sea.ports[i]!.yaw + Math.PI;
-    return { section: i === 0 ? 0 : (island.section?.id ?? 0), dx: at.x - island.x, dz: at.z - island.z, yaw };
+    return { section: i === 0 ? 0 : (island.section?.id ?? -i), dx: at.x - island.x, dz: at.z - island.z, yaw };
   }
 
   /** Frees the course: stops its loop, drops its GPU context, sound, listeners and nodes. */

@@ -73,7 +73,7 @@ const FACETS = /* glsl */ `
         graze *= graze;
         col = mix(col * mood, sky, graze * graze * 0.5);
         float lobe = pow(clamp(dot(n, normalize(view + uSun)), 0.0, 1.0), 90.0), l2 = lobe * lobe, l5 = l2 * l2 * lobe;
-        return col + uGlint * (l5 * l5 * 0.42 * flash + lobe * 0.12) * whole * open * (1.0 - shade) * mood;
+        return col + uGlint * (l5 * l5 * 0.26 * flash + lobe * 0.12) * whole * open * (1.0 - shade) * mood;
       }`;
 
 /**

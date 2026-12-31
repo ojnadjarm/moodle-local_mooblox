@@ -62,6 +62,18 @@ export const SHOPS = {
   tailor: { u: -14.5, v: -14.8, turn: 0.7, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
 } as const satisfies Record<string, Shop>;
 
+/**
+ * The town's three houses (`hub-houses.ts`): the Story House on the beach lane, the Weather House at the hill's foot by the hall's
+ * right street, the Kettle on the market street, its counter to the street.
+ */
+export const HOUSES = {
+  story: { u: -29, v: 12.9, turn: -1, door: 4.2, discs: [[-1.5, -1.05, 1.8], [1.5, -1.05, 1.8], [-1.5, 1.05, 1.8], [1.5, 1.05, 1.8], [-3.2, 0, 0.8]] },
+  weather: { u: -40, v: 10.5, turn: -0.6, door: 3.8, discs: [[-1, -0.95, 1.65], [1, -0.95, 1.65], [-1, 0.95, 1.65], [1, 0.95, 1.65], [-1.7, -2.6, 0.6], [2.9, -1.7, 0.75]] },
+  kettle: { u: -28.6, v: -17.6, turn: 1.22, door: 6.5, discs: [[0, 0, 3.45], [3.6, 0, 0.75], [-1.1, 3.55, 0.75], [0, 3.55, 0.75], [1.1, 3.55, 0.75], [-2.3, 3.7, 0.6], [-0.45, -3.9, 0.65], [0.45, -3.9, 0.65], [-2.4, -2.4, 0.8]] },
+} as const satisfies Record<string, Shop>;
+/** Where the one rig of the houses' moving parts stands. */
+export const WORKS_AT: UV = { u: -33, v: -3 };
+
 /** Ground (m) kept free in front of a shop's door. */
 export const DOORSTEP = 1.4;
 

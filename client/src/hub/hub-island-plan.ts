@@ -194,40 +194,14 @@ export function groundY(p: UV): number {
   return Math.max(0, ...TIERS.filter((t) => Math.hypot(p.u - t.u, p.v - t.v) <= t.r).map((t) => t.y));
 }
 
-/** A kit house of the town: its ground spot, the way its door faces (radians off the harbour axis), height and roof colour. */
-export interface House extends UV {
-  readonly id: string;
-  readonly face: number;
-  readonly h: number;
-  readonly roof: number;
-}
-
-const facing = (from: UV, to: UV): number => Math.atan2(to.v - from.v, to.u - from.u);
-const house = (u: number, v: number, id: string, h: number, roof: number, face?: number): House => ({ u, v, id, h, roof, face: face ?? facing({ u, v }, PLAZA) });
-
-/**
- * The houses, each fronting a street: one on the beach lane (STREETS[2]) and one by the hall's right street, one on the market
- * street (STREETS[3]) past the market, one on the lawn under the hill's right flank.
- */
-export const HOUSES: readonly House[] = [
-  house(-27.6, 12.8, 'suburb/building-type-h', 4, 0xf6a833, 0.333),
-  house(-38, 11, 'suburb/building-type-h', 3.8, 0xe0844f, -Math.PI / 2),
-  house(-31.8, -19.4, 'suburb/building-type-a', 3.6, 0x2fa39a, 2.124),
-  house(-46.5, 16, 'suburb/building-type-h', 4, 0x5db761, -2.2),
-];
-
 /** The beach camp: campfire ring, its logs, a tent, a rowboat drawn up on the sand, and another on the lagoon. */
 export const CAMP = { fire: { u: -5.6, v: 38.7 }, tent: { u: -1.2, v: 41 }, beached: { u: 4.2, v: 39.3 }, boat: { u: 3, v: 28.5 } } as const;
 /** The park by the left inlet: its centre and radius (a swing and a slide, flower beds, a sign, benches, a ring of trees). */
 export const PARK: Disc = { u: -41, v: -20, r: 6 };
-/** The harbour market on the market street (STREETS[3]) out of the plaza's left: two stalls, a cart and goods, fronts to the street. */
-export const MARKET: Disc = { u: -25, v: -13.3, r: 3.6 };
-/** Where the market's stalls face: across the street. */
-export const MARKET_FACE: UV = { u: -30.3, v: -4.8 };
 /** The vegetable garden at the hill's left foot: three crop rows behind a fence. */
 export const GARDEN: Disc = { u: -50, v: -20, r: 2.8 };
 
-/** The old tree in blossom on the green between the market street and the hall: seen from the plaza, the market and the streets. */
+/** The old tree in blossom on the green between the market street and the hall: seen from the plaza, the Kettle and the streets. */
 export const BLOSSOM: UV = { u: -33.4, v: -9.9 };
 
 /** Groves of three: round the town behind what stands in front of them, along the lagoon's arm, on the back lawn, and the wood behind the hill. */

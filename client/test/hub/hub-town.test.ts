@@ -64,11 +64,10 @@ describe('the hub town', () => {
     for (const p of placements) expect(p.y + p.height).toBeLessThan(light!.top);
   });
 
-  it('builds the market, the garden, the beach camp and the playground', () => {
+  it('builds the garden, the beach camp and the playground, no market and no kit house', () => {
     const count = (id: string) => placements.filter((p) => p.id === id).length;
-    expect(count('town/stall-red') + count('town/stall-green')).toBe(2);
-    expect(count('town/cart')).toBe(1);
-    expect(count('town/banner-red') + count('town/banner-green')).toBe(2);
+    expect(placements.filter((p) => /^suburb\/|stall-red|stall-green|town\/cart|banner/.test(p.id))).toEqual([]);
+    expect(count('town/stall-stool')).toBe(2);
     expect(count('nature/crops_dirtRow')).toBe(3);
     expect(count('nature/tent_smallOpen')).toBe(1);
     expect(town.hangouts.filter((h) => h.kind === 'play').length).toBeGreaterThanOrEqual(3);

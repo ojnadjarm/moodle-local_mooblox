@@ -37,6 +37,22 @@ function sail(level: WeatherLevel, minutes: number, seed: number, busy = () => f
 }
 
 describe('sky moods (FLAWS4 #12 reopened, T2683)', () => {
+  it('tells the next mood ahead, and keeps its word', () => {
+    const plan = new WeatherPlan(seededRandom(3), 'lots');
+    const boat = { x: 20, z: 60, yaw: 0.4 };
+    let [kept, told] = [0, plan.next];
+    for (let k = 0; k < 200_000 && kept < 12; k++) {
+      const s = plan.step(1 / 60, { afloat: true, busy: false, moved: 10 / 60, boat, target: ports[1]!, islands, ports });
+      if (s) {
+        expect(s.kind).toBe(told);
+        kept++;
+        plan.end();
+      }
+      told = plan.next;
+    }
+    expect(kept).toBe(12);
+  });
+
   it('stands every mood in the camera view on both rigs, never dead ahead or in front of a near port, clear of islands and ports', () => {
     const rand = seededRandom(5);
     let placed = 0;

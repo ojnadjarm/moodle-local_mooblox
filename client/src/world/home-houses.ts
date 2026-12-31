@@ -11,12 +11,12 @@ import { Surface, type SurfaceId } from './surfaces';
 
 const CREAM = 0xf8efdc;
 /** A box set against a wall behind it, or standing on the ground: no back, no underside. */
-const front = (...a: Parameters<typeof box>): BufferGeometry => without(box(...a), 0, 0, -1);
-const standing = (g: BufferGeometry): BufferGeometry => without(g, 0, -1, 0);
-const as = (s: SurfaceId, ...g: BufferGeometry[]): BufferGeometry[] => g.map((x) => tag(x, s));
+export const front = (...a: Parameters<typeof box>): BufferGeometry => without(box(...a), 0, 0, -1);
+export const standing = (g: BufferGeometry): BufferGeometry => without(g, 0, -1, 0);
+export const as = (s: SurfaceId, ...g: BufferGeometry[]): BufferGeometry[] => g.map((x) => tag(x, s));
 
 /** A round-topped door with its stone surround and a brass knob, its foot at (x, y), the wall's face at z. */
-function door(w: number, h: number, leaf: number, rim: number, x: number, y: number, z: number): BufferGeometry[] {
+export function door(w: number, h: number, leaf: number, rim: number, x: number, y: number, z: number): BufferGeometry[] {
   const r = w / 2;
   return [
     ...as(Surface.rock, front(w + 0.44, h - r, 0.16, rim, x, y, z), plaque(r + 0.22, 0.16, 12, rim, x, y + h - r, z)),
@@ -26,7 +26,7 @@ function door(w: number, h: number, leaf: number, rim: number, x: number, y: num
 }
 
 /** A round lit window in a brass ring, facing +z. */
-const porthole = (r: number, x: number, y: number, z: number): BufferGeometry[] => [
+export const porthole = (r: number, x: number, y: number, z: number): BufferGeometry[] => [
   plaque(r + 0.13, 0.14, 12, BRASS.mid, x, y, z), plaque(r, 0.18, 12, LIT, x, y, z), front(0.07, r * 2, 0.22, BRASS.lo, x, y - r, z), front(r * 2, 0.07, 0.22, BRASS.lo, x, y - 0.035, z),
 ];
 

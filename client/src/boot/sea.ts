@@ -470,7 +470,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     islands: circles,
     ports: ports.map((h) => h.mouth),
     target: () => (next !== null ? ports[next]!.mouth : null),
-  }, { boat: state, spin: (r) => boat.spin(r) }, seaMesh, { seed: world.courseId, store: storage() });
+  }, { boat: state, spin: (r) => boat.spin(r) }, seaMesh, { seed: deps.home ? Math.floor(Math.random() * 1e5) : world.courseId, store: storage() });
   const { weather, phenomena, demo } = sky;
   // Compiled now: the first storm costs no long frame.
   const bigWaves = phenomena.swell.drawnWith();
@@ -924,6 +924,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
   const works = new HomeWorks();
+  works.forecast = () => weather.plan.next;
   /** Rings the Timekeeper's bell for a section finished since the last look, here or on Moodle's own pages. */
   const ringFor = (w: WorldData): void => {
     if (!deps.home && save.ring(w.sections.filter((s) => tracked(s) > 0 && finished(s)).map((s) => s.id))) works.call();

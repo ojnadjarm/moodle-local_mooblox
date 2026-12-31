@@ -1,14 +1,15 @@
 import { Bone, BufferAttribute, DetachedBindMode, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { WeatherKind } from '../sea/weather-plan';
 import { PropColour } from './props/prop-shapes';
 
 export const BRASS = { hi: 0xf0b843, mid: 0xd9a441, lo: 0xa8742c } as const;
 export const INK = 0x2b2f3a;
 export const LIT = PropColour.lamp;
 
-/** A building of the main island with moving parts: where it stands. */
+/** A building with moving parts, or the Lobby's three as one: where it stands. */
 export interface WorksSpot {
-  readonly kind: 'timekeeper' | 'spyglass' | 'music';
+  readonly kind: 'timekeeper' | 'spyglass' | 'music' | 'harbour';
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -76,10 +77,12 @@ const LEAD = 1.6;
 export const STROKE = 1.3;
 const RING = 9;
 
-/** What the main island's buildings share with the rest of the game: the bell, and whether music plays. */
+/** What the buildings share with the rest of the game: the bell, whether music plays, and the weather that comes next. */
 export class HomeWorks {
   /** Whether the record has music to turn to. */
   playing = false;
+  /** The sky's next mood. */
+  forecast: () => WeatherKind = () => 'rays';
   /** Seconds since the bell began to ring; past `RING` it hangs still. */
   age = Infinity;
   /** The bell's voice, once per ringing. */

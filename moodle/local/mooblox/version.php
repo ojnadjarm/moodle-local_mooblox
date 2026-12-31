@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.109 (the hub island is bigger: a lagoon, a beach, a back lawn and walks round it)';
-$plugin->version = 2026123140;
+$plugin->release = '0.3.110 (the Story House, the Weather House and the Kettle stand in the harbour town)';
+$plugin->version = 2026123141;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

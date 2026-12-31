@@ -31,6 +31,7 @@ import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } fr
 import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
+import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
 import { timekeeperDrive, timekeeperParts } from './landmarks/timekeeper';
 import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './clockwork';
@@ -375,17 +376,18 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
   };
 }
 
-const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: () => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number }>> = {
+const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: (at: WorksSpot) => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number }>> = {
   timekeeper: { parts: timekeeperParts, drive: timekeeperDrive, up: 10, r: 10.5 },
   spyglass: { parts: spyglassParts, drive: spyglassDrive, up: 2.5, r: 5.5 },
   music: { parts: musicParts, drive: musicDrive, up: 2, r: 3.6 },
+  harbour: { parts: harbourParts, drive: harbourDrive, up: 6, r: 19 },
 };
 
 /** A building's moving parts, one draw; out of view they are neither moved nor drawn. */
 function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (() => void)[]): Mover {
   const { parts, drive, up, r } = CLOCKWORK[at.kind];
   const rig = new Rig(view.kit.jointed, parts(), at);
-  const move = drive();
+  const move = drive(at);
   view.stage.add(rig.mesh);
   precompile(view, rig.mesh);
   teardown.push(() => rig.dispose());

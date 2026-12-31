@@ -1,9 +1,10 @@
+import { BoxGeometry, type BufferGeometry } from 'three';
 import type { HomeIsland } from '../boot/sea-rig';
 import { toPort } from '../sea/harbour';
 import { LIGHT, portPoint, type Harbour } from '../sea/ports';
-import { chimney } from '../world/chimney';
 import { kerbLine, kerbRing, lightPost, plantGrove, plantTrees, POST_R, swingBed } from '../world/fittings';
-import { paintPlace, WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
+import { WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
+import type { WorksSpot } from '../world/clockwork';
 import type { WorldLayout } from '../world/layout';
 import type { LookPalette } from '../world/look';
 import FOOTPRINTS from '../world/model-footprints.json';
@@ -16,10 +17,11 @@ import type { SmokeSource } from '../world/smoke';
 import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
 import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
+import { kettle, SPOUT, storyHouse, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
-import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, HOUSES, hubShape, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
-import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
+import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, LIGHTHOUSE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
+import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
 const DEG = Math.PI / 180;
@@ -37,9 +39,10 @@ const VIEWS: readonly (readonly [UV, UV])[] = [
   [{ u: -72.6, v: -1 }, { u: -120, v: -1 }],
   [{ u: -51.5, v: -29.4 }, { u: -44, v: -36.5 }],
 ];
-const ROCKS: readonly UV[] = [{ u: 49.5, v: 31 }, { u: 36.5, v: 42.2 }, { u: 3, v: 48.8 }, { u: -40, v: 38 }, { u: -75, v: 11 }, { u: -76, v: -1.5 }, { u: -63.5, v: -34 }, { u: -53, v: -42 }, { u: -31, v: -45 }];
-/** Seats (m) of a bench. */
+const ROCKS: readonly UV[] = [{ u: 49.5, v: 31 }, { u: 36.5, v: 42.2 }, { u: 3, v: 49.4 }, { u: -40, v: 38 }, { u: -75, v: 11 }, { u: -76, v: -1.5 }, { u: -63.5, v: -34 }, { u: -53, v: -42 }, { u: -31, v: -45 }];
+/** Seats (m) of a bench and of a stool. */
 const SEAT = 0.55;
+const STOOL = 0.45;
 
 /** The hub's own island: a harbour town at the root of a lagoon, with its own coast, hill and lighthouse, built by plan instead of the course designer. */
 export function hubIsland(): HomeIsland {
@@ -60,6 +63,7 @@ class Town {
   private readonly critters: Critter[] = [];
   private readonly hangouts: Hangout[] = [];
   private readonly smoke: SmokeSource[] = [];
+  private readonly works: WorksSpot[] = [];
   private readonly life: LifeSpot[] = [];
   private readonly paths: Segment[] = [];
   private readonly random = seededRandom(0x40b15e);
@@ -89,7 +93,6 @@ class Town {
     this.benches();
     this.camp();
     this.park();
-    this.market();
     this.garden();
     this.rocks();
     this.flowers();
@@ -108,6 +111,7 @@ class Town {
       critters: this.critters,
       hangouts: this.hangouts,
       smoke: this.smoke,
+      works: this.works,
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [{ theme: 'hub', x: light.x, z: light.z, y: TIERS[1]!.y, reach: LIGHT_FOOT, top: TIERS[1]!.y + LIGHT_TOP }],
       stairs: hill.stairs,
@@ -130,22 +134,32 @@ class Town {
     for (const k of [-1, 1]) this.take({ u: logo.u, v: logo.v + k * 6.4 * LOGO_SCALE }, logo.clear, true);
     this.take(LIGHTHOUSE, LIGHT_FOOT, true);
     this.take(LIGHT, 2, true);
-    for (const shop of Object.values(SHOPS)) {
+    for (const shop of [...Object.values(SHOPS), ...Object.values(HOUSES)]) {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
     }
   }
 
-  /** The kit houses, doors to the plaza, roofs in the Mooblox colours; some with a smoking chimney. */
+  /** The Story House, the Weather House and the Kettle: built where they stand, the moving parts of all three in one rig. */
   private houses(): void {
-    for (const h of HOUSES) {
-      const yaw = this.port.yaw + h.face + Math.PI;
-      if (!this.model(h.id, h, h.h, h.face + Math.PI, { solid: true, roof: h.roof })) continue;
-      const w = this.world(h);
-      const stack = chimney(h.id, FOOT[h.id]!.h, h.h, w.x, w.z, yaw, this.p);
-      if (!stack) continue;
-      for (const part of stack.parts) this.terrain.push({ geometry: paintPlace(part.geometry, part.color, stack.x, stack.y + part.y, stack.z, yaw), solid: false, detail: false });
-      if (this.random() < 0.6) this.smoke.push({ ...stack.smoke, kind: 'chimney' });
+    const kitchen = kettle(this.p);
+    for (const [spot, { solid, trim }] of [[HOUSES.story, storyHouse(this.p)], [HOUSES.weather, weatherHouse(this.p)], [HOUSES.kettle, kitchen]] as const) {
+      const w = this.world(spot);
+      const stand = (g: BufferGeometry): BufferGeometry => g.rotateY(this.port.yaw + spot.turn).translate(w.x, 0, w.z);
+      for (const g of solid) this.terrain.push({ geometry: stand(g), solid: true, detail: false });
+      for (const g of trim) this.terrain.push({ geometry: stand(g), solid: false, detail: false });
+      if (spot === HOUSES.kettle) this.district.glow.push(...kitchen.glow.map(stand));
+      // The sky wheel is moved by the rig: the camera and a jump stop at this.
+      if (spot === HOUSES.weather) this.district.blockers.push(stand(new BoxGeometry(...WHEEL_GUARD.size).translate(...WHEEL_GUARD.at)));
+    }
+    this.works.push({ kind: 'harbour', ...this.world(WORKS_AT), y: 0, yaw: this.port.yaw });
+    this.smoke.push({ ...this.world(shopPoint(HOUSES.kettle, SPOUT.x, 0)), y: SPOUT.y, kind: 'chimney' });
+    // A bench to read on by the shelves, two stools at the counter.
+    this.bench(shopPoint(HOUSES.story, 4.95, 0), shopPoint(HOUSES.story, 9, 0));
+    for (const x of [-0.8, 0.8]) {
+      const q = shopPoint(HOUSES.kettle, x, 4.85);
+      if (!this.model('town/stall-stool', q, STOOL, 0, { detail: true })) continue;
+      this.hangouts.push({ kind: 'sit', ...this.world(q), face: this.port.yaw + HOUSES.kettle.turn + Math.PI, seat: STOOL });
     }
   }
 
@@ -250,22 +264,6 @@ class Town {
     }
   }
 
-  /** The harbour market: a red and a green stall side by side, a cart, barrels, crates and banners, stools kids sit on. */
-  private market(): void {
-    const face = Math.atan2(MARKET_FACE.v - MARKET.v, MARKET_FACE.u - MARKET.u);
-    const local = (dx: number, dz: number): UV => ({ u: MARKET.u + Math.cos(face) * dz - Math.sin(face) * dx, v: MARKET.v + Math.sin(face) * dz + Math.cos(face) * dx });
-    for (const [id, dx] of [['town/stall-red', -1.5], ['town/stall-green', 1.5]] as const) this.model(id, local(dx, 0), 2.6, face + Math.PI, { solid: true });
-    // Goods with their own footprints (m): the cart's wheels, a barrel, a crate, a banner's pole.
-    const goods: readonly (readonly [string, number, number, number, number])[] = [['town/cart', -4.2, -1.4, 1.1, 1.1], ['pirate/barrel', 3.6, 0.5, 0.8, 0.45], ['pirate/crate', 3.9, -1.0, 0.8, 0.55], ['pirate/barrel', -3.4, 1.0, 0.8, 0.45], ['town/banner-red', -3.1, 2.1, 2.4, 0.3], ['town/banner-green', 3.1, 2.1, 2.4, 0.3]];
-    for (const [id, dx, dz, h, reach] of goods) this.model(id, local(dx, dz), h, face + this.random() * 0.6, { solid: true, detail: true, reach });
-    for (const dx of [-1.5, 1.5]) {
-      const q = local(dx, -1.9);
-      if (!this.model('town/stall-stool', q, 0.45, this.random() * 6, { detail: true, minor: true })) continue;
-      const w = this.world(q);
-      this.hangouts.push({ kind: 'sit', x: w.x, z: w.z, face: this.port.yaw + face + Math.PI, seat: 0.45 });
-    }
-  }
-
   /** The vegetable garden: three rows of crops on dirt, a fence on the hill side, a big pot, a spot where kids play. */
   private garden(): void {
     const face = Math.atan2(PLAZA.v - GARDEN.v, PLAZA.u - GARDEN.u);
@@ -320,7 +318,7 @@ class Town {
         if (this.free(bed, r)) this.beds.push({ ...bed, r, colour });
       }
     };
-    HOUSES.forEach((h, k) => either(h, h.face, (FOOT[h.id]!.r * h.h) / FOOT[h.id]!.h + 0.5, 1.7, 0.7, QUARTERS[k]!));
+    [HOUSES.story, HOUSES.weather].forEach((h, k) => either(h, h.turn, h.door - 0.6, 1.9, 0.7, QUARTERS[k]!));
     DOOR_WALKS.forEach(([a, b], k) => either(b, bearing(b, a), 1.1, DOOR_HALF + 1.1, 0.7, QUARTERS[k * 2]!));
     either(LIGHTHOUSE, 0, LIGHT_FOOT + 0.8, 2, 0.8, QUARTERS[3]!);
     // A bed in the middle of each place that waits for its building.
@@ -343,7 +341,7 @@ class Town {
         ...front.slice(1).map((q, i) => ({ ...line(front[i]!, q), half: mid })),
         { ...line({ u: (APRON.u0 + APRON.u1) / 2, v: -APRON.half }, { u: (APRON.u0 + APRON.u1) / 2, v: APRON.half }), half: (APRON.u1 - APRON.u0) / 2 },
       ],
-      slabs: HOUSES.map((h) => line(h, at(h, h.face, 4.5))),
+      slabs: Object.values(HOUSES).map((h) => line(h, at(h, h.turn, h.door + 0.6))),
       stones: [...this.stones(0), { ...flat(PLAZA), r: PLAZA.r + KERB.w }, ...HEADS.map((d) => ({ ...flat(d), r: d.r })), { ...flat(TIERS[0]!), r: TIERS[0]!.r + 0.1 }],
     };
   }

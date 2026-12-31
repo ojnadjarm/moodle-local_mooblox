@@ -149,19 +149,29 @@ export class WeatherPlan {
   private seaWait: number = WEATHER.seaFirstM;
   private last: WeatherKind | null = null;
   private bag: PhenomenonKind[] = [];
+  private drawn: WeatherKind | null = null;
 
   constructor(
     private readonly rand: () => number,
     public level: WeatherLevel = 'lots',
   ) {}
 
+  /** The mood that comes next: drawn ahead, so that a forecast can show it. */
+  get next(): WeatherKind {
+    if (!this.drawn || (this.level === 'calm' && this.drawn === 'thunderhead')) {
+      const kinds = SKY_KINDS.filter((k) => k !== this.last && (this.level === 'lots' || k !== 'thunderhead'));
+      this.drawn = kinds[Math.floor(this.rand() * kinds.length)]!;
+    }
+    return this.drawn;
+  }
+
   /** Sky: advances one frame; returns a mood to start now, or null. */
   step(_dt: number, now: PlanNow): WeatherSpot | null {
     if (this.demo || this.running || !now.afloat) return null;
     this.wait -= now.moved;
     if (this.wait > 0 || now.busy) return null;
-    const kinds = SKY_KINDS.filter((k) => k !== this.last && (this.level === 'lots' || k !== 'thunderhead'));
-    const kind = kinds[Math.floor(this.rand() * kinds.length)]!;
+    const kind = this.next;
+    this.drawn = null;
     const spot = placeFeature(kind, now.boat, now.target, now.islands, now.ports, this.rand, now.half);
     if (!spot) {
       this.wait = WEATHER.retryM;

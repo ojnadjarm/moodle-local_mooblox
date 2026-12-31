@@ -29,6 +29,7 @@ use local_mooblox\external\enter_course;
 use local_mooblox\external\get_hub;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -59,6 +60,15 @@ final class hub_test extends \advanced_testcase {
     private function require_flow(): void {
         if (!class_exists(\local_flow\api::class)) {
             $this->markTestSkipped('Path flow (local_flow) is not installed');
+        }
+    }
+
+    /**
+     * Skips a case when the Path flow here does not tell blocked courses yet.
+     */
+    private function require_blocked(): void {
+        if (get_config('local_flow', 'version') < 2026123104) {
+            $this->markTestSkipped('This Path flow does not tell blocked courses');
         }
     }
 
@@ -272,6 +282,97 @@ final class hub_test extends \advanced_testcase {
         $broken::$fails = $pathid;
         $this->assertSame([$second], array_column((new flow_source($broken::class))->paths($learner->id), 'id'));
         $this->assertDebuggingCalled();
+    }
+
+    /**
+     * Suspends the learner in every enrolment of a course, as a teacher does.
+     *
+     * @param \stdClass $course course
+     * @param \stdClass $user learner
+     */
+    private function suspend(\stdClass $course, \stdClass $user): void {
+        foreach (enrol_get_instances($course->id, true) as $instance) {
+            if ($instance->enrol === 'self') {
+                enrol_get_plugin('self')->update_user_enrol($instance, $user->id, ENROL_USER_SUSPENDED);
+            }
+        }
+    }
+
+    /**
+     * Suspended in one course of an open path: that course is gone, the rest is there, linked and counted without it.
+     */
+    public function test_suspended_on_an_open_path(): void {
+        $this->resetAfterTest();
+        [$courses, $learner] = $this->path('open');
+        $this->require_blocked();
+        $this->suspend($courses[1], $learner);
+        $this->setUser($learner);
+        $hub = $this->hub();
+        $states = array_column($hub['courses'], 'state', 'fullname');
+        $this->assertEquals(['Course 1' => 'open', 'Course 3' => 'open'], $states);
+        $this->assertSame(['Course 1', 'Course 3'], array_column($hub['paths'][0]['steps'], 'name'));
+        $this->assertSame([['from' => (int) $courses[0]->id, 'to' => (int) $courses[2]->id]], $hub['paths'][0]['links']);
+    }
+
+    /**
+     * Suspended in the current course of a locked path: it stays, locked with "ask your teacher"; the finished one is open,
+     * the later one as hidden or as closed as it was.
+     *
+     * @param string $policy hidden or enrol
+     * @param string[] $later state of the course after it, by name
+     */
+    #[TestWith(['hidden', []])]
+    #[TestWith(['enrol', ['Course 3' => 'locked']])]
+    public function test_suspended_on_a_locked_path(string $policy, array $later): void {
+        $this->resetAfterTest();
+        [$courses, $learner, $pathid] = $this->path($policy);
+        $this->require_blocked();
+        $this->finish($courses[0], $learner);
+        $this->suspend($courses[1], $learner);
+        $this->setUser($learner);
+        $hub = $this->hub();
+        $expected = ['Course 1' => 'done', 'Course 2' => 'locked'] + $later;
+        $this->assertEquals($expected, array_column($hub['courses'], 'state', 'fullname'));
+        $reasons = array_column($hub['courses'], 'reason', 'fullname');
+        $this->assertSame('Not open to you. Ask your teacher.', $reasons['Course 2']);
+        $step = $hub['paths'][0]['steps'][1];
+        $this->assertSame([(int) $courses[1]->id, 'waiting', false], [$step['courseid'], $step['state'], $step['enter']]);
+        $this->assertContains(
+            ['from' => (int) $courses[0]->id, 'to' => (int) $courses[1]->id],
+            $hub['paths'][0]['links']
+        );
+
+        $older = new class {
+            /**
+             * Path flow's own list.
+             *
+             * @param int $userid user id
+             * @return array[]
+             */
+            public static function paths_for_user(int $userid): array {
+                return \local_flow\api::paths_for_user($userid);
+            }
+
+            /**
+             * Path flow's graph before it told blocked courses.
+             *
+             * @param int $pathid path id
+             * @param int $userid user id
+             * @return array
+             */
+            public static function path_graph(int $pathid, int $userid): array {
+                $graph = \local_flow\api::path_graph($pathid, $userid);
+                foreach ($graph['steps'] as &$step) {
+                    unset($step['blocked']);
+                }
+                return $graph;
+            }
+        };
+        $steps = (new flow_source($older::class))->paths($learner->id)[0]['steps'];
+        $this->assertNotContains((int) $courses[1]->id, array_column($steps, 'courseid'), 'left out as before');
+
+        $this->expectException(\require_login_exception::class);
+        enter_course::execute($courses[1]->id);
     }
 
     /**

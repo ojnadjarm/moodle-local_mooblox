@@ -67,9 +67,3 @@ function star(): BufferGeometry {
 export function collectibleGeometry(kind: CollectibleKind): BufferGeometry {
   return kind === 'gem' ? gem() : kind === 'crystal' ? crystal() : star();
 }
-
-/** Triangles of one collectible of each kind (budget checks). */
-export function collectibleTriangles(): Record<CollectibleKind, number> {
-  const tris = (k: CollectibleKind) => collectibleGeometry(k).getAttribute('position').count / 3;
-  return { gem: tris('gem'), crystal: tris('crystal'), star: tris('star') };
-}

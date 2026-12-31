@@ -45,7 +45,6 @@ export interface SkyScript {
 
 /** Lighting, sky, water, post and sizes of one art direction. */
 export interface Look {
-  readonly name: string;
   readonly palette: LookPalette;
   readonly sky: SkyScript;
   readonly fog: { readonly color: number; readonly near: number; readonly far: number };
@@ -59,7 +58,6 @@ export interface Look {
 
 /** Look B, the owner's pick (T1307), coloured by the T1364 art bible: late-morning light, warm sun, cool teal-violet shade. */
 export const CAMPUS: Look = {
-  name: 'Cosy campus island',
   palette: {
     grass: 0xa1c270,
     grassLight: 0x71a35f,

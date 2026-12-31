@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { groundSpots, lawnTest } from '../../src/world/ground-scatter';
+import { forEachSpot, lawnTest } from '../../src/world/ground-scatter';
 
-describe('groundSpots', () => {
+const groundSpots = (cx: number, cz: number, radius: number, cap: number, open: (x: number, z: number) => boolean) => {
+  const out: { x: number; z: number; yaw: number; scale: number; pebble: boolean }[] = [];
+  forEachSpot(cx, cz, radius, cap, open, (x, z, yaw, scale, pebble) => out.push({ x, z, yaw, scale, pebble }));
+  return out;
+};
+
+describe('forEachSpot', () => {
   const all = () => true;
 
   it('is deterministic, capped, ring by ring outwards and within the radius', () => {

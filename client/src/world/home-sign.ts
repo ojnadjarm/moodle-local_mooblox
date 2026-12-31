@@ -62,18 +62,15 @@ export function fitHomeName(c: CanvasRenderingContext2D, text: string, width: nu
 /** The course main island's signs: one canvas, one merged quad mesh on the gateway's two faces and the shops' fronts. */
 export class HomeSigns {
   readonly mesh: Mesh;
-  private readonly texture: CanvasTexture;
-  private readonly material: MeshBasicMaterial;
 
   constructor(fixtures: HomeFixtures, ground: (f: HomeFixture) => number, text: HomeSignText) {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     paint(canvas.getContext('2d')!, text);
-    this.texture = new CanvasTexture(canvas);
-    this.texture.colorSpace = SRGBColorSpace;
-    this.texture.anisotropy = 4;
-    this.material = new MeshBasicMaterial({ map: this.texture, toneMapped: false });
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
     const { board } = ARCH;
     const on = (g: BufferGeometry, f: HomeFixture): BufferGeometry => g.rotateY(f.yaw).translate(f.x, ground(f), f.z);
     const quads = [
@@ -82,16 +79,9 @@ export class HomeSigns {
       on(quad(HUT_NAME.w, HUT_NAME.h, CELLS.yard).translate(0, HUT_NAME.y, HUT_NAME.z), fixtures.yard),
       on(quad(KIOSK_NAME.w, KIOSK_NAME.h, CELLS.tailor).translate(0, KIOSK_NAME.y, KIOSK_NAME.z), fixtures.tailor),
     ];
-    this.mesh = new Mesh(mergeGeometries(quads, false)!, this.material);
+    this.mesh = new Mesh(mergeGeometries(quads, false)!, new MeshBasicMaterial({ map: texture, toneMapped: false }));
     this.mesh.name = 'home-signs';
     for (const g of quads) g.dispose();
-  }
-
-  dispose(): void {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.material.dispose();
-    this.texture.dispose();
   }
 }
 

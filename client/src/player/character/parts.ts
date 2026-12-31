@@ -82,8 +82,3 @@ export function shade(hex: number, k: number): number {
   const c = (s: number) => Math.min(255, Math.round(((hex >> s) & 255) * k));
   return (c(16) << 16) | (c(8) << 8) | c(0);
 }
-
-/** Triangles a part adds to the merged mesh. */
-export function triangles(part: Part): number {
-  return part.kind === 'box' ? (part.bevel ? 28 : 12) : part.kind === 'spike' ? 6 : part.kind === 'mesh' ? part.positions.length / 9 : 2;
-}

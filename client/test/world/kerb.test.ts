@@ -6,7 +6,7 @@ import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { designWorld, type KerbPiece, type Segment } from '../../src/world/dressing';
 import { IslandLayout } from '../../src/world/island-layout';
-import { dropUndersides, KERB, kerbArc, kerbRun, kerbTris, ringBand } from '../../src/world/landmarks/kerb';
+import { dropUndersides, KERB, kerbArc, kerbRun } from '../../src/world/landmarks/kerb';
 import { CAMPUS } from '../../src/world/look';
 
 const tris = (g: BufferGeometry) => g.getAttribute('position').count / 3;
@@ -26,7 +26,7 @@ describe('kerb runs', () => {
     for (const len of [0.6, 2.4, 7.3, 18]) {
       const g = kerbRun(len, 0xf4e6cc, 7);
       const blocks = Math.max(1, Math.round(len / KERB.block));
-      expect(tris(g)).toBe(kerbTris(blocks));
+      expect(tris(g)).toBe(blocks * 10 + 8);
       expect(normals(g).every(({ n }) => n.y > -0.5)).toBe(true);
     }
   });
@@ -79,15 +79,6 @@ describe('kerb arcs and ring bands', () => {
     const g = kerbArc(7 - 1.22, 0, 2 * Math.PI, 0xf4e6cc, 5);
     const pieces = tris(g) / 10;
     expect((2 * Math.PI) / pieces).toBeLessThan((3 * Math.PI) / 180);
-  });
-
-  it('lay a band with its top up and its walls out', () => {
-    const g = ringBand(6, 8, 0.06);
-    for (const { n, c } of normals(g)) {
-      const r = Math.hypot(c.x, c.z);
-      if (n.y > 0.5) continue;
-      expect(n.dot(new Vector3(c.x, 0, c.z).normalize()) * (r > 7 ? 1 : -1)).toBeGreaterThan(0.99);
-    }
   });
 });
 

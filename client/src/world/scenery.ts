@@ -242,8 +242,6 @@ export function singleModel(lib: ModelLibrary, id: string, height: number): Buff
   return withSway(g, false, 1);
 }
 
-
-
 function dropArray(this: BufferAttribute): void {
   (this as { array: unknown }).array = null;
 }
@@ -271,14 +269,9 @@ function chunks(m: WeldedMesh | null): BufferGeometry[] {
   return out;
 }
 
-
 function mesh(g: BufferGeometry, material: Material): Mesh {
   const m = new Mesh(g, material);
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-
-
-
-
 

@@ -6,7 +6,7 @@ import { glassesParts } from '../../src/player/character/face';
 import { HAIRSTYLES } from '../../src/player/character/hair';
 import { DEFAULT_LOOK, type CharacterLook } from '../../src/player/character/look';
 import { buildGeometry } from '../../src/player/character/mesh';
-import { BODY, BONES, triangles, type BoxPart, type Part, type Vec3 } from '../../src/player/character/parts';
+import { BODY, BONES, type BoxPart, type Part, type Vec3 } from '../../src/player/character/parts';
 
 type Aabb = { min: Vec3; max: Vec3 };
 const EPS = 1e-6;
@@ -30,6 +30,9 @@ const FACE: Aabb = { min: [-0.4, 1.95, 0.39], max: [0.4, 2.415, 0.5] };
 function everyOption(): CharacterLook[] {
   return FIELDS.flatMap((f) => OPTIONS[f].map((id) => ({ ...DEFAULT_LOOK, [f]: id })));
 }
+
+const triangles = (part: Part): number =>
+  part.kind === 'box' ? (part.bevel ? 28 : 12) : part.kind === 'spike' ? 6 : part.kind === 'mesh' ? part.positions.length / 9 : 2;
 
 describe('character parts', () => {
   it('has a hairstyle for every hair id, each a few hundred triangles at most', () => {

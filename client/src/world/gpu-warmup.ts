@@ -69,9 +69,4 @@ export class GpuWarmup {
     mesh.material = material;
     mesh.frustumCulled = culled;
   }
-
-  dispose(): void {
-    this.target.dispose();
-    this.hidden.dispose();
-  }
 }

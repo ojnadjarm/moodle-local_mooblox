@@ -1,5 +1,4 @@
 import {
-  BufferAttribute,
   Color,
   DataTexture,
   LinearFilter,
@@ -10,7 +9,6 @@ import {
   NoColorSpace,
   RGBAFormat,
   RepeatWrapping,
-  type BufferGeometry,
   type DataArrayTexture,
   type Material,
   type Texture,
@@ -109,20 +107,6 @@ ${CLOTH_GLSL}`)
   };
   m.customProgramCacheKey = () => (water ? 'mooblox-sway-water' : 'mooblox-sway');
   return m;
-}
-
-/** Paints every vertex of a geometry one palette colour (sRGB hex). */
-export function paint(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const c = new Color(hex);
-  const count = geometry.getAttribute('position').count;
-  const existing = geometry.getAttribute('color');
-  const attr = existing?.count === count && existing instanceof BufferAttribute ? existing : new BufferAttribute(new Float32Array(count * 3), 3);
-  for (let i = 0; i < count; i++) {
-    attr.setXYZ(i, c.r, c.g, c.b);
-  }
-  attr.needsUpdate = true;
-  geometry.setAttribute('color', attr);
-  return geometry;
 }
 
 function plasticMaterial(tier: MaterialTier, normalMap: DataTexture | null): Material {

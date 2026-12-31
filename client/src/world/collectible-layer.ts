@@ -102,15 +102,4 @@ export class CollectibleLayer {
     }
     return null;
   }
-
-  /** Draw calls the layer adds now. */
-  get draws(): number {
-    return KINDS.filter((k) => this.meshes[k].visible).length;
-  }
-
-  dispose(): void {
-    this.group.removeFromParent();
-    for (const kind of KINDS) this.meshes[kind].geometry.dispose();
-    this.material.dispose();
-  }
 }

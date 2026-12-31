@@ -52,13 +52,6 @@ export class DistrictStreamer {
   /** Units not yet built within the keep distance of the last focus. */
   pending = 0;
 
-  /** Builds every unit within `distance` (edge) of (x, z) at once: the first playable area. */
-  buildNear(x: number, z: number, distance: number): void {
-    for (const u of this.units) {
-      if (!u.isBuilt && edge(u, x, z) <= distance) u.finish();
-    }
-  }
-
   /**
    * One frame of streaming around (x, z): frees far units, then builds the nearest unbuilt ones until the slice is spent
    * (a unit waiting on the build worker is left for a later frame).

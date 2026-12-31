@@ -145,8 +145,6 @@ export interface Placement {
   readonly rich?: boolean;
   /** Repaints the model's green roof faces with this colour. */
   readonly roof?: number;
-  /** Repaints the model in two horizontal bands (keeping its shading): `hi` above world y `split`, `lo` below (banded cliffs). */
-  readonly bands?: { readonly split: number; readonly hi: number; readonly lo: number };
 }
 
 /** An animal of the life layer, wandering a small circle round (x, z). */
@@ -1361,7 +1359,6 @@ class Designer {
     }
   }
 
-  /** Stamps a recipe at (x, y, z) facing `face`: its grounding patch and items; the cluster claims one footprint, its solids trunk-sized obstacles. */
   /** Whether a ground-level recipe's sights (its sign or stall) would be laid at (x, z): a stop without its sight is no stop. */
   private sightFits(rec: Recipe, x: number, z: number, face: number): boolean {
     return rec.items.every((it) => {
@@ -1561,7 +1558,6 @@ class Designer {
       ...(o.minor ? { minor: true } : {}),
       ...(o.rich ? { rich: true } : {}),
       ...(o.roof !== undefined ? { roof: o.roof } : {}),
-      ...(o.bands ? { bands: o.bands } : {}),
     });
     return true;
   }
@@ -1832,7 +1828,6 @@ interface ModelOptions {
   roof?: number;
   /** Footprint radius of an abutting wall piece (hedges, fences) instead of its full reach. */
   wall?: number;
-  bands?: { readonly split: number; readonly hi: number; readonly lo: number };
   /** Extra clearance claimed round the footprint (default 0.2 m). */
   margin?: number;
 }

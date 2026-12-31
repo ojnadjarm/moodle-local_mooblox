@@ -10,7 +10,6 @@ const CORRIDOR = 2.2;
 
 /** Where a zone's gate stands on its bridge: `t` metres from its hub's centre (ax, az) along the bearing (dx, dz). */
 export interface GateSpot {
-  readonly sectionId: number;
   readonly ax: number;
   readonly az: number;
   readonly x: number;
@@ -28,7 +27,7 @@ export function gateSpot(zone: Zone): GateSpot {
   const dx = (zone.x - ax) / dist;
   const dz = (zone.z - az) / dist;
   const t = dist - zone.radius - GATE_SETBACK;
-  return { sectionId: zone.sectionId, ax, az, x: ax + dx * t, z: az + dz * t, t, dx, dz, yaw: Math.atan2(dx, dz) };
+  return { ax, az, x: ax + dx * t, z: az + dz * t, t, dx, dz, yaw: Math.atan2(dx, dz) };
 }
 
 /** Ids of the sections the user cannot enter. */
@@ -40,7 +39,6 @@ export function closedSections(world: WorldData): Set<number> {
 export class AccessFence {
   private closed = new Set<number>();
   private readonly out = { x: 0, z: 0 };
-  private readonly at = { x: 0, z: 0 };
   private spots: GateSpot[];
 
   constructor(private layout: WorldLayout) {
@@ -61,14 +59,7 @@ export class AccessFence {
     return this.closed.has(sectionId);
   }
 
-  /** Offset (dx, dz) that moves a body at (x, z) out of every closed region; zero when it is outside. Valid until the next call. */
-  push(x: number, z: number, r: number): { readonly x: number; readonly z: number } {
-    this.at.x = x;
-    this.at.z = z;
-    return this.pushPoint(this.at, r);
-  }
-
-  /** `push` for a point object (the per-step path: no number arguments to box). */
+  /** Offset (dx, dz) that moves a body at `at` out of every closed region; zero when it is outside. Valid until the next call. A point, not two numbers: the per-step path boxes none. */
   pushPoint(at: { readonly x: number; readonly z: number }, r: number): { readonly x: number; readonly z: number } {
     const x = at.x;
     const z = at.z;

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.94 (the first click on a dot counts, however long the button is down)';
-$plugin->version = 2026123123;
+$plugin->release = '0.3.95 (stone animals lie across the hill with their landmark in full view, a whale-spout lighthouse)';
+$plugin->version = 2026123124;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

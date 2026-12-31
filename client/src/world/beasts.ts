@@ -97,15 +97,22 @@ function face(kind: BeastKind, r: Rock): BufferGeometry[] {
   }
 }
 
+/** One pleat of the whale's throat, wrapped round its chin. */
+function pleat(r: Rock, y: number, out: number, k: number): BufferGeometry {
+  const w = 4.7 + out;
+  const ring = limb([[-w, y, -6.4, k * 0.8], [-w, y, -1.6, k], [-w * 0.93, y, 1.6, k], [-w * 0.62, y, 3.3, k], [0, y, 3.9 + out, k], [w * 0.62, y, 3.3, k], [w * 0.93, y, 1.6, k], [w, y, -1.6, k], [w, y, -6.4, k * 0.8]], y % 1.24 < 0.6 ? r.pale : 0xdcc9a6, 5);
+  // The side against the head is never seen.
+  return only(ring, (a, b, c) => {
+    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    return n.x * a.x + n.z * Math.max(0, a.z) > -0.3 * Math.hypot(a.x, Math.max(0, a.z));
+  });
+}
+
 /** A great blunt head on a throat of pleats that wraps round the chin, an eye shut at each corner of the smile. */
 function whaleFace(r: Rock): BufferGeometry[] {
-  const roll = (y: number, out: number, k: number): BufferGeometry => {
-    const w = 4.7 + out;
-    return limb([[-w, y, -6.4, k * 0.8], [-w, y, -1.6, k], [-w * 0.93, y, 1.6, k], [-w * 0.62, y, 3.3, k], [0, y, 3.9 + out, k], [w * 0.62, y, 3.3, k], [w * 0.93, y, 1.6, k], [w, y, -1.6, k], [w, y, -6.4, k * 0.8]], y % 1.24 < 0.6 ? r.pale : 0xdcc9a6, 5);
-  };
   return [
     loft([{ z: -5, y: 0.4, w: 4.7, h: 3.0, c: 0.5 }, { z: -1.6, y: 0.5, w: 4.6, h: 3.0, c: 0.5 }, { z: 1.4, y: 0.35, w: 4.3, h: 2.7, c: 0.5 }, { z: 2.8, y: 0.15, w: 3.8, h: 2.2, c: 0.5 }, { z: 3.25, y: 0, w: 3.3, h: 1.75, c: 0.5 }], (p, n) => (n.y > 0.8 && p.z < -1.6 ? MOSS : r.hi)),
-    ...[[-2.15, -0.35, 0.62], [-1.5, 0.05, 0.66], [-0.85, 0.12, 0.62]].map(([y, out, k]) => roll(y!, out!, k!)),
+    ...[[-2.15, -0.35, 0.62], [-1.5, 0.05, 0.66], [-0.85, 0.12, 0.62]].map(([y, out, k]) => pleat(r, y!, out!, k!)),
     ...lids(2.1, 1.15, 3.2, 1.2),
     ...([[-1.1, 2.75, 1.7], [0.1, 2.6, 2.1], [1.0, 2.9, 1.3]] as const).map(([x, y, z], i) => block(0.7 - i * 0.12, 0.45, 0.7 - i * 0.12, r.pale, x, y, z, 1.3)),
   ];
@@ -185,11 +192,12 @@ function carve(kind: BeastKind): Beast {
     for (let i = 0; i < 6; i++) stone.push(feather(-2 - i * 1.45, 3.5, 1.35, i % 2 ? 0xcbbcdd : r.pale));
   } else {
     // Asleep half sunk in the lawn, its flukes up behind the light.
-    back = { x: 0, y: 5.25, z: -5, r: 3.3 };
-    at = new Vector3(0, 2.3, 4.0);
+    back = { x: 0, y: 5.25, z: -1.7, r: 3.3 };
+    at = new Vector3(0, 3.8, 4.0);
     turn = 0.55;
     const flank = (p: Vector3, n: Vector3): number => cut(r, 5)(p, n);
     stone.push(
+      ...[-2.8, -3.4].map((y) => pleat(r, y, -0.55, 0.62).rotateY(turn).translate(at.x, at.y, at.z)),
       loft([{ z: -9, y: 1.3, w: 1.7, h: 1.4 }, { z: -6.8, y: 2.3, w: 4.0, h: 2.85, c: 0.24 }, { z: -4.4, y: 2.4, w: 4.4, h: 2.95, c: 0.24 }, { z: -0.4, y: 2.6, w: 4.7, h: 3.1 }], flank),
       limb([[0, 1.3, -8.4, 1.6], [0.6, 1.3, -10.4, 1.3], [1.9, 1.9, -11.8, 1.0], [2.8, 3.6, -12.2, 0.78], [3.1, 5.4, -12.0, 0.58], [3.1, 6.6, -11.8, 0.46]], (p, n) => (p.y > 2.4 && n.x > 0.4 ? r.pale : flank(p, n)), 6),
       ...[-1, 1].map((s) => plate([[3.1, 6.2, -11.8], [3.0, 7.2, -11.8 + s * 2.1], [2.6, 8.9, -11.8 + s * 3.8], [2.7, 9.0, -11.8 + s * 2.3], [3.0, 7.9, -11.8]], 0.6, r.hi)),
@@ -197,8 +205,8 @@ function carve(kind: BeastKind): Beast {
     );
   }
   stone.push(...face(kind, r).map((g) => g.rotateY(turn).translate(at.x, at.y, at.z)));
-  // The long whale lies further back, its chin clear of the nearest prop.
-  if (kind === 'whale') stone.forEach((g) => g.translate(0, 0, -1.7));
+  // The low whale lies further along the hill, its face past the nearest prop.
+  if (kind === 'whale') stone.forEach((g) => g.translate(0, 0, 1.6));
   return { stone: bakeAo(hewn(aboveGround(tag(join(stone), Surface.rock))), 0, 3, 0.3), back };
 }
 
@@ -223,15 +231,19 @@ function football(r: number): BufferGeometry {
   return painted(at, col);
 }
 
-/** Without the faces that lie in the ground. */
-function aboveGround(g: BufferGeometry): BufferGeometry {
+/** Only the faces whose three corners pass `keep`. */
+function only(g: BufferGeometry, keep: (a: Vector3, b: Vector3, c: Vector3) => boolean): BufferGeometry {
   const pos = g.getAttribute('position');
-  const keep: number[] = [];
-  for (let t = 0; t < pos.count; t += 3) if (Math.max(pos.getY(t), pos.getY(t + 1), pos.getY(t + 2)) > 0.08) keep.push(t, t + 1, t + 2);
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  const kept: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) if (keep(a.fromBufferAttribute(pos, t), b.fromBufferAttribute(pos, t + 1), c.fromBufferAttribute(pos, t + 2))) kept.push(t, t + 1, t + 2);
   const out = new BufferGeometry();
-  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, new BufferAttribute(new Float32Array(keep.flatMap((i) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k)))), a.itemSize));
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, new BufferAttribute(new Float32Array(kept.flatMap((i) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k)))), a.itemSize));
   return out;
 }
+
+/** Without the faces that lie in the ground. */
+const aboveGround = (g: BufferGeometry): BufferGeometry => only(g, (a, b, c) => Math.max(a.y, b.y, c.y) > 0.08);
 
 /** Every face a slightly different cut of the same rock. */
 function hewn(g: BufferGeometry): BufferGeometry {

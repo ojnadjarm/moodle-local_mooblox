@@ -2,40 +2,43 @@ import { font, INK, roundRect } from './chart-ink';
 import type { Pt } from './chart-plan';
 import { drawIcon } from './sea-icons';
 
-/** Where a drawn port's parts landed: the anchor badge (route end) and the lighthouse. */
+/** Where a drawn port's parts landed: the anchor badge (route end), and its lighthouse or the two towers of its wall. */
 export interface DrawnPort {
   readonly badge: Pt;
   readonly badgeR: number;
-  readonly light: Pt;
+  readonly lights: readonly Pt[];
   readonly size: number;
+  readonly walled: boolean;
 }
 
 /** The parts of a port glyph of size `g` at rim point `p`, facing `out` with `right` to its right. */
-export function portParts(p: Pt, out: Pt, right: Pt, g: number, u: number): DrawnPort {
+export function portParts(p: Pt, out: Pt, right: Pt, g: number, u: number, walled = false): DrawnPort {
   const at = (o: number, rt: number): Pt => ({ x: p.x + out.x * o + right.x * rt, y: p.y + out.y * o + right.y * rt });
-  return { badge: at(g * 0.95, 0), badgeR: Math.max(6.5 * u, g * 0.5), light: at(g * 1.8, -g * 1.0), size: g };
+  return { badge: at(g * 0.95, 0), badgeR: Math.max(6.5 * u, g * 0.5), lights: walled ? [at(g * 1.95, -g * 0.8), at(g * 1.95, g * 0.8)] : [at(g * 1.8, -g * 1.0)], size: g, walled };
 }
 
-/** A port: quay, piers, the breakwater on its left with its lighthouse, and the anchor badge (orange for next). */
-export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: Pt, g: number, u: number, lit: boolean, next: boolean): DrawnPort {
-  const parts = portParts(p, out, right, g, u);
+/**
+ * A port: quay, piers, the anchor badge (orange for next), and round it a breakwater on its left with a lighthouse, or a wall with two
+ * towers: the island's guardians on them, or a plain lamp (`lit` null: nobody to wake there).
+ */
+export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: Pt, g: number, u: number, lit: boolean | null, next: boolean, walled = false): void {
+  const parts = portParts(p, out, right, g, u, walled);
   const at = (o: number, rt: number): Pt => ({ x: p.x + out.x * o + right.x * rt, y: p.y + out.y * o + right.y * rt });
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Breakwater: boulders bowing out from the beach to the light's rock.
-  const s = at(-g * 0.05, -g * 0.8);
-  const k = at(g * 0.9, -g * 1.3);
-  const h = parts.light;
-  for (const [w, col] of [
-    [3.8, '#6e6d72'],
-    [2.4, '#b8b6b0'],
-  ] as const) {
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.quadraticCurveTo(k.x, k.y, h.x, h.y);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w * u;
-    ctx.stroke();
+  // The breakwater or the wall's arms, bowing out from the beach to what stands at their end.
+  for (const [w, col] of walled ? ([[3.8, '#8d8069'], [2.4, '#e6d3b2']] as const) : ([[3.8, '#6e6d72'], [2.4, '#b8b6b0']] as const)) {
+    parts.lights.forEach((h, k) => {
+      const side = k ? 1 : -1;
+      const s = at(-g * 0.05, side * g * (walled ? 0.95 : 0.8));
+      const bend = walled ? at(g * 1.3, side * g * 1.75) : at(g * 0.9, side * g * 1.3);
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.quadraticCurveTo(bend.x, bend.y, h.x, h.y);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w * u;
+      ctx.stroke();
+    });
   }
   // Quay and piers.
   const q = [at(-g * 0.1, -g * 0.7), at(-g * 0.1, g * 0.7), at(g * 0.32, g * 0.7), at(g * 0.32, -g * 0.7)];
@@ -62,7 +65,7 @@ export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: P
       ctx.stroke();
     }
   }
-  lighthouse(ctx, h.x, h.y, g, u, lit);
+  for (const h of parts.lights) (walled ? tower : lighthouse)(ctx, h.x, h.y, g, u, lit as boolean);
   // Anchor badge in the slip.
   const { badge, badgeR } = parts;
   ctx.beginPath();
@@ -73,7 +76,47 @@ export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: P
   ctx.lineWidth = (next ? 2 : 1.2) * u;
   ctx.stroke();
   drawIcon(ctx, 'anchor', badge.x, badge.y + badgeR * 0.04, badgeR * 1.45, next ? '#fff' : undefined);
-  return parts;
+}
+
+/** A tower of a harbour wall standing at (x, y): a guardian on it, asleep or awake (`lit`), or (null) a lamp under a roof. */
+export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: number, u: number, lit: boolean | null): void {
+  const hgt = Math.max(9 * u, g * 1.05);
+  const k = hgt / 10;
+  const poly = (colour: string, at: readonly (readonly [number, number])[]): void => {
+    ctx.beginPath();
+    at.forEach(([a, b], i) => (i ? ctx.lineTo(x + a * k, y - b * k) : ctx.moveTo(x + a * k, y - b * k)));
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  if (lit !== false) {
+    const top = y - hgt * 0.7;
+    const glow = ctx.createRadialGradient(x, top, 0, x, top, hgt);
+    glow.addColorStop(0, 'rgba(255, 206, 90, 0.9)');
+    glow.addColorStop(1, 'rgba(255, 206, 90, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - hgt, top - hgt, hgt * 2, hgt * 2);
+  }
+  poly('#b7a587', [[-3.3, -1], [3.3, -1], [2.8, 4], [-2.8, 4]]);
+  poly('#f0e2c4', [[-3.2, 3.4], [3.2, 3.4], [3.2, 4.4], [-3.2, 4.4]]);
+  if (lit === null) {
+    poly('#ffd65a', [[-1.5, 4.4], [1.5, 4.4], [1.5, 7.2], [-1.5, 7.2]]);
+    poly('#2f7284', [[-2.9, 7], [2.9, 7], [0, 10.4]]);
+    return;
+  }
+  poly('#6f5f8d', [[-3.2, 8], [-3.3, 12], [-0.6, 9.6]]);
+  poly('#6f5f8d', [[3.2, 8], [3.3, 12], [0.6, 9.6]]);
+  poly('#8d7dab', [[-3.4, 5.4], [-2.4, 4.4], [2.4, 4.4], [3.4, 5.4], [3.4, 9], [2.4, 10], [-2.4, 10], [-3.4, 9]]);
+  for (const s of [-1, 1]) {
+    if (!lit) {
+      poly('#3b3346', [[s * 0.6, 7.3], [s * 2.6, 7.3], [s * 2.6, 6.5], [s * 0.6, 6.5]]);
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(x + s * 1.6 * k, y - 7.2 * k, 1.25 * k, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd65a';
+    ctx.fill();
+  }
 }
 
 /** A red-white lighthouse standing on its rock at (x, y); lit: a warm glow and rays from the lantern. */

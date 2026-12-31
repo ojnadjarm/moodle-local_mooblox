@@ -2,7 +2,7 @@ import { Color, Vector3, type BufferGeometry } from 'three';
 import { RAINBOW } from '../travel/keeper';
 import { WATER_Y } from '../world/dressing';
 import { block, limb, skin, tag } from '../world/loft';
-import type { LookPalette } from '../world/look';
+import { CAMPUS, type LookPalette } from '../world/look';
 import { Surface } from '../world/surfaces';
 import { flat } from './quay-art';
 import { ARM_HALF, armAt, PORT, type Landing } from './ports';
@@ -13,15 +13,17 @@ import { ARM_HALF, armAt, PORT, type Landing } from './ports';
  * Port space: x to the right (`v`), y up, z out to sea (`u`).
  */
 const Y = PORT.stageY;
-const FLOOR = Y + 0.2;
+export const FLOOR = Y + 0.2;
 /** The rings: where the red one starts, each one's width. */
-const RING = { r0: 0.95, w: 0.36 } as const;
+export const RING = { r0: 0.95, w: 0.36 } as const;
 const REACH = RING.r0 + RING.w * RAINBOW.length;
 /** The rainbow as half an ellipse: half its span, its height, half its depth; a block's length and how many the red band has. */
-const BOW = { a: 90, b: 30, deep: 0.72, block: 0.62, red: 12 } as const;
+export const BOW = { a: 90, b: 30, deep: 0.72, block: 0.62, red: 12 } as const;
 const STONE = [0xe6d3b2, 0xd9c3a0, 0xeedfc2] as const;
 const CREAM = 0xf4e6cc;
 const ROPE = 0xe3cf9a;
+/** How much brighter the bands are where the sun never reaches. */
+const SHADE_LIFT = 0.9;
 
 const shade = (c: number, k: number): number => new Color(c).multiplyScalar(k).getHex();
 
@@ -41,14 +43,14 @@ export function armSide(b: Landing, t: number, e: number): Vector3 {
 }
 
 /** Angle on the ellipse `long` m of arc up from the foot of the red edge. */
-function angleAt(long: number): number {
+export function angleAt(long: number): number {
   let t = 0;
   for (let run = 0; run < long; t += 0.002) run += 0.002 * Math.hypot(BOW.a * Math.sin(t), BOW.b * Math.cos(t));
   return t;
 }
 
 /** A point of the rainbow: angle `t` up from its foot, `q` m in from the red edge, `e` m aside. */
-function bow(b: Landing, t: number, q: number, e: number): Vector3 {
+export function bow(b: Landing, t: number, q: number, e: number): Vector3 {
   const [nx, ny] = [BOW.b * Math.cos(t), -BOW.a * Math.sin(t)];
   const n = Math.hypot(nx, ny);
   return spot(b, RING.r0 + BOW.a * (1 - Math.cos(t)) + (nx / n) * q, e, FLOOR + BOW.b * Math.sin(t) + (ny / n) * q);
@@ -76,8 +78,19 @@ function tiles(b: Landing, y: number, joint: number): BufferGeometry {
   return flat(y, polys);
 }
 
-/** The landing `b` and its arm, in port space. */
-export function rainbowLanding(b: Landing, p: LookPalette): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
+/** Lifts the faces of `g` turned away from the sun, for a port facing `yaw`: glazed bands keep their colour in the shade. */
+function glazed(g: BufferGeometry, yaw: number): BufferGeometry {
+  const sun = new Vector3(...CAMPUS.sun.dir).normalize().applyAxisAngle(new Vector3(0, 1, 0), -yaw);
+  const [n, col] = [g.getAttribute('normal'), g.getAttribute('color')];
+  for (let i = 0; i < col.count; i++) {
+    const k = 1 + SHADE_LIFT * Math.min(1, Math.max(0, 0.35 - (n.getX(i) * sun.x + n.getY(i) * sun.y + n.getZ(i) * sun.z)) / 0.6);
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+  }
+  return g;
+}
+
+/** The landing `b` and its arm, in port space, for a port facing `yaw`. */
+export function rainbowLanding(b: Landing, p: LookPalette, yaw: number): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
   const solid: BufferGeometry[] = [];
   const trim: BufferGeometry[] = [];
   const rock = (g: BufferGeometry): BufferGeometry => tag(g, Surface.rock);
@@ -102,7 +115,7 @@ export function rainbowLanding(b: Landing, p: LookPalette): { solid: BufferGeome
       const deep = BOW.deep - ((i + k) % 2) * 0.05;
       const cut = (t: number): Vector3[] => [[0.012, -deep], [RING.w - 0.012, -deep], [RING.w - 0.012, deep], [0.012, deep]].map(([q, e]) => bow(b, t, k * RING.w + q!, e!));
       const tone = [1, 0.9, 1.07][(i * 2 + k) % 3]!;
-      solid.push(tag(skin([cut(t0), cut(t1)], shade(c, tone)), Surface.plaster));
+      solid.push(tag(glazed(skin([cut(t0), cut(t1)], shade(c, tone)), yaw), Surface.plaster));
     }
   });
   // Cream kerbs either side of the red band's back: the way down for whoever comes in by rainbow.
@@ -112,14 +125,14 @@ export function rainbowLanding(b: Landing, p: LookPalette): { solid: BufferGeome
     solid.push(rock(skin([cut(t0), cut(t1)], i % 3 ? CREAM : 0xe9d8b8)));
   }
   const long = REACH - RING.r0;
-  const yaw = Math.atan2(-b.out.u, b.out.v);
+  const along = Math.atan2(-b.out.u, b.out.v);
   for (const e of [-1, 1]) for (let i = 0; i < 3; i++) {
     const q = spot(b, RING.r0 + (long * (i + 0.5)) / 3, e * (BOW.deep + 0.14), 0);
-    solid.push(rock(block(long / 3 - 0.04, 0.42, 0.34, i % 2 ? STONE[1]! : CREAM, 0, FLOOR + 0.2, 0, 1.15).rotateY(yaw).translate(q.x, 0, q.z)));
+    solid.push(rock(block(long / 3 - 0.04, 0.42, 0.34, i % 2 ? STONE[1]! : CREAM, 0, FLOOR + 0.2, 0, 1.15).rotateY(along).translate(q.x, 0, q.z)));
   }
   for (const [s, high, wide] of [[REACH + 0.2, 1.75, 0.5], [REACH + 0.55, 0.95, 0.5]] as const) {
     const q = spot(b, s, 0, 0);
-    solid.push(rock(block(wide, high, BOW.deep * 2 + 0.3, s > REACH + 0.4 ? STONE[1]! : CREAM, 0, Y + high / 2, 0, 1.12).rotateY(yaw).translate(q.x, 0, q.z)));
+    solid.push(rock(block(wide, high, BOW.deep * 2 + 0.3, s > REACH + 0.4 ? STONE[1]! : CREAM, 0, Y + high / 2, 0, 1.12).rotateY(along).translate(q.x, 0, q.z)));
   }
   // The keeper's own step.
   solid.push(rock(limb([[b.keeper.v, FLOOR, b.keeper.u, 0.66], [b.keeper.v, FLOOR + 0.14, b.keeper.u, 0.6]], CREAM, 8)));

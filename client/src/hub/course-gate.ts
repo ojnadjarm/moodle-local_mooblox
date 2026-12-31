@@ -19,8 +19,6 @@ import { RainbowArches } from './rainbow-arch';
 import { ARCH, feet } from './rainbow-arch-plan';
 import { MarkBeam } from './mark-beam';
 import type { GateSkip, SeaView } from '../boot/sea-rig';
-import { LIGHTHOUSE } from '../sea/light-art';
-import { WATER_Y } from '../world/dressing';
 import { FarBeam, farBeamSpot } from '../travel/far-beam';
 import type { VoyageBeats } from '../travel/voyage-beats';
 import { ARCH_CLEAR } from '../travel/voyage-moments';
@@ -220,10 +218,10 @@ export class CourseGate {
     };
     this.d.view.stage.add(arches.group);
     this.arches = arches;
-    // The lighthouse of the port the arch rose off swings round to it: the pick's reveal.
+    // The light of the port the arch rose off swings round to it: the pick's reveal.
     const light = sea.ports[sea.current]?.light;
     if (light) {
-      this.beam = new MarkBeam({ x: light.x, y: WATER_Y - 0.4 + LIGHTHOUSE.lampY, z: light.z });
+      this.beam = new MarkBeam({ x: light.x, y: light.y, z: light.z });
       this.d.view.stage.add(this.beam.group);
     }
     this.d.beats.begin(this.voyage!, this.first);

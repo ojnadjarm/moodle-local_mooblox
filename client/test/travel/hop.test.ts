@@ -15,9 +15,9 @@ describe('keeper hop', () => {
     const h = new Hop(3, { x: 0, z: 0 });
     run(h, HOP.cast - 0.1, true);
     expect(h.phase).toBe('cast');
-    expect(h.white).toBe(0);
+    expect(h.veil).toBe(0);
     run(h, 0.15, true);
-    expect(h.phase).toBe('white');
+    expect(h.phase).toBe('veil');
   });
 
   it('keeps twirling until the island is built, pinning its build', () => {
@@ -26,17 +26,17 @@ describe('keeper hop', () => {
     expect(h.phase).toBe('cast');
     expect(h.pinning).toBe(true);
     run(h, 0.05, true);
-    expect(h.phase).toBe('white');
+    expect(h.phase).toBe('veil');
     expect(h.pinning).toBe(true);
   });
 
-  it('lands once at full white, then clears', () => {
+  it('lands once under the full sky, then clears', () => {
     const h = new Hop(3, { x: 0, z: 0 });
-    const events = run(h, HOP.cast + HOP.whiteIn + HOP.whiteOut + 0.2, true);
+    const events = run(h, HOP.cast + HOP.veil + HOP.clear + 0.2, true);
     expect(events).toEqual(['land']);
     expect(h.phase).toBe('done');
     expect(h.over).toBe(true);
-    expect(h.white).toBe(0);
+    expect(h.veil).toBe(0);
   });
 
   it('is cancelled by walking away during the cast', () => {
@@ -48,13 +48,33 @@ describe('keeper hop', () => {
     expect(h.pinning).toBe(false);
   });
 
-  it('cancel stops a cast but not a hop already whiting out', () => {
+  it('cancel stops a cast but not a hop already under the sky', () => {
     const a = new Hop(1, { x: 0, z: 0 });
     a.cancel();
     expect(a.over).toBe(true);
     const b = new Hop(1, { x: 0, z: 0 });
     run(b, HOP.cast + 0.1, true);
     b.cancel();
-    expect(b.phase).toBe('white');
+    expect(b.phase).toBe('veil');
+  });
+
+  it('brings the kid down the rainbow while the sky clears, where one lands', () => {
+    const h = new Hop(3, { x: 0, z: 0 }, true);
+    expect(run(h, HOP.cast + HOP.veil + 0.05, true)).toEqual(['land']);
+    expect(h.down).toBeLessThan(0.1);
+    run(h, HOP.clear, true);
+    expect(h.veil).toBe(0);
+    expect(h.over).toBe(false);
+    run(h, HOP.ride - HOP.clear, true);
+    expect(h.over).toBe(true);
+    expect(h.down).toBeNull();
+  });
+
+  it('ends a hop from another place on the rainbow, with no cast', () => {
+    const h = Hop.landing(0);
+    expect(h.pinning).toBe(false);
+    expect(h.down).toBe(0);
+    expect(run(h, HOP.ride + 0.1, true)).toEqual([]);
+    expect(h.over).toBe(true);
   });
 });

@@ -8,8 +8,9 @@ import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { Surface } from '../world/surfaces';
 import { RAINBOW } from '../travel/keeper';
-import { breakwater, landingOf, PIER_HEAD, PORT, portPoint, STAND, type Harbour } from './ports';
+import { breakwater, landingOf, LIGHT_FOOT, LIGHTS, PIER_HEAD, PORT, portPoint, STAND, type Harbour } from './ports';
 import { wallParts } from './harbour-wall';
+import { lighthouseParts } from './light-art';
 import { rainbowLanding } from './rainbow-landing';
 import { quayHalf } from '../world/quay-edge';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
@@ -37,11 +38,11 @@ export interface PortArt {
  * A port in the Mooblox low-poly style: a stone quay on two arches, a grand stair down to a broad landing with a compass rose,
  * two piers with round heads and the slip between them, on each head a post carved as `beast` (the one asleep on the island)
  * with the red or green lamp in its mouth; a gate made of an upturned boat, cargo, a bench, the keeper's hop stand on the left
- * wing, and the rainbow's landing for a left pier; round it a wall with two towers, or a boulder breakwater out to the lighthouse
- * rock. A plaza port is wider with a tall flag; the Lobby's and the small one have a fish stall and a cart.
+ * wing, and the rainbow's landing for a left pier; round it a wall with two towers, two of `beast` on them, or a boulder breakwater
+ * out to the lighthouse. A plaza port is wider with a tall flag; the Lobby's and the small one have a fish stall and a cart.
  * Without `board` the gate hangs no name (the course main island's name is on its gateway).
  */
-export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKind = 'dragon'): PortArt {
+export function portArt(h: Harbour, p: LookPalette, board = true, beast?: BeastKind): PortArt {
   const terrain: TerrainPart[] = [];
   const placements: Placement[] = [];
   const glow: BufferGeometry[] = [];
@@ -61,7 +62,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   const small = h.kind === 'small';
   const pier = pierParts(p, rand, small ? [-1, 1] : [1]);
   const landing = landingOf(h);
-  const rainbow = landing ? rainbowLanding(landing, p) : { solid: [], trim: [] };
+  const rainbow = landing ? rainbowLanding(landing, p, h.yaw) : { solid: [], trim: [] };
   place([...quay.solid, ...pier.solid, ...rainbow.solid], true);
   place([...quay.trim, ...pier.trim, ...rainbow.trim, roseParts(p)], false);
   const s = at(PORT.quay, 0);
@@ -71,7 +72,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   // The small port's carved posts on the pier heads, red on the left and green on the right as you sail in.
   for (const side of small ? [-1, 1] : []) {
     const [x, z, y] = [side * TOTEM.v, TOTEM.u, PORT.stageY];
-    const head = beastHead(beast).rotateY(side * 0.25).translate(x, y + TOTEM.h + 0.55, z);
+    const head = beastHead(beast ?? 'dragon').rotateY(side * 0.25).translate(x, y + TOTEM.h + 0.55, z);
     place([
       tag(limb([[x, y - 0.1, z, 0.44], [x, y + 0.5, z, 0.4], [x, y + TOTEM.h, z, 0.46]], p.woodDark, 8), Surface.wood),
       tag(limb([[x, y - 0.02, z, 0.62], [x, y + 0.24, z, 0.56]], p.trim, 8), Surface.rock),
@@ -94,7 +95,12 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     bollard(PORT.quay - 0.75, side * (half - 0.75), top);
   }
 
-  if (h.kind === 'walled') place(wallParts(h.radius), true);
+  if (h.kind === 'walled') {
+    const wall = wallParts(h.radius, beast);
+    place(wall.solid, true);
+    place(wall.trim, false);
+    glow.push(...wall.glow.map((g) => g.rotateY(h.yaw).translate(h.x, 0, h.z)));
+  } else place(lighthouseParts().map((g) => g.translate(LIGHTS[h.kind as keyof typeof LIGHTS].v, LIGHT_FOOT, LIGHTS[h.kind as keyof typeof LIGHTS].u)), false);
   // Breakwater: faceted boulders from the beach round to the lighthouse rock.
   const rocks = h.kind === 'walled' ? [] : breakwater(h.radius, h.kind);
   rocks.forEach((b, k) => {

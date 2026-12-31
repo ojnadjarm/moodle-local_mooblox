@@ -12,12 +12,12 @@ export const SEA_ICONS = {
     { d: 'M12 1.5l2.6 2.6L12 6.7 9.4 4.1z', fill: '#59627a' },
     { d: 'M3.5 12.5L6 11l1.2 3.2L12 17l4.8-2.8L18 11l2.5 1.5-1.5 4.5L12 21.5 5 17z', fill: '#3b4252' },
   ],
-  lighthouse: [
-    { d: 'M8.5 21L10 7h4l1.5 14z', fill: '#f4f1ea' },
-    { d: 'M9.3 15h5.4l.5 3H8.9zM9.9 9.5h4.2l.3 2.6H9.6z', fill: '#e23d2b' },
-    { d: 'M9.5 4h5v3h-5z', fill: '#ffd65a' },
-    { d: 'M8.5 4L12 1l3.5 3z', fill: '#e23d2b' },
-    { d: 'M6 21h12v2H6z', fill: '#8b8f99' },
+  guardian: [
+    { d: 'M5 9L4 1.5 10 6zM19 9l1-7.5L14 6z', fill: '#6f5f8d' },
+    { d: 'M7 5h10l3 3v6l-3 3H7l-3-3V8z', fill: '#8d7dab' },
+    { d: 'M6 9.5h4.6v3.6H6zM13.4 9.5H18v3.6h-4.6z', fill: '#ffd65a' },
+    { d: 'M11 12.5h2L12 15.5z', fill: '#f2b14a' },
+    { d: 'M5 17h14l1.5 6h-17z', fill: '#e6d3b2' },
   ],
   fish: [
     { d: 'M3 12l5-5h7l4 5-4 5H8z', fill: '#ff9a2e' },

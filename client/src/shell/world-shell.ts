@@ -14,7 +14,7 @@ import { CrossingVeil } from './crossing-veil';
 import type { Place, PlaceContext, TravelTo } from './place';
 import { PlaceScope } from './place-scope';
 import { HOP } from '../travel/hop';
-import { WhiteOut } from '../ui/white-out';
+import { SkyFade } from '../ui/sky-fade';
 import { VoyageBeats } from '../travel/voyage-beats';
 
 const SESSION_TOUCH_MS = 5 * 60 * 1000;
@@ -28,7 +28,7 @@ export class WorldShell {
   private crossing: Crossing | null = null;
   private veil: CrossingVeil | null = null;
   private hopping: Crossing | null = null;
-  private white: WhiteOut | null = null;
+  private sky: SkyFade | null = null;
   private readonly mark: { value: string | null };
   private readonly controls: Controls;
   /** The voyage's beats, kept across the crossing. */
@@ -89,7 +89,7 @@ export class WorldShell {
   }
 
   /**
-   * Crosses to `to` through the portal (or, `foot`, by a keeper's hop under a white-out): the veil swallows the view, the place
+   * Crosses to `to` through the portal (or, `foot`, by a keeper's hop under the sky): the veil swallows the view, the place
    * is swapped under it (a course waits there for its entry), the veil opens onto the new place, which starts at its portal
    * (or beside its keeper); `push` adds the history entry. A failed swap
    * emerges where the student was when nothing was left yet, else on the hub. False when a crossing already runs.
@@ -113,22 +113,22 @@ export class WorldShell {
     return to.foot || stay ? this.hopRun(swap) : this.portalRun(swap);
   }
 
-  /** A keeper's hop: the place's own white-out is full when it starts; the shell's white holds over the swap and clears on the new place. */
+  /** A keeper's hop: the place's own sky is full when it starts; the shell's holds over the swap and clears on the new place. */
   private hopRun(swap: () => Promise<void>): Promise<boolean> {
-    if (!this.white) {
-      this.white = new WhiteOut(this.root);
-      this.keep(this.white.element);
+    if (!this.sky) {
+      this.sky = new SkyFade(this.root);
+      this.keep(this.sky.element);
     }
-    const white = this.white;
+    const sky = this.sky;
     this.hopping ??= new Crossing(
       {
-        close: async () => white.set(1),
-        open: (s) => fade(white, s),
+        close: async () => sky.set(1),
+        open: (s) => fade(sky, s),
         painted: () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
         now: () => performance.now(),
         wait: (ms) => new Promise((done) => setTimeout(done, ms)),
       },
-      { swallow: 0, tunnel: 0, emerge: HOP.whiteOut },
+      { swallow: 0, tunnel: 0, emerge: HOP.clear },
     );
     return this.hopping.run(swap);
   }
@@ -209,13 +209,13 @@ export class WorldShell {
   }
 }
 
-/** Clears `white` over `seconds`, on animation frames. */
-function fade(white: WhiteOut, seconds: number): Promise<void> {
+/** Clears `sky` over `seconds`, on animation frames. */
+function fade(sky: SkyFade, seconds: number): Promise<void> {
   const t0 = performance.now();
   return new Promise((done) => {
     const step = (): void => {
       const k = Math.min(1, (performance.now() - t0) / (seconds * 1000));
-      white.set(1 - k);
+      sky.set(1 - k);
       if (k < 1) requestAnimationFrame(step);
       else done();
     };

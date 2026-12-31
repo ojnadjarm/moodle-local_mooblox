@@ -3,7 +3,7 @@
 //   [--fixtures <sandbox-fixtures>] [--dist <dir>] (a local client build served in place of the site's)
 // Needs the sandbox fixture (tools/sandbox-fixtures, enrol lock). Each change runs with the kid standing on the home island (land)
 // or sailing (sea, W held), and passes only when its one visible sign is the in-game notification: no page reload (window
-// marker), no veil, white-out, loading or fallback screen, no blank canvas frame, the same canvas, player and audio context,
+// marker), no veil, sky fade, loading or fallback screen, no blank canvas frame, the same canvas, player and audio context,
 // the music deck neither swapped nor restarted, and no avatar or camera jump between two frames.
 // reveal: "Treasure cove" hidden until "Finish voyage 1" is done: ticking it reveals the island and finishes the course (Sail on),
 //   whose Go starts the voyage out.
@@ -120,7 +120,7 @@ function snapshot() {
 }
 
 /**
- * In-page: arms the watch that every frame looks for anything but a notification: a reload (marker), a veil, white-out,
+ * In-page: arms the watch that every frame looks for anything but a notification: a reload (marker), a veil, sky fade,
  * loading or fallback screen, a blank canvas frame, a new canvas, player or audio context, the music deck swapped or
  * restarted, an avatar or camera jump.
  */
@@ -176,7 +176,7 @@ function arm() {
     if (window.__t2807 !== w) return;
     requestAnimationFrame(tick);
     if (shown('.mooblox-veil.on')) bad('crossing veil');
-    if (shown('.mooblox-white-out')) bad('white-out');
+    if (shown('.mooblox-sky-fade')) bad('sky fade');
     if (shown('.local-mooblox-loading')) bad('loading screen');
     if (shown('.mooblox-fallback')) bad('fallback screen');
     if (!m || m.player !== w.player) return bad('a new place (player)');

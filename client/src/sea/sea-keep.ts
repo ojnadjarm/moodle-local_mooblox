@@ -15,7 +15,7 @@ export function keepSea(prev: WorldLayout, fresh: WorldLayout): WorldLayout {
   const zones: Zone[] = prev.zones.map((z) => {
     const f = byId.get(z.sectionId);
     if (f && f.plots.length === z.plots.length && f.plots.every((p, i) => p.activityId === z.plots[i]!.activityId)) return z;
-    // An island keeps its size too (its port, keeper and lighthouse stay put); a few more activities fit in its building band.
+    // An island keeps its size too (its port, keeper and guardians stay put); a few more activities fit in its building band.
     return f ? { ...moveZone(f, z, z.angle, z.anchor), radius: z.radius } : { ...z, plots: [] };
   });
   const hub = prev.hubs[0]!;

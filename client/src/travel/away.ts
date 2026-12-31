@@ -29,7 +29,7 @@ export interface AwayDeps {
   readonly travel: (to: TravelTo) => void;
 }
 
-/** The keeper's hops from this place: the hub is ready at once (it builds under the white-out), a course once `enter_course` answered. */
+/** The keeper's hops from this place: the hub is ready at once (it builds under the sky), a course once `enter_course` answered. */
 export function awayHops(d: AwayDeps): AwayHops {
   return {
     rows: async () => {

@@ -59,7 +59,7 @@ const CSS = `
 }
 `;
 
-const VERB: Record<LogEntry['kind'], string> = { spot: 'Spotted', catch: 'Caught', find: 'Found', arrive: 'Docked at', light: 'Lit', wake: 'Woke up' };
+const VERB: Record<LogEntry['kind'], string> = { spot: 'Spotted', catch: 'Caught', find: 'Found', arrive: 'Docked at', light: 'Woke up', wake: 'Woke up' };
 
 /** A fish sticker in its own colours. */
 function fishSvg(name: string, ink?: string): string {
@@ -184,7 +184,7 @@ export class JournalView {
       const lines = entries
         .map((e) => {
           const extra = e.kind === 'catch' && e.size ? ` <small>${Math.round(e.size * 100)} cm</small>` : '';
-          const pic = e.kind === 'arrive' ? iconSvg('anchor') : e.kind === 'light' ? iconSvg('lighthouse') : e.kind === 'wake' ? iconSvg('island') : findArt(e.name);
+          const pic = e.kind === 'arrive' ? iconSvg('anchor') : e.kind === 'light' ? iconSvg('guardian') : e.kind === 'wake' ? iconSvg('island') : findArt(e.name);
           return `<span class="line">${pic}${VERB[e.kind]} ${esc(e.name)}${extra}</span>`;
         })
         .join('');

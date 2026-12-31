@@ -202,7 +202,7 @@ const trip = async (n) => {
   const at = await near();
   check(`${n}: ashore on another island`, (await state()).mode === 'walk' && at.acts.length > 0, `island ${at.island}`);
   const ashore = (await state()).go?.text ?? '';
-  check(`${n}: ashore nothing but the lighthouse is offered`, !ashore || /lighthouse/.test(ashore), ashore);
+  check(`${n}: ashore nothing but the guardians is offered`, !ashore || /guardians/.test(ashore), ashore);
   await leg(`${n}: an activity opens`, { button: new RegExp(`^Open (${any(at.acts).source.slice(2, -2)})$`), tag: any(at.acts) }, (s) => s.panel);
   await wait(2000);
   await shot(`${n}-activity`);

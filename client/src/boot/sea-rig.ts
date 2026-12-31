@@ -38,7 +38,7 @@ export interface SeaDeps {
   readonly sound: string;
   readonly boat: string;
   readonly savePreference: (name: string, value: string) => Promise<void>;
-  /** Forget woken islands, lit lighthouses and treasures (dev). */
+  /** Forget woken islands, lit guardians and treasures (dev). */
   readonly fresh?: boolean;
   /** The course already being laid out in the build worker; laid out here when left out or null (no worker). */
   readonly laid?: Promise<LaidOut | null>;

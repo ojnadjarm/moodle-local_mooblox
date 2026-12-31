@@ -72,7 +72,7 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_dock: 'Dock at',
   do_fish: 'Fish here',
   do_haul: 'Haul up the treasure',
-  do_light: 'Light the lighthouse',
+  do_light: 'Wake the guardians',
   do_locked: 'Locked',
   do_open: 'Open',
   do_sail: 'Sail to',

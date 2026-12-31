@@ -1,12 +1,13 @@
 import { decodeMark, encodeMark, type Destination } from '../domain/destination';
 import { injectStyle, UI_FONT } from '../ui/style';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
-import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, lighthouse, ribbonBox, seenSight, unknownSight, type DrawnPort } from './chart-marks';
+import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, ribbonBox, seenSight, tower, unknownSight, type DrawnPort } from './chart-marks';
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
 import { chartLayout, chartWay, freeSpot, hitAt, type Box, type ChartLayout, type Pt } from './chart-plan';
 import { landDisc, markSpots, portDiscs, portOf } from './chart-room';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import { chartWords, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
+import type { PortKind } from './ports';
 import type { PathStop } from './course-path';
 import { drawIcon } from './sea-icons';
 import { bearingFrom, named, search, type ChartWorld } from './world-chart-plan';
@@ -62,19 +63,18 @@ const POP = { ms: 320, easing: 'cubic-bezier(.22,1.25,.4,1)', frames: [{ opacity
 const UNROLL = { ms: 380, easing: 'cubic-bezier(.3,.9,.3,1)', frames: [{ clipPath: 'inset(0 46% 0 46%)' }, { clipPath: 'inset(0 0 0 0)' }] };
 const FOLD = { ms: 150, easing: 'ease-in', frames: [{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, -47%) scale(.94) rotate(1deg)' }] };
 
-/** One island on the chart, with its port and lighthouse. */
+/** One island on the chart, with its port and whether its guardians are awake (null: it has none). */
 export interface MapIsland {
   readonly x: number;
   readonly z: number;
   readonly radius: number;
   readonly name: string;
   readonly awake: boolean;
-  readonly lit: boolean;
+  readonly lit: boolean | null;
   /** Chart pieces found and total (0 total: nothing to find). */
   readonly found: number;
   readonly total: number;
-  readonly port: { readonly x: number; readonly z: number; readonly yaw: number };
-  readonly light: { readonly x: number; readonly z: number };
+  readonly port: { readonly x: number; readonly z: number; readonly yaw: number; readonly kind?: PortKind };
   /** Its section (null for none) and activities, for marking from the chart. */
   readonly section: number | null;
   readonly activities: readonly { readonly id: number; readonly name: string; readonly done: boolean; readonly open: boolean }[];
@@ -333,7 +333,7 @@ export class SeaMap {
     this.syncBar(cw);
     const key = cw
       ? `world|${w}x${h}|${dpr}|${cw.stops.map((x) => x.state[0]).join('')}|${cw.routes.length}|${[...this.found].join(',')}`
-      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+i.lit}${i.found}`).join(',')}|${s.path.map((p) => `${p.island}${p.state[0]}`).join(',')}|${s.treasures.length}|${s.sights.length}`;
+      : `${w}x${h}|${dpr}|${s.title}|${s.next}|${s.islands.map((i) => `${+i.awake}${+(i.lit ?? 2)}${i.found}`).join(',')}|${s.path.map((p) => `${p.island}${p.state[0]}`).join(',')}|${s.treasures.length}|${s.sights.length}`;
     if (key !== this.paperKey) {
       this.paperKey = key;
       this.dpr = dpr;
@@ -623,7 +623,7 @@ export class SeaMap {
     for (const i of order) drawIsland(ctx, shown[i]!.isl, u);
     for (const i of order) {
       const d = shown[i]!;
-      drawPort(ctx, d.rim, d.out, d.right, d.port.size, u, s.islands[i]!.lit, s.next === i);
+      drawPort(ctx, d.rim, d.out, d.right, d.port.size, u, s.islands[i]!.lit, s.next === i, d.port.walled);
     }
     for (const p of s.path) {
       const { x, y, r } = shown[p.island]!.isl;
@@ -755,7 +755,7 @@ export class SeaMap {
       ['You', (x, y) => drawBoat(ctx, x, y, Math.PI, hex(s.colours.hull), hex(s.colours.sail), u * 0.55, 0)],
       ['Next port', (x, y) => badge(x, y, true)],
       ['Port', (x, y) => badge(x, y, false)],
-      ['Lighthouse', (x, y) => lighthouse(ctx, x, y + 7 * u, 10 * u, u * 0.9, false)],
+      ['Guardians', (x, y) => tower(ctx, x, y + 5 * u, 11 * u, u, true)],
       ['Treasure', (x, y) => cross(ctx, x, y, 5 * u, u * 0.8)],
       ['Finished', (x, y) => cup(ctx, x, y, 11 * u, u)],
       ['Locked', (x, y) => padlock(ctx, x, y, 11 * u, u)],
@@ -935,5 +935,5 @@ function way(ctx: CanvasRenderingContext2D, pts: readonly Pt[], colour: string, 
 
 /** The chart legend's rows top down; "Next port" only while a Next mark exists, the path's rows only with a section path. */
 export function legendLabels(next: number | null, path = false): string[] {
-  return ['You', ...(next !== null ? ['Next port'] : []), 'Port', 'Lighthouse', 'Treasure', ...(path ? ['Finished', 'Locked', 'Your path'] : []), 'Not visited yet'];
+  return ['You', ...(next !== null ? ['Next port'] : []), 'Port', 'Guardians', 'Treasure', ...(path ? ['Finished', 'Locked', 'Your path'] : []), 'Not visited yet'];
 }

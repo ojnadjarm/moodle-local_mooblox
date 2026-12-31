@@ -13,7 +13,7 @@ import type { SeaStay } from '../boot/sea-rig';
 /**
  * Where a crossing goes: a course (its entry loading or loaded), or the hub, back from course `from`. `foot`: a keeper's hop,
  * landing beside the destination island's keeper with the boat moored (else the boat sails out of a portal). `stay`: the
- * course the kid is in, built again (its islands changed) with the kid on the same spot, under the white-out, no history entry.
+ * course the kid is in, built again (its islands changed) with the kid on the same spot, under the sky, no history entry.
  */
 export type TravelTo =
   | { readonly kind: 'course'; readonly course: number; readonly entry?: Promise<CourseEntry>; readonly foot?: boolean; readonly stay?: SeaStay }

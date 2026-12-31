@@ -60,7 +60,8 @@ export class Logbook {
         }
       }
       for (const e of lines as Partial<LogEntry>[]) {
-        if (e && KINDS.includes(e.kind as string) && typeof e.name === 'string') this.add(e.kind!, e.name, e.size);
+        // A port's light was a lighthouse before T3307.
+        if (e && KINDS.includes(e.kind as string) && typeof e.name === 'string') this.add(e.kind!, e.kind === 'light' ? e.name.replace(/'s lighthouse$/, "'s guardians") : e.name, e.size);
       }
       if (raw.seen && typeof raw.seen === 'object') this.data.seen = raw.seen;
       for (const e of this.data.entries) if (e.kind === 'spot') this.data.seen[e.name] = 1;

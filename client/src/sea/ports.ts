@@ -3,6 +3,7 @@ import { quayHalf } from '../world/quay-edge';
 import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { openWay, type Shore } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
+import { LIGHTHOUSE } from './light-art';
 
 /**
  * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. A cut-stone quay to `quay`,
@@ -44,6 +45,15 @@ export type PortKind = 'walled' | 'lobby' | 'small';
 export const WALL = { u: 41, v: 11.5, r: 4.3, half: 1.6, top: WATER_Y + 1.9, wide: 24.5, mouth: 49 } as const;
 /** The stump the right arm of the wall ends in. */
 export const STUMP = { u: 8, v: 21, r: 2.9 } as const;
+
+/** The top of the towers at its mouth, how far what stands on them turns towards the way in (rad), and the guardians' bowls: metres before the tower's middle, the lip's height. */
+export const MOUTH = { top: WATER_Y + 4.6, turn: 0.34, bowl: { z: 3.4, y: WATER_Y + 5.6 } } as const;
+
+/** A point `z` m before the middle of the tower on `side` (-1 left), the way what stands on it looks, `x` m to that side's right (port space). */
+export function onTower(side: -1 | 1, x: number, z: number): UV {
+  const [s, c] = [Math.sin(-side * MOUTH.turn), Math.cos(MOUTH.turn)];
+  return { u: WALL.u + c * z - s * x, v: side * WALL.v + s * z + c * x };
+}
 
 /** The wall's middle line on `side` (-1 left, from the beach of an island of `radius`; 1 right, from its stump) to its tower: about `step` m between points. */
 export function wallLine(radius: number, side: -1 | 1, step: number): { u: number; v: number }[] {
@@ -129,7 +139,7 @@ export interface Harbour {
   readonly mouth: Pose;
   /** Metres from the rim out to the mouth. */
   readonly reach: number;
-  /** The lighthouse on the left tower or the breakwater's head: `y` its foot. */
+  /** The port's light: the lamp or bowl on the left tower, the lamp of the lighthouse on a breakwater's head. */
   readonly light: { readonly x: number; readonly y: number; readonly z: number };
   /** Hull clearance circles: quay, stage, piers, landing, wall or breakwater. */
   readonly solids: Circle[];
@@ -153,6 +163,9 @@ export function inBasin(h: Harbour, x: number, z: number): boolean {
   // Straight from the wall's widest (v 20.4 at u 28) to the towers.
   return v < (u < 28 ? 20.4 : 20.4 + ((WALL.v - 20.4) * (a - 28)) / (b - 28));
 }
+
+/** The circle round a walled port (port space), from the quay to the guardians' faces. */
+export const HARBOUR_DISC = { u: 25, v: 0, r: 28 } as const;
 
 /** The walls of `ports` as discs a route goes round. */
 const wallDiscs = (ports: readonly Harbour[]): Shore[] => ports.filter((h) => h.kind === 'walled').map((h) => ({ ...portPoint(h, 21, 0), radius: 27, wall: true }));
@@ -228,7 +241,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       // No boat squeezes in behind the landing.
       ring(landing!.u, -19, 1.5);
     } else for (const b of breakwater(c.radius, kind)) ring(b.u, b.v, b.r);
-    const light = kind === 'walled' ? { u: WALL.u, v: -WALL.v, y: WALL.top + 0.4 } : { ...LIGHTS[kind], y: WATER_Y - 0.4 };
+    const light = kind !== 'walled' ? { ...LIGHTS[kind], y: LIGHT_FOOT + LIGHTHOUSE.lampY } : big ? { u: WALL.u, v: -WALL.v, y: MOUTH.top + 1.9 } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
     return {
       island: p.island,
       radius: c.radius,
@@ -246,8 +259,10 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
   });
 }
 
-/** Where the light stands on a breakwater's head; the Lobby's leaves the landing its room. */
-const LIGHTS = { small: PORT.light, lobby: { u: 20, v: -23 } } as const;
+/** Where the lighthouse stands on a breakwater's head (the Lobby's leaves the landing its room), and its foot's height. */
+export const LIGHTS = { small: PORT.light, lobby: { u: 20, v: -23 } } as const;
+
+export const LIGHT_FOOT = WATER_Y - 0.4;
 
 /** The breakwater's boulders in port space, from the beach of an island of `radius` round to the light's rock. */
 export function breakwater(radius: number, kind: keyof typeof LIGHTS): { u: number; v: number; r: number }[] {

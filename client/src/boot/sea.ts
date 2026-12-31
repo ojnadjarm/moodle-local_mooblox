@@ -1,4 +1,4 @@
-import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type Raycaster } from 'three';
+import { Box3, Fog, Group, MathUtils, Mesh, Quaternion, Vector3, type Object3D, type Raycaster } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { isJump } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -34,7 +34,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { WATER_Y, type Dressing, type Redesign } from '../world/dressing';
+import { BEASTS, WATER_Y, type Dressing, type Redesign } from '../world/dressing';
 import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { GpuWarmup } from '../world/gpu-warmup';
@@ -73,7 +73,7 @@ import { Dolphins } from '../sea/dolphins';
 import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
 import { Gulls } from '../sea/gulls';
-import { Lighthouses, type Light } from '../sea/lighthouses';
+import { Guardians, type Guard } from '../sea/guardians';
 import { laneEnds, Pickups, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { PADLOCK, SeaHud } from '../sea/sea-hud';
@@ -94,8 +94,10 @@ import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
 import { ballHit, Pointing, type Lead, type PointTarget } from '../interaction/pointing';
-import { keeperPoint, PORT, portPoint, seaRoute, type Harbour, type Pose } from '../sea/ports';
+import { HARBOUR_DISC, keeperPoint, landingOf, PORT, portPoint, seaRoute, WALL, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
+import { HopRainbow } from '../sea/hop-rainbow';
+import { reducedMotion } from '../hub/portal';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
@@ -104,7 +106,7 @@ import { Teleporter } from '../travel/teleporter';
 import type { AwayLoad } from '../travel/away';
 import { htmlToText } from '../ui/style';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
-import { WhiteOut } from '../ui/white-out';
+import { SkyFade } from '../ui/sky-fade';
 import { SeaMap } from '../sea/sea-map';
 import { DEFAULT_SEA_STRINGS, findName } from '../sea/find-words';
 import { findArt, JournalView } from '../sea/journal-view';
@@ -138,7 +140,10 @@ const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
 /** Reach (m) to be offered fishing and the slowest boat it waits for (m/s); docking and boarding reach: `dock-reach.ts`. */
 const REACH = { fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
-/** Metres past an island's rim its port, lighthouse and reefs reach (dressing laid there belongs to the island). */
+/** The way down a rainbow: the share of it spent sitting, and how far (rad) the view starts to its side. */
+const RIDE_SIT = 0.84;
+const RIDE_SIDE = 1;
+/** Metres past an island's rim its port and reefs reach (dressing laid there belongs to the island). */
 const PORT_ROOM = 40;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
 const START_OUT = 11;
@@ -296,6 +301,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const haze = new Haze(stage.scene.fog as Fog, HAZE_BAND);
   // Its port fixtures stand past the rim; the water round it stays hazed (a course sea keeps nothing clear).
   keepClear(circles[0]!.x, circles[0]!.z, sea.landmark === null ? 0 : circles[0]!.radius + 25, WATER_Y + 0.3);
+  /** Keeps the haze off the harbour the kid is in: its wall and guardians stay clear from the dock. Let go at sea, inside the boat's own clear water. */
+  const clearHarbour = (x: number, z: number, afloat: boolean): void => {
+    if (sea.landmark !== null) return;
+    const h = ports[afloat ? port.island : sea.current]!;
+    const c = portPoint(h, HARBOUR_DISC.u, HARBOUR_DISC.v);
+    keepClear(c.x, c.z, h.kind === 'walled' && (!afloat || Math.hypot(c.x - x, c.z - z) < HARBOUR_DISC.r) ? HARBOUR_DISC.r : 0, WATER_Y - 2);
+  };
   const signs = new CanvasSignPainter(() => undefined, true);
   let props = new PropsLayer(createProp, { kit, signs }).build(world, layout);
   stage.add(props.group);
@@ -382,7 +394,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const doneOf = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
 
-  // Course progress seen from the sea: bloom, next step, currents, lighthouses, treasure.
+  // Course progress seen from the sea: bloom, next step, currents, guardians, treasure.
   const seaIslands: SeaIsland[] = circles.map((c, i) => {
     const s = sectionOf(i);
     return { index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: bloomLevel(doneOf(s), tracked(s)), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
@@ -392,8 +404,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
   const steps = [...world.sections].sort((a, b) => a.number - b.number).map((s) => ({ island: islandOfSection(s.id), finished: finished(s), open: s.available })).filter((s) => s.island >= 0);
   const currents: Current[] = currentEdges(steps).map(([from, to]) => ({ from, to, points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports) }));
-  const lights: Light[] = circles.map((_, i) => ({ island: i, ...ports[i]!.light, sectionId: sectionOf(i)?.id ?? null }));
-  const lightReady = (l: Light): boolean => l.sectionId !== null && tracked(sectionOf(l.island)) > 0 && finished(sectionOf(l.island)) && !save.has('lit', l.sectionId);
+  /** Island `i`'s guard: its beast sleeps on the towers of a section's port. */
+  const guardOf = (i: number): Guard => {
+    const zone = layout.zones[i - layout.hubs.length];
+    return { port: ports[i]!, sectionId: zone?.sectionId ?? null, beast: zone ? BEASTS[themeOf.get(zone.sectionId)!] : null };
+  };
+  const guards = circles.map((_, i) => guardOf(i));
+  const lightReady = ({ port: { island }, sectionId }: Guard): boolean => sectionId !== null && tracked(sectionOf(island)) > 0 && finished(sectionOf(island)) && !save.has('lit', sectionId);
   const treasures: Treasure[] = seaIslands
     .filter((s) => s.section && tracked(s.section) > 0 && finished(s.section))
     .map((s) => ({ sectionId: s.section!.id, island: s.index, ...treasureSpot(world.courseId, s.section!.id, circles[s.index]!, circles, currents) }));
@@ -452,6 +469,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Compiled now: the first storm costs no long frame.
   const bigWaves = phenomena.swell.drawnWith();
   if (bigWaves) warmup.compile(bigWaves, stage.camera, stage.scene, settings.post);
+  const hopLight = new HopRainbow();
+  stage.add(hopLight.mesh);
+  warmup.compile(hopLight.mesh, stage.camera, stage.scene, settings.post);
   const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), sky.choice);
   let aim: OwnAim | null = null;
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
@@ -476,14 +496,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const pickupSets = [new Pickups(env, lanes, world.courseId, isTaken)];
   const schools = new FishSchools(env);
   const sightSets = [new Sights(env, lanes, models)];
-  const isLit = (l: Light): boolean => l.sectionId !== null && save.has('lit', l.sectionId);
-  const lighthouses = new Lighthouses(env, [...lights], isLit, lightReady);
-  /** The lighthouses: the first set, then one per batch of islands that came into the course. */
-  const lighthouseSets = [lighthouses];
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
   const landShows = (i: number): boolean => landParts[i]!.visible;
+  const isLit = (g: Guard): boolean => g.sectionId !== null && !sunk.has(g.port.island) && save.has('lit', g.sectionId);
+  /** The harbour mouths' guardians: the first set, then one per batch of islands that came into the course. */
+  const guardianSets = [new Guardians(env, [...guards], landShows, isLit, lightReady)];
   const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
   /** Ties the boat up at `h`, its sails folded, or lets it go with null. */
   const moor = (h: Harbour | null): void => {
@@ -504,7 +523,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   });
   const keeperStrings = { ...DEFAULT_TELEPORT_STRINGS, ...deps.strings };
   const keeperMenu = new TeleportMenu(root, keeperStrings);
-  const whiteOut = new WhiteOut(root);
+  const skyFade = new SkyFade(root);
   // The keeper's Next marker: set from the keeper's Next activity row or a book pick of the next activity, gone on arrival.
   const nextMarker = new NextMarker();
   const beam = new NextBeam();
@@ -531,7 +550,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     new Turtles(env),
     ...pickupSets,
     ...sightSets,
-    lighthouses,
+    ...guardianSets,
     treasureRings,
     new SeaGarden(env, seaIslands, reefClear),
     harbourLife,
@@ -648,14 +667,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
   const boatSolids: Circle[] = [];
   let fixedSolids = 0;
-  /** What the boat sails round: every island still on the sea, its port, lighthouse, and the sights. */
+  /** What the boat sails round: every island still on the sea, its port, and the sights. */
   const fixSolids = (): void => {
     boatSolids.length = 0;
     boatSolids.push(
       ...circles.filter((_, i) => !sunk.has(i)).map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
       ...isles().flatMap((f) => headlandSolids(f, Sail.shore)),
       ...ports.filter((h) => !sunk.has(h.island)).flatMap((h) => h.solids),
-      ...lighthouseSets.flatMap((l) => l.solids.filter((_, k) => !sunk.has(l.lights[k]!.island))).map((c) => ({ ...c, radius: c.radius + 1.6 })),
       ...sightSets.flatMap((s) => s.solids).map((c) => ({ ...c, radius: c.radius + 1.6 })),
     );
     fixedSolids = boatSolids.length;
@@ -733,13 +751,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     events.emit({ kind: 'arrive', island: i, first: true });
   };
   const waking: { i: number; front: number }[] = [];
-  const lightUp = (l: Light): void => {
-    save.add('lit', l.sectionId!);
-    for (const set of lighthouseSets) set.light(l);
-    logbook.note('light', `${nameOf(l.island)}'s lighthouse`);
+  const lightUp = (g: Guard): void => {
+    const { island } = g.port;
+    save.add('lit', g.sectionId!);
+    for (const set of guardianSets) set.light(g);
+    logbook.note('light', `${nameOf(island)}'s guardians`);
     engine.play('complete');
-    fireworks(l.x, l.z);
-    events.emit({ kind: 'light', island: l.island, payload: { sectionId: l.sectionId! } });
+    const over = portPoint(g.port, WALL.u, 0);
+    fireworks(over.x, over.z);
+    events.emit({ kind: 'light', island, payload: { sectionId: g.sectionId! } });
   };
 
   // Go there (and the dev start): the autopilot sails the route to a port, docks and goes ashore, then walks to `goPlot`.
@@ -866,8 +886,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         const mast = { ...hull, r: Math.hypot(p.x - state.x, p.z - state.z) < 12 ? 0.3 : 0.8, up: BOAT.mast - 2 };
         const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => [...body, mast].reduce<number | null>((d, b) => d ?? ballHit(origin, direction, b, slack), null);
         out.push({ key: 'boat', name: boatName, ...hull, hit, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
-        const l = lights[h.island]!;
-        if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: -1, z: l.z, r: 2, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
+        const g = guards[h.island]!;
+        if (lightReady(g)) out.push({ key: 'light', name: words.do_light, x: h.light.x, y: h.light.y - 1, z: h.light.z, r: 2.4, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(g) && lightUp(g)) });
       }
       if (k) {
         const p = k.avatar.root.position;
@@ -1006,7 +1026,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /**
    * The course as `next` in the running scene (T2807): every island keeps its place and index (`keepSea`); only a new island and
    * one whose activities came or went are built again (land, district, glow, props), the new ones with their port, keeper,
-   * lighthouse, harbour and reefs, streamed in like any island the boat nears. An island whose section left stays while the kid
+   * guardians, harbour and reefs, streamed in like any island the boat nears. An island whose section left stays while the kid
    * is on it or sees it, then sinks. The kid, boat, camera and sound carry on.
    */
   const relayout = (next: WorldData): void => {
@@ -1060,18 +1080,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     props.sync(next, l);
     propIsland = propIslands(l);
     goPlot = goPlot && plotOf(goPlot.activityId);
-    // The new islands' port life: keepers, lighthouses, name boards and buoys, reefs; their sea-chart entries come with them.
+    // The new islands' port life: keepers, guardians, name boards and buoys, reefs; their sea-chart entries come with them.
     if (added.length) {
       const newPorts = added.map((i) => ports[i]!);
       for (const i of added) {
         const c = circles[i]!;
         const s = sectionOf(i);
         seaIslands.push({ index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: 0, awake: s ? save.has('awake', s.id) : true });
-        lights.push({ island: i, ...ports[i]!.light, sectionId: s?.id ?? null });
+        guards.push(guardOf(i));
         sky.addPort(ports[i]!.mouth);
       }
-      const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
-      lighthouseSets.push(more);
+      const more = new Guardians(env, guards.slice(-added.length), landShows, isLit, lightReady);
+      guardianSets.push(more);
       systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
       const newLanes = added.map((i) => laneTo(Math.max(0, l.hubs.indexOf(l.zones[i - hubs]!.anchor)), i));
       const finds = new Pickups(env, newLanes, world.courseId, isTaken, lanes.length);
@@ -1094,13 +1114,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (fresh.length) for (const listener of rebuilt) listener(before, l);
     gate.invalidate();
   };
-  /** Sinks ghost island `i` for good once the kid is off it and it is out of sight: its land, district, lighthouse and shore go. */
+  /** Sinks ghost island `i` for good once the kid is off it and it is out of sight: its land, district and shore go. */
   const sink = (i: number): void => {
     ghosts.delete(i);
     sunk.add(i);
     builds[i]!.unload();
     builds[i]!.group.visible = false;
-    for (const set of lighthouseSets) set.drop(i);
     Object.assign(seaIslands[i]!, { awake: true });
     void setWaterIslands(water, shores(), tier === 'low');
     fixSolids();
@@ -1135,7 +1154,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ctx.afloat = afloat;
     const raw = gated.frozen && (mode === 'sail' || mode === 'cast') ? input.read() : null;
     const was = { x: state.x, z: state.z };
-    if (mode === 'walk') {
+    if (mode === 'walk' && hop?.down != null) rideDown(hop.down, dt);
+    else if (mode === 'walk') {
       player.update(dt);
       rescueIfTrapped(dt);
       if (departing && !guided.active) depart(departing);
@@ -1294,6 +1314,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const h = sea.hazeTarget(focus.x, focus.z);
     haze.target(h.x, h.z, h.r, first);
     haze.update(dt);
+    clearHarbour(focus.x, focus.z, afloat);
     warmup.step(budget);
     signs.step(budget);
     const eye = stage.camera.position;
@@ -1377,10 +1398,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
             radius: s.radius,
             name: nameOf(s.index),
             awake: s.awake,
-            lit: lights[s.index]!.sectionId !== null && save.has('lit', lights[s.index]!.sectionId!),
+            lit: guards[s.index]!.beast ? isLit(guards[s.index]!) : null,
             ...(s.section ? (({ found, total }) => ({ found, total }))(chartPieces(s.section)) : { found: 0, total: 0 }),
             port: ports[s.index]!,
-            light: ports[s.index]!.light,
             section: s.section?.id ?? null,
             activities: s.section?.activities.map((a) => ({ id: a.id, name: a.name, done: isDone(a.completion), open: a.available })) ?? [],
           })),
@@ -1452,8 +1472,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (!fresh && keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { metres: keeper.metres, verb: keeperStrings.teleport_hop, name: keeperStrings.teleport_title, run: () => openKeeper() };
       if (!h) return null;
       const metres = boardDistance(h, p.x, p.z);
-      const l = lights[h.island]!;
-      if (lightReady(l)) return { metres, verb: '', name: words.do_light, run: () => lightUp(l) };
+      const g = guards[h.island]!;
+      if (lightReady(g)) return { metres, verb: '', name: words.do_light, run: () => lightUp(g) };
       if (fresh) return null;
       // With a mark or a guide elsewhere the boat takes the kid there.
       const to = pointing.lead?.lead?.sail;
@@ -1711,8 +1731,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         if (pick.act === 'hop') startHop(pick.row.island);
       });
   };
-  /** A hop beyond this sea: the keeper twirls while the place loads, and the shell crosses there under the white-out. */
+  /** A hop beyond this sea: the keeper twirls while the place loads, and the shell crosses there under the sky. */
   let awayLoad: AwayLoad | null = null;
+  /** Whether the hop has a landing's rainbow to light. */
+  let shines = false;
+  const rideLook = new Vector3();
   const startAway = (row: AwayRow): boolean => {
     const p = player.body.position;
     const k = teleporter.near(p.x, p.z)?.keeper ?? teleporter.at(sea.current) ?? null;
@@ -1720,6 +1743,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     guided.cancel();
     awayLoad = deps.away.start(row);
     hop = new Hop(-1, { x: p.x, z: p.z });
+    shines = hopLight.at(ports[sea.current]!, false);
     teleporter.casting = k;
     engine.play('prompt');
     return true;
@@ -1732,22 +1756,24 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const shut = sectionOf(to);
     if (shut && !shut.available) return false;
     guided.cancel();
-    hop = new Hop(to, { x: p.x, z: p.z });
+    hop = new Hop(to, { x: p.x, z: p.z }, rideTo(ports[to]!));
+    shines = hopLight.at(ports[sea.current]!, false);
     teleporter.casting = k;
     engine.play('prompt');
     return true;
   };
-  /** One frame of the hop: cancel on walking away, white out once built, land the kid by the far keeper, clear. */
+  /** One frame of the hop: cancel on walking away, close the sky once built, land the kid by the far keeper, clear. */
   const stepHop = (dt: number): void => {
+    hopLight.update(dt, shines && hop !== null && !hop.over);
     if (!hop) return;
     const p = player.body.position;
     if (hop.phase === 'cast' && (mode !== 'walk' || awayLoad?.failed)) hop.cancel();
     const was = hop.phase;
-    if (hop.phase === 'cast' && Math.random() < dt * 20) sparkles.kick(p.x + (Math.random() - 0.5) * 2, p.y + 1 + Math.random() * 2, p.z + (Math.random() - 0.5) * 2, 3, 0.5);
+    if (!shines && hop.phase === 'cast' && Math.random() < dt * 20) sparkles.kick(p.x + (Math.random() - 0.5) * 2, p.y + 1 + Math.random() * 2, p.z + (Math.random() - 0.5) * 2, 3, 0.5);
     const built = awayLoad ? awayLoad.ready : builds[hop.to]!.isBuilt;
     if (hop.step(dt, built, p.x, p.z) === 'land') {
       if (awayLoad) {
-        // The white stays full: the shell's own white takes over and the place is swapped under it.
+        // The sky stays full: the shell's own takes over and the place is swapped under it.
         awayLoad.go();
         awayLoad = null;
         hop = null;
@@ -1756,8 +1782,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       }
       landHop(hop.to);
     }
-    if (was === 'cast' && hop.phase === 'white') engine.play('warp');
-    whiteOut.set(hop.white);
+    if (was === 'cast' && hop.phase === 'veil') engine.play('warp');
+    skyFade.set(hop.veil);
     if (hop.phase === 'cancelled') {
       awayLoad?.abort();
       awayLoad = null;
@@ -1767,13 +1793,35 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       hop = null;
     }
   };
+  /** Whether the kid comes down a rainbow at port `h`. */
+  const rideTo = (h: Harbour): boolean => landingOf(h) !== null && !reducedMotion();
+  /** One frame of the way down the rainbow, `k` of it done: the kid sits on the red band's back; the view swings from its side round behind them. */
+  const rideDown = (k: number, dt: number): void => {
+    const { land } = keeperPoint(port);
+    const { out } = landingOf(port)!;
+    const from = port.yaw + Math.atan2(-out.v, -out.u);
+    const turn = MathUtils.smoothstep(k, 0.55, 1);
+    const kid = player.avatar.root;
+    hopLight.ride(k, kid.position);
+    kid.rotation.y = from + wrap(land.yaw - from) * turn;
+    player.avatar.play(k < RIDE_SIT ? 'sit' : 'jump');
+    player.avatar.update(dt);
+    camera.yaw = land.yaw + Math.PI + RIDE_SIDE * (1 - turn);
+    rideLook.copy(player.body.position).lerp(kid.position, 0.65);
+    camera.follow(rideLook, dt, k < 0.05);
+  };
   /** Lands the kid beside island `to`'s keeper, facing inland. */
   const landHop = (to: number): void => {
     const spot = keeperPoint(ports[to]!).land;
     teleporter.casting = teleporter.at(to) ?? null;
     logbook.arrive(nameOf(to));
     setAshore(ports[to]!, spot.x, PORT.stageY + 0.3, spot.z, spot.yaw);
+    shines = hopLight.at(ports[to]!, true);
   };
+  if (landed >= 0 && rideTo(ports[landed]!)) {
+    hop = Hop.landing(landed);
+    shines = hopLight.at(ports[landed]!, true);
+  }
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
 

@@ -72,7 +72,7 @@ function where(k) {
     keeperShown: keeper?.visible ?? false,
     boat: +Math.hypot(v.boat.x - b.x, v.boat.z - b.z).toFixed(2),
     loading: !!loading && !loading.hidden && getComputedStyle(loading).display !== 'none' && getComputedStyle(loading).opacity !== '0',
-    white: !document.querySelector('.mooblox-white-out:not([hidden])') ? 0 : 1,
+    sky: !document.querySelector('.mooblox-sky-fade:not([hidden])') ? 0 : 1,
   };
 }
 
@@ -153,7 +153,7 @@ async function rig(name) {
   const before = await page.evaluate(memory);
   check(
     'menu Hop to a far island not yet built lands beside its keeper, boat moored there, 0 page loads, no loading screen',
-    !far.built && landed.island === far.i && landed.mode === 'walk' && landed.keeper > 0 && landed.keeper < 2 && landed.boat < 0.5 && loads === 0 && !maxLoading && !landed.loading && landed.white === 0,
+    !far.built && landed.island === far.i && landed.mode === 'walk' && landed.keeper > 0 && landed.keeper < 2 && landed.boat < 0.5 && loads === 0 && !maxLoading && !landed.loading && landed.sky === 0,
     `island ${far.i} ${far.m} m off, built before ${far.built}, ${hopS.toFixed(1)} s, phases ${[...phases].join('>')}, ${JSON.stringify(landed)}, loads ${loads}`,
   );
 

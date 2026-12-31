@@ -6,7 +6,7 @@ import { SKY_GLSL, SKY_UNIFORMS } from './sky';
  * when it copies uniforms, but shares anything else by reference, so one write here reaches every material.
  */
 const CENTRE = { x: 0, y: 0, z: 0 };
-/** A landmark the haze never touches: centre (x, y = world x, z), radius z (0: none), and only above height w. */
+/** What the haze never touches: centre (x, y = world x, z), radius z (0: none) with a soft edge, and only above height w. */
 const KEEP = { x: 0, y: 0, z: 0, w: 0 };
 let installed = false;
 
@@ -65,7 +65,7 @@ ${SKY_GLSL}
   // The sky colour is sRGB: to linear, then into whatever space the fragment already wrote (screen sRGB or a linear target).
   ShaderChunk.fog_fragment = `#ifdef USE_FOG
 \tfloat fogFactor = smoothstep( fogNear, fogFar, length( vHazeWorld.xz - hazeCentre.xz ) );
-\tif ( vHazeWorld.y > hazeKeep.w && length( vHazeWorld.xz - hazeKeep.xy ) < hazeKeep.z ) fogFactor = 0.0;
+\tif ( hazeKeep.z > 0.0 && vHazeWorld.y > hazeKeep.w ) fogFactor *= smoothstep( hazeKeep.z, hazeKeep.z + 8.0, length( vHazeWorld.xz - hazeKeep.xy ) );
 \tif ( fogFactor > 0.0 ) {
 \t\t#ifdef HAZE_PER_PIXEL
 \t\tvec3 hazeSky = pow( skyColour( normalize( vHazeWorld - cameraPosition ) ), vec3( 2.2 ) );

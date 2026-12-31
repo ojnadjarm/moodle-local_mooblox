@@ -127,6 +127,38 @@ export function beastHead(kind: BeastKind): BufferGeometry {
 }
 const heads = new Map<BeastKind, BufferGeometry>();
 
+/** Where a sitting beast's head goes (m over its seat, m forward, size), and its eyes on it: aside, up, forward, radius, in the head's own frame. */
+export const SITTING: Readonly<Record<BeastKind, { readonly y: number; readonly z: number; readonly size: number; readonly eye: readonly [number, number, number, number] }>> = {
+  fox: { y: 3.9, z: 0.3, size: 1, eye: [1.2, 0.42, 2.18, 0.66] },
+  bear: { y: 4.3, z: 0.2, size: 1, eye: [1.3, 0.62, 2.12, 0.66] },
+  dragon: { y: 4.6, z: 0.1, size: 1.12, eye: [0.95, 1.46, 1.5, 0.56] },
+  owl: { y: 4.3, z: 0.3, size: 1, eye: [1.25, 0.16, 2.5, 0.92] },
+  whale: { y: 3.5, z: 0.5, size: 0.68, eye: [2.1, 1.25, 3.34, 0.9] },
+};
+
+/** A stone beast asleep sitting up, looking along +z from its seat at y 0, what it guards held between its paws at z 3.4. */
+export function sittingBeast(kind: BeastKind): BufferGeometry {
+  const r = ROCK[kind];
+  const at = SITTING[kind];
+  const sides = [-1, 1] as const;
+  const breast: Paint = (p, n) => (n.z > 0.55 && Math.abs(p.x) < 1.5 ? r.pale : n.y < -0.1 || p.y < 0.5 ? r.lo : r.hi);
+  const stone = [limb([[0, -0.1, -0.5, 2.75], [0, 1.3, -0.5, 2.6], [0, 2.6, -0.3, 2.0], [0, at.y - 0.4, 0, 1.4]], breast, 10)];
+  const paws = (): BufferGeometry[] => sides.flatMap((s) => foreleg(r, [[s * 2.1, 2.2, 0.3, 0.95], [s * 2.3, 1.0, 1.7, 0.78], [s * 1.75, 0.5, 2.9, 0.62]]));
+  if (kind === 'fox') stone.push(...paws(), limb([[-0.6, 0.8, -2.7, 0.55], [1.6, 0.75, -2.6, 0.8], [3.0, 0.7, -1.1, 0.95], [3.2, 0.6, 0.6, 0.8], [2.9, 0.45, 1.9, 0.2]], (p) => (p.z > 0.3 ? r.pale : r.hi), 6));
+  else if (kind === 'bear') stone.push(...paws());
+  else if (kind === 'dragon') {
+    stone.push(...paws(), limb([[-0.4, 0.8, -2.6, 0.8], [-2.2, 0.6, -2.3, 0.7], [-3.4, 0.45, -0.5, 0.5], [-3.5, 0.35, 1.2, 0.1]], r.hi, 5));
+    for (const s of sides) for (const [i, [a, b]] of [[[-2.9, 3.9], [-3.4, 1.9]], [[-3.4, 1.9], [-2.7, 0.3]]].entries()) stone.push(plate([[s * 1.5, 3.4, 0], [s * 2.8, a![1]! + 0.5, a![0]!], [s * 3.1, b![1]!, b![0]! + 0.4]], 0.3, i ? 0xd9c890 : r.pale));
+    for (const [y, z] of [[4.0, -1.5], [2.7, -2.4], [1.4, -3.0]] as const) stone.push(plate([[0, y + 0.6, z + 0.5], [0, y + 0.8, z - 0.8], [0, y - 0.6, z]], 0.4, r.pale));
+  } else if (kind === 'owl') {
+    for (const [y, n] of [[2.7, 2], [1.8, 3], [0.9, 2]] as const) for (let i = 0; i < n; i++) stone.push(plate([[(i - (n - 1) / 2) * 1.0 - 0.45, y, 1.95 + (2.7 - y) * 0.12], [(i - (n - 1) / 2) * 1.0 + 0.45, y, 1.95 + (2.7 - y) * 0.12], [(i - (n - 1) / 2) * 1.0, y - 0.75, 2.15 + (2.7 - y) * 0.12]], 0.2, 0xcdb795));
+    // Its wings come round the bowl, three long feathers each.
+    for (const s of sides) stone.push(limb([[s * 2.0, 2.9, -0.4, 1.0, 0.7], [s * 2.8, 1.5, 0.9, 0.95, 0.7], [s * 2.0, 0.6, 2.9, 0.4, 0.7]], (_, n) => (n.y > 0.75 ? r.hi : r.lo), 6), ...[0, 1, 2].map((k) => plate([[s * (3.4 - k * 0.3), 1.7 - k * 0.35, 0.3 + k * 0.8], [s * (3.3 - k * 0.35), 1.4 - k * 0.3, 1.2 + k * 0.8], [s * (3.4 - k * 0.45), 0.15, 1.3 + k * 0.75]], 0.24, k % 2 ? r.pale : r.hi)));
+  } else for (const s of sides) stone.push(limb([[s * 2.0, 1.9, 0, 0.9, 0.55], [s * 3.0, 1.0, 1.5, 0.95, 0.4], [s * 1.9, 0.4, 3.2, 0.35, 0.5]], (_, n) => (n.y > 0.5 ? r.hi : r.lo), 6));
+  stone.push(...face(kind, r).map((g) => g.scale(at.size, at.size, at.size).translate(0, at.y, at.z)));
+  return hewn(tag(join(stone), Surface.rock));
+}
+
 /** The stone beast asleep on an island's hill. */
 export function beast(kind: BeastKind): Beast {
   const b = carved.get(kind) ?? carved.set(kind, carve(kind)).get(kind)!;

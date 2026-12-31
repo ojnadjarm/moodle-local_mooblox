@@ -1,11 +1,11 @@
 import type { Circle } from '../world/layout';
-import { wrap } from './ports';
+import { wrap, type PortKind } from './ports';
 import { portParts, type DrawnPort } from './chart-marks';
 import { hitsCircle, type Box, type ChartFrame, type Pt } from './chart-plan';
 
 /** An island as the chart needs it: its true circle and its port's rim point and facing. */
 export interface ChartIsland extends Circle {
-  readonly port: { readonly x: number; readonly z: number; readonly yaw: number };
+  readonly port: { readonly x: number; readonly z: number; readonly yaw: number; readonly kind?: PortKind };
 }
 
 /** A name's box (px). */
@@ -25,13 +25,13 @@ export function portOf(isl: ChartIsland, d: Disc, u: number): { bearing: number;
   const rim = { x: d.x + Math.cos(bearing) * d.r, y: d.y + Math.sin(bearing) * d.r };
   const out = { x: Math.sin(isl.port.yaw), y: Math.cos(isl.port.yaw) };
   const right = { x: Math.cos(isl.port.yaw), y: -Math.sin(isl.port.yaw) };
-  return { bearing, rim, out, right, port: portParts(rim, out, right, Math.max(7 * u, Math.min(12 * u, d.r * 0.3)), u) };
+  return { bearing, rim, out, right, port: portParts(rim, out, right, Math.max(7 * u, Math.min(12 * u, d.r * 0.3)), u, isl.port.kind === 'walled') };
 }
 
-/** What a drawn port covers: its anchor badge and its lighthouse. */
+/** What a drawn port covers: its anchor badge, and its lighthouse or towers. */
 export const portDiscs = (p: DrawnPort, u: number): Disc[] => [
   { x: p.badge.x, y: p.badge.y, r: p.badgeR + 2 * u },
-  { x: p.light.x, y: p.light.y - p.size * 0.6, r: p.size * 0.9 },
+  ...p.lights.map(({ x, y }) => (p.walled ? { x, y: y - p.size * 0.5, r: p.size * 0.7 } : { x, y: y - p.size * 0.6, r: p.size * 0.9 })),
 ];
 
 /** The ground of a drawn island: lawn, cliff and beach. */

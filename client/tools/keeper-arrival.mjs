@@ -1,7 +1,7 @@
 // Rainbow keeper on arrival (as a student): node tools/keeper-arrival.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--dist <dir>] [--islands 1,2]
-// Per rig and island: sail in and dock; the keeper is on screen and not hidden from the camera; walking up to the island's
-// island's entry does not offer his Hop (he keeps his stand on the quay, T2807); at his counter it shows (E on PC, the prompt's
-// button on touch) and opens his menu. Writes results.json and shots.
+// Per rig and island: sail in and dock; the keeper is on screen as the boat comes to rest, and from the arm out to his rainbow's
+// landing (T3306); the island's entry does not offer his Hop; before him on the landing it shows (E on PC, the prompt's button on
+// touch) and opens his menu. Writes results.json and shots.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -96,30 +96,30 @@ async function rig(name) {
     await settle(page, 2500);
     await page.keyboard.press('KeyE');
     await page.evaluate(() => document.exitPointerLock());
-    await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 30000 }).catch(() => undefined);
-    await settle(page, 2500);
+    await page.waitForFunction(() => window.mooblox.mode === 'land', null, { timeout: 30000, polling: 'raf' }).catch(() => undefined);
     const arrive = await page.evaluate(seen, k);
     await page.screenshot({ path: join(out, `${name}-island${k}-arrival.png`) });
-    check(`island ${k}: on arrival the keeper is on screen`, arrive.found && arrive.shown && arrive.onScreen, JSON.stringify(arrive));
+    await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 30000 }).catch(() => undefined);
+    await settle(page, 1500);
+    check(`island ${k}: as the boat docks the keeper is on screen`, arrive.found && arrive.shown && arrive.onScreen, JSON.stringify(arrive));
 
-    // Up the stair onto the quay, on to the island's entry (the ashore walk's end), then to his counter (KEEPER.land) and ask.
-    const walkTo = (u, v = 0) => page.evaluate(([i, at, side]) => {
+    // Along the arm to the landing, to the island's entry (the ashore walk's end), then before him (`keeperPoint().talk`) and ask.
+    const walkTo = (u, v = 0, turn = Math.PI) => page.evaluate(([i, at, side, turn]) => {
       const m = window.mooblox;
       const h = m.ports[i];
-      m.player.teleport(h.x + Math.sin(h.yaw) * at + Math.cos(h.yaw) * side, h.z + Math.cos(h.yaw) * at - Math.sin(h.yaw) * side, h.yaw + Math.PI);
-    }, [k, u, v]);
+      m.player.teleport(h.x + Math.sin(h.yaw) * at + Math.cos(h.yaw) * side, h.z + Math.cos(h.yaw) * at - Math.sin(h.yaw) * side, h.yaw + turn);
+    }, [k, u, v, turn]);
     const prompts = () => page.evaluate(() => [...document.querySelectorAll('.mooblox-prompt')].filter((p) => !p.hidden).map((p) => p.textContent).join(' | '));
-    await walkTo(2.6);
+    await walkTo(10.5, -5, -Math.PI / 2 + 0.4);
     await settle(page, 1200);
-    const quay = await page.evaluate(seen, k);
-    await page.screenshot({ path: join(out, `${name}-island${k}-quay.png`) });
-    // On a phone's narrow screen he is beside the kid by then.
-    if (name !== 'low') check(`island ${k}: from the stair head the keeper is on screen`, quay.found && quay.shown && quay.onScreen, JSON.stringify(quay));
+    const arm = await page.evaluate(seen, k);
+    await page.screenshot({ path: join(out, `${name}-island${k}-arm.png`) });
+    check(`island ${k}: from the arm the keeper is on screen`, arm.found && arm.shown && arm.onScreen, JSON.stringify(arm));
     await walkTo(-3);
     await settle(page, 1200);
     const entry = await prompts();
     check(`island ${k}: the island's entry is free of the keeper (no Hop there)`, !/hop/i.test(entry), `prompt "${entry}"`);
-    await walkTo(2.0, -2.8);
+    await walkTo(14.8, -11.7, 0.9);
     await settle(page, 1200);
     const prompt = await prompts();
     await page.screenshot({ path: join(out, `${name}-island${k}-prompt.png`) });
@@ -131,7 +131,7 @@ async function rig(name) {
     await settle(page, 800);
     const menu = await page.evaluate(() => !!document.querySelector('.mooblox-keeper-say') && document.querySelector('.mooblox-keeper-say').offsetParent !== null);
     await page.screenshot({ path: join(out, `${name}-island${k}-talk.png`) });
-    check(`island ${k}: at his counter the keeper's Hop shows and opens his menu (${name === 'low' ? 'tap' : 'E'})`, /hop/i.test(prompt) && menu, `prompt "${prompt}"`);
+    check(`island ${k}: before the keeper his Hop shows and opens his menu (${name === 'low' ? 'tap' : 'E'})`, /hop/i.test(prompt) && menu, `prompt "${prompt}"`);
     await page.keyboard.press('Escape');
     await settle(page, 600);
   }

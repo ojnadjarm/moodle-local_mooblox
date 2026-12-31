@@ -54,7 +54,7 @@ export const SHOTS = [
   },
   {
     name: 'arrival',
-    note: 'L2: white-out, the kid lands spinning beside the return portal (game camera)',
+    note: 'L2: sky fade, the kid lands spinning beside the return portal (game camera)',
     url: PLAY,
     until: ARRIVING,
     frames: 270,

@@ -1,4 +1,4 @@
-/** What the sea remembers per course: woken islands, lit lighthouses, hauled treasures (section ids), taken finds (ids) and the HUD counts. */
+/** What the sea remembers per course: woken islands, lit guardians, hauled treasures (section ids), taken finds (ids) and the HUD counts. */
 export interface SeaMemory {
   awake: number[];
   lit: number[];

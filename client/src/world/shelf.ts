@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
+import { paint } from './landmarks/shapes';
 
 /**
  * A broad terrace shelf (art bible §3, district concept): the cap of an island beyond a curved stone wall, raised as one upper
@@ -130,10 +131,7 @@ export function outlinePrism(pts: readonly { x: number; z: number }[], y0: numbe
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  const c = new Color(colour);
-  const col = new Float32Array(pos.length);
-  for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
-  g.setAttribute('color', new BufferAttribute(col, 3));
+  paint(g, colour);
   g.computeVertexNormals();
   return g;
 }

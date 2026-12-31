@@ -1,8 +1,9 @@
-import { Box3, BoxGeometry, BufferAttribute, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Box3, BoxGeometry, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { buildLandmark, type Landmark } from './landmarks/landmarks';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountain';
 import { frameArcs, planterRun, runFootprint, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
+import { paint } from './landmarks/shapes';
 import { chimney } from './chimney';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
@@ -1917,11 +1918,7 @@ function widestGap(bearings: readonly number[], fallback: number): number {
 export function paintPlace(g: BufferGeometry, color: number, x: number, y: number, z: number, yaw: number): BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), new Vector3(1, 1, 1)));
-  const c = new Color(color);
-  const n = flat.getAttribute('position').count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  flat.setAttribute('color', new BufferAttribute(col, 3));
+  paint(flat, color);
   flat.computeVertexNormals();
   return flat;
 }

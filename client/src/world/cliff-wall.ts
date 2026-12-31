@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LookPalette } from './look';
-import { bakeAo, facet } from './landmarks/shapes';
+import { bakeAo, facet, paint } from './landmarks/shapes';
 import { Surface, type SurfaceId } from './surfaces';
 
 /** Sizes of a designed cliff: column widths, block heights and offsets, chances of notches, strata, moss and toe rocks. */
@@ -296,11 +296,7 @@ function tongue(a0: number, a1: number, rim: number, faceDist: number, s: CliffS
 function painted(pos: number[], colour: number): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  const c = new Color(colour);
-  const n = pos.length / 3;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new BufferAttribute(col, 3));
+  paint(g, colour);
   g.computeVertexNormals();
   return g;
 }

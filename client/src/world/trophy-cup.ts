@@ -1,6 +1,6 @@
-import { BufferAttribute, Color, CylinderGeometry, Matrix4, TorusGeometry, type BufferGeometry } from 'three';
+import { BufferAttribute, CylinderGeometry, Matrix4, TorusGeometry, type BufferGeometry } from 'three';
 import { collectibleGeometry } from './collectible-models';
-import { alternate, lathe, prism } from './landmarks/shapes';
+import { alternate, lathe, paint, prism } from './landmarks/shapes';
 
 /** Trophy metals, lit and shade (catalog trophy styles; colour only, never a rank). */
 export const METALS = {
@@ -29,15 +29,6 @@ const SIDES = 10;
 /** Marks a geometry as metal (1) or not (0) for the shine pass. */
 export function shine(g: BufferGeometry, value: number): BufferGeometry {
   g.setAttribute('shine', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(value), 1));
-  return g;
-}
-
-function paint(g: BufferGeometry, colour: number): BufferGeometry {
-  const c = new Color(colour);
-  const n = g.getAttribute('position').count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new BufferAttribute(col, 3));
   return g;
 }
 

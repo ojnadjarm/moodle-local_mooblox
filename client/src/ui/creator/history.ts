@@ -1,14 +1,12 @@
-import type { CharacterLook } from '../../player/character/look';
+/** Undo stack of what is being edited; the top is the current one. */
+export class LookHistory<T> {
+  private readonly stack: T[];
 
-/** Undo stack of looks; the top is the current one. */
-export class LookHistory {
-  private readonly stack: CharacterLook[];
-
-  constructor(initial: CharacterLook) {
+  constructor(initial: T) {
     this.stack = [initial];
   }
 
-  get current(): CharacterLook {
+  get current(): T {
     return this.stack[this.stack.length - 1]!;
   }
 
@@ -16,23 +14,23 @@ export class LookHistory {
     return this.stack.length > 1;
   }
 
-  /** Records a new look; an identical one is ignored. */
-  push(look: CharacterLook): void {
-    if (JSON.stringify(look) !== JSON.stringify(this.current)) {
-      this.stack.push(look);
+  /** Records a change; an identical one is ignored. */
+  push(next: T): void {
+    if (JSON.stringify(next) !== JSON.stringify(this.current)) {
+      this.stack.push(next);
     }
   }
 
-  undo(): CharacterLook {
+  undo(): T {
     if (this.canUndo) {
       this.stack.pop();
     }
     return this.current;
   }
 
-  /** Starts over from `look`, forgetting the past. */
-  reset(look: CharacterLook): void {
+  /** Starts over from `start`, forgetting the past. */
+  reset(start: T): void {
     this.stack.length = 0;
-    this.stack.push(look);
+    this.stack.push(start);
   }
 }

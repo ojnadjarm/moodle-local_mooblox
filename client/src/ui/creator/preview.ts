@@ -10,7 +10,7 @@ const SPIN = 0.6;
 /** How fast the kid turns to the part just picked (share of the way per second), and how long it stays there (s). */
 const TURN = 7;
 const STAY = 3;
-const MAX_DPR = 1.5;
+const MAX_DPR = 2;
 /** Height of the stage under the Surprise me and Undo buttons (px): the kid stands above it. */
 const TOOLS_PX = 60;
 
@@ -123,7 +123,7 @@ export class CreatorPreview {
   }
 
   private create(): void {
-    const r = new WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
+    const r = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR));
     r.toneMapping = NeutralToneMapping;
     r.toneMappingExposure = CAMPUS.exposure;

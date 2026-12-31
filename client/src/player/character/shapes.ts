@@ -28,8 +28,7 @@ export const body = (cuts: readonly Cut[], colour: number, tag?: HatTag, bone?: 
 /** A faceted ball; `detail` 0 has 20 faces, 1 has 80. */
 export function ball([x, y, z]: P3, r: number, colour: number, detail: 0 | 1 = 1, tag?: HatTag): MeshPart {
   const pos = Array.from(new IcosahedronGeometry(r, detail).translate(x, y, z).getAttribute('position').array);
-  const { r: red, g, b } = new Color(colour);
-  return mesh(painted(pos, pos.map((_, i) => [red, g, b][i % 3]!)), tag);
+  return mesh(painted(pos, tinted(pos.length / 3, colour)), tag);
 }
 
 /** A box or spike as triangles. */
@@ -70,3 +69,57 @@ export function within(parts: readonly Part[], half: Half): Part[] {
     return pos.length ? [{ ...m, positions: new Float32Array(pos), colours: new Float32Array(col) }] : [];
   });
 }
+
+/** The eight corners of a block with chamfered edges, seen from above. */
+const corners = ([x0, x1, z0, z1]: readonly [number, number, number, number], k: number): [number, number][] =>
+  [[x1 - k, z1], [x1, z1 - k], [x1, z0 + k], [x1 - k, z0], [x0 + k, z0], [x0, z0 + k], [x0, z1 - k], [x0 + k, z1]];
+
+/** A chamfered block of stacked bands: `edges` are their heights from below, one colour each. */
+export function bands(bone: BoneName, sides: readonly [number, number, number, number], bevel: number, edges: readonly number[], colours: readonly number[]): MeshPart {
+  const paint = (p: Vector3): number => colours[Math.max(0, edges.findIndex((y) => y > p.y) - 1)] ?? colours[colours.length - 1]!;
+  return mesh(skin(edges.map((y) => corners(sides, bevel).map(([x, z]) => new Vector3(x, y, z))), paint), undefined, bone);
+}
+
+/** One colour for `count` vertices. */
+export function tinted(count: number, colour: number): number[] {
+  const { r, g, b } = new Color(colour);
+  return Array.from({ length: count }, () => [r, g, b]).flat();
+}
+
+/** One leg's half of a skirt through `cuts` ([height, half width, half depth], from the top): it swings with the leg. `lining` is seen from below. With `fold`, pleats in two tones. It reaches `over` the middle, so that what it covers never shows through. */
+export function drape(side: 1 | -1, cuts: readonly P3[], colour: number, lining: number, fold?: number, over = 0.006): MeshPart {
+  const pleats = 4;
+  const ring = ([y, w, d]: P3): Vector3[] => {
+    if (fold === undefined) return ([[-over, d], [w - 0.08, d], [w, d - 0.08], [w, 0.08 - d], [w - 0.08, -d], [-over, -d]] as const).map(([x, z]) => new Vector3(side * x, y, z));
+    const path = [[-over, d], [w, d], [w, -d], [-over, -d]] as const;
+    const at = path.slice(1).flatMap(([x, z], i) => Array.from({ length: pleats }, (_, k) => {
+      const [a, b] = path[i]!;
+      const out = k % 2 ? 0.03 : 0;
+      return new Vector3(side * (a + ((x - a) * k) / pleats + (i === 1 ? out : 0)), y, b + ((z - b) * k) / pleats + (i === 0 ? out : i === 2 ? -out : 0));
+    }));
+    return [...at, new Vector3(-over * side, y, -d)];
+  };
+  const paint = (_: Vector3, n: Vector3): number => {
+    if (n.y < -0.9) return lining;
+    return fold === undefined || (Math.abs(n.x) > Math.abs(n.z) ? n.z : n.x * side) > 0 ? colour : fold;
+  };
+  return mesh(skin(cuts.map(ring), paint), undefined, side > 0 ? 'leg-left' : 'leg-right');
+}
+
+/** Flat hexagons of radius `r` facing `out` ([x, y, z] each, a direction along z or x). */
+export function dots(bone: BoneName, at: readonly { readonly p: P3; readonly out: 'front' | 'back' | 'left' | 'right' }[], r: number, colour: number): MeshPart {
+  const pos: number[] = [];
+  for (const { p: [x, y, z], out } of at) {
+    const turn = out === 'front' || out === 'right' ? 1 : -1;
+    const rim = (k: number): number[] => {
+      const a = (turn * k * Math.PI) / 3;
+      const [u, v] = [Math.cos(a) * r, Math.sin(a) * r];
+      return out === 'front' || out === 'back' ? [x + u, y + v, z] : [x, y + v, z - u];
+    };
+    for (let k = 1; k < 5; k++) pos.push(...rim(0), ...rim(k), ...rim(k + 1));
+  }
+  return mesh(painted(pos, tinted(pos.length / 3, colour)), undefined, bone);
+}
+
+/** `part` on another bone. */
+export const onBone = (bone: BoneName, part: MeshPart): MeshPart => ({ ...part, bone });

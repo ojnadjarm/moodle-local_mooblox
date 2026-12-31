@@ -37,18 +37,18 @@ describe('character look schema', () => {
   it('an unknown item falls back for its own field, and an unknown field or version changes nothing', () => {
     const look = { ...DEFAULT_LOOK, hair: 'afro', topc: 'teal' };
     expect(parseLook(JSON.stringify({ ...look, hair: 'mullet' }))).toMatchObject({ ...look, hair: DEFAULT_LOOK.hair });
-    expect(parseLook(JSON.stringify({ ...look, back: 'cape' }))).toMatchObject(look);
+    expect(parseLook(JSON.stringify({ ...look, sash: 'silk' }))).toMatchObject(look);
     expect(parseLook(JSON.stringify({ ...look, v: 3 }))).toEqual(look);
     expect(parseLook(JSON.stringify({ ...look, skin: 7, eyes: null }))).toEqual({ ...look, skin: DEFAULT_LOOK.skin });
   });
 
   it('a look from a newer version is saved again with what this one does not know', () => {
-    const newer = { ...DEFAULT_LOOK, hair: 'mullet', top: 'cape-top', back: 'satchel' };
+    const newer = { ...DEFAULT_LOOK, hair: 'mullet', top: 'cape-top', sash: 'silk' };
     expect(JSON.parse(encodeLook(decodeLook(JSON.stringify(newer))))).toEqual(newer);
     const changed = withField(withField(parseLook(JSON.stringify(newer)), 'hair', DEFAULT_LOOK.hair), 'mouth', 'grin');
     expect(JSON.parse(encodeLook(changed))).toEqual({ ...newer, hair: DEFAULT_LOOK.hair, mouth: 'grin' });
     const surprise = randomLook(() => 0, changed);
-    expect(JSON.parse(encodeLook(surprise))).toEqual({ ...randomLook(() => 0), back: 'satchel' });
+    expect(JSON.parse(encodeLook(surprise))).toEqual({ ...randomLook(() => 0), sash: 'silk' });
   });
 
   it('broken values give the default kid', () => {
@@ -58,7 +58,8 @@ describe('character look schema', () => {
   it('the kid of a missing field never changes: these defaults are in use', () => {
     expect(DEFAULT_LOOK).toMatchObject({ skin: 's3', hair: 'short', hairc: 'brown', eyes: 'round', eyec: 'brown', brows: 'soft', mouth: 'smile',
       glasses: 'none', glassesc: 'black', top: 'tee', topc: 'red', bottom: 'trousers', bottomc: 'denim', shoes: 'sneakers', shoesc: 'white',
-      tips: 'none', eyecb: 'same', cheeks: 'rosy', paint: 'none', hearing: 'none', blade: 'none' });
+      tips: 'none', eyecb: 'same', cheeks: 'rosy', paint: 'none', hearing: 'none', blade: 'none',
+      print: 'none', printc: 'white', socks: 'none', socksc: 'yellow', shoescb: 'same', head: 'none', headc: 'red', back: 'none', backc: 'orange' });
   });
 
   it('migrates every T1302 value: body letters, with and without a shirt colour', () => {

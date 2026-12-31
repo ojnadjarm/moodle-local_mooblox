@@ -64,7 +64,7 @@ final class world_strings {
         foreach ($chart as $key) {
             $strings['chart_' . $key] = get_string('chart_' . $key, 'local_mooblox');
         }
-        foreach (['title', 'hair', 'face', 'skin', 'clothes', 'random', 'undo', 'save', 'cancel'] as $key) {
+        foreach (['title', 'hair', 'face', 'skin', 'clothes', 'back', 'draw', 'random', 'undo', 'save', 'cancel'] as $key) {
             $strings['creator_' . $key] = get_string('creator_' . $key, 'local_mooblox');
         }
         foreach (array_keys(\local_mooblox\character::catalogue()['fields']) as $field) {

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.112 (the Draw your own button at the Boatyard is white on blue)';
-$plugin->version = 2026123143;
+$plugin->release = '0.3.114 (the spikes of Hero spikes stay whole, as do the locs, braids and waves, tails and horns that pinched the same way)';
+$plugin->version = 2027010101;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

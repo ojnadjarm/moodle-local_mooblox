@@ -1,4 +1,4 @@
-import { Bone, BufferAttribute, DetachedBindMode, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Bone, BufferAttribute, DetachedBindMode, Euler, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PropColour } from './props/prop-shapes';
 
@@ -8,7 +8,7 @@ export const LIT = PropColour.lamp;
 
 /** A building of the main island with moving parts: where it stands. */
 export interface WorksSpot {
-  readonly kind: 'timekeeper' | 'spyglass' | 'music';
+  readonly kind: 'timekeeper' | 'spyglass' | 'music' | 'yard' | 'tailor';
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -25,6 +25,18 @@ export interface Part {
 export type Drive = (rig: Rig, t: number, dt: number, works: HomeWorks) => void;
 
 const M = new Matrix4();
+const E = new Euler(0, 0, 0, 'YXZ');
+const Q = new Quaternion();
+const V = new Vector3();
+const S = new Vector3();
+const UP = new Vector3(0, 1, 0);
+
+/** The player as a building's moving parts see it: whether there is one, and where in the building's own space. */
+export interface Kid {
+  near: boolean;
+  x: number;
+  z: number;
+}
 
 /** The moving parts of one building as one draw: a bone each, posed in the building's own space. */
 export class Rig {
@@ -63,6 +75,27 @@ export class Rig {
     this.bones[i]!.matrixWorld.multiplyMatrices(this.parts[i]!.rest, M.makeTranslation(0, d, 0));
   }
 
+  /** Turns part `i` by `yaw`, `nod` and `tilt` (rad) about its own point, `on` m further along its own z. */
+  pose(i: number, yaw: number, nod: number, tilt: number, on = 0): void {
+    this.spin(i, Q.setFromEuler(E.set(nod, yaw, tilt)), on);
+  }
+
+  /** Turns part `i` by `q` about its own point. */
+  spin(i: number, q: Quaternion, on = 0): void {
+    this.bones[i]!.matrixWorld.multiplyMatrices(this.parts[i]!.rest, M.makeRotationFromQuaternion(q).setPosition(0, 0, on));
+  }
+
+  /** Moves `p`, a point of part `i`, to where it is now in the building's space. */
+  point(i: number, p: Vector3): void {
+    p.applyMatrix4(this.bones[i]!.matrixWorld);
+  }
+
+  /** Stretches part `i`, modelled from its origin 1 m up, from `a` to `b` in the building's space. */
+  stretch(i: number, a: Vector3, b: Vector3): void {
+    const d = Math.max(1e-3, V.subVectors(b, a).length());
+    this.bones[i]!.matrixWorld.compose(a, Q.setFromUnitVectors(UP, V.divideScalar(d)), S.set(1, d, 1));
+  }
+
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
@@ -76,8 +109,9 @@ const LEAD = 1.6;
 export const STROKE = 1.3;
 const RING = 9;
 
-/** What the main island's buildings share with the rest of the game: the bell, and whether music plays. */
+/** What the main island's buildings share with the rest of the game: the bell, whether music plays, and where the player is. */
 export class HomeWorks {
+  readonly kid: Kid = { near: false, x: 0, z: 0 };
   /** Whether the record has music to turn to. */
   playing = false;
   /** Seconds since the bell began to ring; past `RING` it hangs still. */

@@ -24,18 +24,29 @@ export function loft(cuts: readonly Cut[], paint: Paint): BufferGeometry {
 /** A limb along `path` ([x, y, z, radius, flatness]): `sides` round, flat-shaded. */
 export function limb(path: readonly (readonly [number, number, number, number, number?])[], paint: Paint, sides = 6): BufferGeometry {
   const at = path.map(([x, y, z]) => new Vector3(x, y, z));
-  const rings = path.map(([, , , r, flat = 1], i) => {
+  const rings: Vector3[][] = [];
+  path.forEach(([, , , r, flat = 1], i) => {
     const t = at[Math.min(at.length - 1, i + 1)]!.clone().sub(at[Math.max(0, i - 1)]!).normalize();
     const side = new Vector3(0, 1, 0).cross(t);
     if (side.lengthSq() < 1e-3) side.set(1, 0, 0);
     side.normalize();
     const up = t.clone().cross(side);
-    return Array.from({ length: sides }, (_, k) => {
+    const ring = Array.from({ length: sides }, (_, k) => {
       const a = ((k + 0.5) / sides) * Math.PI * 2;
       return at[i]!.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r * flat);
     });
+    rings.push(i ? untwisted(rings[i - 1]!, ring) : ring);
   });
   return skin(rings, paint);
+}
+
+/** `ring` begun at the corner that lies best against `before`: the same corners, no twist in the skin between them. */
+function untwisted(before: readonly Vector3[], ring: readonly Vector3[]): Vector3[] {
+  const from = (s: number): Vector3[] => [...ring.slice(s), ...ring.slice(0, s)];
+  const gap = (s: number): number => from(s).reduce((sum, p, k) => sum + p.distanceToSquared(before[k]!), 0);
+  let best = 0;
+  for (let s = 1; s < ring.length; s++) if (gap(s) < gap(best) - 1e-6) best = s;
+  return from(best);
 }
 
 /** A flat pointed piece (ear, fin, wing): the outline in space, `d` thick along `n`. */

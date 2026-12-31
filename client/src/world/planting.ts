@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, Sphere, Vector3, type Material } from 'three';
 import { focus } from '../player/attention';
+import { inland, type Coast } from './coast';
 import { quayBack, quayHalf } from './quay-edge';
 import type { Obstacle, Segment } from './dressing';
 import { headland, WALK_HALF } from './land-plan';
@@ -11,17 +12,14 @@ import { GUST_GLSL, WIND } from './wind';
 
 type Spot = { readonly x: number; readonly z: number };
 
-/** A lawn with an outline of its own: how far it reaches (m) from the meadow's middle, at even bearings from +x towards +z. */
-export interface Outline {
-  readonly reach: readonly number[];
-}
-
 /** What an island's planting grows from: plain data, so that the build worker can grow it. */
 export interface Meadow extends Spot {
   readonly radius: number;
+  /** Meshes it is cut into each way; absent: by its radius. */
+  readonly parts?: number;
   readonly angle: number;
-  /** The lawn it grows on: a section's with its headlands, a plaza island's, the top of its shelf, or none (only its beds). */
-  readonly lawn: 'section' | 'plaza' | Shelf | Outline | null;
+  /** The lawn it grows on: a section's with its headlands, a plaza island's, the top of its shelf, one with a coast of its own, or none (only its beds). */
+  readonly lawn: 'section' | 'plaza' | Shelf | Coast | null;
   /** Height of that ground (m). */
   readonly y?: number;
   readonly plots: readonly (Spot & { readonly colour: number })[];
@@ -83,12 +81,7 @@ const lawnLeft = (m: Meadow, x: number, z: number): number => {
   if (!m.lawn) return 99;
   const [ux, uz, dx, dz] = [(m.gate.x - m.x) / m.radius, (m.gate.z - m.z) / m.radius, x - m.x, z - m.z];
   const round = m.radius - 0.8 - Math.hypot(dx, dz);
-  if (typeof m.lawn === 'object' && 'reach' in m.lawn) {
-    const { reach } = m.lawn;
-    const t = ((Math.atan2(dz, dx) / (2 * Math.PI) + 1) % 1) * reach.length;
-    const [i, f] = [Math.floor(t) % reach.length, t % 1];
-    return reach[i]! * (1 - f) + reach[(i + 1) % reach.length]! * f - Math.hypot(dx, dz);
-  }
+  if (typeof m.lawn === 'object' && 'inner' in m.lawn) return inland(m.lawn, x, z) - 0.4;
   if (typeof m.lawn === 'object') return Math.min(round + 0.4, m.lawn.radius - 0.25 - dist(shelfCentre(m.lawn), dx, dz));
   const rim = m.lawn === 'section' ? round + Math.min(0, headland(m.angle + Math.PI - Math.atan2(dz, dx), m.radius)) : round;
   const half = quayHalf(m.lawn === 'plaza');
@@ -121,7 +114,7 @@ export function plantZone(m: Meadow): PlantCell[] {
   const rand = seededRandom(Math.round(m.x * 31 + m.z * 17 + (m.y ?? 0) * 101));
   const reach = m.radius + 8;
   // An island's parts each way: a wide one has more, so that what is far off can thin out.
-  const parts = m.radius > 30 ? 5 : m.radius < 10 ? 2 : 3;
+  const parts = m.parts ?? (m.radius > 50 ? 9 : m.radius > 30 ? 5 : m.radius < 10 ? 2 : 3);
   const size = (2 * reach) / parts;
   const cells = Array.from({ length: parts * parts }, () => ({ grass: [] as number[][], flowers: [] as number[][] }));
   const cellAt = (x: number, z: number) => cells[Math.min(parts - 1, Math.floor((x - m.x + reach) / size)) * parts + Math.min(parts - 1, Math.floor((z - m.z + reach) / size))]!;
@@ -211,8 +204,15 @@ export function plantZone(m: Meadow): PlantCell[] {
 const THIN = { from: 8, over: 26, least: 0.25 } as const;
 const share = (d: number, low: boolean): number => Math.min(1, Math.max(THIN.least, 1 - (d - THIN.from) / THIN.over)) * (low ? 0.55 : 1);
 
-/** The plants of an island as meshes, each drawing only its share for the camera's distance. */
-export function plantMeshes(cells: readonly PlantCell[], material: Material, low: boolean): Mesh[] {
+/** Farther from the eye than this (m) a wide island's plants are not drawn, its flowers sooner; they thin out to none over the last metres. */
+const PLANTS_END = 40;
+const FLOWERS_END = 26;
+const PLANTS_LAST = 20;
+/** How much sooner (m) they start to thin there. */
+const WIDE_THIN = 8;
+
+/** The plants of an island as meshes, each drawing only its share for the camera's distance; `wide`: none far off. */
+export function plantMeshes(cells: readonly PlantCell[], material: Material, low: boolean, wide = false): Mesh[] {
   return cells.flatMap(({ at: [x, z, r, y], grass, flowers }) => ([[tuft(), grass], [flower(), flowers]] as const).filter(([, list]) => list.length).map(([shape, list]) => {
     const g = new InstancedBufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
@@ -223,13 +223,16 @@ export function plantMeshes(cells: readonly PlantCell[], material: Material, low
     g.setAttribute('tint', new InstancedBufferAttribute(tint, 4));
     g.instanceCount = n;
     g.boundingSphere = new Sphere(new Vector3(x, 0, z), r);
+    const end = list === flowers ? FLOWERS_END : PLANTS_END;
     const mesh = new Mesh(g, material);
     mesh.name = 'plants';
+    mesh.userData['end'] = end;
     mesh.position.y = y;
     mesh.receiveShadow = true;
     mesh.onBeforeRender = (_r, _s, camera) => {
       const e = camera.matrixWorld.elements;
-      g.instanceCount = Math.ceil(n * share(Math.hypot(e[12]! - x, e[14]! - z) - r, low));
+      const d = Math.hypot(e[12]! - x, e[14]! - z) - r;
+      g.instanceCount = Math.ceil(n * (wide ? share(d + WIDE_THIN, low) * Math.min(1, Math.max(0, (end - d) / PLANTS_LAST)) : share(d, low)));
     };
     return mesh;
   }));

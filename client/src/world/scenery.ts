@@ -1,7 +1,7 @@
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3, type Material, type Object3D } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { District, Dressing } from './dressing';
+import type { District, Dressing, Rim } from './dressing';
 import type { ModelLibrary } from './model-library';
 import { sharedPrep, type DistrictPrepper } from './build-worker';
 import type { WeldedMesh } from './chunk-weld';
@@ -11,7 +11,7 @@ import { KINDS, prepDistrict, withSway, type PrepInput, type Prepped } from './d
 /** Distance past which a district drops its detail (flowers, bushes, hedges, lamps, small props) per tier. */
 export const DETAIL_DISTANCE = { low: 20, medium: 50, high: 90, xhigh: 130 } as const;
 /** Distance past which a place on a wide district drops its detail, where a view holds near and far at once. */
-export const PLACE_DETAIL = { low: [12, 15], medium: [17, 34], high: [60, 60], xhigh: [130, 130] } as const;
+export const PLACE_DETAIL = { low: [12, 15], medium: [13, 24], high: [60, 60], xhigh: [130, 130] } as const;
 /** Distance past which a district drops its minor dressing (grass tufts, pebbles, rich extras) per tier. */
 export const MINOR_DISTANCE = { low: 0, medium: 25, high: 40, xhigh: 70 } as const;
 
@@ -136,10 +136,11 @@ export class DistrictBuild<C = unknown> {
       while (!prepped && !failed && !this.inline) yield;
     }
     prepped ??= yield* prepDistrict(input, this.lib);
-    const { meshes: merged, spheres, tree, plants } = prepped as Prepped;
+    const { meshes: merged, runs, spheres, tree, plants } = prepped as Prepped;
     // Meshes come in chunks of at most CHUNK_VERTICES: each is one short GPU upload with its culling sphere from the prep;
     // the group takes them all at once, so `cullDistricts` never sees a half-built district.
-    const parts: Mesh[][] = [[], [], [], [], []];
+    const parts: Mesh[][] = Array.from({ length: KINDS }, () => []);
+    const rims = d.terrain.flatMap((t) => t.rim ?? []);
     merged.forEach((list, i) => {
       const k = i % KINDS;
       const sphere = spheres[i]!;
@@ -149,6 +150,9 @@ export class DistrictBuild<C = unknown> {
         // Minor dressing and small parts are too small to need a shadow; the water under the rim shows none, a flat slab throws none.
         if (k >= 2) m.castShadow = false;
         m.userData['casts'] = m.castShadow;
+        if (k === 5) m.userData['faces'] = rims[parts[5]!.length];
+        const run = runs?.get(i);
+        if (run) placed(m, run, level.detailShadows !== false);
         g.boundingSphere = new Sphere(new Vector3(sphere[c * 4], sphere[c * 4 + 1], sphere[c * 4 + 2]), sphere[c * 4 + 3]);
         parts[k]!.push(m);
       });
@@ -157,12 +161,13 @@ export class DistrictBuild<C = unknown> {
     const near = new Group();
     near.name = 'detail';
     if (parts[1]!.length) near.add(...parts[1]!);
-    if (level.plants) for (const m of plantMeshes(plants, level.plants.material, level.plants.low)) near.add(m);
+    if (level.plants) for (const m of plantMeshes(plants, level.plants.material, level.plants.low, d.wide)) near.add(m);
     const minor = new Group();
     minor.name = 'minor';
     if (parts[2]!.length) minor.add(...parts[2]!);
     if (parts[0]!.length) this.group.add(...parts[0]!);
     if (parts[3]!.length) this.group.add(...parts[3]!);
+    if (parts[5]!.length) this.group.add(...parts[5]!);
     const small = new Group();
     small.name = 'small';
     if (parts[4]!.length) small.add(...parts[4]!);
@@ -172,7 +177,7 @@ export class DistrictBuild<C = unknown> {
       o.matrixAutoUpdate = false;
     });
     const tris = Array.from({ length: KINDS }, (_, k) => merged.reduce((n, m, i) => n + (m && i % KINDS === k ? m.index.length / 3 : 0), 0));
-    this.group.userData['tris'] = [tris[0]! + tris[3]!, tris[1]!, tris[2]!, tris[4]!];
+    this.group.userData['tris'] = [tris[0]! + tris[3]! + tris[5]!, tris[1]!, tris[2]!, tris[4]!];
     if (tree) {
       const t = tree;
       const solids = new BufferGeometry();
@@ -237,13 +242,21 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     const n = d.children.length;
     const near = edge < u.detail;
     const close = edge < u.minor;
-    const small = u.places ? showPlaces(d.children[n - 3]!, x, z, u.places[1]) : edge < SMALL_DISTANCE ? u.tris[3]! : 0;
-    const [fine, little] = [1, 2].map((k) => (u.places ? showPlaces(d.children[n - 3 + k]!, x, z, u.places[0]) : u.tris[k]!)) as [number, number];
-    const full = u.tris[0]! + small + (near ? fine : 0) + (close ? little : 0);
+    if (u.places) {
+      d.visible = edge < distance;
+      used += showPlaces(d.children, x, z, u.places, edge < SHADOW_REACH);
+      for (const m of d.children[n - 2]!.children as Mesh[]) m.visible = toEdge(m, x, z) < m.userData['end'];
+      continue;
+    }
+    const small = edge < SMALL_DISTANCE ? u.tris[3]! : 0;
+    const full = u.tris[0]! + small + (near ? u.tris[1]! : 0) + (close ? u.tris[2]! : 0);
     const fits = used + full <= budget;
     const baseFits = fits || used + u.tris[0]! + small <= budget;
     d.visible = edge < distance && baseFits;
-    for (let m = 0; m < n - 3; m++) d.children[m]!.castShadow = edge < SHADOW_REACH && d.children[m]!.userData['casts'] === true;
+    for (let m = 0; m < n - 3; m++) {
+      const part = d.children[m] as Mesh;
+      part.castShadow = edge < SHADOW_REACH && part.userData['casts'] === true;
+    }
     d.children[n - 3]!.visible = small > 0;
     d.children[n - 2]!.visible = near && fits;
     d.children[n - 1]!.visible = close && fits;
@@ -251,14 +264,55 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
   }
 }
 
-/** Shows of a wide district's `group` the places within `reach` of (x, z); returns their triangles. */
-function showPlaces(group: Object3D, x: number, z: number, reach: number): number {
+/** Whether the eye at (x, z) may see a face of a run of cliff. */
+function seen({ x: fx, z: fz, turn }: Rim, { center, radius }: Sphere, x: number, z: number): boolean {
+  const [dx, dz] = [x - center.x, z - center.z];
+  const d = Math.hypot(dx, dz);
+  if (d <= radius) return true;
+  return Math.acos((dx * fx + dz * fz) / d) - Math.asin(radius / d) < turn + Math.PI / 2;
+}
+
+/** Metres over the ground from (x, z) to a mesh's sphere. */
+function toEdge(m: Mesh, x: number, z: number): number {
+  const s = m.geometry.boundingSphere!;
+  return Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
+}
+
+/** Which stretch of its indices a place draws for the eye, and which for the shadow map. */
+interface Ranges {
+  readonly runs: readonly number[];
+  readonly shadow: readonly [number, number];
+  eye: readonly [number, number];
+}
+
+/** Makes `m` a place of a wide island: `runs` as `Prepped.runs`; `fine`: its detail throws a shadow too. */
+function placed(m: Mesh, runs: readonly number[], fine: boolean): void {
+  const [, , , big, far, end] = runs as [number, number, number, number, number, number];
+  const own: Ranges = { runs, shadow: [fine ? 0 : big, end], eye: [0, far] };
+  m.userData['place'] = own;
+  m.userData['casts'] = end > big;
+  m.castShadow = end > big;
+  const draw = ([from, to]: readonly [number, number]): void => m.geometry.setDrawRange(from, to - from);
+  m.onBeforeRender = () => draw(own.eye);
+  m.onBeforeShadow = () => draw(own.shadow);
+}
+
+/** Draws of a wide district's `parts` the detail and small parts of what is near (x, z), the plain far trees of the rest, and the cliff that faces it; returns their triangles. */
+function showPlaces(parts: readonly Object3D[], x: number, z: number, reach: readonly [number, number], shadows: boolean): number {
   let n = 0;
-  for (const m of group.children as Mesh[]) {
-    if (m.name === 'plants') continue;
-    const s = m.geometry.boundingSphere!;
-    m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < reach;
-    if (m.visible) n += m.geometry.index!.count / 3;
+  for (const m of parts as Mesh[]) {
+    const place = m.userData['place'] as Ranges | undefined;
+    if (place) {
+      const d = toEdge(m, x, z);
+      const [detail, small, flat, , far, end] = place.runs as [number, number, number, number, number, number];
+      place.eye = d < reach[0] ? [detail, far] : d < reach[1] ? [small, far] : [flat, end];
+      m.visible = place.eye[1] > place.eye[0];
+      m.castShadow = shadows && m.userData['casts'] === true;
+      n += (place.eye[1] - place.eye[0]) / 3;
+    } else if (m.userData['faces']) {
+      m.visible = seen(m.userData['faces'] as Rim, m.geometry.boundingSphere!, x, z);
+      if (m.visible) n += m.geometry.index!.count / 3;
+    }
   }
   return n;
 }

@@ -10,12 +10,12 @@ export interface Glide {
 
 /** Docking speeds (m/s): the least glide speed, the most, and the creep alongside the stage from `slow` m out. */
 const DOCK = { min: 5, max: 9, creep: 1.4, slow: 7 } as const;
-/** Casting off: reverse out of the slip, swing the bow round, run out past the mouth (seconds, metres and m/s). */
-const CAST = { back: PORT.tip + 1.5, reverse: 1.5, swing: 1.3, speed: 9 } as const;
+/** Casting off: reverse out of the slip, swing the bow round, run out past the mouth, in the Lobby's `lagoon` that far (seconds, metres and m/s). */
+const CAST = { back: PORT.tip + 1.5, reverse: 1.5, swing: 1.3, speed: 9, lagoon: 40 } as const;
 /** How far in front of the mouth a boat must be to glide straight in; otherwise it rounds this outer point first. */
 const OUTER = 8;
-/** The slide inside the harbour: creep speed (m/s), the least time, the row across past the piers and the landing, and how wide it is. */
-const SLIDE = { speed: 3.8, min: 1.8, outU: PORT.tip + 4, wide: 8.6 } as const;
+/** The slide inside the harbour: creep speed (m/s), the least time, the row across past the piers and the landing, how wide it is, and where one from behind the Lobby's landing comes round to it. */
+const SLIDE = { speed: 3.8, min: 1.8, outU: PORT.tip + 4, wide: 8.6, round: -20 } as const;
 /** Metres past its clearance a boat may cut by a solid before a way counts as touching it. */
 const GRAZE = 0.3;
 
@@ -93,10 +93,13 @@ export function berthSlide(from: Pose, h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);
   const direct = slideHome([from], h, inward);
   if (touch(direct, h) <= GRAZE) return direct;
-  const v = Math.max(-SLIDE.wide, Math.min(SLIDE.wide, toPort(h, from.x, from.z).v));
+  const l = toPort(h, from.x, from.z);
+  const v = Math.max(-SLIDE.wide, Math.min(SLIDE.wide, l.v));
+  const behind = h.kind === 'lobby' && l.v < -SLIDE.wide && l.u < SLIDE.outU;
+  const start = behind ? [from, ...line(from, portPoint(h, SLIDE.outU, SLIDE.round), h.yaw, 6).slice(1)] : [from];
   const out = portPoint(h, SLIDE.outU, v);
   const axis = portPoint(h, SLIDE.outU, 0);
-  return slideHome([from, ...line(from, out, h.yaw, 6).slice(1), ...line(out, axis, wrap(h.yaw + (v < 0 ? 1 : -1) * (Math.PI / 2)), 4).slice(1)], h, inward);
+  return slideHome([...start, ...line(start[start.length - 1]!, out, h.yaw, 6).slice(1), ...line(out, axis, wrap(h.yaw + (v < 0 ? 1 : -1) * (Math.PI / 2)), 4).slice(1)], h, inward);
 }
 
 /** The slide along `pts` and on to the berth, the bow swinging in over the first two thirds of that last leg. */
@@ -116,7 +119,7 @@ function slideHome(pts: Pose[], h: Harbour, inward: number): Glide {
 export function castOffGlide(h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);
   const back = portPoint(h, CAST.back, 0);
-  const out = portPoint(h, h.reach + 4, h.kind === 'walled' ? 0 : 2.5);
+  const out = h.kind === 'walled' ? portPoint(h, h.reach + 4, 0) : portPoint(h, CAST.lagoon, 2.5);
   const poses: (Pose & { t: number })[] = [];
   const n = 10;
   for (let k = 0; k <= n; k++) {

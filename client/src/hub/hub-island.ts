@@ -1,6 +1,6 @@
 import type { HomeIsland } from '../boot/sea-rig';
 import { toPort } from '../sea/harbour';
-import { portPoint, type Harbour } from '../sea/ports';
+import { LIGHT, portPoint, type Harbour } from '../sea/ports';
 import { chimney } from '../world/chimney';
 import { kerbLine, kerbRing, lightPost, plantGrove, plantTrees, POST_R, swingBed } from '../world/fittings';
 import { paintPlace, WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
@@ -17,8 +17,8 @@ import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
 import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
 import { buildHill } from './hub-island-hill';
-import { beachDepth, hubLand } from './hub-island-land';
-import { APRON, BLOSSOM, CAMP, CENTRE, coastRadius, DOOR_HALF, DOOR_WALKS, fromPolar, GARDEN, GROVES, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, tierRadius, wrap, type UV } from './hub-island-plan';
+import { hubLand } from './hub-island-land';
+import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, HOUSES, hubShape, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
 import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
@@ -27,13 +27,25 @@ const ROCK_TINT = 0xf0e2f4;
 /** The lighthouse's plinth reach (m) and its top over the hill (the pennant's foot). */
 const LIGHT_FOOT = 3.3;
 const LIGHT_TOP = 18.9;
+/** The walks' lamps: the walk and the corner of it each stands by. */
+const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 6], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
+/** Benches beyond the town, and what each looks at: the lagoon from its arm and from the arm's head, the sea from the back and from behind the hill, the maze's green. */
+const VIEWS: readonly (readonly [UV, UV])[] = [
+  [{ u: 9.5, v: 44.2 }, { u: 10, v: 0 }],
+  [{ u: 44.6, v: 22.8 }, { u: 0, v: 0 }],
+  [{ u: -41, v: 34.2 }, { u: -50, v: 80 }],
+  [{ u: -72.6, v: -1 }, { u: -120, v: -1 }],
+  [{ u: -51.5, v: -29.4 }, { u: -44, v: -36.5 }],
+];
+const ROCKS: readonly UV[] = [{ u: 49.5, v: 31 }, { u: 36.5, v: 42.2 }, { u: 3, v: 48.8 }, { u: -40, v: 38 }, { u: -75, v: 11 }, { u: -76, v: -1.5 }, { u: -63.5, v: -34 }, { u: -53, v: -42 }, { u: -31, v: -45 }];
 /** Seats (m) of a bench. */
 const SEAT = 0.55;
 
-/** The hub's own island: a bigger harbour town with its own coast, hill and lighthouse, built by plan instead of the course designer. */
+/** The hub's own island: a harbour town at the root of a lagoon, with its own coast, hill and lighthouse, built by plan instead of the course designer. */
 export function hubIsland(): HomeIsland {
   return {
     radius: HUB_ISLAND_R,
+    shape: hubShape,
     land: (port) => hubLand(port),
     design: (layout, port, p) => new Town(port, p).build(layout),
   };
@@ -117,6 +129,7 @@ class Town {
     this.take(hall, HALL_R + 0.4, true);
     for (const k of [-1, 1]) this.take({ u: logo.u, v: logo.v + k * 6.4 * LOGO_SCALE }, logo.clear, true);
     this.take(LIGHTHOUSE, LIGHT_FOOT, true);
+    this.take(LIGHT, 2, true);
     for (const shop of Object.values(SHOPS)) {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
@@ -136,7 +149,7 @@ class Town {
     }
   }
 
-  /** A pair of lanterns where a walk begins: the plaza's way in from the quay, the beach lane, the market street, and each stair's head. */
+  /** A pair of lanterns where a walk begins: the plaza's way in from the quay, the beach lane, the market street, and each stair's head; one at each turn of the walks beyond the town. */
   private lamps(): void {
     const post = (q: UV): void => {
       const w = this.world(q);
@@ -147,6 +160,10 @@ class Town {
     const pair = (q: UV, along: number, side: number): void => [-1, 1].forEach((k) => post(at(q, along + Math.PI / 2, k * side)));
     for (const k of [-1, 1]) post(at(PLAZA, k * 0.68, PLAZA.r + 0.8));
     for (const [a, b] of STREETS.slice(2)) pair(at(a, bearing(a, b), 1.4), bearing(a, b), STREET_HALF + 0.8);
+    for (const [line, at] of LAMPS) {
+      const [a, b] = [WALKS[line]![at]!, WALKS[line]![at + 1]!];
+      post(beside(a, bearing(a, b), WALK.half + WALK.trim + 0.5));
+    }
     for (const s of STAIRS) pair(at(stairTop(s), s.phi, -0.7), s.phi, s.width / 2 + 0.6);
   }
 
@@ -179,11 +196,12 @@ class Town {
     });
   }
 
-  /** Benches facing the globe on the plaza's sides, and facing the sea on the promenade; kids sit on them. */
+  /** Benches facing the globe on the plaza's sides, and facing the sea on the promenade and along the walks; kids sit on them. */
   private benches(): void {
     for (const a of [83, -83, 180 - 25, -(180 - 25)]) this.bench(at(PLAZA, a * DEG, PLAZA.r - 1.4), PLAZA);
+    for (const [q, to] of VIEWS) this.bench(q, to);
     for (const t of [-30, -20, 24, 34]) {
-      const q = fromPolar(t * DEG, coastRadius(t * DEG) - 2.2);
+      const q = fromPolar(t * DEG, frontRadius(t * DEG) - 2.2);
       this.bench(q, fromPolar(t * DEG, 60));
     }
     // One to watch the swings from, one under the blossom.
@@ -198,7 +216,7 @@ class Town {
     this.hangouts.push({ kind: 'sit', x: w.x, z: w.z, face: this.port.yaw + face, seat: SEAT });
   }
 
-  /** The beach camp in the cove: a campfire with its logs and smoke, a tent, a rowboat drawn up on the sand, another out on the water. */
+  /** The beach camp by the lagoon: a campfire with its logs and smoke, a tent, a rowboat drawn up on the sand, another out on the water. */
   private camp(): void {
     const { fire, tent, beached, boat } = CAMP;
     const toFire = Math.atan2(fire.v - tent.v, fire.u - tent.u);
@@ -214,10 +232,9 @@ class Town {
         this.hangouts.push({ kind: 'sit', x: w.x, z: w.z, face: this.port.yaw + a * DEG + Math.PI });
       }
     }
-    this.model('pirate/boat-row-small', beached, 0.9, 1.1, { solid: true, detail: true, y: 0 });
-    for (const [du, dv, id, h] of [[-1.6, 1.6, 'pirate/barrel', 0.8], [-2.3, 0.6, 'pirate/crate', 0.8]] as const) this.model(id, { u: beached.u + du, v: beached.v + dv }, h, this.random() * 6, { solid: true, detail: true });
+    this.model('pirate/boat-row-small', beached, 0.9, 0.4, { solid: true, detail: true, y: 0 });
     const b = this.world(boat);
-    this.life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: b.x, y: WATER_Y - 0.15, z: b.z, yaw: this.port.yaw - 0.6, height: 1.1 });
+    this.life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: b.x, y: WATER_Y - 0.15, z: b.z, yaw: this.port.yaw + 1.9, height: 1.1 });
   }
 
   /** The park by the left inlet: the swings on their kerbed sand, their front to the plaza. */
@@ -269,18 +286,15 @@ class Town {
     this.hangouts.push({ kind: 'play', x: w.x, z: w.z, face: this.port.yaw + face - Math.PI / 2 });
   }
 
-  /** Rock groups on the bare coast: the left inlet, the hill's seaward flank, the cove's horns. */
+  /** Rock groups on the bare coast: the arm's head and back, the back lawn, behind the hill, the left side. */
   private rocks(): void {
-    const groups: readonly (readonly [number, number])[] = [[-112, 2.2], [-100, 2.6], [-140, 2.4], [168, 2.4], [-172, 2.6], [108, 2.2], [48, 1.8]];
-    for (const [deg, inset] of groups) {
-      const t = deg * DEG;
-      const q = fromPolar(t, coastRadius(t) - inset);
+    // Boulders where the cliff ends in the beach's sand.
+    for (const [end, sea] of [[BEACH.from, 1], [BEACH.to, -2.4]] as const) for (const [id, turn, d, h] of [['tallA', 0.5, 0.7, 2.9], ['tallB', -0.4, 1.4, 1.7], ['largeC', 0.1, 2.4, 0.7]] as const) this.model(`nature/rock_${id}`, at(end, sea + turn, d), h, turn * 3, { tint: ROCK_TINT, y: -3.1, reach: 0.3 });
+    for (const q of ROCKS) {
       const big = this.random() < 0.5 ? 'nature/rock_tallA' : 'nature/rock_tallB';
-      this.model(big, q, 1.4 + this.random() * 0.8, this.random() * 6, { solid: true, detail: true, tint: ROCK_TINT, y: groundY(q) });
-      for (let k = 0; k < 2; k++) {
-        const r = fromPolar(t + (this.random() - 0.5) * 0.09, coastRadius(t) - inset + (this.random() - 0.3) * 1.6);
-        this.model(this.random() < 0.5 ? 'nature/rock_largeA' : 'nature/rock_largeC', r, 0.5 + this.random() * 0.3, this.random() * 6, { detail: true, tint: ROCK_TINT, minor: true });
-      }
+      this.model(big, q, 1.4 + this.random() * 0.8, this.random() * 6, { solid: true, detail: true, tint: ROCK_TINT });
+      const turn = this.random() * 6;
+      for (const k of [0, 2.2]) this.model(this.random() < 0.5 ? 'nature/rock_largeA' : 'nature/rock_largeC', at(q, turn + k, 1.5 + this.random() * 0.4), 0.5 + this.random() * 0.3, this.random() * 6, { detail: true, tint: ROCK_TINT, minor: true });
     }
   }
 
@@ -300,33 +314,37 @@ class Town {
 
   /** Flower beds either side of every house's door, the shops' ways and the lighthouse's door, a colour to each. */
   private flowers(): void {
-    const beside = (q: UV, face: number, out: number, side: number, r: number, colour: number): void => {
+    const either = (q: UV, face: number, out: number, side: number, r: number, colour: number): void => {
       for (const s of [-1, 1]) {
         const bed = at(at(q, face, out), face + Math.PI / 2, s * side);
         if (this.free(bed, r)) this.beds.push({ ...bed, r, colour });
       }
     };
-    HOUSES.forEach((h, k) => beside(h, h.face, (FOOT[h.id]!.r * h.h) / FOOT[h.id]!.h + 0.5, 1.7, 0.7, QUARTERS[k]!));
-    DOOR_WALKS.forEach(([a, b], k) => beside(b, bearing(b, a), 1.1, DOOR_HALF + 1.1, 0.7, QUARTERS[k * 2]!));
-    beside(LIGHTHOUSE, 0, LIGHT_FOOT + 0.8, 2, 0.8, QUARTERS[3]!);
+    HOUSES.forEach((h, k) => either(h, h.face, (FOOT[h.id]!.r * h.h) / FOOT[h.id]!.h + 0.5, 1.7, 0.7, QUARTERS[k]!));
+    DOOR_WALKS.forEach(([a, b], k) => either(b, bearing(b, a), 1.1, DOOR_HALF + 1.1, 0.7, QUARTERS[k * 2]!));
+    either(LIGHTHOUSE, 0, LIGHT_FOOT + 0.8, 2, 0.8, QUARTERS[3]!);
+    // A bed in the middle of each place that waits for its building.
+    Object.values(PLACES).forEach((q, k) => this.beds.push({ ...q, r: 1.6, colour: QUARTERS[k]! }));
   }
 
   /** What the town's level ground grows: round all that stands on it, clear of the hill, the sand, the quay and every door. */
   private green(): Meadow {
+    const shape = hubShape(this.port);
     const flat = (q: UV): { x: number; z: number } => this.world(q);
     const line = (a: UV, b: UV): Segment => ({ ax: flat(a).x, az: flat(a).z, bx: flat(b).x, bz: flat(b).z });
     const mid = PROMENADE.depth / 2;
-    const front = Array.from({ length: 9 }, (_, i) => PROMENADE.from + ((PROMENADE.to - PROMENADE.from) * i) / 8).map((t) => fromPolar(t, coastRadius(t) - mid));
+    const front = Array.from({ length: 9 }, (_, i) => PROMENADE.from + ((PROMENADE.to - PROMENADE.from) * i) / 8).map((t) => fromPolar(t, frontRadius(t) - mid));
     return {
-      ...this.meadow(CENTRE, HUB_ISLAND_R, 0, (t) => coastRadius(t) - Math.max(0.9, beachDepth(t) + 0.3)),
+      ...this.meadow({ ...toPort(this.port, shape.x, shape.z) }, shape.radius, 0, lawnGrid(this.port)),
       walks: [
         ...STREETS.map(([a, b]) => ({ ...line(a, b), half: STREET_HALF })),
         ...DOOR_WALKS.map(([a, b]) => ({ ...line(a, b), half: DOOR_HALF })),
+        ...WALKS.flatMap((w) => w.slice(1).map((q, i) => ({ ...line(w[i]!, q), half: WALK.half + WALK.trim }))),
         ...front.slice(1).map((q, i) => ({ ...line(front[i]!, q), half: mid })),
         { ...line({ u: (APRON.u0 + APRON.u1) / 2, v: -APRON.half }, { u: (APRON.u0 + APRON.u1) / 2, v: APRON.half }), half: (APRON.u1 - APRON.u0) / 2 },
       ],
       slabs: HOUSES.map((h) => line(h, at(h, h.face, 4.5))),
-      stones: [...this.stones(0), { ...flat(PLAZA), r: PLAZA.r + KERB.w }, { ...flat(TIERS[0]!), r: TIERS[0]!.r + 0.1 }],
+      stones: [...this.stones(0), { ...flat(PLAZA), r: PLAZA.r + KERB.w }, ...HEADS.map((d) => ({ ...flat(d), r: d.r })), { ...flat(TIERS[0]!), r: TIERS[0]!.r + 0.1 }],
     };
   }
 
@@ -338,20 +356,17 @@ class Town {
     const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : LIGHTHOUSE;
     const [a, b] = [this.world(from), this.world(to)];
     return {
-      ...this.meadow(t, t.r, t.y, (phi) => tierRadius(k, phi) - 0.3),
+      ...this.meadow(t, t.r, t.y, { rim: t.r, at: 0, edge: -t.r, radius: t.r }), parts: 2,
       slabs: [{ ax: a.x, az: a.z, bx: b.x, bz: b.z }],
       stones: [...this.stones(t.y), ...(up ? [{ ...this.world(up), r: up.r + 0.1 }] : [])],
     };
   }
 
-  /** A lawn round `c` at height `y` whose edge lies `edge` m out at each port bearing, with the trunks and beds on it. */
-  private meadow(c: UV, radius: number, y: number, edge: (theta: number) => number): Meadow {
-    const w = this.world(c);
-    const n = 180;
+  /** A lawn round `c` at height `y`, with the trunks and beds on it. */
+  private meadow(c: UV, radius: number, y: number, lawn: NonNullable<Meadow['lawn']>): Meadow {
     const mine = (q: UV): boolean => groundY(q) === y;
     return {
-      ...w, y, radius, angle: 0, plots: [], walks: [], slabs: [], ends: [], water: [], stones: [], gate: this.world({ u: 0, v: 0 }),
-      lawn: { reach: Array.from({ length: n }, (_, i) => edge(wrap(Math.PI / 2 - this.port.yaw - (i / n) * 2 * Math.PI))) },
+      ...this.world(c), y, radius, angle: 0, plots: [], walks: [], slabs: [], ends: [], water: [], stones: [], gate: this.world({ u: 0, v: 0 }), lawn,
       trunks: this.trunks.filter(mine).map(({ x, z }) => ({ x, z })),
       beds: this.beds.filter(mine).map((q) => ({ ...this.world(q), r: q.r, colour: q.colour })),
     };
@@ -365,7 +380,7 @@ class Town {
   /** Pennants waving at the promenade's ends and over the lighthouse. */
   private flags(): void {
     for (const t of [PROMENADE.from + 2 * DEG, PROMENADE.to - 2 * DEG]) {
-      const q = fromPolar(t, coastRadius(t) - 1.4);
+      const q = fromPolar(t, frontRadius(t) - 1.4);
       const w = this.world(q);
       this.take(q, 0.4, true);
       this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
@@ -374,7 +389,7 @@ class Town {
     this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: top.x, y: TIERS[1]!.y + LIGHT_TOP, z: top.z, yaw: this.port.yaw, height: 1.6 });
   }
 
-  /** A cat by the plaza, a dog in the park, butterflies over the beds, ducks in the cove, a buoy off the beach. */
+  /** A cat by the plaza, a dog in the park, butterflies over the beds, ducks on the lagoon. */
   private creatures(): void {
     const put = (kind: Critter['kind'], q: UV, y: number, r: number): void => {
       const w = this.world(q);
@@ -385,12 +400,10 @@ class Town {
     put('butterfly', at(PARK, 0, 1.3), 1.4, 2.2);
     put('butterfly', at(PLAZA, -60 * DEG, PLAZA.r + 1.8), 1.4, 2.4);
     put('butterfly', { u: -47, v: 9 }, TIERS[0]!.y + 1.4, 2.2);
-    for (const deg of [70, 92]) put('duck', fromPolar(deg * DEG, coastRadius(deg * DEG) + 6), WATER_Y, 2.2);
-    const b = this.world(fromPolar(84 * DEG, coastRadius(84 * DEG) + 12));
-    this.life.push({ kind: 'buoy', id: 'buoy', x: b.x, y: WATER_Y, z: b.z, yaw: 0, height: 1 });
+    for (const q of [{ u: -4, v: 29.5 }, { u: 18, v: 31 }]) put('duck', q, WATER_Y, 2.2);
   }
 
-  /** The walks kids stroll: the streets, and the promenade in chords along its middle. */
+  /** The walks kids stroll: the streets, the walks beyond the town, and the promenade in chords along its middle. */
   private walks(): void {
     const seg = (a: UV, b: UV): Segment => {
       const wa = this.world(a);
@@ -398,23 +411,24 @@ class Town {
       return { ax: wa.x, az: wa.z, bx: wb.x, bz: wb.z };
     };
     for (const [a, b] of STREETS) this.paths.push(seg(a, b));
+    for (const w of WALKS) for (let i = 3; i < w.length; i += 3) this.paths.push(seg(w[i - 3]!, w[i]!));
     const mid = (PROMENADE.lip + PROMENADE.depth) / 2;
     const n = 6;
     for (let k = 0; k < n; k++) {
       const t0 = PROMENADE.from + ((PROMENADE.to - PROMENADE.from) * k) / n;
       const t1 = PROMENADE.from + ((PROMENADE.to - PROMENADE.from) * (k + 1)) / n;
-      this.paths.push(seg(fromPolar(t0, coastRadius(t0) - mid), fromPolar(t1, coastRadius(t1) - mid)));
+      this.paths.push(seg(fromPolar(t0, frontRadius(t0) - mid), fromPolar(t1, frontRadius(t1) - mid)));
     }
   }
 
   /** Whether `q` is open ground for a prop of reach `r`: on the island, off the paving, stairs, harbour, cliffs, sand and fixtures. */
-  private free(q: UV, r: number, lawn = false): boolean {
-    const { theta, rho } = polar(q);
-    if (rho > coastRadius(theta) - r - 1.2) return false;
-    if (lawn && rho > coastRadius(theta) - beachDepth(theta) - r - 0.4) return false;
+  private free(q: UV, r: number): boolean {
+    if (Math.min(coastIn(q) - 1.2, lawnIn(q) - 0.4) < r) return false;
+    if (WALKS.some((w) => w.some((p) => distance(p, q) < WALK.half + 1.3 + r))) return false;
     if (q.u > -8 && Math.abs(q.v) < 13) return false;
     if (Math.hypot(q.u - PLAZA.u, q.v - PLAZA.v) < PLAZA.r + r + 0.6) return false;
-    if (theta > PROMENADE.from - 3 * DEG && theta < PROMENADE.to + 3 * DEG && rho > coastRadius(theta) - PROMENADE.depth - r - 0.5) return false;
+    const theta = bearing(CENTRE, q);
+    if (theta > PROMENADE.from - 3 * DEG && theta < PROMENADE.to + 3 * DEG && Math.abs(distance(CENTRE, q) - frontRadius(theta) + PROMENADE.depth / 2) < PROMENADE.depth / 2 + r + 0.5) return false;
     if (STREETS.some(([a, b]) => segment(q, a, b) < STREET_HALF + r + 0.5)) return false;
     if (q.u > APRON.u0 - r - 0.5 && q.u < APRON.u1 + r + 0.5 && Math.abs(q.v) < APRON.half + r + 0.5) return false;
     const w = this.world(q);
@@ -424,9 +438,8 @@ class Town {
     for (let k = 0; k < TIERS.length; k++) {
       const t = TIERS[k]!;
       const d = Math.hypot(q.u - t.u, q.v - t.v);
-      const edge = tierRadius(k, Math.atan2(q.v - t.v, q.u - t.u));
-      if (t.y === y && d > edge - r - 0.4) return false;
-      if (t.y > y && d < edge + r + 0.5) return false;
+      if (t.y === y && d > t.r - r - 0.4) return false;
+      if (t.y > y && d < t.r + r + 0.5) return false;
     }
     return true;
   }
@@ -468,6 +481,9 @@ class Town {
 function at(c: UV, a: number, d: number): UV {
   return { u: c.u + Math.cos(a) * d, v: c.v + Math.sin(a) * d };
 }
+
+/** The point `d` m to the right of `q` for one who goes along `a`. */
+const beside = (q: UV, a: number, d: number): UV => at(q, a + Math.PI / 2, d);
 
 /** The bearing (radians off the harbour axis) from a to b. */
 const bearing = (a: UV, b: UV): number => Math.atan2(b.v - a.v, b.u - a.u);

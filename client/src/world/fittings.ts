@@ -1,4 +1,4 @@
-import { CylinderGeometry, type BufferGeometry } from 'three';
+import { CylinderGeometry } from 'three';
 import { paintPlace, type District } from './dressing';
 import { FLAME, lantern } from './land';
 import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
@@ -8,7 +8,7 @@ import type { LookPalette } from './look';
 import { tone } from './props/craft';
 import { PropColour } from './props/prop-shapes';
 import { SWING_BED, swings } from './swings';
-import { grove, type Species } from './tree';
+import { grove, type Grove, type Species } from './tree';
 
 /** What every island's ground is fitted with: kerbs, lanterns, groves and swings, each laid into a district in world space. */
 
@@ -45,8 +45,10 @@ export function lightPost(d: District, p: LookPalette, x: number, y: number, z: 
 }
 
 /** A tree or a grove with its middle at (x, y, z), its trunks walls to the kid; returns where they stand. */
-export function plantTrees(d: District, g: { readonly solid: BufferGeometry; readonly loose: BufferGeometry; readonly trunks: readonly (readonly [number, number])[] }, x: number, y: number, z: number): { x: number; z: number }[] {
-  d.terrain.push({ geometry: g.solid.translate(x, y, z), solid: false, detail: false }, { geometry: g.loose.translate(x, y, z), solid: false, detail: true });
+export function plantTrees(d: District, g: Grove, x: number, y: number, z: number): { x: number; z: number }[] {
+  const lod = d.wide && g.far ? 'near' as const : undefined;
+  d.terrain.push({ geometry: g.solid.translate(x, y, z), solid: false, detail: false, lod }, { geometry: g.loose.translate(x, y, z), solid: false, detail: true });
+  if (lod) d.terrain.push({ geometry: g.far!.translate(x, y, z), solid: false, detail: false, lod: 'far' });
   return g.trunks.map(([tx, tz]) => {
     d.blockers.push(new CylinderGeometry(TRUNK, TRUNK, 4, 6, 1, true).translate(x + tx, y + 2, z + tz));
     return { x: x + tx, z: z + tz };

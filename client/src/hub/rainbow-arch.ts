@@ -1,4 +1,4 @@
-import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
+import { DoubleSide, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Sphere, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
 import type { WorldSign } from '../interaction/pointing';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
@@ -22,6 +22,9 @@ const NAME_HAZE = 0.3;
 const FEW = 3;
 /** How much the lit portal brightens its arch's bands. */
 const PORTAL_SHEEN = 0.6;
+
+/** The sphere round an arch, its clouds and its name (m), wide enough that a quick turn never shows a gap. */
+const AROUND = { y: 16, r: 27 } as const;
 
 /** What an arch shows for its course. */
 export interface ArchSource {
@@ -68,6 +71,10 @@ export class RainbowArches {
   private readonly time = { value: 0 };
   private readonly spots = new Map<number, ArchSpot>();
   private live: Live[] = [];
+  /** The arches out of the camera's view, last in `live`: not drawn. */
+  private away = new Set<Live>();
+  private readonly view = new Frustum();
+  private readonly ball = new Sphere();
   private readonly freeCells: number[];
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
@@ -131,7 +138,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     this.cups = this.mesh(cups, bandMaterial, n, 'finish-cups');
     this.cups.renderOrder = GLASS_ORDER - 1;
     this.bands.onBeforeRender = (_r, _s, camera) => {
-      this.farFirst(camera.position);
+      this.inView(camera);
       this.fold(camera);
     };
 
@@ -292,10 +299,15 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     this.repaint();
   }
 
-  /** Reorders the drawn arches far to near from `eye` (the instances follow from the next frame on). */
-  private farFirst(eye: Vector3): void {
-    const d = (l: Live): number => -Math.hypot(l.spot.x - eye.x, l.spot.z - eye.z);
-    if (this.live.every((l, k) => k === 0 || d(this.live[k - 1]!) <= d(l))) return;
+  /** Puts the arches `camera` sees first, far to near, and leaves the others out (the instances follow from the next frame on). */
+  private inView(camera: Camera): void {
+    this.view.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const eye = camera.position;
+    const away = new Set(this.live.filter(({ spot }) => !this.view.intersectsSphere(this.ball.set(this.p.set(spot.x, AROUND.y, spot.z), AROUND.r))));
+    const same = away.size === this.away.size && [...away].every((l) => this.away.has(l));
+    this.away = away;
+    const d = (l: Live): number => (away.has(l) ? 1 : -Math.hypot(l.spot.x - eye.x, l.spot.z - eye.z));
+    if (same && this.live.every((l, k) => k === 0 || d(this.live[k - 1]!) <= d(l))) return;
     this.live.sort((a, b) => d(a) - d(b));
     this.pose();
     this.mark(...this.marked);
@@ -337,13 +349,13 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
       this.m.compose(this.p.set(l.spot.x, WATER_Y, l.spot.z), this.q, this.s.setScalar(Math.max(1e-4, grow)));
       for (const mesh of [this.bands, this.clouds, this.names]) mesh.setMatrixAt(k, this.m);
       const state = this.source.state(l.spot.course);
-      if (state === 'done') this.cups.setMatrixAt(done++, this.m);
+      if (state === 'done' && !this.away.has(l)) this.cups.setMatrixAt(done++, this.m);
       this.states.setX(k, state === 'locked' ? 1 : state === 'done' ? 2 : 0);
       const [u0, v0, u1, v1] = this.atlas.uv(l.cell);
       this.cellUv.setXYZW(k, u0, v0, u1, v1);
     });
     for (const mesh of [this.bands, this.clouds, this.names]) {
-      mesh.count = this.live.length;
+      mesh.count = this.live.filter((l) => !this.away.has(l)).length;
       mesh.instanceMatrix.needsUpdate = true;
     }
     this.cups.count = done;
@@ -360,7 +372,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
       const c = l.spot.course;
       const [shimmer, pulse] = [c === picked ? 1 : next.includes(c) ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0)];
       this.fx.setXY(k, shimmer, pulse);
-      if (this.source.state(c) === 'done') this.cupFx.setXY(done++, shimmer, pulse);
+      if (this.source.state(c) === 'done' && !this.away.has(l)) this.cupFx.setXY(done++, shimmer, pulse);
     });
     this.cupFx.needsUpdate = true;
     this.fx.needsUpdate = true;

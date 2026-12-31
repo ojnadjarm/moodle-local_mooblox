@@ -23,7 +23,7 @@ interface PortSpot {
   readonly clear: number;
 }
 
-/** The hub island's reach from its centre (m): the round plaza island of a course is 22; the horizon (LH) stands clear of it. */
+/** The town's radius (m), where its waterfront and port lie; the land runs further out (`hub-island-plan.ts` OUTLINE). */
 export const HUB_ISLAND_R = 36;
 
 /**

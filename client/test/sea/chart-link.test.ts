@@ -5,7 +5,7 @@ import { plan as horizon } from '../../src/hub/horizon-plan';
 import { archSpot } from '../../src/hub/rainbow-arch-plan';
 import type { MarkTarget } from '../../src/marks/mark-target';
 import type { Marks } from '../../src/marks/marks';
-import { HUB_ISLAND_R } from '../../src/hub/hub-layout';
+import { OUTLINE } from '../../src/hub/hub-island-plan';
 import { courseChartLink, hubChartLink, hubFrame } from '../../src/sea/chart-link';
 import { chartWords } from '../../src/sea/chart-world';
 import { bearingFrom } from '../../src/sea/world-chart-plan';
@@ -77,8 +77,10 @@ describe('chart tap marks (L7)', () => {
 });
 
 describe('hubFrame', () => {
-  it('draws the hub island at the Lobby town radius', () => {
-    expect(hubFrame().hub.radius).toBe(HUB_ISLAND_R);
+  it('draws the hub island with its own coast', () => {
+    const { hub } = hubFrame();
+    expect(hub.outline).toHaveLength(OUTLINE.length);
+    for (const p of hub.outline!) expect(Math.hypot(p.x - hub.x, p.z - hub.z)).toBeLessThanOrEqual(hub.radius);
   });
 });
 

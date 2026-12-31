@@ -32,13 +32,17 @@ export interface PrepInput {
 }
 
 /** Meshes a district's parts are merged into, by what they are. */
-export const KINDS = 5;
+export const KINDS = 6;
+/** What a place of a wide island holds, in the order its one mesh draws them: detail, small parts, what throws no shadow, big shapes, the plain far trees. */
+const RUNS = [[1, 2], [4], [3], [0], [6]] as const;
 /** Metres each way of a place on a wide island. */
-const PLACE = 24;
+const PLACE = 18;
 
-/** A district's merged meshes (big shapes, detail, minor, what throws no shadow, small parts; a wide one these five for each place; welded per chunk), each chunk's bounding sphere and the collision tree. */
+/** A district's merged meshes (big shapes, detail, minor, what throws no shadow, small parts; a run of a wide one's rim; a wide one's places each one mesh; welded per chunk), each chunk's bounding sphere and the collision tree. */
 export interface Prepped {
   readonly meshes: readonly (WeldedMesh | null)[];
+  /** A wide island's places: where each of `RUNS` starts in the mesh and where the last ends (indices), by mesh. */
+  readonly runs?: ReadonlyMap<number, readonly number[]> | undefined;
   /** Per mesh: x, y, z, radius of each CHUNK_VERTICES chunk. */
   readonly spheres: readonly Float32Array[];
   readonly tree: SolidsTree | null;
@@ -47,6 +51,8 @@ export interface Prepped {
 
 /** Vertices per district mesh chunk: about 1 MB of vertex data, one short upload. */
 export const CHUNK_VERTICES = 3 * 8192;
+/** Vertices a place of a wide island may hold: what a 16-bit index reaches. */
+const PLACE_VERTICES = 65535;
 
 /**
  * Places, colours and merges a district's dressing and builds its collision BVH: one yield per placed part, so the main
@@ -55,30 +61,33 @@ export const CHUNK_VERTICES = 3 * 8192;
 export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<void, Prepped> {
   const tag = (g: BufferGeometry, id: string) => (input.rich && !g.getAttribute('surface') ? tagSurface(g, id) : g);
   // Each part is appended to its mesh as it is placed: no merge pass, nothing big left for one slice.
-  const meshes = Array.from({ length: KINDS }, () => new MeshMerge());
+  const each = input.wide ? KINDS + 1 : KINDS;
+  const meshes = Array.from({ length: each }, () => new MeshMerge());
   const places = new Map<string, number>();
   const solid = new SolidsMerge();
+  let rims = 0;
   const add = (g: BufferGeometry, mesh: number, isSolid: boolean) => {
     const p = partArrays(g);
     const kind = mesh === 0 ? baseMesh(p.position, input.apart === true) : mesh;
-    for (const [key, some] of input.wide ? byPlace(p) : [['', p] as const]) {
+    for (const [key, some] of mesh === 5 ? [[`rim${rims++}`, p] as const] : input.wide ? byPlace(p) : [['', p] as const]) {
       if (!places.has(key)) {
         places.set(key, places.size);
-        if (places.size > 1) meshes.push(...Array.from({ length: KINDS }, () => new MeshMerge()));
+        if (places.size > 1) meshes.push(...Array.from({ length: each }, () => new MeshMerge()));
       }
-      meshes[places.get(key)! * KINDS + kind]!.add(some);
+      meshes[places.get(key)! * each + kind]!.add(some);
     }
     if (isSolid) solid.add(p.position);
   };
   for (const t of input.terrain) {
-    add(tag(withSway(t.geometry, false, 1), ''), t.detail ? 1 : t.shadeless ? 3 : 0, t.solid);
+    add(tag(withSway(t.geometry, false, 1), ''), t.rim ? 5 : t.lod === 'far' ? 6 : t.lod === 'near' ? 4 : t.detail ? 1 : t.shadeless ? 3 : 0, t.solid);
     yield;
   }
   for (const p of input.placements) {
     if ((p.minor && !input.minor) || (p.rich && !input.rich)) continue;
     const kind = p.minor || p.rich ? 2 : p.detail ? 1 : 0;
     const model = tag(placeModel(p, lib), p.id);
-    if (input.wide && input.apart && kind === 0) {
+    // A stall stays whole: without its small parts it loses its legs.
+    if (input.wide && input.apart && kind === 0 && !/stall-(red|green)|cart/.test(p.id)) {
       const { body, small } = byTouch(model);
       if (body) add(body, 0, p.solid);
       if (small) add(small, 4, p.solid);
@@ -88,17 +97,38 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   for (const b of input.blockers) solid.add(floats((b.index ? b.toNonIndexed() : b).getAttribute('position')));
   const position = solid.finish();
   if (position) yield;
-  const merged = meshes.map((m) => m.finish());
+  const runs = input.wide ? new Map<number, number[]>() : undefined;
+  const merged = runs ? joinPlaces(meshes, each, runs) : meshes.map((m) => m.finish());
   yield;
-  const spheres = merged.map(chunkSpheres);
+  const chunk = runs ? PLACE_VERTICES : CHUNK_VERTICES;
+  const spheres = merged.map((m) => chunkSpheres(m, chunk));
   const welded: (WeldedMesh | null)[] = [];
-  for (const m of merged) welded.push(m ? yield* weldChunks(m, CHUNK_VERTICES) : null);
+  for (const m of merged) welded.push(m ? yield* weldChunks(m, chunk) : null);
   const plants: PlantCell[] = [];
   for (const m of input.meadows ?? []) {
     yield;
     plants.push(...plantZone(m));
   }
-  return { meshes: welded, spheres, tree: position ? solidsTree(position) : null, plants };
+  return { meshes: welded, runs, spheres, tree: position ? solidsTree(position) : null, plants };
+}
+
+/** A wide island's meshes, `each` to a place, joined to one for each place and one for each run of its rim. */
+function joinPlaces(meshes: readonly MeshMerge[], each: number, runs: Map<number, number[]>): (MeshArrays | null)[] {
+  const out: (MeshArrays | null)[] = [];
+  for (let at = 0; at < meshes.length; at += each) {
+    const list = meshes.slice(at, at + each).map((m) => m.finish());
+    const place = new MeshMerge();
+    const starts = [0];
+    for (const kinds of RUNS) {
+      let n = starts.at(-1)!;
+      for (const k of kinds) if (list[k]) place.add(list[k]!), (n += list[k]!.sway.length);
+      starts.push(n);
+    }
+    if (starts.at(-1)! > PLACE_VERTICES) throw new Error('mooblox: a place too full for one mesh');
+    if (starts.at(-1)!) runs.set(out.length, starts);
+    out.push(place.finish(), null, null, null, null, list[5]!);
+  }
+  return out;
 }
 
 /** The place a part stands in, or the pieces of one that runs through several. */
@@ -178,14 +208,14 @@ function baseMesh(p: Float32Array, apart: boolean): number {
   return high[1]! - low[1]! < FLAT ? 3 : 0;
 }
 
-/** The bounding sphere (centre of the box, farthest vertex) of each CHUNK_VERTICES chunk of a merged mesh. */
-function chunkSpheres(m: MeshArrays | null): Float32Array {
+/** The bounding sphere (centre of the box, farthest vertex) of each `chunk`-vertex run of a merged mesh. */
+function chunkSpheres(m: MeshArrays | null, chunk: number): Float32Array {
   if (!m) return new Float32Array(0);
   const p = m.position;
   const n = p.length / 3;
-  const out = new Float32Array(Math.ceil(n / CHUNK_VERTICES) * 4);
-  for (let a = 0, k = 0; a < n; a += CHUNK_VERTICES, k += 4) {
-    const b = Math.min(n, a + CHUNK_VERTICES);
+  const out = new Float32Array(Math.ceil(n / chunk) * 4);
+  for (let a = 0, k = 0; a < n; a += chunk, k += 4) {
+    const b = Math.min(n, a + chunk);
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let i = a * 3; i < b * 3; i += 3) {
       x0 = Math.min(x0, p[i]!);

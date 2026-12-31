@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { toPort } from '../../src/sea/harbour';
-import { harbours, portSites } from '../../src/sea/ports';
+import { harbours, portPoint, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
-import { beachDepth } from '../../src/hub/hub-island-land';
-import { BLOSSOM, COAST_SEGMENTS, coastRadius, DOOR_HALF, DOOR_WALKS, fromPolar, groundY, GROVES, LIGHTHOUSE, onIsland, PLAZA, polar, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from '../../src/hub/hub-island-plan';
-import { FIXTURES, HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
+import { BLOSSOM, CAMP, coastIn, DOOR_HALF, DOOR_WALKS, groundY, GROVES, HEADS, hubShape, lawnIn, LIGHTHOUSE, onIsland, OUTLINE, PLACES, PLAZA, STREETS, STREET_HALF, TIERS, WALK, WALKS, type UV } from '../../src/hub/hub-island-plan';
+import { FIXTURES, HUB_WORLD } from '../../src/hub/hub-layout';
+import { withHome } from '../../src/world/coast';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { plantZone, STRIDE } from '../../src/world/planting';
+import { WalkGrid } from '../../src/world/walk-grid';
 
 const home = hubIsland();
-const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: home.radius })).layout(HUB_WORLD);
-const port = harbours(layout, portSites(layout))[0]!;
+const round = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: home.radius })).layout(HUB_WORLD);
+const port = harbours(round, portSites(round))[0]!;
+const layout = withHome(round, home.shape(port));
 const town = home.design(layout, port, CAMPUS.palette);
 const placements = town.districts.flatMap((d) => d.placements);
 
@@ -23,40 +25,26 @@ function off(q: UV, a: UV, b: UV): number {
   return Math.hypot(q.u - a.u - du * t, q.v - a.v - dv * t);
 }
 
-/** Shoelace area of a closed outline in the port frame. */
-function area(points: readonly { u: number; v: number }[]): number {
-  let a = 0;
-  points.forEach((p, i) => {
-    const q = points[(i + 1) % points.length]!;
-    a += p.u * q.v - q.u * p.v;
-  });
-  return Math.abs(a) / 2;
-}
-
-/** The coast as points from the harbour axis round to the right. */
-const coast = Array.from({ length: COAST_SEGMENTS }, (_, i) => (i / COAST_SEGMENTS) * 2 * Math.PI).map((a) => fromPolar(a, coastRadius(a)));
+const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
 
 describe('the hub island plan', () => {
-  it('is 1.5-2.5x the area of a course main island, inside its reach, not round', () => {
-    const course = Math.PI * CAMPUS.size.hubRadius ** 2;
-    const ratio = area(coast) / course;
-    expect(ratio).toBeGreaterThan(1.5);
-    expect(ratio).toBeLessThan(2.5);
-    const radii = Array.from({ length: 360 }, (_, i) => coastRadius((i * Math.PI) / 180));
-    expect(Math.max(...radii)).toBeLessThanOrEqual(HUB_ISLAND_R);
-    expect(Math.min(...radii) / Math.max(...radii)).toBeLessThan(0.85);
+  it('is about 131 x 100 m, all of it inside the circle the sea knows it by', () => {
+    expect(spread(OUTLINE.map((q) => q.u))).toBeCloseTo(131, -1);
+    expect(spread(OUTLINE.map((q) => q.v))).toBeCloseTo(100, -1);
+    const { x, z, radius, outline } = hubShape(port);
+    for (const p of outline!) expect(Math.hypot(p.x - x, p.z - z)).toBeLessThanOrEqual(radius);
   });
 
-  it('meets the port at the quay: the coast is the full reach on the harbour axis', () => {
-    expect(coastRadius(0)).toBeCloseTo(HUB_ISLAND_R);
+  it('meets the port at the quay and leaves the lagoon to the water', () => {
+    expect(Math.abs(coastIn({ u: 0, v: 0 }))).toBeLessThan(0.5);
+    expect(coastIn({ u: 15, v: 22 })).toBeLessThan(-6);
   });
 
   it('keeps the hill terraces on the island, stepping up to the lighthouse', () => {
-    TIERS.forEach((t, k) => {
+    TIERS.forEach((t) => {
       for (let i = 0; i < 32; i++) {
         const phi = (i / 32) * 2 * Math.PI;
-        const r = tierRadius(k, phi);
-        expect(onIsland({ u: t.u + Math.cos(phi) * r, v: t.v + Math.sin(phi) * r }, 2)).toBe(true);
+        expect(onIsland({ u: t.u + Math.cos(phi) * t.r, v: t.v + Math.sin(phi) * t.r }, 2)).toBe(true);
       }
     });
     expect(groundY(LIGHTHOUSE)).toBe(TIERS[TIERS.length - 1]!.y);
@@ -66,7 +54,8 @@ describe('the hub island plan', () => {
 describe('the hub town', () => {
   it('is one district with every model on the island', () => {
     expect(town.districts).toHaveLength(1);
-    for (const p of placements) expect(onIsland(toPort(port, p.x, p.z))).toBe(true);
+    // The boulders at the beach's ends stand in the water's edge.
+    for (const p of placements) expect(coastIn(toPort(port, p.x, p.z))).toBeGreaterThan(p.id.startsWith('nature/rock_') ? -3.5 : 0);
   });
 
   it('raises the lighthouse over everything as the landmark seen from the sea', () => {
@@ -88,17 +77,17 @@ describe('the hub town', () => {
   it('plants its lawn and both terraces, nothing on the walks, the plaza, the sand or before a door', () => {
     const [lawn, low, high] = town.districts[0]!.meadows!;
     expect([lawn!.y, low!.y, high!.y]).toEqual([0, TIERS[0]!.y, TIERS[1]!.y]);
+    const ways = [...STREETS.map((l) => [l, STREET_HALF] as const), ...DOOR_WALKS.map((l) => [l, DOOR_HALF] as const), ...WALKS.map((l) => [l, WALK.half] as const)];
+    const onWay = (q: UV): boolean => ways.some(([line, half]) => line.some((a, k) => k + 1 < line.length && off(q, a, line[k + 1]!) <= half));
     for (const m of [lawn!, low!, high!]) {
       const cells = plantZone(m);
       expect(cells.length).toBeGreaterThan(0);
+      const wrong: UV[] = [];
       for (const c of cells) for (let i = 0; i < c.grass.length; i += STRIDE) {
         const q = toPort(port, c.grass[i]!, c.grass[i + 1]!);
-        const { theta, rho } = polar(q);
-        expect(groundY(q)).toBe(m.y);
-        expect(rho).toBeLessThan(coastRadius(theta) - beachDepth(theta));
-        expect(Math.hypot(q.u - PLAZA.u, q.v - PLAZA.v)).toBeGreaterThan(PLAZA.r);
-        for (const [a, b, half] of [...STREETS.map((s) => [...s, STREET_HALF] as const), ...DOOR_WALKS.map((s) => [...s, DOOR_HALF] as const)]) expect(off(q, a, b)).toBeGreaterThan(half);
+        if (groundY(q) !== m.y || lawnIn(q) <= 0 || Math.hypot(q.u - PLAZA.u, q.v - PLAZA.v) <= PLAZA.r || onWay(q)) wrong.push(q);
       }
+      expect(wrong).toEqual([]);
     }
   });
 
@@ -114,6 +103,44 @@ describe('the hub town', () => {
     const q = toPort(port, town.start.x, town.start.z);
     expect(q.u).toBeGreaterThan(-4);
     expect(Math.abs(q.v)).toBeLessThan(1);
+  });
+});
+
+describe('the land beyond the town', () => {
+  const grid = new WalkGrid(layout, town);
+  const reach = (q: UV): boolean => {
+    const w = portPoint(port, q.u, q.v);
+    return grid.reachable(w.x, w.z);
+  };
+
+  it('leaves the whole width of its walks free from the town to their ends', () => {
+    for (const line of WALKS) for (let k = 0; k + 1 < line.length; k++) {
+      const [a, b] = [line[k]!, line[k + 1]!];
+      const d = Math.hypot(b.u - a.u, b.v - a.v);
+      for (const side of [-1, 0, 1]) expect(reach({ u: a.u - ((b.v - a.v) / d) * side, v: a.v + ((b.u - a.u) / d) * side }), `${a.u},${a.v} ${side}`).toBe(true);
+    }
+    for (const h of HEADS) expect(reach({ u: h.u - 1.5, v: h.v + 1 })).toBe(true);
+    expect(reach({ u: CAMP.fire.u - 2.8, v: CAMP.fire.v })).toBe(true);
+  });
+
+  it('keeps the places of what comes next clear, level and reachable', () => {
+    for (const [name, c] of Object.entries(PLACES)) {
+      for (let a = 0; a < 16; a++) for (const r of [0, c.r / 2, c.r]) {
+        const q = { u: c.u + Math.cos((a * Math.PI) / 8) * r, v: c.v + Math.sin((a * Math.PI) / 8) * r };
+        expect(reach(q), `${name} ${q.u},${q.v}`).toBe(true);
+        expect(groundY(q)).toBe(0);
+      }
+      for (const p of placements) {
+        const q = toPort(port, p.x, p.z);
+        expect(Math.hypot(q.u - c.u, q.v - c.v), `${name} ${p.id}`).toBeGreaterThan(c.r);
+      }
+    }
+  });
+
+  it('has no ground cut off from the quay but slivers between footprints', () => {
+    const seen = grid.reached();
+    const cut = grid.grid.reduce((n, on, c) => n + (on && !seen[c] ? 1 : 0), 0);
+    expect(cut * grid.cellSize ** 2).toBeLessThan(3);
   });
 });
 

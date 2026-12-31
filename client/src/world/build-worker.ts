@@ -1,6 +1,6 @@
 import type { WorldData } from '../domain/types';
 import { unpackCourse, type LaidOut, type PackedCourse } from '../sea/course-dressing';
-import type { Placement } from './dressing';
+import type { Placement, Rim } from './dressing';
 import type { Circle } from './layout';
 import type { BakedModel } from './model-library';
 import type { ModelSource, PrepInput, Prepped } from './district-prep';
@@ -51,7 +51,7 @@ export const PART_PLACEMENTS = 200;
 
 /** A prep input with its geometries packed. */
 export interface PackedInput {
-  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean; readonly shadeless?: boolean | undefined }[];
+  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean; readonly shadeless?: boolean | undefined; readonly rim?: Rim | undefined; readonly lod?: 'near' | 'far' | undefined }[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly PackedGeometry[];
   readonly meadows?: readonly Meadow[] | undefined;
@@ -108,7 +108,7 @@ export class WorkerPrep implements DistrictPrepper {
     };
     for (const t of input.terrain) {
       const geometry = packGeometry(t.geometry);
-      part.terrain.push({ geometry, solid: t.solid, detail: t.detail, shadeless: t.shadeless });
+      part.terrain.push({ geometry, solid: t.solid, detail: t.detail, shadeless: t.shadeless, rim: t.rim, lod: t.lod });
       bytes += packedBytes(geometry);
       if (full()) {
         flush();

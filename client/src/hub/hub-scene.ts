@@ -27,6 +27,8 @@ export interface HubScene {
   readonly group: Group;
   readonly signs: SignAtlas;
   readonly solids: readonly Mesh[];
+  /** Shows the small parts and trim of what stands within `reach` m of the eye. */
+  near(eye: { readonly x: number; readonly z: number }, reach: number): void;
   dispose(): void;
 }
 
@@ -34,6 +36,7 @@ export interface HubScene {
 export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
   // A mesh for each place, so that a view draws and shades only the ones it holds.
   const solids: Mesh[] = [];
+  const little: Mesh[] = [];
   const mesh = (name: string, list: readonly (readonly [BufferGeometry[], Spot])[], casts = false): Mesh => {
     const m = merged(name, list.flatMap(([g, s]) => g.map((x) => x.rotateY(s.yaw).translate(s.x, ground(s), s.z))), plastic);
     m.castShadow = casts;
@@ -42,7 +45,11 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
   // Small parts are too small to need a shadow.
   const put = (...list: (readonly [BufferGeometry[], Spot])[]): void => {
     const [big, small] = [false, true].map((k) => list.map(([g, s]) => [g.filter((x) => isSmall(x) === k), s] as const));
-    for (const some of [big!, small!]) if (some.some(([g]) => g.length)) solids.push(mesh('hub-fixtures', some, some === big));
+    for (const some of [big!, small!]) if (some.some(([g]) => g.length)) {
+      const m = mesh('hub-fixtures', some, some === big);
+      solids.push(m);
+      if (some === small) little.push(m);
+    }
   };
   put([boardParts(p), spots.board]);
   const plinth = (): BufferGeometry[] => [prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)];
@@ -79,6 +86,12 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
     group,
     signs,
     solids,
+    near: (eye, reach) => {
+      for (const m of [...little, ...trim]) {
+        const s = m.geometry.boundingSphere!;
+        m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < reach;
+      }
+    },
     dispose: () => {
       for (const m of [...solids, ...trim]) m.geometry.dispose();
       signMesh.geometry.dispose();
@@ -169,6 +182,7 @@ function merged(name: string, parts: readonly BufferGeometry[], material: Materi
   });
   const mesh = new Mesh(mergeGeometries(clean, false)!, material);
   for (const g of clean) g.dispose();
+  mesh.geometry.computeBoundingSphere();
   mesh.name = name;
   mesh.receiveShadow = true;
   return mesh;

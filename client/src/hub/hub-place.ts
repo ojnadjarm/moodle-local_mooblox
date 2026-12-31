@@ -33,6 +33,7 @@ import { DEFAULT_SOUND_STRINGS, SoundControl } from '../ui/sound-control';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { CAMPUS } from '../world/look';
 import { hallCapacity } from '../world/trophy-hall';
+import { PLACE_DETAIL } from '../world/scenery';
 import { hubTotals, type HubData, type HubGateway } from './courses';
 import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
@@ -174,7 +175,7 @@ export class HubPlace implements Place {
     view.collider.addStatic({ collider: BvhCollider.fromMeshes([...scene.solids, showcase.hall]), bounds: new Box3().setFromObject(scene.group).union(new Box3().setFromObject(showcase.hall)) });
     scene.signs.paint(signs(s, hub, path));
     let clock = 0;
-    view.onFrame((dt) => showcase.update((clock += dt)));
+    view.onFrame((dt) => (scene.near(view.stage.camera.position, PLACE_DETAIL[view.quality.tier][1]), showcase.update((clock += dt))));
 
     // The mark: a board pick is the student's one mark (D15); the gate it raises comes with the horizon.
     const marks = new MarkStore(ctx.mark.value ?? hub.mark, (v) => ((ctx.mark.value = v), gateway.savePreference(MARK_PREFERENCE, v)));

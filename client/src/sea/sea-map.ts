@@ -1,10 +1,11 @@
 import { decodeMark, encodeMark, type Destination } from '../domain/destination';
 import { injectStyle, UI_FONT } from '../ui/style';
+import type { Island } from '../world/coast';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { cross, drawBoat, drawPin, drawPort, drawRibbon, drawRose, ribbonBox, seenSight, tower, unknownSight, type DrawnPort } from './chart-marks';
 import { chartType, INK, islandLabel, type ChartType } from './chart-ink';
 import { chartLayout, chartWay, freeSpot, hitAt, type Box, type ChartLayout, type Pt } from './chart-plan';
-import { landDisc, markSpots, portDiscs, portOf } from './chart-room';
+import { landDisc, markSpots, portDiscs, portOf, shapeOf } from './chart-room';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import { chartWords, cup, drawWorldPaper, flagColour as flagColourOf, markFlag, MARK_TEAL, padlock, ring, type ChartHit, type ChartLink, type ChartWords, type WorldDrawn } from './chart-world';
 import type { PortKind } from './ports';
@@ -68,6 +69,7 @@ export interface MapIsland {
   readonly x: number;
   readonly z: number;
   readonly radius: number;
+  readonly outline?: Island['outline'];
   readonly name: string;
   readonly awake: boolean;
   readonly lit: boolean | null;
@@ -106,6 +108,7 @@ interface Shown {
   readonly out: Pt;
   readonly right: Pt;
   readonly port: DrawnPort;
+  readonly light: Pt | undefined;
 }
 
 /** The section path's dots by the state of the island they lead to. */
@@ -500,7 +503,7 @@ export class SeaMap {
     return s.islands.map((isl, i) => {
       const locked = s.path.some((p) => p.island === i && p.state === 'locked');
       const { bearing, ...port } = portOf(isl, discs[i]!, u);
-      return { isl: { ...discs[i]!, seed: i, awake: isl.awake && !locked, home: i === 0, port: bearing }, ...port };
+      return { isl: { ...discs[i]!, seed: i, awake: isl.awake && !locked, home: i === 0, port: bearing, ...shapeOf(isl) }, ...port };
     });
   }
 
@@ -623,7 +626,7 @@ export class SeaMap {
     for (const i of order) drawIsland(ctx, shown[i]!.isl, u);
     for (const i of order) {
       const d = shown[i]!;
-      drawPort(ctx, d.rim, d.out, d.right, d.port.size, u, s.islands[i]!.lit, s.next === i, d.port.walled);
+      drawPort(ctx, d.rim, d.out, d.right, d.port.size, u, s.islands[i]!.lit, s.next === i, d.port.walled, d.light);
     }
     for (const p of s.path) {
       const { x, y, r } = shown[p.island]!.isl;

@@ -1,10 +1,13 @@
+import { PLAZA } from '../hub/hub-island-plan';
+import type { Island } from '../world/coast';
 import type { Circle } from '../world/layout';
-import { wrap, type PortKind } from './ports';
+import type { DrawnIsland } from './chart-islands';
+import { LIGHT, portPoint, wrap, type PortKind } from './ports';
 import { portParts, type DrawnPort } from './chart-marks';
 import { hitsCircle, type Box, type ChartFrame, type Pt } from './chart-plan';
 
-/** An island as the chart needs it: its true circle and its port's rim point and facing. */
-export interface ChartIsland extends Circle {
+/** An island as the chart needs it: its true circle, its coast where that is not round, and its port's rim point and facing. */
+export interface ChartIsland extends Pick<Island, 'x' | 'z' | 'radius' | 'outline'> {
   readonly port: { readonly x: number; readonly z: number; readonly yaw: number; readonly kind?: PortKind };
 }
 
@@ -19,13 +22,24 @@ export interface Disc extends Pt {
   readonly r: number;
 }
 
-/** The port of an island drawn as `d`: its bearing, rim point, axes and parts. */
-export function portOf(isl: ChartIsland, d: Disc, u: number): { bearing: number; rim: Pt; out: Pt; right: Pt; port: DrawnPort } {
+/** A true point (m) of `isl`, in radii off its middle. */
+const inRadii = (isl: ChartIsland, p: { readonly x: number; readonly z: number }): Pt => ({ x: (p.x - isl.x) / isl.radius, y: (p.z - isl.z) / isl.radius });
+
+/** How an island with a coast of its own is drawn: the coast, and where its plaza lies. */
+export function shapeOf(isl: ChartIsland): Pick<DrawnIsland, 'shape' | 'heart'> {
+  if (!isl.outline) return {};
+  return { shape: isl.outline.filter((_, i) => i % 3 === 0).map((p) => inRadii(isl, p)).reverse(), heart: inRadii(isl, portPoint(isl.port, PLAZA.u, PLAZA.v)) };
+}
+
+/** The port of an island drawn as `d`: its bearing, rim point, axes, parts, and its light where that stands on the island's own coast. */
+export function portOf(isl: ChartIsland, d: Disc, u: number): { bearing: number; rim: Pt; out: Pt; right: Pt; light: Pt | undefined; port: DrawnPort } {
   const bearing = Math.atan2(isl.port.z - isl.z, isl.port.x - isl.x);
-  const rim = { x: d.x + Math.cos(bearing) * d.r, y: d.y + Math.sin(bearing) * d.r };
+  const on = (q: Pt): Pt => ({ x: d.x + q.x * d.r, y: d.y + q.y * d.r });
+  const rim = on(isl.outline ? inRadii(isl, isl.port) : { x: Math.cos(bearing), y: Math.sin(bearing) });
   const out = { x: Math.sin(isl.port.yaw), y: Math.cos(isl.port.yaw) };
   const right = { x: Math.cos(isl.port.yaw), y: -Math.sin(isl.port.yaw) };
-  return { bearing, rim, out, right, port: portParts(rim, out, right, Math.max(7 * u, Math.min(12 * u, d.r * 0.3)), u, isl.port.kind === 'walled') };
+  const light = isl.outline && on(inRadii(isl, portPoint(isl.port, LIGHT.u, LIGHT.v)));
+  return { bearing, rim, out, right, light, port: portParts(rim, out, right, Math.max(7 * u, Math.min(12 * u, d.r * 0.3)), u, isl.port.kind === 'walled', light) };
 }
 
 /** What a drawn port covers: its anchor badge, and its lighthouse or towers. */

@@ -1,3 +1,4 @@
+import type { Island } from '../world/coast';
 import { InstancedMesh, Object3D, type BufferGeometry, type Camera, type Material } from 'three';
 import type { SfxId } from '../audio/sounds';
 import type { Section, WorldData } from '../domain/types';
@@ -36,11 +37,8 @@ export class SeaEvents {
 }
 
 /** One island as the sea sees it: its circle, its section and how alive its waters are (0-4). */
-export interface SeaIsland {
+export interface SeaIsland extends Island {
   readonly index: number;
-  readonly x: number;
-  readonly z: number;
-  readonly radius: number;
   readonly section: Section | null;
   readonly bloom: number;
   readonly awake: boolean;

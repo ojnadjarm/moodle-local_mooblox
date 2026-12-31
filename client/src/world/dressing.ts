@@ -162,6 +162,17 @@ export interface TerrainPart {
   readonly detail: boolean;
   /** A face on a body that throws the same shadow: throws none of its own. */
   readonly shadeless?: boolean;
+  /** A run of the cliff round a wide island, a mesh of its own: not drawn while it faces away from the eye. */
+  readonly rim?: Rim;
+  /** On a wide island: `near`, drawn only where the small parts are; `far`, what stands there instead farther off, and throws the shadow at any distance. */
+  readonly lod?: 'near' | 'far' | undefined;
+}
+
+/** The way a run of cliff faces over the ground, and how far its faces turn from that (rad). */
+export interface Rim {
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
 }
 
 /** Ground circle a solid thing takes up (its full reach round its axis). */

@@ -12,22 +12,22 @@ export interface DrawnPort {
 }
 
 /** The parts of a port glyph of size `g` at rim point `p`, facing `out` with `right` to its right. */
-export function portParts(p: Pt, out: Pt, right: Pt, g: number, u: number, walled = false): DrawnPort {
+export function portParts(p: Pt, out: Pt, right: Pt, g: number, u: number, walled = false, light?: Pt | undefined): DrawnPort {
   const at = (o: number, rt: number): Pt => ({ x: p.x + out.x * o + right.x * rt, y: p.y + out.y * o + right.y * rt });
-  return { badge: at(g * 0.95, 0), badgeR: Math.max(6.5 * u, g * 0.5), lights: walled ? [at(g * 1.95, -g * 0.8), at(g * 1.95, g * 0.8)] : [at(g * 1.8, -g * 1.0)], size: g, walled };
+  return { badge: at(g * 0.95, 0), badgeR: Math.max(6.5 * u, g * 0.5), lights: walled ? [at(g * 1.95, -g * 0.8), at(g * 1.95, g * 0.8)] : [light ?? at(g * 1.8, -g * 1.0)], size: g, walled };
 }
 
 /**
  * A port: quay, piers, the anchor badge (orange for next), and round it a breakwater on its left with a lighthouse, or a wall with two
- * towers and the island's guardians on them (`lit` null: nobody to wake there).
+ * towers and the island's guardians on them (`lit` null: nobody to wake there); a port whose `light` stands on land has neither.
  */
-export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: Pt, g: number, u: number, lit: boolean | null, next: boolean, walled = false): void {
-  const parts = portParts(p, out, right, g, u, walled);
+export function drawPort(ctx: CanvasRenderingContext2D, p: Pt, out: Pt, right: Pt, g: number, u: number, lit: boolean | null, next: boolean, walled = false, light?: Pt | undefined): void {
+  const parts = portParts(p, out, right, g, u, walled, light);
   const at = (o: number, rt: number): Pt => ({ x: p.x + out.x * o + right.x * rt, y: p.y + out.y * o + right.y * rt });
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   // The breakwater or the wall's arms, bowing out from the beach to what stands at their end.
-  for (const [w, col] of walled ? ([[3.8, '#8d8069'], [2.4, '#e6d3b2']] as const) : ([[3.8, '#6e6d72'], [2.4, '#b8b6b0']] as const)) {
+  if (!light) for (const [w, col] of walled ? ([[3.8, '#8d8069'], [2.4, '#e6d3b2']] as const) : ([[3.8, '#6e6d72'], [2.4, '#b8b6b0']] as const)) {
     parts.lights.forEach((h, k) => {
       const side = k ? 1 : -1;
       const s = at(-g * 0.05, side * g * (walled ? 0.95 : 0.8));

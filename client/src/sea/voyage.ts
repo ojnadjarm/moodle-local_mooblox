@@ -13,13 +13,18 @@ interface Waypoint {
   readonly r?: number;
 }
 
-/** The way out of the walled port of `ports` the boat at `from` is in: onto the slip axis past the piers, out between the towers; and the pose at its mouth. Empty when it is in none. */
+/** Where a boat deep in the Lobby's lagoon (less than `deep` out) turns to the mouth: from the slip on its axis, from the right past the pier, from the left past the landing. */
+const CLEAR = { u: 36, right: 12, left: -22, deep: 30 } as const;
+
+/** The way out of the port of `ports` the boat at `from` is in: onto the slip axis past the piers, out between the towers; and the pose at its mouth. Empty when it is in none. */
 function wayOut(from: Pose, ports: readonly Harbour[]): { via: Waypoint[]; from: Pose } {
   const h = ports.find((p) => inBasin(p, from.x, from.z));
   if (!h) return { via: [], from };
   const l = toPort(h, from.x, from.z);
-  const axis = { ...portPoint(h, Math.max(PORT.tip + 6, Math.min(WALL.u - 11, l.u)), 0), r: 3 };
-  return { via: [{ x: from.x, z: from.z }, ...(Math.abs(l.v) > 3 || l.u < PORT.tip ? [axis] : []), { x: h.mouth.x, z: h.mouth.z, r: 5 }], from: h.mouth };
+  const lobby = h.kind === 'lobby';
+  const off = Math.abs(l.v) > 3;
+  const axis = { ...(lobby ? portPoint(h, CLEAR.u, !off ? 0 : l.v > 0 ? CLEAR.right : CLEAR.left) : portPoint(h, Math.max(PORT.tip + 6, Math.min(WALL.u - 11, l.u)), 0)), r: 3 };
+  return { via: [{ x: from.x, z: from.z }, ...((lobby ? l.u < CLEAR.deep : off || l.u < PORT.tip) ? [axis] : []), { x: h.mouth.x, z: h.mouth.z, r: 5 }], from: h.mouth };
 }
 
 /** A Go there trip: the sea route from where the boat is to port `to` (or to open water `stop` m short of `end`), the waypoint being steered for, and how fast time runs on it. */

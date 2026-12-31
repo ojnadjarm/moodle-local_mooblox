@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.108 (every island of a course has the big harbour, and the main port wakes when the course is done)';
-$plugin->version = 2026123139;
+$plugin->release = '0.3.109 (the hub island is bigger: a lagoon, a beach, a back lawn and walks round it)';
+$plugin->version = 2026123140;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

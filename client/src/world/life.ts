@@ -1,3 +1,4 @@
+import { inFrom, type Island } from './coast';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -303,13 +304,13 @@ const PET_STILL = 0.01;
 
 /** Each pet's ground (`keepClear`): its island's disc, then the obstacles within `reach` m of its wander circle; critter i's run is from[i]..from[i + 1]. */
 function groundAreas(view: WorldView, list: readonly Critter[], reach: number): { area: Float64Array; from: Uint32Array } {
-  const islands = [...view.layout.hubs, ...view.layout.zones];
+  const islands: Island[] = [...view.layout.hubs, ...view.layout.zones];
   const out: number[] = [];
   const from = new Uint32Array(list.length + 1);
   for (let i = 0; i < list.length; i++) {
     const c = list[i]!;
     from[i] = out.length;
-    const own = islands.find((d) => Math.hypot(d.x - c.x, d.z - c.z) < d.radius);
+    const own = islands.find((d) => !d.coast && Math.hypot(d.x - c.x, d.z - c.z) < d.radius);
     out.push(own?.x ?? c.x, own?.z ?? c.z, own ? own.radius - PET_RIM : c.r + reach);
     for (const o of view.dressing.obstacles) {
       if (Math.hypot(o.x - c.x, o.z - c.z) < c.r + reach + o.r + PET_BODY) out.push(o.x, o.z, o.r);
@@ -486,8 +487,8 @@ const SHIRTS = [0xe5484d, 0x2f7fe0, 0xff9a3c, 0x8e5ad8, 0x2fa39a, 0xf07aa8, 0xf6
 /** Whether (x, z) is on the island the player stands on (its circle plus the shore): kids show only there. */
 function onIsland(view: WorldView, x: number, z: number): boolean {
   const hubs = view.layout.hubs;
-  const c = view.island < hubs.length ? hubs[view.island] : view.layout.zones[view.island - hubs.length];
-  return c !== undefined && Math.hypot(x - c.x, z - c.z) <= c.radius + KID_SHORE;
+  const c: Island | undefined = view.island < hubs.length ? hubs[view.island] : view.layout.zones[view.island - hubs.length];
+  return c !== undefined && inFrom(c, x, z) >= -KID_SHORE;
 }
 
 /** NPC kids by `ROLES`: sitting or playing at the hangouts nearest the spawn, strolling from the plaza fountain, walking the paths. */

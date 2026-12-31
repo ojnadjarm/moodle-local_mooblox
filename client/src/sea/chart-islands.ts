@@ -11,6 +11,9 @@ export interface DrawnIsland {
   readonly awake: boolean;
   readonly home: boolean;
   readonly port: number;
+  /** Its coast where it is not round, in radii off its middle, and where on it the plaza lies. */
+  readonly shape?: readonly Pt[];
+  readonly heart?: Pt;
 }
 
 /** Light from the upper left, as the HUD icons. */
@@ -38,7 +41,7 @@ function path(ctx: CanvasRenderingContext2D, pts: readonly Pt[], cx: number, cy:
 /** The water round every island: a dotted depth line and two stepped turquoise shallows, all bands merged across islands. */
 export function drawShallows(ctx: CanvasRenderingContext2D, list: readonly DrawnIsland[], u: number): void {
   for (const d of list) {
-    path(ctx, rim(d.seed + 101, 18), d.x, d.y + cliffOf(d.r, u), d.r * 1.78);
+    path(ctx, rim(d.seed + 101, 18), d.x, d.y + cliffOf(d.r, u), d.r * (d.shape ? 1.45 : 1.78));
     ctx.setLineDash([2 * u, 4 * u]);
     ctx.strokeStyle = 'rgba(46, 116, 140, 0.32)';
     ctx.lineWidth = 1.1 * u;
@@ -51,8 +54,13 @@ export function drawShallows(ctx: CanvasRenderingContext2D, list: readonly Drawn
   ] as const) {
     ctx.fillStyle = fill;
     for (const d of list) {
-      path(ctx, rim(d.seed + 57, 16), d.x, d.y + cliffOf(d.r, u), d.r * s);
+      path(ctx, d.shape ?? rim(d.seed + 57, 16), d.x, d.y + cliffOf(d.r, u), d.r * (d.shape ? 1 : s));
       ctx.fill();
+      if (!d.shape) continue;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = fill;
+      ctx.lineWidth = d.r * (s - 1);
+      ctx.stroke();
     }
   }
 }
@@ -60,12 +68,13 @@ export function drawShallows(ctx: CanvasRenderingContext2D, list: readonly Drawn
 /** One island as a low-poly diorama, as seen from the boat (beach, cliff, lawn, trees), grey while asleep. */
 export function drawIsland(ctx: CanvasRenderingContext2D, d: DrawnIsland, u: number): void {
   const c = d.awake ? (h: string) => h : (h: string) => mix(asleep(h), '#f1ebdd', 0.28);
-  const pts = rim(d.seed);
+  const pts = d.shape ?? rim(d.seed);
+  const heart = { x: d.x + (d.heart?.x ?? 0) * d.r, y: d.y + (d.heart?.y ?? 0) * d.r };
   const { x: cx, y: cy, r } = d;
   const ch = cliffOf(r, u);
 
   // Beach at the waterline, with its wet edge.
-  path(ctx, pts, cx, cy + ch * 1.05, r * 1.12);
+  path(ctx, pts, cx, cy + ch * 1.05, r * (d.shape ? 1 : 1.12));
   ctx.fillStyle = c('#f2d68a');
   ctx.fill();
   ctx.strokeStyle = c('#dcb768');
@@ -118,7 +127,20 @@ export function drawIsland(ctx: CanvasRenderingContext2D, d: DrawnIsland, u: num
     ctx.fill();
     ctx.stroke();
   };
-  pts.forEach((p, k) => {
+  if (d.shape) {
+    // A coast of its own is no fan of facets: the same facets on a grid, cut to it.
+    ctx.save();
+    path(ctx, pts, cx, cy, r);
+    ctx.clip();
+    const n = 7;
+    const at = Array.from({ length: (n + 1) ** 2 }, (_, k) => ({ x: ((k % (n + 1)) * 2.2) / n - 1.1 + (jitter() - 0.5) * 0.14, y: (Math.floor(k / (n + 1)) * 2.2) / n - 1.1 + (jitter() - 0.5) * 0.14 }));
+    for (let k = 0; k < n * n; k++) {
+      const [a, b] = [Math.floor(k / n) * (n + 1) + (k % n), (Math.floor(k / n) + 1) * (n + 1) + (k % n)];
+      facet(at[a]!, at[a + 1]!, at[b]!);
+      facet(at[a + 1]!, at[b + 1]!, at[b]!);
+    }
+    ctx.restore();
+  } else pts.forEach((p, k) => {
     const q = pts[(k + 1) % pts.length]!;
     const i0 = inner[(k + pts.length - 1) % pts.length]!;
     const i1 = inner[k]!;
@@ -133,9 +155,10 @@ export function drawIsland(ctx: CanvasRenderingContext2D, d: DrawnIsland, u: num
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  if (d.home) homePlaza(ctx, cx, cy, r, u, c);
+  const plaza = d.shape ? r * 0.6 : r;
+  if (d.home) homePlaza(ctx, heart.x, heart.y, plaza, u, c);
   for (const t of trees(d, u)) tree(ctx, t, c, d.awake ? 0.22 : 0.07);
-  if (d.home) timekeeper(ctx, cx + r * 0.06, cy - r * 0.02, Math.max(4 * u, r * 0.11), c);
+  if (d.home) timekeeper(ctx, heart.x + plaza * 0.06, heart.y - plaza * 0.02, Math.max(4 * u, plaza * 0.11), c);
 }
 
 interface Tree {
@@ -153,6 +176,14 @@ function trees(d: DrawnIsland, u: number): Tree[] {
   const out: Tree[] = [];
   for (let tries = 0; tries < 80 && out.length < want; tries++) {
     const a = rand() * Math.PI * 2;
+    if (d.shape) {
+      const far = Math.sqrt(rand());
+      const p = { x: Math.cos(a) * far, y: Math.sin(a) * far };
+      const q = { x: d.x + p.x * d.r, y: d.y + p.y * d.r };
+      if (!within(d.shape, p, 0.09) || Math.hypot(p.x - d.heart!.x, p.y - d.heart!.y) < 0.27 || out.some((t) => Math.hypot(t.x - q.x, t.y - q.y) < s * 1.5)) continue;
+      out.push({ ...q, s: s * (0.85 + rand() * 0.3), pine: rand() < 0.4 });
+      continue;
+    }
     const dist = (0.25 + Math.sqrt(rand()) * 0.55) * d.r;
     const off = Math.abs(Math.atan2(Math.sin(a - d.port), Math.cos(a - d.port)));
     if (off < 0.75 && dist > d.r * 0.3) continue;
@@ -163,6 +194,16 @@ function trees(d: DrawnIsland, u: number): Tree[] {
     out.push({ x, y, s: s * (0.85 + rand() * 0.3), pine: rand() < 0.4 });
   }
   return out.sort((a, b) => a.y - b.y);
+}
+
+/** Whether `p` lies inside `shape`, `inset` or more from its corners. */
+function within(shape: readonly Pt[], p: Pt, inset: number): boolean {
+  let inside = false;
+  shape.forEach((a, i) => {
+    const b = shape[(i + 1) % shape.length]!;
+    if (a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+  });
+  return inside && shape.every((a) => Math.hypot(a.x - p.x, a.y - p.y) > inset);
 }
 
 function tree(ctx: CanvasRenderingContext2D, t: Tree, c: (h: string) => string, shade: number): void {

@@ -1,3 +1,4 @@
+import { inFrom, type Island } from './coast';
 import type { Dressing } from './dressing';
 import { BRIDGE, landReach } from './land-plan';
 import type { WorldLayout } from './layout';
@@ -33,7 +34,7 @@ export class WalkGrid {
 
   constructor(layout: WorldLayout, dressing: Ground, private readonly spawn = dressing.start ?? layout.spawn) {
     this.landings = dressing.landings ?? [];
-    const islands = [...layout.hubs, ...layout.zones];
+    const islands: Island[] = [...layout.hubs, ...layout.zones];
     this.minX = Math.min(...islands.map((c) => c.x - c.radius)) - OUT;
     this.minZ = Math.min(...islands.map((c) => c.z - c.radius)) - OUT;
     this.w = Math.ceil((Math.max(...islands.map((c) => c.x + c.radius)) + OUT - this.minX) / CELL);
@@ -44,6 +45,7 @@ export class WalkGrid {
     for (const c of islands) {
       const r = c.radius + OUT;
       this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => {
+        if (c.coast) return inFrom(c, x, z) >= PLAYER;
         const d = Math.hypot(x - c.x, z - c.z);
         return d <= c.radius - PLAYER || (d <= r && d <= landReach(c, x, z) - PLAYER);
       }, 1);

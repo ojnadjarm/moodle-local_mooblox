@@ -9,7 +9,7 @@ import { LIGHTHOUSE } from './light-art';
  * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. A cut-stone quay to `quay`,
  * a grand stair to a broad landing at `stageY` (`stage` its foot, `stageEnd` its sea edge, `stageHalf` its half width), a
  * pier `fingerHalf` wide right of the slip out to a round head at `tip`, the boat moored bow to the island at `berth`, the kid
- * ashore at `step`, `stepV` aside of the bow. `mouth` is that of a port without a wall.
+ * ashore at `step`, `stepV` aside of the bow. `mouth` is that of the Lobby's, past its lagoon.
  */
 export const PORT = {
   quay: 5,
@@ -22,7 +22,7 @@ export const PORT = {
   step: 10.6,
   stepV: -1.9,
   berth: 15.9,
-  mouth: 27,
+  mouth: 60,
   stageY: WATER_Y + 0.5,
 } as const;
 
@@ -36,7 +36,7 @@ export function onQuay(h: Pick<Harbour, 'radius' | 'big'>, u: number, v: number)
 
 /**
  * Every port of a course: a round wall with a tower either side of its mouth and the rainbow's landing left of the slip. The
- * Lobby's has the landing, the open sea for a mouth and no wall.
+ * Lobby's has the landing and lies in its island's lagoon, without a wall.
  */
 export type PortKind = 'walled' | 'lobby';
 
@@ -116,7 +116,7 @@ export interface Pose {
 /** One island's only port. */
 export interface Harbour {
   readonly island: number;
-  /** The island's radius (the breakwater starts on its beach). */
+  /** The island's radius (the wall starts on its beach). */
   readonly radius: number;
   /** The plaza ports are the big ones. */
   readonly big: boolean;
@@ -136,7 +136,7 @@ export interface Harbour {
   readonly reach: number;
   /** The port's light: the bowl on the left tower, the lamp of the Lobby's lighthouse. */
   readonly light: { readonly x: number; readonly y: number; readonly z: number };
-  /** Hull clearance circles: quay, stage, pier, landing, wall or breakwater. */
+  /** Hull clearance circles: quay, stage, pier, landing, wall or the lagoon's arm. */
   readonly solids: Circle[];
 }
 
@@ -147,12 +147,15 @@ export function portPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>, u: number, v: num
   return { x: h.x + s * u + c * v, z: h.z + c * u - s * v };
 }
 
-/** Whether (x, z) is on the water inside port `h`'s wall, or in the gap between its towers. */
+/** The Lobby's lagoon (port space): how far out it reaches, how wide it is to each side, and the head of the arm on its right. */
+export const LAGOON = { u: PORT.mouth, v: 37, head: { u: 47.5, v: 26, r: 8 } } as const;
+
+/** Whether (x, z) is on the water inside port `h`'s wall or in the gap between its towers, or in the Lobby's lagoon. */
 export function inBasin(h: Harbour, x: number, z: number): boolean {
-  if (h.kind !== 'walled') return false;
   const [dx, dz] = [x - h.x, z - h.z];
   const u = dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw);
   const v = Math.abs(dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw));
+  if (h.kind === 'lobby') return u > 0 && u < LAGOON.u && v < (u < LAGOON.head.u ? LAGOON.v : LAGOON.head.v - LAGOON.head.r);
   if (u < 0 || u > WALL.u + WALL.r) return false;
   const [a, b] = [Math.max(28, Math.min(WALL.u, u)), WALL.u];
   // Straight from the wall's widest (v 20.4 at u 28) to the towers.
@@ -235,7 +238,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       ring(STUMP.u, STUMP.v, STUMP.r);
       // No boat squeezes in behind the landing.
       ring(landing.u, -19, 1.5);
-    } else for (const b of breakwater(c.radius)) ring(b.u, b.v, b.r);
+    } else ring(LAGOON.head.u, LAGOON.head.v, LAGOON.head.r);
     const light = kind === 'lobby' ? { ...LIGHT, y: LIGHT_FOOT + LIGHTHOUSE.lampY } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
     return {
       island: p.island,
@@ -254,26 +257,9 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
   });
 }
 
-/** Where the Lobby's lighthouse stands on its breakwater's head, and its foot's height. */
-export const LIGHT = { u: 20, v: -23 } as const;
-
-export const LIGHT_FOOT = WATER_Y - 0.4;
-
-/** The Lobby's breakwater's boulders in port space, from the beach of an island of `radius` round to the light's rock. */
-export function breakwater(radius: number): { u: number; v: number; r: number }[] {
-  const out: { u: number; v: number; r: number }[] = [];
-  const v0 = -Math.min(15.5, radius * 0.92);
-  const u0 = Math.sqrt(radius * radius - v0 * v0) - radius + 1;
-  const n = 11;
-  for (let k = 0; k <= n; k++) {
-    const t = k / n;
-    // A gentle arc out from the beach on the left, bowing towards the slip, ending under the light.
-    const u = u0 + t * (LIGHT.u - u0);
-    const v = v0 + t * (LIGHT.v - v0) + Math.sin(t * Math.PI) * 1.4;
-    out.push({ u, v, r: k === n ? 2.8 : 1.5 + ((k * 7) % 3) * 0.25 });
-  }
-  return out;
-}
+/** Where the Lobby's harbour light stands, on the head of the lagoon's arm, and its foot's height. */
+export const LIGHT = { u: 49, v: 24 } as const;
+export const LIGHT_FOOT = 0;
 
 export function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));

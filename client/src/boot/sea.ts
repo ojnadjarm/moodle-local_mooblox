@@ -43,6 +43,7 @@ import { Haze, installHaze, keepClear } from '../world/haze';
 import { IslandBuilder } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
+import { inFrom, withHome, type Island } from '../world/coast';
 import type { Circle, WorldLayout } from '../world/layout';
 import { HomeWorks } from '../world/clockwork';
 import { startLife } from '../world/life';
@@ -189,9 +190,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Islands: the course world's own builders over the sea layout, no bridges (designWorld's port mode), one port each.
   const layoutOf = (w: WorldData): WorldLayout => new SeaLayout(new IslandLayout(deps.home ? { ...look.size, hubRadius: deps.home.radius } : look.size)).layout(w);
   let layout: WorldLayout = layoutOf(world);
-  const circles: Circle[] = [...layout.hubs, ...layout.zones];
   const portPlan = new PortPlan(layout);
   const { ports } = portPlan;
+  if (deps.home) layout = withHome(layout, deps.home.shape(ports[0]!));
+  const circles: Island[] = [...layout.hubs, ...layout.zones];
   const islandBuilder = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]);
   const islandGroup = islandBuilder.build(world, layout, deps.home?.land(ports[0]!));
   // The course main island's one name sign is its gateway's (T2812): its port's arch carries no board.
@@ -397,7 +399,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Course progress seen from the sea: bloom, next step, currents, guardians, treasure.
   const seaIslands: SeaIsland[] = circles.map((c, i) => {
     const s = sectionOf(i);
-    return { index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: bloomLevel(doneOf(s), tracked(s)), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
+    return { ...c, index: i, section: s, bloom: bloomLevel(doneOf(s), tracked(s)), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
   });
   const islandOfSection = (id: number): number => seaIslands.findIndex((s) => s.section?.id === id);
   let nextAct = nextActivity(world);
@@ -675,7 +677,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const fixSolids = (): void => {
     boatSolids.length = 0;
     boatSolids.push(
-      ...circles.filter((_, i) => !sunk.has(i)).map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
+      ...(deps.home ? islandBuilder.shore : circles.filter((_, i) => !sunk.has(i))).map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
       ...isles().flatMap((f) => headlandSolids(f, Sail.shore)),
       ...ports.filter((h) => !sunk.has(h.island)).flatMap((h) => h.solids),
       ...sightSets.flatMap((s) => s.solids).map((c) => ({ ...c, radius: c.radius + 1.6 })),
@@ -901,13 +903,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
         // Its body is its ground and its port, and nothing while the haze hides it.
-        const { x, z, radius } = circles[h.island]!;
+        const isle = circles[h.island]!;
         const hidden = Math.hypot(h.x - state.x, h.z - state.z) > (stage.scene.fog as Fog).far;
         const port = { x: h.x, y: 3, z: h.z, r: 6 };
         const hit = ({ ray }: Raycaster, slack: number, solid: number): number | null => {
           if (hidden) return null;
           const p = solid < Infinity ? ray.at(solid, isleAt) : null;
-          return p && p.y > WATER_Y && Math.hypot(p.x - x, p.z - z) < radius ? solid : ballHit(ray.origin, ray.direction, port, slack);
+          return p && p.y > WATER_Y && inFrom(isle, p.x, p.z) > 0 ? solid : ballHit(ray.origin, ray.direction, port, slack);
         };
         out.push({ key: `island:${h.island}`, name: nameOf(h.island), ...port, pinY: 9, ...(shutOf(h.island) === null ? leadTo(h.island) : null), hit, run: () => sailIn(h.island) });
       }
@@ -1402,6 +1404,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
             x: s.x,
             z: s.z,
             radius: s.radius,
+            outline: s.outline,
             name: nameOf(s.index),
             awake: s.awake,
             lit: guards[s.index]!.beast ? isLit(guards[s.index]!) : null,

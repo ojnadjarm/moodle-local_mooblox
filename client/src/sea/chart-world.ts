@@ -2,9 +2,10 @@ import type { Destination } from '../domain/destination';
 import { THEMES, type ThemeId } from '../world/landmarks/themes';
 import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { islandLabel, INK, type ChartType } from './chart-ink';
-import { drawBoat, drawPort, drawRibbon, drawRose, portParts, ribbonBox } from './chart-marks';
+import { drawBoat, drawPort, drawRibbon, drawRose, ribbonBox } from './chart-marks';
 import { chartFrame, freeSpot, placeLabels, type Box, type ChartFrame, type Pt } from './chart-plan';
-import type { Disc } from './chart-room';
+import { portOf, shapeOf, type Disc } from './chart-room';
+import { PORT, portPoint } from './ports';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import type { ChartWorld, WorldStop } from './world-chart-plan';
 
@@ -119,12 +120,8 @@ export function drawWorldPaper(
   const stops = new Map(cw.stops.map((s, i) => [s.course, { x: pts[i]!.x, y: pts[i]!.y, r: g }]));
 
   // The hub's port on its drawn rim, facing the harbour mouth's way out.
-  const b = Math.atan2(f.py(cw.mouth.z) - hub.y, f.px(cw.mouth.x) - hub.x);
-  const rim = { x: hub.x + Math.cos(b) * hub.r, y: hub.y + Math.sin(b) * hub.r };
-  const out = { x: Math.sin(cw.mouth.yaw), y: Math.cos(cw.mouth.yaw) };
-  const right = { x: Math.cos(cw.mouth.yaw), y: -Math.sin(cw.mouth.yaw) };
-  const ps = Math.max(7 * u, Math.min(12 * u, hub.r * 0.3));
-  const port = portParts(rim, out, right, ps, u);
+  const quay = { ...cw.hub, port: { ...portPoint(cw.mouth, -PORT.mouth, 0), yaw: cw.mouth.yaw } };
+  const { bearing, rim, out, right, light, port } = portOf(quay, hub, u);
   const mouth = { x: f.px(cw.mouth.x), y: f.py(cw.mouth.z), out };
 
   // Names, then the rose and key in the emptiest corners, clear of the controls bar.
@@ -156,7 +153,7 @@ export function drawWorldPaper(
   const legendBox = roomy ? freeSpot([...corners(sea, lw, lh, u)].reverse().sort((a, c) => c.y - a.y), glyphs, taken) : null;
 
   const rose = roseBox ? { x: roseBox.x + roseBox.w / 2, y: roseBox.y + roseBox.h / 2 + 6 * u } : { x: sea.x + sea.w / 2, y: sea.y + sea.h / 2 };
-  const hubIsl: DrawnIsland = { x: hub.x, y: hub.y, r: hub.r, seed: 0, awake: true, home: true, port: b };
+  const hubIsl: DrawnIsland = { x: hub.x, y: hub.y, r: hub.r, seed: 0, awake: true, home: true, port: bearing, ...shapeOf(quay) };
   const little = cw.stops.map((s): DrawnIsland => ({ ...stops.get(s.course)!, seed: s.course, awake: s.state !== 'locked', home: false, port: 0 }));
   paintSheet(ctx, w, h, sea, u, rose, (x, y) => discs.some((d) => Math.hypot(d.x - x, d.y - y) < d.r * 2.1), () => drawShallows(ctx, [hubIsl, ...little], u * 0.6));
   drawNeatline(ctx, w, h, m, band, u);
@@ -179,7 +176,7 @@ export function drawWorldPaper(
   ctx.restore();
 
   drawIsland(ctx, hubIsl, u);
-  drawPort(ctx, rim, out, right, ps, u, true, false);
+  drawPort(ctx, rim, out, right, port.size, u, true, false, false, light);
   const order = cw.stops.map((_, i) => i).sort((a, c) => pts[a]!.y - pts[c]!.y);
   for (const i of order) drawStop(ctx, little[i]!, cw.stops[i]!, u);
   if (roseBox) drawRose(ctx, rose.x, rose.y, rr, u, t.legend * dpr * 1.15);

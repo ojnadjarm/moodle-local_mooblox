@@ -25,6 +25,8 @@ type Rand = () => number;
 /** A tree being built: solid parts that cast the shadow, and loose leaves drawn only up close. */
 class Skins {
   readonly solid: BufferGeometry[] = [];
+  /** The same tree in few triangles, for far off and for its shadow; empty where a species has none. */
+  readonly far: BufferGeometry[] = [];
   readonly pos: number[] = [];
   readonly col: number[] = [];
   private readonly k = new Color();
@@ -90,6 +92,19 @@ function cushion(out: Skins, { c, r }: Lump, leaves: number, random: Rand, squas
   }
 }
 
+/** A cushion as a cut lump of 20 faces, as big as the shingled one. */
+function plainCushion(out: Skins, { c, r }: Lump, squash: Vector3): BufferGeometry {
+  const pos = new IcosahedronGeometry(r * 1.1, 0).getAttribute('position');
+  const [at, col, k]: [number[], number[], Color] = [[], [], new Color()];
+  const n = new Vector3();
+  for (let t = 0; t < pos.count; t += 3) {
+    const tri = [0, 1, 2].map((i) => new Vector3().fromBufferAttribute(pos, t + i).multiply(squash).add(c));
+    k.set(out.shade(n.copy(tri[0]!).add(tri[1]!).add(tri[2]!).divideScalar(3).sub(c).normalize()));
+    for (const p of tri) at.push(p.x, p.y, p.z), col.push(k.r, k.g, k.b);
+  }
+  return tag(painted(at, col), Surface.foliage);
+}
+
 interface Bark {
   readonly ridge: number;
   readonly groove: number;
@@ -145,6 +160,8 @@ function crowned(crowns: readonly Crown[], bark: Bark, top: number, squash: Vect
     const fork = trunk(out, h, h * top, lean, bark, random);
     for (const { c } of lumps) branch(out, fork, c, h * bark.thick * twig, bark.groove);
     for (const l of lumps) cushion(out, l, leaves, random, squash, lumps);
+    out.far.push(tag(limb([[0, -0.1, 0, h * bark.thick * 1.5], [fork.x, fork.y, fork.z, h * bark.thick * 0.8], [lumps[0]!.c.x, lumps[0]!.c.y, lumps[0]!.c.z, h * bark.thick * 0.4]], bark.ridge, 4), Surface.bark));
+    for (const l of lumps) out.far.push(plainCushion(out, l, squash));
   };
 }
 
@@ -289,6 +306,8 @@ function fern(x: number, z: number, r: number, random: Rand): BufferGeometry {
 export interface Grove {
   readonly solid: BufferGeometry;
   readonly loose: BufferGeometry;
+  /** The trees alone in few triangles, for far off and for their shadow. */
+  readonly far: BufferGeometry | null;
   readonly trunks: readonly (readonly [number, number])[];
 }
 
@@ -296,11 +315,12 @@ export function grove(species: Species, seed: number): Grove {
   const random = seededRandom(seed);
   const base = random() * Math.PI * 2;
   const spots = ([[0, 0, 6.4], [2.5, 0, 4.7], [2.3, 2, 3.3]] as const).map(([d, da, h]) => [Math.cos(base + da) * d, Math.sin(base + da) * d, h] as const);
-  const [solid, loose]: [BufferGeometry[], BufferGeometry[]] = [[], []];
+  const [solid, loose, far]: [BufferGeometry[], BufferGeometry[], BufferGeometry[]] = [[], [], []];
   spots.forEach(([x, z, h], i) => {
     const tree = new Skins(GREENS[species]);
     GROW[species](tree, h, i as Size, random);
     solid.push(...tree.solid.map((g) => g.translate(x, 0, z)));
+    far.push(...tree.far.map((g) => g.translate(x, 0, z)));
     if (tree.pos.length) loose.push(painted(tree.pos, tree.col).translate(x, 0, z));
   });
   const [bx, bz] = [Math.cos(base + 3.6) * 1.9, Math.sin(base + 3.6) * 1.9];
@@ -308,8 +328,9 @@ export function grove(species: Species, seed: number): Grove {
   const lumps: Lump[] = [{ c: new Vector3(bx, 0.42, bz), r: 0.8 }, { c: new Vector3(bx * 0.8 + 0.7, 0.3, bz * 0.8 - 0.5), r: 0.55 }];
   for (const l of lumps) cushion(bush, l, l.r > 0.6 ? 14 : 8, random, new Vector3(1, 0.8, 1), lumps);
   solid.push(...bush.solid);
+  if (far.length) far.push(...lumps.map((l) => plainCushion(bush, l, new Vector3(1, 0.8, 1))));
   loose.push(painted(bush.pos, bush.col), ...[1.1, 3.0, 5.2].map((a) => fern(Math.cos(base + a) * 1.15, Math.sin(base + a) * 1.15, 0.62, random)));
-  return { solid: swaying(bakeAo(join(solid), 0, 1.6, 0.34)), loose: swaying(join(loose)), trunks: spots.map(([x, z]) => [x, z] as const) };
+  return { solid: swaying(bakeAo(join(solid), 0, 1.6, 0.34)), loose: swaying(join(loose)), far: far.length ? swaying(join(far)) : null, trunks: spots.map(([x, z]) => [x, z] as const) };
 }
 
 /** The blossom tree's height, how far its crown reaches and how high it hangs (m). */
@@ -322,7 +343,7 @@ export function blossomTree(seed: number): Grove {
   const random = seededRandom(seed);
   const tree = new Skins(BLOSSOMS);
   crowned(BLOSSOM, { ridge: 0xa87862, groove: 0x7a5247, sides: 8, thick: 0.05 }, 0.46, new Vector3(1, 0.66, 1), 24, 0.6)(tree, BLOSSOM_TREE.h, 0, random);
-  return { solid: swaying(bakeAo(join(tree.solid), 0, 1.6, 0.34)), loose: swaying(painted(tree.pos, tree.col)), trunks: [[0, 0]] };
+  return { solid: swaying(bakeAo(join(tree.solid), 0, 1.6, 0.34)), loose: swaying(painted(tree.pos, tree.col)), far: swaying(join(tree.far)), trunks: [[0, 0]] };
 }
 
 /** Leafy bushes as at a grove's feet, one cushion per lump. */

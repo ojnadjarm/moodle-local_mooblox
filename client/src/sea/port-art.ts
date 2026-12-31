@@ -1,13 +1,13 @@
 import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
 import type { BeastKind } from '../world/beasts';
-import { DECK_Y, paintPlace, PLAZA_BEAST, WATER_Y, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
+import { DECK_Y, paintPlace, PLAZA_BEAST, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
 import { join } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { RAINBOW } from '../travel/keeper';
-import { breakwater, landingOf, LIGHT, LIGHT_FOOT, PIER_HEAD, PORT, portPoint, type Harbour } from './ports';
+import { landingOf, LIGHT, LIGHT_FOOT, PIER_HEAD, PORT, portPoint, type Harbour } from './ports';
 import { wallParts } from './harbour-wall';
 import { lighthouseParts } from './light-art';
 import { rainbowLanding } from './rainbow-landing';
@@ -32,7 +32,7 @@ export interface PortArt {
  * A port in the Mooblox low-poly style: a stone quay on two arches, a grand stair down to a broad landing with a compass rose,
  * a pier with a round head right of the slip and the rainbow's landing left of it; a gate made of an upturned boat, cargo, a
  * bench; round it a wall with two towers, two of `beast` asleep on them. A plaza port is wider with a tall flag; the Lobby's has
- * a fish stall and a cart, and for a wall a boulder breakwater out to the lighthouse.
+ * a fish stall and a cart, and for a wall the light on the head of its lagoon.
  * Without `board` the gate hangs no name (the course main island's name is on its gateway).
  */
 export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKind = PLAZA_BEAST): PortArt {
@@ -76,18 +76,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     const wall = wallParts(h.radius, beast);
     place(wall.solid, true);
     place(wall.trim, false);
-  } else place(lighthouseParts().map((g) => g.translate(LIGHT.v, LIGHT_FOOT, LIGHT.u)), false);
-  // Breakwater: faceted boulders from the beach round to the lighthouse rock.
-  const rocks = h.kind === 'walled' ? [] : breakwater(h.radius);
-  rocks.forEach((b, k) => {
-    const g = new IcosahedronGeometry(b.r, 0).scale(1, k === rocks.length - 1 ? 0.55 : 0.75, 1).rotateY(rand() * 6).rotateX((rand() - 0.5) * 0.4);
-    part(g, k % 3 === 1 ? p.stoneDark : p.rock, b.u, WATER_Y + b.r * 0.22, b.v, false);
-  });
-  for (let k = 0; k + 1 < rocks.length; k++) {
-    const a = rocks[k]!;
-    const b = rocks[k + 1]!;
-    part(new IcosahedronGeometry(0.8 + rand() * 0.3, 0).rotateY(rand() * 6), p.rock, (a.u + b.u) / 2, WATER_Y - 0.1, (a.v + b.v) / 2 - 0.4, false);
-  }
+  } else place(lighthouseParts().map((g) => g.translate(LIGHT.v, LIGHT_FOOT, LIGHT.u)), true);
 
   // The gate at the quay's root: two posts, the upturned boat over them, the name board under it.
   const { u: gate, half: post } = ARCH;

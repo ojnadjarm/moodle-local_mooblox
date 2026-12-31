@@ -22,6 +22,7 @@ import type { Dressing, HomeFixtures } from '../world/dressing';
 import type { HallwayLog } from '../world/hallway';
 import type { HomeSignText } from '../world/home-sign';
 import type { HomeLand } from '../world/island-builder';
+import type { Island } from '../world/coast';
 import type { Circle, WorldLayout } from '../world/layout';
 import type { LookPalette } from '../world/look';
 import type { ModelLibrary } from '../world/model-library';
@@ -90,9 +91,10 @@ export interface SeaStay {
   readonly yaw: number;
 }
 
-/** A home island of its own: its reach (the sea's circle round it), its ground and its dressing round its port. */
+/** A home island of its own: the radius its port stands on, and round that port all its land, its ground and its dressing. */
 export interface HomeIsland {
   readonly radius: number;
+  shape(port: Harbour): Island;
   land(port: Harbour): HomeLand;
   design(layout: WorldLayout, port: Harbour, palette: LookPalette): Dressing;
 }

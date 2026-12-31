@@ -6,8 +6,8 @@ import { ARCH, BOLLARD } from './port-art';
 import { PORT, portPoint, type Harbour } from './ports';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
-/** Channel buoys stand this far out on the approach, this far either side of the slip axis. */
-const BUOY = { u: PORT.mouth + 5, v: 5.5 } as const;
+/** Channel buoys stand this far out on the approach (in the Lobby's lagoon in its mouth), this far either side of the slip axis. */
+const BUOY = { walled: 32, lobby: 54, v: 5.5 } as const;
 /** A buoy's float bottom rides this low: the float half under, the band and all above in the air. */
 export const BUOY_Y = WATER_Y - 0.2;
 /** Bow cleats in the boat's frame (x across, y up, z along the bow). */
@@ -84,7 +84,7 @@ export class HarbourLife implements SeaSystem {
           herd.hide(i);
           continue;
         }
-        const p = portPoint(h, BUOY.u, side * BUOY.v);
+        const p = portPoint(h, BUOY[h.kind], side * BUOY.v);
         const bob = Math.sin(t * 1.3 + i + side) * 0.1;
         herd.set(i, p.x, BUOY_Y + bob, p.z, h.yaw + t * 0.1, Math.sin(t * 1.1 + i) * 0.08, Math.cos(t * 0.9 + side) * 0.08);
       }

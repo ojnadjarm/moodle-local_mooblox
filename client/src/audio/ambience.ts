@@ -1,3 +1,4 @@
+import { inFrom, type Island } from '../world/coast';
 import type { Circle } from '../world/layout';
 import type { AudioEngine, Point } from './engine';
 import { BEDS, type CallId } from './sounds';
@@ -37,12 +38,11 @@ const GULL_OUT = 10;
 const GULL_UP = 9;
 
 /** Metres from (x, z) in to the island's rim (negative past it). */
-export function toRim(island: Circle, x: number, z: number): number {
-  return island.radius - Math.hypot(x - island.x, z - island.z);
-}
+export const toRim = inFrom;
 
-/** The rim point nearest (x, z), pushed `out` m over the water. */
-export function rimPoint(island: Circle, x: number, z: number, out = 0): { x: number; z: number } {
+/** The rim point nearest (x, z), pushed `out` m over the water where the rim is a circle. */
+export function rimPoint(island: Island, x: number, z: number, out = 0): { x: number; z: number } {
+  if (island.outline) return island.outline.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(a.x - x, a.z - z) ? p : a));
   const dx = x - island.x;
   const dz = z - island.z;
   const d = Math.hypot(dx, dz) || 1;

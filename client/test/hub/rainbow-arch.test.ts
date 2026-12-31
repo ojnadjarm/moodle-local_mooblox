@@ -116,9 +116,11 @@ describe('RainbowArches', () => {
     const arches = new RainbowArches(slots, mouth, source());
     const near = slots[2]!;
     const camera = new PerspectiveCamera();
-    camera.position.set(near.x * 1.2, 2, near.z * 1.2);
-    const draw = () => arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
-    draw();
+    camera.position.set(near.x * 3, 2, near.z * 3);
+    camera.lookAt(mouth.x, 2, mouth.z);
+    camera.updateMatrixWorld();
+    arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+    expect(arches.bands.count).toBe(4);
     const m = new Matrix4();
     const order = Array.from({ length: 4 }, (_, k) => {
       arches.bands.getMatrixAt(k, m);
@@ -128,6 +130,26 @@ describe('RainbowArches', () => {
     expect(order).toEqual([...order].sort((a, b) => b - a));
     arches.names.getMatrixAt(3, m);
     expect(new Vector3().setFromMatrixPosition(m).x).toBeCloseTo(near.x);
+    arches.dispose();
+  });
+
+  it('leaves out the arches behind the camera and brings them back when it turns', () => {
+    const slots = plan(courses(4), mouth);
+    const arches = new RainbowArches(slots, mouth, source());
+    const near = slots[2]!;
+    const camera = new PerspectiveCamera(20);
+    camera.position.set(mouth.x, 2, mouth.z);
+    const look = (k: number): number => {
+      camera.lookAt(mouth.x + (near.x - mouth.x) * k, 2, mouth.z + (near.z - mouth.z) * k);
+      camera.updateMatrixWorld();
+      arches.bands.onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+      return arches.bands.count;
+    };
+    expect(look(-1)).toBe(0);
+    expect(look(1)).toBeGreaterThan(0);
+    const m = new Matrix4();
+    arches.names.getMatrixAt(arches.names.count - 1, m);
+    expect(Math.hypot(m.elements[12]! - near.x, m.elements[14]! - near.z)).toBeLessThan(5);
     arches.dispose();
   });
 

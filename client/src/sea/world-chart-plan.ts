@@ -1,3 +1,4 @@
+import type { Island } from '../world/coast';
 import type { Slot } from '../hub/horizon-plan';
 import type { Pose } from './ports';
 
@@ -34,7 +35,7 @@ export interface WorldStop {
 
 /** What the world level draws: the hub island, its harbour mouth, a stop per course, and each path as legs between points. */
 export interface ChartWorld {
-  readonly hub: { readonly x: number; readonly z: number; readonly radius: number };
+  readonly hub: Island;
   readonly mouth: Pose;
   readonly stops: readonly WorldStop[];
   readonly routes: readonly (readonly { readonly x: number; readonly z: number }[])[];

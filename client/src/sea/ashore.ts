@@ -1,4 +1,4 @@
-import type { Circle } from '../world/layout';
+import { inFrom, type Island } from '../world/coast';
 import { landReach } from '../world/land-plan';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
@@ -130,10 +130,12 @@ export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, clicked
 
 /** Metres past an island's rim its beach still counts as land. */
 const RIM = 2;
+/** The same where an island has a coast of its own: its beach runs further out. */
+const BEACH = 6;
 
 /** Whether (x, z) is over an island (its beach included) or a port's walks (quay, stair, stage, piers, the rainbow's landing). */
-export function onLand(circles: readonly Circle[], ports: readonly Harbour[], x: number, z: number): boolean {
-  if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM)) return true;
+export function onLand(circles: readonly Island[], ports: readonly Harbour[], x: number, z: number): boolean {
+  if (circles.some((c) => (c.coast ? inFrom(c, x, z) > -BEACH : Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM))) return true;
   return ports.some((h) => {
     const l = toPort(h, x, z);
     return (l.u > -RIM && l.u <= PORT.quay && Math.abs(l.v) < quayHalf(h.big) + 0.5) || onStage(l.u, l.v) || onLanding(h, l.u, l.v) !== null;

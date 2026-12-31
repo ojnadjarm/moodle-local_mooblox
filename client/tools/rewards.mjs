@@ -44,11 +44,11 @@ async function openAndClose(page, cmid) {
     const a = window.mooblox.view.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
     void window.mooblox.interaction.open(a);
   }, cmid);
-  const panel = page.locator('.mooblox-panel-backdrop:not([inert])');
+  const panel = page.locator('.mooblox-panel-backdrop').filter({ visible: true });
   await panel.waitFor({ state: 'visible', timeout: 5000 });
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
-  await panel.waitFor({ state: 'hidden', timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.mooblox-panel-backdrop')].every((p) => p.hidden), null, { timeout: 5000 });
 }
 
 /** Counts level-up cards shown from now on (a MutationObserver on the page). */
@@ -270,6 +270,7 @@ const modes = {
         check(burst.dom > 0 && !burst.points, `low: page burst (${burst.dom} sparks), no WebGL fireworks`);
         await p.screenshot({ path: join(out, 'goal-burst-low-400.png') });
       }
+      await frameMonument(p);
       await p.waitForTimeout(3500);
       const all = {};
       for (const name of ['collectibles', 'trophy-hall', 'monument']) all[name] = await extraOf(p, name);

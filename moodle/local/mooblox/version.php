@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.88 (the drawing board fits on a Moodle page)';
-$plugin->version = 2026123117;
+$plugin->release = '0.3.92 (storm waves meet the drawn sea without an edge)';
+$plugin->version = 2026123121;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

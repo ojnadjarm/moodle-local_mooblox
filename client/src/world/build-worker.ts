@@ -1,10 +1,12 @@
 import type { WorldData } from '../domain/types';
 import { unpackCourse, type LaidOut, type PackedCourse } from '../sea/course-dressing';
 import type { Placement } from './dressing';
+import type { Circle } from './layout';
 import type { BakedModel } from './model-library';
 import type { ModelSource, PrepInput, Prepped } from './district-prep';
 import { packGeometry, type PackedGeometry } from './geometry-pack';
 import type { Meadow } from './planting';
+import type { SeaMaps } from './sea-maps';
 
 /** Prepares district dressing (placement, colours, merge, collision BVH) somewhere other than the main thread. */
 export interface DistrictPrepper {
@@ -16,17 +18,25 @@ export interface DistrictPrepper {
   share(ids: readonly string[], lib: ModelSource): void;
   /** Lays a whole course out (islands, ports and all that stands on them); `named`: the main island's arch carries its name. */
   layOut(world: WorldData, named: boolean): Promise<LaidOut>;
+  /** The tile every sea's waves are read from (made once a page). */
+  waves(): Promise<WaveTile>;
+  /** The maps of the sea round `islands`. */
+  seaMaps(islands: readonly Circle[]): Promise<SeaMaps>;
 }
 
-/** Messages to the build worker: a course to lay out, the models a job needs (each sent once), then the job itself. */
+type WaveTile = Uint8Array<ArrayBuffer>;
+
+/** Messages to the build worker: a course to lay out, what a sea is drawn from, the models a job needs (each sent once), then the job itself. */
 export type WorkerRequest =
   | { readonly kind: 'course'; readonly id: number; readonly world: WorldData; readonly named: boolean }
+  | { readonly kind: 'waves'; readonly id: number }
+  | { readonly kind: 'sea'; readonly id: number; readonly islands: readonly Circle[] }
   | { readonly kind: 'models'; readonly models: readonly { readonly id: string; readonly width: number; readonly height: number; readonly geometry: PackedGeometry }[] }
   | { readonly kind: 'part'; readonly id: number; readonly part: PackedPart }
   | { readonly kind: 'prep'; readonly id: number; readonly input: PackedInput };
 
 /** The build worker's answer to a job. */
-export type WorkerReply = { readonly id: number; readonly prepped: Prepped } | { readonly id: number; readonly course: PackedCourse };
+export type WorkerReply = { readonly id: number; readonly prepped: Prepped } | { readonly id: number; readonly course: PackedCourse } | { readonly id: number; readonly waves: WaveTile } | { readonly id: number; readonly sea: SeaMaps };
 
 /** A slice of a job's terrain, placements and blockers, sent ahead of the job (the job appends its own). */
 export interface PackedPart {
@@ -55,6 +65,7 @@ export class WorkerPrep implements DistrictPrepper {
   private readonly waiting = new Map<number, { resolve: (r: WorkerReply) => void; reject: (e: Error) => void }>();
   private readonly sent = new Set<string>();
   private next = 0;
+  private tile: Promise<WaveTile> | null = null;
   /** False once the worker failed (blocked or crashed): callers build inline from then on. */
   ok = true;
 
@@ -138,6 +149,14 @@ export class WorkerPrep implements DistrictPrepper {
     return this.ask({ kind: 'course', id: this.next++, world, named }).then((r) => unpackCourse((r as { course: PackedCourse }).course));
   }
 
+  waves(): Promise<WaveTile> {
+    return (this.tile ??= this.ask({ kind: 'waves', id: this.next++ }).then((r) => (r as { waves: WaveTile }).waves));
+  }
+
+  seaMaps(islands: readonly Circle[]): Promise<SeaMaps> {
+    return this.ask({ kind: 'sea', id: this.next++, islands: islands.map(({ x, z, radius }) => ({ x, z, radius })) }).then((r) => (r as { sea: SeaMaps }).sea);
+  }
+
   private ask(m: Extract<WorkerRequest, { id: number }>): Promise<WorkerReply> {
     return new Promise((resolve, reject) => {
       this.waiting.set(m.id, { resolve, reject });
@@ -160,6 +179,10 @@ let shared: WorkerPrep | null | undefined;
 
 /** The page's build worker, or null where workers do not exist or failed (districts are then prepared inline). */
 export function sharedPrep(): DistrictPrepper | null {
-  if (shared === undefined) shared = typeof Worker === 'undefined' ? null : new WorkerPrep();
+  if (shared === undefined) {
+    shared = typeof Worker === 'undefined' ? null : new WorkerPrep();
+    // Drawn while the page still fetches its world.
+    shared?.waves().catch(() => undefined);
+  }
   return shared?.ok ? shared : null;
 }

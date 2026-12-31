@@ -1,4 +1,4 @@
-import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type ShaderMaterial } from 'three';
+import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { isJump } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -60,6 +60,7 @@ import { PortPlan } from '../sea/port-plan';
 import { SailCamera } from '../sea/sail-camera';
 import { SeaEffects } from '../sea/sea-effects';
 import { SeaSky } from '../sea/sea-sky';
+import type { SeaMesh } from '../sea/swell';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -225,7 +226,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   if (homeSigns) scenery.add(homeSigns.mesh);
   islandGroup.add(scenery);
   stage.add(islandGroup);
-  const water = ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial).isShaderMaterial ? ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial) : null;
+  const seaMesh = islandGroup.getObjectByName('water') as SeaMesh;
+  const water = seaMesh.material;
+  const seaDrawn = setWaterIslands(water, islandBuilder.shore, tier === 'low');
   // The kid walks on each island's own land (a course that changes shape swaps one island's); the merged land is not drawn at sea.
   for (const m of islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops')) {
     m.removeFromParent();
@@ -329,6 +332,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand || stayAt ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
+  await seaDrawn;
   while (startUnit.busy) await new Promise((done) => setTimeout(done));
   streamer.finishWanted(spawn.x, spawn.z);
   solids();
@@ -446,8 +450,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     islands: circles,
     ports: ports.map((h) => h.mouth),
     target: () => (next !== null ? ports[next]!.mouth : null),
-  }, { boat: state, spin: (r) => boat.spin(r) }, water, { seed: world.courseId, look, store: storage() });
+  }, { boat: state, spin: (r) => boat.spin(r) }, seaMesh, { seed: world.courseId, store: storage() });
   const { weather, phenomena, demo } = sky;
+  // Compiled now: the first storm costs no long frame.
+  const bigWaves = phenomena.swell.drawnWith();
+  if (bigWaves) warmup.compile(bigWaves, stage.camera, stage.scene, settings.post);
   const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), sky.choice);
   let aim: OwnAim | null = null;
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
@@ -1028,7 +1035,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       swapChild(glow, i, lamps.children[0]!);
     }
     for (const i of seen) units[i]!.finish();
-    if (water) setWaterIslands(water, shores());
+    void setWaterIslands(water, shores(), tier === 'low');
     props.sync(next, l);
     propIsland = propIslands(l);
     goPlot = goPlot && plotOf(goPlot.activityId);
@@ -1074,7 +1081,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     builds[i]!.group.visible = false;
     for (const set of lighthouseSets) set.drop(i);
     Object.assign(seaIslands[i]!, { awake: true });
-    if (water) setWaterIslands(water, shores());
+    void setWaterIslands(water, shores(), tier === 'low');
     fixSolids();
     solids();
   };
@@ -1102,7 +1109,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     budget.begin();
     ctx.time += dt;
     kit.time.value = ctx.time;
-    if (water) water.uniforms['uTime']!.value = ctx.time;
+    water.uniforms['uTime']!.value = ctx.time;
     const afloat = mode !== 'walk';
     ctx.afloat = afloat;
     const raw = gated.frozen && mode === 'sail' ? input.read() : null;

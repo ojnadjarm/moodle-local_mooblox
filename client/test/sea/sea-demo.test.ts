@@ -29,7 +29,7 @@ async function demoSea() {
   const world = { islands, ports, target: () => null, busy: () => false };
   const weather = new Weather(env, world, 'lots', 30);
   const boat = boatAt(500, 500, 0.6);
-  const ph = new Phenomena(env, weather.plan, world, weather, { boat, spin: () => undefined }, null, { deep: 0, foam: 0xffffff, sun: [0.6, 0.62, 0.5] });
+  const ph = new Phenomena(env, weather.plan, world, weather, { boat, spin: () => undefined }, null);
   const demo = new SeaDemo(fake() as unknown as HTMLElement, ph, weather, pacer);
   const ctx = { boat, afloat: false, time: 0, quiet: false, next: null, camera: new PerspectiveCamera(55, 400 / 800) } as unknown as SeaContext & { time: number; afloat: boolean };
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };

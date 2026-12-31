@@ -27,6 +27,9 @@ class character {
     /** @var string T1302 value: a preset body letter and an optional shirt colour. */
     const LEGACY = '/^[a-r](_(red|orange|yellow|green|teal|blue|purple|pink))?$/';
 
+    /** @var int Largest look accepted (bytes). */
+    const MAX = 4000;
+
     /** @var array|null Decoded catalogue. */
     private static ?array $catalogue = null;
 
@@ -43,14 +46,14 @@ class character {
     }
 
     /**
-     * Cleans a preference value: a valid look comes back as compact JSON, a T1302 value as is, anything else as ''.
+     * Cleans a preference value: the known fields of a look as compact JSON, a T1302 value as is, anything else as ''.
      *
      * @param mixed $value the submitted value
      * @param string $name the preference name
      * @return string
      */
     public static function clean($value, string $name = ''): string {
-        if (!is_string($value) || strlen($value) > 1000) {
+        if (!is_string($value) || strlen($value) > self::MAX) {
             return '';
         }
         if (preg_match(self::LEGACY, $value)) {
@@ -61,17 +64,13 @@ class character {
             return '';
         }
         $catalogue = self::catalogue();
-        if (($look['v'] ?? null) !== $catalogue['version'] || count($look) !== count($catalogue['fields']) + 1) {
-            return '';
-        }
-        $clean = ['v' => $catalogue['version']];
+        $clean = [];
         foreach ($catalogue['fields'] as $field => $list) {
             $id = $look[$field] ?? null;
-            if (!is_string($id) || !in_array($id, $catalogue['lists'][$list], true)) {
-                return '';
+            if (in_array($id, $catalogue['lists'][$list], true)) {
+                $clean[$field] = $id;
             }
-            $clean[$field] = $id;
         }
-        return json_encode($clean);
+        return $clean ? json_encode(['v' => $catalogue['version']] + $clean) : '';
     }
 }

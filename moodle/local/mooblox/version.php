@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.75 (on several paths the student chooses)';
-$plugin->version = 2026123102;
+$plugin->release = '0.3.76 (a saved kid or boat survives new items)';
+$plugin->version = 2026123104;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

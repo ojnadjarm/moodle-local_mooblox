@@ -156,7 +156,7 @@ export class AvatarPicker {
     const tools = this.element.querySelector('.mooblox-creator-tools')!;
     this.undoButton = this.button_('mooblox-creator-btn mooblox-creator-undo', strings.creator_undo, () => this.show(this.history.undo()));
     tools.append(
-      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.change(randomLook())),
+      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.change(randomLook(Math.random, this.current))),
       this.undoButton,
     );
     const stage = this.element.querySelector<HTMLElement>('.mooblox-creator-stage')!;

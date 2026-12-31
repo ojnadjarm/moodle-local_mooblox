@@ -3,7 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
-import { decodeBoat, DEFAULT_BOAT, encodeBoat, FLAG_H, FLAG_W, floodFill, presetFlag } from '../../src/sea/boat-look';
+import { decodeBoat, DEFAULT_BOAT, encodeBoat, FLAG_COLOURS, FLAG_H, FLAG_W, floodFill, HULLS, presetFlag, SAILS, TRIMS } from '../../src/sea/boat-look';
 import { boatAt, sail, Sail, type SailEvents } from '../../src/sea/boat-motion';
 import { treasureSpot, X_CLEAR } from '../../src/sea/chart';
 import { currentEdges, flowAt, FLOW, routeAround, type Current } from '../../src/sea/currents';
@@ -105,8 +105,28 @@ describe('boat look', () => {
   it('round-trips through the preference and falls back on junk', () => {
     const look = { ...DEFAULT_BOAT, flag: presetFlag('heart') };
     expect(decodeBoat(encodeBoat(look))).toEqual(look);
-    expect(decodeBoat('h123456.sxyz.p9.f12')).toEqual(DEFAULT_BOAT);
+    expect(decodeBoat('h123456.sxyz.p9.f12')).toMatchObject(DEFAULT_BOAT);
     expect(decodeBoat(null)).toEqual(DEFAULT_BOAT);
+  });
+  it('a missing, unknown or broken part falls back alone', () => {
+    const red = { ...DEFAULT_BOAT, hull: 0xe23d2b };
+    expect(decodeBoat('he23d2b')).toEqual(red);
+    expect(decodeBoat(`${encodeBoat(red)}.bnarwhal`)).toMatchObject(red);
+    expect(decodeBoat(encodeBoat(red).replace('p1', 'p7'))).toMatchObject(red);
+    expect(decodeBoat('..he23d2b.')).toEqual(red);
+  });
+  it('a boat from a newer version is saved again with what this one does not know', () => {
+    const newer = `${encodeBoat(DEFAULT_BOAT).replace('p1', 'p7')}.bnarwhal.nfox`;
+    expect(encodeBoat(decodeBoat(newer))).toBe(newer);
+    expect(encodeBoat({ ...decodeBoat(newer), hull: 0xe23d2b })).toBe(newer.replace('h1e88e5', 'he23d2b'));
+    expect(encodeBoat({ ...decodeBoat(newer), pattern: 'half' })).toBe(newer.replace('p7', 'p2'));
+  });
+  it('the colours children have saved stay on the palette', () => {
+    expect(HULLS).toEqual(expect.arrayContaining([0xe23d2b, 0x1e88e5, 0xf5cd30, 0x2fbf4a, 0x8e5ad8, 0xff7fb6, 0xff9a2e, 0xf8f8f8, 0x2b2f3a, 0xb97a4a]));
+    expect(SAILS).toEqual(expect.arrayContaining([0xfff8ee, 0xe23d2b, 0x1e88e5, 0xf5cd30, 0x5ed8d2, 0xff7fb6, 0x8e5ad8, 0x2fbf4a]));
+    expect(TRIMS).toEqual(expect.arrayContaining([0xf8f8f8, 0xf5cd30, 0xe23d2b, 0x1e88e5, 0x2b2f3a, 0x5ed8d2]));
+    expect(FLAG_COLOURS.slice(0, 8)).toEqual([0xf8f8f8, 0x2b2f3a, 0xe23d2b, 0xff9a2e, 0xf5cd30, 0x2fbf4a, 0x1e88e5, 0x8e5ad8]);
+    expect(encodeBoat(DEFAULT_BOAT)).toMatch(/^h1e88e5\.sfff8ee\.tf5cd30\.p1\.f6/);
   });
   it('fills one connected colour region', () => {
     const flag = presetFlag('blank');

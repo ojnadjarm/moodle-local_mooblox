@@ -21,7 +21,7 @@ mkdirSync(out, { recursive: true });
 const server = await createServer({ root: new URL('..', import.meta.url).pathname, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const load = (p) => server.ssrLoadModule(p);
 const { bakeKit } = await load('/tools/kit-bake.ts');
-const { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies } = await load('/src/world/surface-audit.ts');
+const { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies } = await load('/tools/kit-audit.ts');
 const { prepDistrict, runPrep } = await load('/src/world/district-prep.ts');
 const { Surface } = await load('/src/world/surfaces.ts');
 const { designWorld } = await load('/src/world/dressing.ts');

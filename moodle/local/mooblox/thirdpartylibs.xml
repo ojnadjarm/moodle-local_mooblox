@@ -36,7 +36,7 @@
   <library>
     <location>client/dist/assets/kenney-blocky.glb</location>
     <name>Kenney Blocky Characters</name>
-    <description>Avatar model (assets/kenney-blocky.glb) and its skins (assets/skins).</description>
+    <description>Avatar model.</description>
     <version>2.0</version>
     <license>CC0</license>
     <licenseversion>1.0</licenseversion>
@@ -46,9 +46,9 @@
     </copyrights>
   </library>
   <library>
-    <location>client/dist/assets/kit-hd/nature</location>
+    <location>client/dist/assets/kit.glb</location>
     <name>Kenney Nature Kit</name>
-    <description>Scenery models, packed into assets/kit.glb and bevelled in assets/kit-hd/nature.</description>
+    <description>Scenery models, packed into assets/kit.glb.</description>
     <license>CC0</license>
     <licenseversion>1.0</licenseversion>
     <repository>https://kenney.nl/assets/nature-kit</repository>
@@ -57,9 +57,9 @@
     </copyrights>
   </library>
   <library>
-    <location>client/dist/assets/kit-hd/town</location>
+    <location>client/dist/assets/kit.glb</location>
     <name>Kenney Fantasy Town Kit</name>
-    <description>Scenery models, packed into assets/kit.glb and bevelled in assets/kit-hd/town.</description>
+    <description>Scenery models, packed into assets/kit.glb.</description>
     <version>2.0</version>
     <license>CC0</license>
     <licenseversion>1.0</licenseversion>
@@ -69,9 +69,9 @@
     </copyrights>
   </library>
   <library>
-    <location>client/dist/assets/kit-hd/suburb</location>
+    <location>client/dist/assets/kit.glb</location>
     <name>Kenney City Kit (Suburban)</name>
-    <description>Scenery models, packed into assets/kit.glb and bevelled in assets/kit-hd/suburb.</description>
+    <description>Scenery models, packed into assets/kit.glb.</description>
     <version>2.0</version>
     <license>CC0</license>
     <licenseversion>1.0</licenseversion>
@@ -81,9 +81,9 @@
     </copyrights>
   </library>
   <library>
-    <location>client/dist/assets/kit-hd/pirate</location>
+    <location>client/dist/assets/kit.glb</location>
     <name>Kenney Pirate Kit</name>
-    <description>Scenery models, packed into assets/kit.glb and bevelled in assets/kit-hd/pirate.</description>
+    <description>Scenery models, packed into assets/kit.glb.</description>
     <license>CC0</license>
     <licenseversion>1.0</licenseversion>
     <repository>https://kenney.nl/assets/pirate-kit</repository>
@@ -101,17 +101,6 @@
     <repository>https://kenney.nl/assets/cube-pets</repository>
     <copyrights>
       <copyright>Kenney (kenney.nl)</copyright>
-    </copyrights>
-  </library>
-  <library>
-    <location>client/dist/assets/detail</location>
-    <name>ambientCG textures</name>
-    <description>Grass004, Foliage001, Planks021, Rock030, RoofingTiles006, Plaster001, Bricks059 and Ground054, packed into detail-a.png and detail-b.png.</description>
-    <license>CC0</license>
-    <licenseversion>1.0</licenseversion>
-    <repository>https://ambientcg.com</repository>
-    <copyrights>
-      <copyright>ambientCG (ambientcg.com)</copyright>
     </copyrights>
   </library>
   <library>

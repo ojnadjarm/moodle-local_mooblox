@@ -67,5 +67,5 @@ new work is told in its commit message).
 - Bearings: looking along +x, +z is on the right. This once put the courses on the horizon in reverse.
 - `sway` on scenery vertices is a code: 0 to 1.5 wind, below 0 cloth, 2 and up water (`world/water-motion.ts`).
 - Green inside a house model is repainted as roof. Water brighter than `WATER_MAX` blooms into a white blob.
-- Kit models: edit `client/kit-src/`, then `node tools/pack-kit.mjs`. `detail-kit.py` gives different bytes on every run.
+- Kit models: `client/kit-src/` is the raw kit; the shipped `kit.glb` is `round-kit.py`, `detail-kit.py`, then `pack-kit.mjs <dir>` (a bare pack ships it undetailed). `detail-kit.py` gives different bytes on every run.
 - Never symlink `.research` into a worktree, copy it: a merge once replaced the real folder with the link.

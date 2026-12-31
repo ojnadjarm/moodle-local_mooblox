@@ -1,10 +1,10 @@
 import { Color } from 'three';
-import { familyOf, fits, type Family } from './kit-materials';
-import type { Placement } from './dressing';
-import { prepDistrict, runPrep, type ModelSource } from './district-prep';
-import { sealedPlacement } from './model-seal';
-import type { BakedModel } from './model-library';
-import { drawnLayer, type SurfaceId } from './surfaces';
+import { familyOf, fits, type Family } from '../src/world/kit-materials';
+import type { Placement } from '../src/world/dressing';
+import { prepDistrict, runPrep, type ModelSource } from '../src/world/district-prep';
+import { sealedPlacement } from '../src/world/model-seal';
+import type { BakedModel } from '../src/world/model-library';
+import { drawnLayer, type SurfaceId } from '../src/world/surfaces';
 
 /** Mesh arrays as the GPU gets them (a baked model, or a prepped district mesh); `index` null = non-indexed. */
 export interface AuditMesh {

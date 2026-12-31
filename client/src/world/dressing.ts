@@ -338,7 +338,6 @@ export function modelIds(): string[] {
       'pirate/rocks-b',
       'pirate/grass-plant',
       'pirate/ship-small',
-      'pirate/flag-high',
       'nature/crops_dirtRow',
       'nature/fence_simple',
       'nature/pot_large',

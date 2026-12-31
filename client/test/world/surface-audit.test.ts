@@ -6,7 +6,7 @@ import { designWorld } from '../../src/world/dressing';
 import { IslandLayout } from '../../src/world/island-layout';
 import { familyOf } from '../../src/world/kit-materials';
 import { CAMPUS } from '../../src/world/look';
-import { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies, type AuditPart } from '../../src/world/surface-audit';
+import { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies, type AuditPart } from '../../tools/kit-audit';
 import { Surface } from '../../src/world/surfaces';
 import { bakeKit } from '../../tools/kit-bake';
 

@@ -1,9 +1,11 @@
-import type { PackedPart, WorkerRequest } from './build-worker';
+import { layOut } from '../sea/course-dressing';
+import type { PackedPart, WorkerReply, WorkerRequest } from './build-worker';
 import { prepDistrict, preppedTransferables, runPrep, type ModelSource, type Prepped } from './district-prep';
 import type { BakedModel } from './model-library';
 import { unpackGeometry } from './geometry-pack';
 
-/** Build worker: places, merges and builds the collision BVH of a district's dressing off the main thread. */
+/** Build worker: lays courses out, places, merges and builds the collision BVH of a district's dressing off the main thread. */
+const reply = (m: WorkerReply, transfer: Transferable[] = []): void => (self as unknown as Worker).postMessage(m, transfer);
 const models = new Map<string, BakedModel>();
 const lib: ModelSource = {
   get(id) {
@@ -31,6 +33,10 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     for (const k of m.models) models.set(k.id, { geometry: unpackGeometry(k.geometry), width: k.width, height: k.height });
     return;
   }
+  if (m.kind === 'course') {
+    reply({ id: m.id, course: layOut(m.world, m.named) });
+    return;
+  }
   if (m.kind === 'part') {
     const list = parts.get(m.id) ?? [];
     list.push(m.part);
@@ -55,5 +61,5 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     ),
   );
   const exact = trimmed(prepped);
-  (self as unknown as Worker).postMessage({ id: m.id, prepped: exact }, preppedTransferables(exact));
+  reply({ id: m.id, prepped: exact }, preppedTransferables(exact));
 };

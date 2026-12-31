@@ -6,6 +6,7 @@ import type { Outfitter } from '../player/attachments';
 import type { AvatarKit } from '../player/avatar-kit';
 import type { Controls } from '../player/controls';
 import type { ChartLink } from '../sea/chart-world';
+import type { LaidOut } from '../sea/course-dressing';
 import type { FarClear, FarIsles } from '../sea/far-isles';
 import type { Find } from '../sea/pickups';
 import type { Harbour } from '../sea/ports';
@@ -39,6 +40,8 @@ export interface SeaDeps {
   readonly savePreference: (name: string, value: string) => Promise<void>;
   /** Forget woken islands, lit lighthouses and treasures (dev). */
   readonly fresh?: boolean;
+  /** The course already being laid out in the build worker; laid out here when left out or null (no worker). */
+  readonly laid?: Promise<LaidOut | null>;
   /** Start in the boat off the home port, heading for island `to`; `autopilot` sails it there, docks and goes ashore (measures, shots). */
   readonly start?: { readonly to: number; readonly autopilot: boolean };
   /** Where the sea memory and the logbook live (the course's sea preference); localStorage when left out. */

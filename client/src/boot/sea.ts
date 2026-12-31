@@ -34,7 +34,7 @@ import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { BEASTS, designWorld, WATER_Y, type Dressing, type Redesign } from '../world/dressing';
+import { WATER_Y, type Dressing, type Redesign } from '../world/dressing';
 import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { GpuWarmup } from '../world/gpu-warmup';
@@ -77,7 +77,7 @@ import { PADLOCK, SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
-import { pickThemes, type ThemeId } from '../world/landmarks/themes';
+import type { ThemeId } from '../world/landmarks/themes';
 import { headlandDiscs, headlandSolids } from '../world/land';
 import { zoneFrame, type Frame } from '../world/land-plan';
 import { setWaterIslands } from '../world/water';
@@ -87,6 +87,7 @@ import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { ARCH } from '../sea/port-art';
+import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
 import { Pointing, type Lead, type PointTarget } from '../interaction/pointing';
@@ -194,15 +195,23 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const gateway = !deps.home && deps.homeSigns !== undefined;
   // Each island keeps the theme it was first given (a course that changes shape restyles none of the others).
   const themeOf = new Map<number, ThemeId>();
-  const dress = (w: WorldData, l: WorldLayout, part?: Redesign): Dressing => {
-    const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-    const themes = pickThemes(l.zones.map((z) => z.plots.map((p) => purposes.get(p.activityId) ?? ''))).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
+  const themesOf = (w: WorldData, l: WorldLayout): ThemeId[] => {
+    const themes = courseThemes(w, l).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
     l.zones.forEach((z, i) => themeOf.set(z.sectionId, themes[i]!));
-    const arts = portPlan.arts(look.palette, (i) => !(gateway && i === 0), (i) => BEASTS[themes[i - l.hubs.length]!]);
-    const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), portPlan.sites, themes, part);
-    return clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
+    return themes;
   };
-  let dressing = dress(world, layout);
+  const dress = (w: WorldData, l: WorldLayout, part?: Redesign): Dressing => {
+    const themes = themesOf(w, l);
+    if (!deps.home) return courseDressing(w, l, circles, portPlan, themes, !gateway, part);
+    const arts = portPlan.arts(look.palette, () => true, () => undefined);
+    return clearGround(seaDressing(deps.home.design(l, ports[0]!, look.palette), arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
+  };
+  const laid = await deps.laid;
+  if (laid) {
+    themesOf(world, layout);
+    portPlan.drawn.push(...laid.arts);
+  }
+  let dressing = laid?.dressing ?? dress(world, layout);
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
   const districtBuild = (d: Dressing['districts'][number]): DistrictBuild<BvhCollider> => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g));

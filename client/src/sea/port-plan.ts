@@ -9,7 +9,7 @@ import type { PortSite } from '../world/dressing';
 export class PortPlan {
   readonly sites: PortSite[];
   readonly ports: Harbour[];
-  private readonly drawn: PortArt[] = [];
+  readonly drawn: PortArt[] = [];
 
   constructor(layout: WorldLayout) {
     this.sites = portSites(layout);

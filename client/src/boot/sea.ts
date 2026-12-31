@@ -31,7 +31,7 @@ import type { MouseLook } from '../player/mouse-look';
 import { buried, groundAt } from '../player/ground';
 import { Player } from '../player/player';
 import { Rescue } from '../player/rescue';
-import { nextActivity, unfinished } from '../domain/next-step';
+import { nextActivity } from '../domain/next-step';
 import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
@@ -88,8 +88,7 @@ import { Pacer, PACE } from '../sea/pacer';
 import { ARCH, portArt, type PortArt } from '../sea/port-art';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
-import { Pointing, type PointTarget } from '../interaction/pointing';
-import { RANK, type Step } from '../interaction/next-target';
+import { Pointing, type Lead, type PointTarget } from '../interaction/pointing';
 import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
@@ -233,7 +232,7 @@ export interface SeaView {
   /** The student's own mark: its destination, name and, beyond this sea, the spot standing for it. */
   setAim(aim: OwnAim | null): void;
   /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z); `skip` replaces Skip (offered once ready). */
-  sailTo(x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean;
+  sailTo(x: number, z: number, stop: number, skip?: GateSkip): boolean;
   /** Go there to island `index`: the voyage docks at its port and lands the kid (false when already there or not free to sail). */
   sailToIsland(index: number): boolean;
   /** Fireworks over (x, z) (an unlock). */
@@ -605,7 +604,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   screenKeys(root, bag, gear, corner.busy);
   bag.add('map', words.bag_map, () => openMap(true));
   bag.add('logbook', words.bag_logbook, () => openJournal(true));
-  const hud = new SeaHud(root, bag.status, words.fullsail, deps.course ? null : true);
+  const hud = new SeaHud(root, bag.status, { full: words.fullsail, skip: words.do_skip }, deps.course ? null : true);
   // Full sail: the boat runs faster at the kid's tap (F).
   const fullSail = new FullSail();
   hud.onFullSail = () => fullSail.toggle();
@@ -787,6 +786,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return action?.hold ?? null;
     },
   });
+  /** Whether there is a voyage to skip now: the white button by the helm, or E. */
+  let skippable = false;
+  hud.onSkip = () => skippable && skipVoyage();
+  eKey().add({ distance: () => (skippable && !paused.frozen ? 0 : null), run: () => skipVoyage() });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !e.repeat) {
       if (chart.open) openMap(false);
@@ -917,8 +920,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
 
   // Go there (and the dev start): the autopilot sails the route to a port, docks and goes ashore, then walks to `goPlot`.
   let voyage: Voyage | null = null;
-  /** What a voyage to open water heads for. */
-  let voyageName = '';
   /** The Skip of a voyage to an arch. */
   const gateSkips = new WeakMap<Voyage, GateSkip>();
   let goPlot: Plot | null = null;
@@ -1016,30 +1017,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     helm = null;
     return sailToIsland(i, null);
   };
-  /** Everything still open to do, for a course that names no next. */
-  let todo = world.guide ? null : unfinished(world);
   /** The island of the student's own mark in this sea, or null. */
   const markedIsland = (): number | null => ownTrip(aim?.mark()?.dest ?? null, world.courseId, islandOfSection, () => null, () => null)?.island ?? null;
-  const hasWork = (i: number): boolean => todo !== null && !!sectionOf(i)?.activities.some((a) => todo!.has(a.id));
-  /** The nearest other open island with something left to do, for a course that names no next. */
-  const workIsland = (h: Harbour): number | null => {
-    let best: Harbour | null = null;
-    const far = (q: Harbour): number => Math.hypot(q.mouth.x - h.mouth.x, q.mouth.z - h.mouth.z);
-    for (const q of ports) if (q !== h && !sunk.has(q.island) && sectionOf(q.island)?.available && hasWork(q.island) && (!best || far(q) < far(best))) best = q;
-    return best?.island ?? null;
-  };
-  /** The boat's step ashore: to the own mark's island, to the guide's next, to the nearest one with something to do, else simply out to sea. */
-  const boatStep = (h: Harbour): Step => {
+  /** Whether island `i` is where the own mark, else the guide's next, leads. */
+  const leadTo = (i: number): { lead: Lead } | null => (i === markedIsland() ? { lead: { own: true } } : i === next ? { lead: { own: false } } : null);
+  /** The boat's lead ashore: to the own mark's island, else to the guide's next. */
+  const boatLead = (h: Harbour): { lead: Lead } | null => {
     const own = markedIsland();
-    const ahead = own !== null && own !== h.island ? own : next !== null && next !== h.island ? next : null;
-    const to = ahead ?? workIsland(h);
-    if (to === null) return { rank: deps.home ? RANK.last : RANK.idle, verb: words.do_setsail, name: '', picture: 'sail' };
-    return { rank: ahead === null ? RANK.idle : to === own ? RANK.mark : RANK.guide, verb: words.do_sail, name: nameOf(to), picture: 'sail', run: () => void sailIn(to) };
-  };
-  /** An island's step from the boat; the one just left comes after the others. */
-  const islandStep = (i: number): Step | null => {
-    const rank = i === markedIsland() ? RANK.mark : i === next ? RANK.guide : !hasWork(i) ? null : i === port.island ? RANK.idle : RANK.todo;
-    return rank === null ? null : { rank, verb: words.do_sail, name: nameOf(i), picture: 'sail' };
+    const to = own !== null && own !== h.island ? own : next;
+    return to === null || to === h.island ? null : { lead: { own: to === own, sail: { name: nameOf(to), run: () => void sailIn(to) } } };
   };
   pointing.add(() => {
     const out: PointTarget[] = [];
@@ -1047,7 +1033,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, step: boatStep(h), run: () => goUse(h.step, 1.2, () => board(h)) });
+        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
         if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }
@@ -1059,8 +1045,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
         const closed = shutOf(h.island) !== null;
-        const step = closed ? null : islandStep(h.island);
-        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: closed ? 0 : TAG.island, named: true, ...(step ? { step } : {}), run: () => sailIn(h.island) });
+        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: closed ? 0 : TAG.island, named: true, ...(closed ? null : leadTo(h.island)), run: () => sailIn(h.island) });
       }
     }
     return out;
@@ -1139,7 +1124,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       nextAct = nextActivity(w);
       next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
       nextPlot = plotOf(nextAct?.id);
-      todo = w.guide ? null : unfinished(w);
       nextMarker.sync(w.guide);
       (ctx as { next: number | null }).next = next;
       gate.invalidate();
@@ -1389,7 +1373,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     fullSail.offer(mode);
     if (mode === 'sail' && voyage && takesHelm(raw)) {
-      // The kid steers: the autopilot lets go where the boat is; the button and chart fall back to the own mark or the Next.
+      // The kid steers: the autopilot lets go where the boat is; the pin and chart fall back to the own mark or the Next.
       voyage = null;
       goPlot = null;
     }
@@ -1540,8 +1524,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     stepHop(dt);
     teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
-    const gateSkip = voyage ? gateSkips.get(voyage) : undefined;
-    offer(voyage && !gateSkip ? skipOffer(voyage) : voyage && gateSkip?.ready() ? skipping(voyageName, () => gateSkip.run()) : actionNow());
+    skippable = voyage !== null && (gateSkips.get(voyage)?.ready() ?? true);
+    hud.setSkip(skippable);
+    offer(skippable ? null : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     hud.setFullSail(fullSail.offered, fullSail.on);
     aimOwn();
@@ -1644,9 +1629,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const l = lights[h.island]!;
       if (lightReady(l)) return { metres, verb: '', name: words.do_light, run: () => lightUp(l) };
       if (fresh) return null;
-      // The next step sails somewhere already: its own button stays.
-      const step = pointing.step?.step;
-      if (step?.picture === 'sail' && step.name) return null;
+      // With a mark or a guide elsewhere the boat takes the kid there.
+      const to = pointing.lead?.lead?.sail;
+      if (to) return { metres, verb: words.do_sail, name: to.name, picture: 'sail', run: () => to.run() };
       return { metres, verb: '', name: words.do_setsail, picture: 'sail', run: () => board(h) };
     }
     fresh = true;
@@ -1657,8 +1642,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (leaving && dockDistance(leaving, state.x, state.z) > DOCK_REACH.keepM) leaving = null;
     docking = docks.pick(
       sunk.size ? ports.filter((h) => !sunk.has(h.island)) : ports,
-      // The port just left is offered again once out of its reach, or when the boat all but stops by it with nowhere else to go.
-      (h) => slow < DOCK_REACH.slow && (h !== leaving || (slow < DOCK_REACH.stop && !pointing.step)) && dockDistance(h, state.x, state.z) <= 0,
+      // The port just left is offered again once the boat has been out of its reach.
+      (h) => slow < DOCK_REACH.slow && h !== leaving && dockDistance(h, state.x, state.z) <= 0,
       (h) => slow < DOCK_REACH.slow + DOCK_REACH.keepSlow && dockDistance(h, state.x, state.z) <= DOCK_REACH.keepM,
     );
     const h = docking;
@@ -1799,14 +1784,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
-  const sailTo = (x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean => {
+  const sailTo = (x: number, z: number, stop: number, skip?: GateSkip): boolean => {
     if (mode !== 'walk' && mode !== 'sail') return false;
     departing = null;
     fishing.close();
     guided.cancel();
     hop?.cancel();
     goPlot = null;
-    voyageName = name;
     const plan = (from: Pose): Voyage => {
       const v = planVoyageTo(from, { x, z }, stop, circles);
       if (skip) gateSkips.set(v, skip);
@@ -1833,8 +1817,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     return true;
   };
-  /** During a voyage E (or the tap) skips it: the kid lands by the activity at once. */
-  const skipOffer = (v: Voyage): Action => skipping(v.to ? nameOf(v.to.island) : voyageName, () => {
+  /** Skips the voyage: across the arch it heads for, or the kid lands by the activity at once. */
+  const skipVoyage = (): void => {
+    const v = voyage;
+    if (!v) return;
+    const gate = gateSkips.get(v);
+    if (gate) return gate.run();
     const plot = goPlot;
     if (v.to) arrive(v.to.island, plot);
     else if (v.end) {
@@ -1846,8 +1834,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       first = true;
       root.dataset['arrived'] = '1';
     }
-  });
-  const skipping = (to: string, run: () => void): Action => ({ metres: 0, verb: words.do_sailing.replace('{name}', to), name: words.do_skip, run });
+  };
   /** Lands the kid on `island` at once, by `plot` or else on the landing stage, the boat moored at its port. */
   const arrive = (island: number, plot: Plot | null): void => {
     if (riding) stand();
@@ -2042,7 +2029,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       aim = a;
       gate.invalidate();
     },
-    sailTo: (x, z, stop, name, skip) => sailTo(x, z, stop, name, skip),
+    sailTo: (x, z, stop, skip) => sailTo(x, z, stop, skip),
     sailToIsland: (island) => !!ports[island] && (mode !== 'walk' || island !== sea.current) && (departing = null, sailToIsland(island, null)),
     celebrate: (x, z) => {
       fireworks(x, z);

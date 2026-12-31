@@ -2,10 +2,14 @@ import { Mesh, MeshBasicMaterial, Ray, Raycaster, RingGeometry, Vector2, Vector3
 import type { Collider } from '../player/collider';
 import { WATER_Y } from '../world/dressing';
 import { AIM_AT, AimMark } from '../ui/aim-mark';
-import { eKey } from '../ui/e-key';
 import { PointTags, type Rect } from '../ui/point-tags';
-import { ActivityPrompt } from '../ui/prompt';
-import { nextTarget, type Step } from './next-target';
+
+/** Why the pin stands on a target: the student's own mark leads there, else the guide's next does. */
+export interface Lead {
+  readonly own: boolean;
+  /** Where the boat takes the student for it, when it is not on this island. */
+  readonly sail?: { readonly name: string; run(): void };
+}
 
 /** Something a click or tap goes to and uses. */
 export interface PointTarget {
@@ -23,8 +27,8 @@ export interface PointTarget {
   readonly range: number;
   /** Its name is always written out: a choice to make (the islands from the boat). */
   readonly named?: boolean;
-  /** Offered on the big button when nothing goes before it, whatever its range; the pin then stands on it. */
-  readonly step?: Step;
+  /** The pin stands on it, whatever its range. */
+  readonly lead?: Lead;
   /** Its own hit test (metres along the ray, or null) in place of the ball round its centre. */
   hit?(ray: Raycaster): number | null;
   run(): void;
@@ -77,10 +81,12 @@ export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' |
   return off <= t.r + along * slack ? along : null;
 }
 
-/** The next step's button counts as this far off (m): anything the player stands at goes first. */
-const STEP_AT = 1e6;
+/** The target the pin stands on: the student's own mark before the guide's next, null with neither; pure. */
+export function leadTarget(targets: readonly PointTarget[]): PointTarget | null {
+  return targets.find((t) => t.lead?.own) ?? targets.find((t) => t.lead) ?? null;
+}
 
-/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; dots show what there is, the pin and the big button what comes next. */
+/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; dots show what there is, the pin where the mark or the guide leads. */
 export class Pointing {
   private readonly sources = new Set<() => readonly PointTarget[]>();
   private readonly ray = new Raycaster();
@@ -95,9 +101,7 @@ export class Pointing {
   private hover: { x: number; y: number } | null = null;
   private seen: readonly PointTarget[] = [];
   private under: PointTarget | null = null;
-  private readonly prompt: ActivityPrompt;
   private next: PointTarget | null = null;
-  private said = '';
   /** Called after a click did something. */
   onUsed: (() => void) | null = null;
 
@@ -110,9 +114,6 @@ export class Pointing {
   ) {
     this.tags = new PointTags(host, camera, (t) => this.use(t));
     this.mark = new AimMark(host);
-    this.prompt = new ActivityPrompt(host, () => this.goOn());
-    this.prompt.element.dataset['step'] = '';
-    eKey().add({ distance: () => (this.next ? STEP_AT : null), run: () => this.goOn(), prompt: this.prompt });
     this.ring = new Mesh(new RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
     this.ring.visible = false;
     this.ring.renderOrder = 4;
@@ -147,8 +148,8 @@ export class Pointing {
     return this.under;
   }
 
-  /** The next step on offer (probes). */
-  get step(): PointTarget | null {
+  /** The target the pin stands on. */
+  get lead(): PointTarget | null {
     return this.next;
   }
 
@@ -175,7 +176,7 @@ export class Pointing {
     if (this.since >= TAGS_EVERY) {
       this.since = 0;
       const targets = (this.seen = free ? this.targets() : []);
-      this.offer(this.world.busy() ? null : nextTarget(targets, this.world.at(), this.next?.key ?? null));
+      this.next = this.world.busy() ? null : leadTarget(targets);
       const tall = targets.filter((t) => t.up);
       const rules = { next: this.next?.key ?? null, hover: this.under?.key ?? null, nearest: this.world.touch, still: !points, signs: this.signs() };
       this.tags.pick(targets, this.world.at(), rules, (t, x, y) => {
@@ -199,24 +200,6 @@ export class Pointing {
     this.ring.visible = this.ringAge < 0.9;
     this.ring.scale.setScalar(1.7 - Math.min(0.7, this.ringAge * 3));
     this.ring.material.opacity = Math.min(1, (0.9 - this.ringAge) * 3);
-  }
-
-  /** Does what the big button says. */
-  private goOn(): void {
-    const t = this.next;
-    if (!t || !this.world.free()) return;
-    if (t.step!.run) t.step!.run();
-    else t.run();
-    this.onUsed?.();
-  }
-
-  private offer(t: PointTarget | null): void {
-    this.next = t;
-    const s = t?.step;
-    const said = s ? `${s.verb}|${s.name}` : '';
-    if (said === this.said) return;
-    this.said = said;
-    this.prompt.show(s ? { verb: s.name ? s.verb : '', name: s.name || s.verb, picture: s.picture, locked: null, openable: true } : null);
   }
 
   /** The signs in view as boxes on the screen. */

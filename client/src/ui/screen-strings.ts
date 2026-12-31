@@ -20,14 +20,11 @@ export interface ScreenStrings {
   readonly controls_tap_help: string;
   readonly do_dock: string;
   readonly do_fish: string;
-  readonly do_go: string;
   readonly do_haul: string;
   readonly do_light: string;
   readonly do_locked: string;
   readonly do_open: string;
-  readonly do_pickcourse: string;
   readonly do_sail: string;
-  readonly do_sailing: string;
   readonly do_setsail: string;
   readonly do_skip: string;
   readonly fullsail: string;
@@ -74,14 +71,11 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   controls_tap_help: 'Tap where you want to go.',
   do_dock: 'Dock at',
   do_fish: 'Fish here',
-  do_go: 'Go to',
   do_haul: 'Haul up the treasure',
   do_light: 'Light the lighthouse',
   do_locked: 'Locked',
   do_open: 'Open',
-  do_pickcourse: 'Pick a course',
   do_sail: 'Sail to',
-  do_sailing: 'Sailing to {name}',
   do_setsail: 'Set sail',
   do_skip: 'Skip the trip',
   fullsail: 'Full sail',

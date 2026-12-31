@@ -174,8 +174,8 @@ for (const rig of rigs) {
     const go = await page.$(`.mooblox-gbook-course[data-course="${course}"] .mooblox-gbook-go`);
     if (go) await go.click();
     await settle(page, 1200);
-    const s = await page.evaluate(() => ({ ...(() => { const step = window.mooblox.pointing.step?.step; return { flag: step?.rank === 0 ? step.name : null }; })(), mark: window.mooblox.marks.mark, book: !!document.querySelector('.mooblox-gbook') }));
-    check(`hub ${rig}: Go to marks the course, closes the book, the button quiet on the way`, s.mark?.kind === 'course' && s.mark.course === course && !s.book && s.flag === null, JSON.stringify(s));
+    const s = await page.evaluate(() => ({ ...(() => { const pin = window.mooblox.pointing.lead; return { flag: pin?.lead.own ? (pin.lead.sail?.name ?? pin.name) : null }; })(), mark: window.mooblox.marks.mark, book: !!document.querySelector('.mooblox-gbook') }));
+    check(`hub ${rig}: Go to marks the course, closes the book, no pin on the way`, s.mark?.kind === 'course' && s.mark.course === course && !s.book && s.flag === null, JSON.stringify(s));
     await page.screenshot({ path: join(out, `hub-goto-${rig}.png`) });
     // The walk to the port, the boarding and the sail out end afloat, short of the course's placeholder, the helm the kid's.
     const sailed = await page
@@ -231,7 +231,7 @@ for (const rig of rigs) {
       await page.click(`.mooblox-book-row[data-cmid="${target.cmid}"] .mooblox-book-go`);
       await settle(page, 1500);
       const s = await page.evaluate(compass);
-      check(`course ${rig}: Go to marks the activity, the button quiet on the way`, s.mark?.kind === 'activity' && s.mark.activity === target.cmid && s.flag === null, JSON.stringify(s));
+      check(`course ${rig}: Go to marks the activity, no pin on the way`, s.mark?.kind === 'activity' && s.mark.activity === target.cmid && s.flag === null, JSON.stringify(s));
       await page.screenshot({ path: join(out, `course-goto-${rig}.png`) });
       // Skip the voyage (E on a keyboard, the prompt on touch): the kid lands by the activity, the mark clears on arrival.
       const arrived = await page

@@ -157,21 +157,18 @@ export const label: ModelOf = (p, c) => {
 
 /** A camp: a group of activities starts here. Its door flaps lift; done, a star stands over it. */
 export const subsection: ModelOf = (p, c) => {
-  p.add(poly([[-1.75, 0], [1.75, 0], [0, 2.75]], 2.1), c, 0, 0.05, -0.75);
-  p.add(poly([[-0.72, 0], [0.72, 0], [0, 1.85]], 0.1), C.dark, 0, 0.05, 0.3);
-  p.add(ball(0.22), C.orange, 0, 0.55, 0.36);
-  for (const s of [-1, 1]) p.add(new BoxGeometry(0.13, 3.35, 0.13), C.woodShade, s * 0.86, 1.6, 0.36, 0, 0, s * 0.565);
-  p.add(tube([[-1.75, 3.45, 0.42], [-0.7, 3.12, 0.42], [0, 3.06, 0.42], [0.7, 3.12, 0.42], [1.75, 3.45, 0.42]], 0.035, 12, 4), C.cream, 0, 0, 0);
-  for (const s of [-1, 1]) p.add(rod(0.08, 3.5), C.woodShade, s * 1.75, 1.75, 0.42);
-  for (let i = 0; i < 5; i++) p.add(poly([[-0.2, 0], [0.2, 0], [0, -0.42]], 0.05), [C.red, C.sun, C.green, C.orange, C.purple][i]!, -1.3 + i * 0.65, 3.32 - Math.sin((i / 4) * Math.PI) * 0.26, 0.44);
+  p.add(poly([[-1.8, 0], [1.8, 0], [0, 3.35]], 2.2), c, 0, 0.05, -0.85);
+  p.add(poly([[-0.95, 0], [0.95, 0], [0, 2.3]], 0.1), C.dark, 0, 0.05, 0.27);
+  p.add(ball(0.26, 1), C.sun, 0, 0.62, 0.36);
+  for (const s of [-1, 1]) p.add(new BoxGeometry(0.2, 4.3, 0.2), C.cream, s * 0.84, 1.95, 0.32, 0, 0, s * 0.493);
   return [
     ...[-1, 1].map((s): Mover => ({
-      build: () => new Parts().add(poly([[0, 1.85], [0, 0], [s * 0.72, 0]], 0.06), C.page, 0, -1.85, 0),
+      build: () => new Parts().add(poly([[0, 2.25], [0, 0], [s * 0.9, 0]], 0.06), C.page, 0, -2.25, 0),
       pose: (o, { near }) => {
-        at(o, s * 0.02, 1.92, 0.44).rotation.set(0, 0, s * (0.08 + near * 0.42));
+        at(o, s * 0.02, 2.32, 0.4).rotation.set(0, 0, s * (0.16 + near * 0.3));
         o.scale.x = 1 - near * 0.45;
       },
     })),
-    prize(goldStar(0.5), 0, 3.75, 0.1),
+    prize(goldStar(0.5), 0, 4.35, 0.1),
   ];
 };

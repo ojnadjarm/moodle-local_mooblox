@@ -10,30 +10,30 @@ export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 /** Per atlas layer (index = surface id): metres one tile covers and how strongly it marks the vertex colour. */
 export const ATLAS_LAYERS: readonly { readonly metres: number; readonly strength: number }[] = [
   { metres: 3, strength: 0 },
-  { metres: 2.4, strength: 0.95 },
-  { metres: 1.1, strength: 0.7 },
-  { metres: 1.6, strength: 0.8 },
-  { metres: 2.2, strength: 0.7 },
-  { metres: 1.4, strength: 0.8 },
-  { metres: 2.6, strength: 0.45 },
-  { metres: 1.6, strength: 0.75 },
-  { metres: 2.2, strength: 0.85 },
+  { metres: 2.4, strength: 0 },
+  { metres: 1.1, strength: 0 },
+  { metres: 1.6, strength: 0.35 },
+  { metres: 2.2, strength: 0 },
+  { metres: 1.4, strength: 0.35 },
+  { metres: 2.6, strength: 0 },
+  { metres: 1.6, strength: 0.3 },
+  { metres: 2.2, strength: 0 },
   { metres: 3, strength: 0 },
-  { metres: 3, strength: 0.8 },
-  { metres: 2, strength: 0.7 },
-  { metres: 2.4, strength: 0.75 },
-  { metres: 2.6, strength: 0.7 },
-  { metres: 1.2, strength: 0.85 },
-  { metres: 1.3, strength: 0.75 },
-  { metres: 2.4, strength: 0.9 },
-  { metres: 1.2, strength: 0.6 },
+  { metres: 3, strength: 0 },
+  { metres: 2, strength: 0.2 },
+  { metres: 2.4, strength: 0 },
+  { metres: 2.6, strength: 0.3 },
+  { metres: 1.2, strength: 0.3 },
+  { metres: 1.3, strength: 0 },
+  { metres: 2.4, strength: 0.25 },
+  { metres: 1.2, strength: 0 },
 ];
 
 /**
  * Lawn swathes: metres one tone tile covers and the colour gain per unit of tone (deeper blue-green to sunnier yellow-green);
  * clumps: the gain per unit of the tile's clump mottle and the blade contrast it scales (low to high clump).
  */
-export const LAWN_TONE = { metres: 21, gain: [1.2, 0.95, 0.5], clump: [0.7, 0.6, 0.42], blades: [0.45, 1.45] } as const;
+export const LAWN_TONE = { metres: 21, gain: [0.22, 0.18, 0.1], clump: [0, 0, 0], blades: [0.45, 1.45] } as const;
 
 const hsl = { h: 0, s: 0, l: 0 };
 const c = new Color();

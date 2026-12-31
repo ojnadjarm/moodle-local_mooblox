@@ -32,8 +32,6 @@ import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } fr
 import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Sail, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
-import { GroundScatter, lawnTest } from './ground-scatter';
-import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { seededRandom } from './random';
@@ -99,7 +97,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       const camps = d.smoke.filter((s) => s.kind === 'campfire');
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
-    movers.push(birds(view, teardown), petals(view, teardown), scatter(view, teardown));
+    movers.push(birds(view, teardown), petals(view, teardown));
   };
   build();
   view.onRebuild(build);
@@ -129,28 +127,6 @@ function trackPlayer(dt: number): void {
   PLAYER.near = true;
   PLAYER.x = focus.x;
   PLAYER.z = focus.z;
-}
-
-/** Grass tufts and pebbles on the open lawn ahead of the camera, one draw (low: fewer, nearer). */
-function scatter(view: WorldView, teardown: (() => void)[]): Mover {
-  const low = view.quality.tier === 'low';
-  const { layout, dressing } = view;
-  const open = lawnTest([...layout.hubs, ...layout.zones], layout.zones.flatMap((z) => z.plots), [...dressing.paths, ...dressing.bridges], dressing.occupancy, 8.5);
-  const p = CAMPUS.palette;
-  const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
-  view.stage.add(s.mesh);
-  teardown.push(() => {
-    s.mesh.removeFromParent();
-    s.dispose();
-  });
-  const cam = view.stage.camera;
-  return () => {
-    const e = cam.matrixWorld.elements;
-    const fx = -e[8]!;
-    const fz = -e[10]!;
-    const f = Math.hypot(fx, fz) || 1;
-    s.update(cam.position.x + (fx / f) * 7, cam.position.z + (fz / f) * 7);
-  };
 }
 
 const FRUSTUM = new Frustum();

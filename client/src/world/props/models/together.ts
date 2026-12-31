@@ -20,15 +20,11 @@ export const forum: ModelOf = (p, c) => {
     p.add(rod(0.26, 1.35, 9).rotateZ(Math.PI / 2), C.woodShade, x, 0.26, z, yaw);
     for (const s of [-1, 1]) p.add(rod(0.2, 0.04, 9).rotateZ(Math.PI / 2), C.peach, x + Math.cos(yaw) * s * 0.68, 0.26, z - Math.sin(yaw) * s * 0.68, yaw);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    p.add(new DodecahedronGeometry(0.2, 0), C.rock, Math.cos(a) * 0.66, 0.12, -0.55 + Math.sin(a) * 0.66);
-  }
   const talk = (x: number, y: number, z: number, phase: number, build: () => Parts): Mover => ({ build, pose: (o, { near, t }) => void at(o, x, y + near * 0.16 * Math.sin(t * 2.6 + phase), z) });
   return [
     { build: () => ([[0, 1.15, 0.42, C.red, 0], [0.16, 0.85, 0.3, C.orange, 0.2], [-0.16, 0.7, 0.26, C.sun, 0.22]] as const).reduce((g, [x, h, r, k, z]) => g.add(new ConeGeometry(r, h, 7), k, x, h / 2, z), new Parts()), pose: (o, { near, t }) => void at(o, 0, 0.1, -0.55).scale.set(1, 1 + near * 0.16 * Math.sin(t * 7), 1) },
-    talk(-0.62, 2.1, -0.6, 0, () => bubble(1.95, 1.2, 1, c, C.page)),
-    talk(0.55, 3.35, -0.9, 2.2, () => bubble(2.1, 1.25, -1, C.page, c)),
+    talk(-0.55, 2.35, -0.5, 0, () => bubble(2.7, 1.6, -1, c, C.page)),
+    talk(0.75, 3.5, -0.95, 2.2, () => bubble(2.5, 1.5, 1, C.page, c)),
     { build: () => bubble(1.15, 1.0, -1, C.red, null).add(heart(0.62, 0.12), C.page, 0, 0, 0.2), pose: (o, { done }) => size(at(o, 1.15, 1.95, -0.25), pop(span(done, 0.2, 0.9))) },
   ];
 };

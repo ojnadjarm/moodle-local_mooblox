@@ -1,9 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { seededRandom } from '../random';
 import { bakeAo } from './shapes';
 
 /** Kerb block size (metres): width, height, top chamfer and target block length. */
-export const KERB = { w: 0.4, h: 0.26, chamfer: 0.08, block: 1.1 } as const;
+export const KERB = { w: 0.32, h: 0.17, chamfer: 0.06, block: 1.1 } as const;
 
 /** Triangles of a kerb run of `blocks` blocks: five long faces per block and a hexagonal cap at each end; no underside. */
 export const kerbTris = (blocks: number): number => blocks * 10 + 8;
@@ -21,7 +20,7 @@ export function kerbRun(len: number, colour: number, seed: number): BufferGeomet
   const col: number[] = [];
   const base = new Color(colour);
   const tone = new Color();
-  const random = seededRandom(seed);
+  void seed;
   const v = (i: number, z: number) => pos.push(p[i]![0], p[i]![1], z);
   const paint = (verts: number) => {
     for (let i = 0; i < verts; i++) col.push(tone.r, tone.g, tone.b);
@@ -29,8 +28,8 @@ export function kerbRun(len: number, colour: number, seed: number): BufferGeomet
   for (let b = 0; b < n; b++) {
     const z0 = -len / 2 + (b * len) / n;
     const z1 = -len / 2 + ((b + 1) * len) / n;
-    const k = (b % 2 ? 0.9 : 1.03) + (random() - 0.5) * 0.06;
-    tone.setRGB(base.r * k, base.g * k, base.b * (k - 0.02 + random() * 0.04));
+    const k = 1;
+    tone.setRGB(base.r * k, base.g * k, base.b * k);
     for (let i = 0; i < p.length - 1; i++) {
       v(i, z0), v(i + 1, z1), v(i + 1, z0);
       v(i, z0), v(i, z1), v(i + 1, z1);
@@ -69,14 +68,14 @@ export function kerbArc(r: number, a0: number, a1: number, colour: number, seed:
   const col: number[] = [];
   const base = new Color(colour);
   const tone = new Color();
-  const random = seededRandom(seed);
+  void seed;
   const v = (i: number, a: number) => pos.push((r + p[i]![0]) * Math.cos(a), p[i]![1], (r + p[i]![0]) * Math.sin(a));
   const paint = (verts: number) => {
     for (let i = 0; i < verts; i++) col.push(tone.r, tone.g, tone.b);
   };
   for (let b = 0; b < n; b++) {
-    const k = (b % 2 || (closed && b === n - 1 && n % 2) ? 0.9 : 1.03) + (random() - 0.5) * 0.06;
-    tone.setRGB(base.r * k, base.g * k, base.b * (k - 0.02 + random() * 0.04));
+    const k = 1;
+    tone.setRGB(base.r * k, base.g * k, base.b * k);
     for (let j = 0; j < sub; j++) {
       const s0 = a0 + ((a1 - a0) * (b * sub + j)) / (n * sub);
       const s1 = a0 + ((a1 - a0) * (b * sub + j + 1)) / (n * sub);

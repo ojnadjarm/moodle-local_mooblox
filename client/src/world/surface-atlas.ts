@@ -25,6 +25,7 @@ export function surfaceAtlas(size: number, cheap = false): DataArrayTexture {
     g.fillRect(0, 0, size, size);
     a.clearRect(0, 0, size, size);
     PAINTERS[i]?.(g, size, seededRandom(0x5eed + i * 977), a);
+    a.clearRect(0, 0, size, size);
     const px = g.getImageData(0, 0, size, size).data;
     const ac = a.getImageData(0, 0, size, size).data;
     const tone = i === Surface.grass ? lawnTone(a, size) : null;

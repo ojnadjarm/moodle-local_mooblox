@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, Group, Matrix3, Mesh, Object3D, PlaneGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
+import { BufferAttribute, Color, DodecahedronGeometry, Group, IcosahedronGeometry, Matrix3, Mesh, Object3D, PlaneGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
 import { CompletionTracking, isDone, type Activity } from '../../domain/types';
 import { SHADOW_TINT } from '../landmarks/shapes';
 import type { Plot } from '../layout';
@@ -63,6 +63,24 @@ const FLAG: Mover = {
   },
 };
 
+/** Flowers that come up round a finished activity's pad: the island blooms as it gets done. */
+const BLOOM: Mover = {
+  build: () => {
+    const g = new Parts();
+    for (const s of [-1, 1]) for (const [z, r] of [[-1.0, 0.5], [0.05, 0.42]] as const) {
+      g.add(new DodecahedronGeometry(r, 0).scale(0.9, 0.75, 1.15), 0x63bd63, s * 2.02, -0.08, z, z);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + z;
+        g.add(new IcosahedronGeometry(0.15, 0), (i + (z < 0 ? 0 : 1)) % 2 ? C.pink : C.sun, s * 2.02 + Math.cos(a) * r * 0.55, r * 0.62 + (i % 2) * 0.08, z + Math.sin(a) * r * 0.7);
+      }
+    }
+    return g;
+  },
+  pose: (o, { done }) => {
+    o.scale.setScalar(Math.max(0.001, done));
+  },
+};
+
 /** An activity's model on its plot with its name plaque, padlock and finish flag. Its moving pieces are baked into the one body mesh while they rest. */
 export class ActivityProp implements Prop {
   readonly activityId: number;
@@ -95,7 +113,7 @@ export class ActivityProp implements Prop {
     const face = 0.078;
     model.body.add(roundedPanel(PLAQUE.w + 0.2, PLAQUE.h + 0.2, 0.14, 0.14), colour, 0, PLAQUE.y, PLAQUE.z, 0, PLAQUE.tilt);
 
-    const all = [...model.movers, FLAG].map((mover) => ({ mover, mesh: mover.build().mesh('prop-mover', ctx.kit.plastic) }));
+    const all = [...model.movers, FLAG, BLOOM].map((mover) => ({ mover, mesh: mover.build().mesh('prop-mover', ctx.kit.plastic) }));
     for (const { mover, mesh } of all) {
       mesh.visible = false;
       this.root.add(mesh);

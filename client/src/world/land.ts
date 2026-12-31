@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
 import { WATER_Y } from './dressing';
 import { facet, rock } from './landmarks/shapes';
 import { beachAt, BRIDGE, headland, HEADLANDS, HILL, seaArch, seaArchFeet, type Frame, type Stream } from './land-plan';
@@ -128,10 +128,9 @@ export function streamParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   const [shallow, deep, foam, sand] = [SHALLOW, DEEP, FOAM, p.sand].map((c) => new Color(c)) as [Color, Color, Color, Color];
   const water = (c: Cut, k: number, y: number, white = 0): Point => ({ at: c.at(k, y), colour: deep.clone().lerp(shallow, Math.abs(k)).lerp(foam, white), code: brookCode(c.along, k) });
 
-  // The banks, their outer edge the lawn's own colour, wandering a little so that the stream is no ribbon.
-  const bank = cuts.map((c, i) => [-1, 1].map((k) => {
-    const free = i < n - 1 && (Math.abs(s.line[i]![0] - s.bridge) > 2.6 || Math.abs(s.line[i]![1]) > 3.6);
-    const [shore, crest] = [1 + (free ? (rand() - 0.5) * 0.2 : 0), 0.14 + (free ? rand() * 0.14 : 0)];
+  // The banks, their outer edge the lawn's own colour.
+  const bank = cuts.map((c) => [-1, 1].map((k) => {
+    const [shore, crest] = [1, 0.14];
     const edge = c.at(k * (shore + (crest + 0.24) / c.w), -0.02);
     return [{ at: edge, colour: lawnColour(p, edge.x, edge.z), code: 0 }, { at: c.at(k * (shore + crest / c.w), 0.062), colour: sand, code: 0 }, { ...water(c, k, 0, rand() * 0.5), at: c.at(k * shore, 0.04) }] as const;
   }));
@@ -164,7 +163,7 @@ export function streamParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   const out: BufferGeometry[] = [];
   // Bank stones, never a row: pairs and singles, their feet in the water, which trails foam behind them.
   for (let i = 2; i < n - 1; i++) {
-    if (rand() < 0.45) continue;
+    if (i > 0) continue;
     const k = rand() < 0.5 ? -1 : 1;
     const c = cuts[i]!;
     const r = 0.22 + rand() * 0.24;
@@ -198,7 +197,12 @@ interface Point {
 /** One bank at a cut: its edge on the lawn, its crest, the water's edge. */
 type Bank = readonly [Point, Point, Point];
 
-/** A small humpback stone bridge over the stream, along the entry walk. */
+/** Tones of a walk's slabs, laid in turn across the way it goes. */
+export const SLABS = [0xe48a55, 0xdb7d49] as const;
+/** Lanterns on the bridge's posts, up from the ground (m). */
+export const BRIDGE_LIGHT = 1.52;
+
+/** A small humpback bridge over the stream: the walk itself arches over, between two unbroken cream walls that end in lantern posts. */
 export function bridgeParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   const ub = s.bridge;
@@ -206,14 +210,19 @@ export function bridgeParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   const rise = 0.75;
   const top = (t: number): number => 0.1 + rise * (1 - (t / half) ** 2);
   const place = (g: BufferGeometry): void => void out.push(g.rotateY(f.yaw).translate(...f.at(ub, 0).toArray()));
-  const n = 9;
+  const n = 10;
   for (let k = 0; k < n; k++) {
     const [a, b] = [-half + (2 * half * k) / n, -half + (2 * half * (k + 1)) / n];
-    const tone: Paint = (_, m) => (m.y > 0.5 ? (k % 2 ? 0xf0dfc0 : p.trim) : p.trimShade);
-    place(tag(skin([k ? a : a + 0.01, k === n - 1 ? b - 0.01 : b].map((t) => [[-wide, top(t)], [wide, top(t)], [wide, top(t) - 0.2], [-wide, top(t) - 0.2]].map(([x, y]) => new Vector3(x!, Math.max(0, y!), t))), tone), Surface.paving));
-    for (const x of [-1, 1]) {
-      const h = 0.52 + (k === 0 || k === n - 1 ? 0.22 : 0);
-      place(tag(skin([a + 0.02, b - 0.06].map((t) => [[x * wide - 0.18, top(t) + h], [x * wide + 0.18, top(t) + h], [x * wide + 0.22, top(t) - 0.12], [x * wide - 0.22, top(t) - 0.12]].map(([q, y]) => new Vector3(q!, y!, t))), k % 2 ? p.stone : p.stoneDark), Surface.rock));
+    place(skin([a, b].map((t) => [[-wide, top(t)], [wide, top(t)], [wide, top(t) - 0.2], [-wide, top(t) - 0.2]].map(([x, y]) => new Vector3(x!, Math.max(0, y!), t))), SLABS[k % 2]!));
+  }
+  const cuts = Array.from({ length: 11 }, (_, k) => -half + 0.1 + ((2 * half - 0.2) * k) / 10);
+  for (const x of [-1, 1]) {
+    const at = (t: number): Vector3[] => [[-0.17, -0.12], [-0.17, 0.4], [-0.1, 0.48], [0.1, 0.48], [0.17, 0.4], [0.17, -0.12]].map(([q, y]) => new Vector3(x * wide + q!, top(t) + y!, t));
+    place(skin(cuts.map(at), (_, m) => (m.y > 0.5 ? p.trim : p.trimShade)));
+    for (const z of [-half, half]) {
+      place(skin([[0, 0.3], [0.98, 0.26], [1.02, 0.34], [1.14, 0.34], [1.2, 0.28]].map(([y, r]) => [[r, r], [-r!, r], [-r!, -r!], [r, -r!]].map(([q, w]) => new Vector3(x * wide + q!, y!, z + w!))), (_, m) => (m.y > 0.5 ? p.trim : p.trimShade)));
+      place(skin([[1.72, 0.27], [1.94, 0.04]].map(([y, r]) => [[r, r], [-r!, r], [-r!, -r!], [r, -r!]].map(([q, w]) => new Vector3(x * wide + q!, y!, z + w!))), 0x1f7a78));
+      for (const [q, w] of [[0.17, 0.17], [-0.17, 0.17], [-0.17, -0.17], [0.17, -0.17]] as const) place(facet(new BoxGeometry(0.05, 0.54, 0.05), 0x1f7a78, x * wide + q, 1.46, z + w));
     }
   }
   const cheek = new Shape();
@@ -223,7 +232,7 @@ export function bridgeParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   cheek.lineTo(1.35, 0);
   cheek.absellipse(0, 0, 1.35, 0.52, 0, Math.PI, false);
   cheek.closePath();
-  for (const x of [-1, 1]) place(tag(facet(new ExtrudeGeometry(cheek, { depth: 0.2, bevelEnabled: false, curveSegments: 6 }).rotateY(-Math.PI / 2).translate(x * wide + 0.1, 0, 0), p.stoneDark), Surface.rock));
+  for (const x of [-1, 1]) place(tag(facet(new ExtrudeGeometry(cheek, { depth: 0.2, bevelEnabled: false, curveSegments: 6 }).rotateY(-Math.PI / 2).translate(x * wide + 0.1, 0, 0), p.trimShade), Surface.metal));
   return out;
 }
 
@@ -258,4 +267,49 @@ export function arcBand(r0: number, r1: number, h: number, a0: number, a1: numbe
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.computeVertexNormals();
   return g;
+}
+
+/** A walk along part of a circle about the origin, laid in slabs across it that alternate two near tones. */
+export function slabArc(r0: number, r1: number, h: number, a0: number, a1: number): BufferGeometry {
+  const slabs = Math.max(1, Math.round((((r0 + r1) / 2) * (a1 - a0)) / 0.62));
+  const pos: number[] = [];
+  const col: number[] = [];
+  const k = new Color();
+  const at = (r: number, a: number): number[] => [r * Math.cos(a), h, r * Math.sin(a)];
+  for (let i = 0; i < slabs; i++) {
+    k.set(SLABS[i % 2]!);
+    for (let j = 0; j < 2; j++) {
+      const [p, q] = [a0 + ((a1 - a0) * (i + j / 2)) / slabs, a0 + ((a1 - a0) * (i + (j + 1) / 2)) / slabs];
+      pos.push(...at(r0, p), ...at(r1, q), ...at(r1, p), ...at(r0, p), ...at(r0, q), ...at(r1, q));
+      for (let v = 0; v < 6; v++) col.push(k.r, k.g, k.b);
+    }
+  }
+  return painted(pos, col);
+}
+
+/** A combed band of lawn between two radii about (cx, cz), cut off `hem` m inside the round rim of island `c`; null where none of it is on land. */
+export function lawnBand(c: Circle, cx: number, cz: number, r0: number, r1: number, hem: number, colour: number): BufferGeometry | null {
+  const n = 120;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const k = new Color(colour);
+  const R = c.radius - hem;
+  const [ox, oz] = [cx - c.x, cz - c.z];
+  // Distance from the band's centre to the rim along a bearing, as the span of radii on land.
+  const land = (a: number): readonly [number, number] => {
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    const b = ox * dx + oz * dz;
+    const disc = b * b - (ox * ox + oz * oz - R * R);
+    return disc <= 0 ? [0, 0] : [Math.max(0, -b - Math.sqrt(disc)), Math.max(0, -b + Math.sqrt(disc))];
+  };
+  const at = (r: number, a: number): number[] => [cx + r * Math.cos(a), 0.018, cz + r * Math.sin(a)];
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+    const [[p0, p1], [q0, q1]] = [land(p), land(q)];
+    const [a0, a1, b0, b1] = [Math.min(r1, Math.max(r0, p0)), Math.max(r0, Math.min(r1, p1)), Math.min(r1, Math.max(r0, q0)), Math.max(r0, Math.min(r1, q1))];
+    if (a1 - a0 < 0.01 && b1 - b0 < 0.01) continue;
+    pos.push(...at(a0, p), ...at(b1, q), ...at(a1, p), ...at(a0, p), ...at(b0, q), ...at(b1, q));
+    for (let v = 0; v < 6; v++) col.push(k.r, k.g, k.b);
+  }
+  return pos.length ? painted(pos, col) : null;
 }

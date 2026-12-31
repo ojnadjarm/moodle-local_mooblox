@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MeshStandardMaterial } from 'three';
 import e2e from '../fixtures/get_world_e2e90.json';
 import { shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
@@ -94,5 +95,15 @@ describe('the way on land', () => {
       last = now;
     }
     expect(way.arrows).toEqual([]);
+  });
+});
+
+describe('the ground shader', () => {
+  it('asks for the place in the haze only where there is fog, so the boatyard draws its boats', () => {
+    const m = new MeshStandardMaterial();
+    new Way().onGround(m);
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: 'void main() {\n#include <fog_fragment>\n}' };
+    m.onBeforeCompile(shader as never, null as never);
+    expect(shader.fragmentShader.replace(/#ifdef USE_FOG[^]*?#endif/g, '')).not.toContain('vHazeWorld');
   });
 });

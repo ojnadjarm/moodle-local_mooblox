@@ -77,7 +77,7 @@ export class Way {
   private run = 0;
   private since = 0;
 
-  /** Has the lit material `m` paint the way where it is the ground (call after whatever else changes its shader). */
+  /** Has the lit material `m` paint the way where it is the ground; a scene without fog, like the Boatyard's, has none (call after whatever else changes its shader). */
   onGround(m: Material): void {
     const before = m.onBeforeCompile.bind(m);
     const key = m.customProgramCacheKey.bind(m);
@@ -87,7 +87,7 @@ export class Way {
       const plants = shader.vertexShader.includes('attribute vec4 plant;');
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', `${wayLand(plants)}\nvoid main() {`)
-        .replace('#include <fog_fragment>', 'gl_FragColor.rgb = wayPaint(gl_FragColor.rgb, vHazeWorld);\n#include <fog_fragment>');
+        .replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb = wayPaint(gl_FragColor.rgb, vHazeWorld);\n#endif\n#include <fog_fragment>');
       if (plants) {
         shader.vertexShader = shader.vertexShader
           .replace('attribute vec4 plant;', `attribute vec4 plant;${WAY_GRASS.pars}`)

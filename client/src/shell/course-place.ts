@@ -159,7 +159,7 @@ export class CoursePlace implements Place {
     const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings }, (done) => sea.draw(done));
     scope.defer(() => picker.preview.dispose());
     // The main island's small shops: the tailor's kiosk opens the look, the boat-repair hut the boatyard (as the hub's shops do).
-    for (const shop of sea.home ? [{ at: sea.home.tailor.door, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
+    for (const shop of sea.home ? [{ at: sea.home.tailor.door, body: sea.home.tailor, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, body: sea.home.yard, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
       const near = (): number | null => {
         const b = player.body.position;
         const d = Math.hypot(b.x - shop.at.x, b.z - shop.at.z);
@@ -170,7 +170,7 @@ export class CoursePlace implements Place {
       prompt.element.dataset['fixture'] = shop.name;
       let shown = false;
       eKey().add({ distance: near, run, prompt });
-      sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.at.x, y: 1.6, z: shop.at.z, r: 2.4, tagY: 4.6, range: 26, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
+      sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.body.x, y: 2, z: shop.body.z, r: 2.3, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
       view.onFrame(() => {
         const on = near() !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: shop.name, locked: null, openable: true } : null);

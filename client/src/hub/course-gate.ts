@@ -32,8 +32,6 @@ const GO_STOP = 30;
 /** Metres past the arch a voyage under it heads for. */
 const THROUGH = 30;
 
-/** Metres within which the arch shows its tag. */
-const TAG_RANGE = 500;
 
 /** What the gate needs from the course it stands in. */
 export interface CourseGateDeps {
@@ -86,7 +84,7 @@ export class CourseGate {
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
       if (!a) return [];
-      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, pinY: ARCH.r * 0.7, sign: this.arches!.sign(a), lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
     });
     this.sync();
     this.first = false;

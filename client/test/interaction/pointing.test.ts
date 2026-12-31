@@ -28,7 +28,7 @@ describe('ballHit', () => {
 });
 
 describe('leadTarget', () => {
-  const target = (key: string, own?: boolean): PointTarget => ({ key, name: key, x: 0, y: 0, z: 0, r: 1, tagY: 2, range: 20, run: () => undefined, ...(own === undefined ? {} : { lead: { own } }) });
+  const target = (key: string, own?: boolean): PointTarget => ({ key, name: key, x: 0, y: 0, z: 0, r: 1, run: () => undefined, ...(own === undefined ? {} : { lead: { own } }) });
 
   it('the own mark goes before the guide, and nothing is pinned with neither', () => {
     expect(leadTarget([target('plain'), target('guide', false), target('mark', true)])?.key).toBe('mark');

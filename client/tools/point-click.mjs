@@ -1,6 +1,6 @@
 // A newcomer's trip with only a mouse or only a finger: node tools/point-click.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rig medium|low|keys] [--part lobby|course] [--dist <dir>]
-// Lobby -> board -> course -> island -> activity -> another island -> activity, on the big button where it stands at something and on dots and
-// pins everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
+// Lobby -> board -> course -> island -> activity -> another island -> activity, on the big button where it stands at something and on the
+// things themselves and the pin everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
 // settings. `--part` plays only the Lobby or only the course; `--dist` serves a local build in the site's place.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -53,10 +53,25 @@ const state = () =>
     if (!m?.view || document.querySelector('#mooblox-root')?.dataset['ready'] !== '1') return { course: -1, mode: '', x: 0, z: 0, panel: false, tags: [], go: undefined, skip: undefined };
     const p = m.mode === 'sail' ? m.boat : m.player?.body?.position;
     const panel = [...document.querySelectorAll('.mooblox-panel-backdrop')].some((b) => !b.hidden && b.getBoundingClientRect().width > 0);
-    const tags = [...document.querySelectorAll('.mooblox-point-tag:not([hidden])')].map((e) => {
+    const tags = [...document.querySelectorAll('.mooblox-lead-pin:not([hidden])')].map((e) => {
       const r = e.getBoundingClientRect();
-      return { name: e.textContent, named: getComputedStyle(e.querySelector('span')).opacity > 0, next: e.classList.contains('next'), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      return { name: e.ariaLabel, pin: true, x: r.x + r.width / 2, y: r.y + r.height / 2 };
     });
+    // Each thing's own body: a spot on it that nothing covers, as a press there would find it.
+    const p0 = m.view.pointing;
+    const targets = m.mode === 'walk' || m.mode === 'sail' ? p0.targets() : [];
+    for (const t of targets) {
+      const c = m.view.stage.camera;
+      const q = c.position.clone().set(t.x, t.y, t.z).project(c);
+      if (q.z >= 1) continue;
+      const [cx, cy] = [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight];
+      const spot = [0, -12, 12, -30, 30, -60, 60].flatMap((dy) => [0, -12, 12, -30, 30, -60, 60].map((dx) => [cx + dx, cy + dy])).find(([x, y]) => {
+        if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return false;
+        p0.aim(x, y);
+        return p0.pick(0, targets)?.key === t.key;
+      });
+      if (spot) tags.push({ name: t.name, pin: false, x: spot[0], y: spot[1] });
+    }
     const big = [...document.querySelectorAll('.mooblox-prompt:not([hidden]):not(.aside) .mooblox-prompt-go')].filter((e) => e.offsetParent !== null);
     const r = big[0]?.getBoundingClientRect();
     const go = r && { text: big[0].querySelector('span').innerText.replace(/\n/g, ' '), locked: big[0].getAttribute('aria-disabled') === 'true', count: big.length, x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -94,7 +109,7 @@ const turn = async () => {
   await page.mouse.move(b, y, { steps: 6 });
   await page.mouse.up();
 };
-/** One leg: presses the big button when it says `button`, else the dot or pin named `tag`, looking round for it, until `done`. */
+/** One leg: presses the big button when it says `button`, else the pin or the thing named `tag`, looking round for it, until `done`. */
 const leg = async (what, { button, tag }, done) => {
   let looked = 0;
   let pressed = 0;
@@ -110,7 +125,7 @@ const leg = async (what, { button, tag }, done) => {
       continue;
     }
     pressed++;
-    say(`${touch ? 'taps' : 'clicks'} ${t.text ? `the button "${t.text}"` : `the ${t.next ? 'pin' : 'dot'} "${t.name}"`}, ${s.mode}`);
+    say(`${touch ? 'taps' : 'clicks'} ${t.text ? `the button "${t.text}"` : `the ${t.pin ? 'pin over' : 'body of'} "${t.name}"`}, ${s.mode}`);
     await shot(what.replace(/\W+/g, '-').slice(0, 28));
     await press(t.x, t.y);
     await wait(600);
@@ -118,7 +133,7 @@ const leg = async (what, { button, tag }, done) => {
   }
   const s = await state();
   if (!done(s)) await shot('stuck');
-  check(what, done(s), `${s.mode}, button ${s.go?.text ?? 'none'}, dots ${s.tags.map((t) => t.name).join(' / ')}`);
+  check(what, done(s), `${s.mode}, button ${s.go?.text ?? 'none'}, in view ${s.tags.map((t) => t.name).join(' / ')}`);
   if (!done(s)) throw new Error(`stopped at: ${what}`);
 };
 /** The big button is not on the screen. */
@@ -127,7 +142,7 @@ const calm = async (where) => {
   await shot(where.replace(/\W+/g, '-'));
   check(`no big button ${where}`, !s.go, s.go?.text ?? '');
 };
-/** The names of the open activities on the island underfoot, and of the other open islands with one. */
+/** The names of the open activities (a label has nothing to open) on the island underfoot, and of the other open islands with one. */
 const near = () =>
   page.evaluate(() => {
     const m = window.mooblox;
@@ -135,17 +150,31 @@ const near = () =>
     const open = m.store.world.sections.filter((s) => s.available && s.activities.some((a) => a.available));
     return {
       island: m.view.island,
-      acts: open.find((s) => s.id === here)?.activities.filter((a) => a.available).map((a) => a.name) ?? [],
+      acts: open.find((s) => s.id === here)?.activities.filter((a) => a.available && a.modname !== 'label').map((a) => a.name) ?? [],
       isles: open.filter((s) => s.id !== here && m.view.layout.zones.some((z) => z.sectionId === s.id)).map((s) => s.name),
     };
   });
 const any = (names) => new RegExp(`^(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+/** Puts the boat 60 m off the port of the island `name`, facing it: from further out the haze hides an island. */
+const offshore = async (name) => {
+  await page.evaluate((name) => {
+    const m = window.mooblox;
+    const id = m.store.world.sections.find((s) => s.name === name).id;
+    const i = m.view.layout.hubs.length + m.view.layout.zones.findIndex((z) => z.sectionId === id);
+    const [s, p] = [m.islands[i], m.ports[i]];
+    const l = Math.hypot(p.x - s.x, p.z - s.z);
+    Object.assign(m.boat, { x: p.x + ((p.x - s.x) / l) * 60, z: p.z + ((p.z - s.z) / l) * 60 });
+    m.player.camera.yaw = Math.atan2(m.boat.x - p.x, m.boat.z - p.z);
+  }, name);
+  await wait(2500);
+};
 /** From the island underfoot by boat to another one, then up to an activity there, and back out of it. */
 const trip = async (n) => {
   await leg(`${n}: the boat puts out`, { button: /^(Set sail|Sail to)/, tag: /^Your boat$/ }, (s) => s.mode === 'sail');
   await wait(1500);
   const from = await near();
   if ((await page.evaluate(() => !window.mooblox.autopilot))) {
+    await offshore(from.isles[0]);
     await press(size.width * 0.2, size.height * 0.6);
     await wait(2500);
     await calm(`${n} sailing free`);
@@ -256,7 +285,6 @@ try {
     await wait(1200);
     const r = await state();
     check('a click walks nobody', Math.hypot(r.x - q.x, r.z - q.z) < 0.5);
-    check('no names in the air but the pin\'s', !r.tags.some((t) => t.named && !t.next), r.tags.map((t) => t.name).join(', '));
     // The choice is stored: left on "Only WASD", the next check's clicks would do nothing.
     await choose('mouse');
   }

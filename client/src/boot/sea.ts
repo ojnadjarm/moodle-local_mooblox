@@ -1,4 +1,4 @@
-import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D } from 'three';
+import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type Raycaster } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { isJump } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -91,7 +91,7 @@ import { ARCH } from '../sea/port-art';
 import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
-import { Pointing, type Lead, type PointTarget } from '../interaction/pointing';
+import { ballHit, Pointing, type Lead, type PointTarget } from '../interaction/pointing';
 import { keeperPoint, PORT, portPoint, seaRoute, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
@@ -156,8 +156,6 @@ const CHEST = 0.9;
 
 /** Pointing: a walk longer than this (m) swings the camera behind the kid; clicks this near (m) a port mean its island; the boat stops this short (m) of a clicked spot and hurries past `boost` m. */
 const POINT = { swing: 9, port: 16, stop: 4, boost: 45 } as const;
-/** Metres within which the boat, the keeper and the islands (afloat) show their dot. */
-const TAG = { boat: 60, keeper: 22, island: 420 } as const;
 
 /** Metres the kid has walked, and out of reach, before the boat and the keeper they came ashore by are offered. */
 const FRESH = 1.5;
@@ -854,25 +852,34 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const to = own !== null && own !== h.island ? own : next;
     return to === null || to === h.island ? null : { lead: { own: to === own, sail: { name: nameOf(to), run: () => void sailIn(to) } } };
   };
+  const isleAt = new Vector3();
   pointing.add(() => {
     const out: PointTarget[] = [];
     if (mode === 'walk') {
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
+        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
-        if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
+        if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: -1, z: l.z, r: 2, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }
       if (k) {
         const p = k.avatar.root.position;
-        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, tagY: p.y + 4.6, range: TAG.keeper, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
+        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
       }
     } else if (mode === 'sail') {
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
-        const closed = shutOf(h.island) !== null;
-        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: closed ? 0 : TAG.island, named: true, ...(closed ? null : leadTo(h.island)), run: () => sailIn(h.island) });
+        // Its body is its ground and its port, and nothing while the haze hides it.
+        const { x, z, radius } = circles[h.island]!;
+        const hidden = Math.hypot(h.x - state.x, h.z - state.z) > (stage.scene.fog as Fog).far;
+        const port = { x: h.x, y: 3, z: h.z, r: 6 };
+        const hit = ({ ray }: Raycaster, slack: number, solid: number): number | null => {
+          if (hidden) return null;
+          const p = solid < Infinity ? ray.at(solid, isleAt) : null;
+          return p && p.y > WATER_Y && Math.hypot(p.x - x, p.z - z) < radius ? solid : ballHit(ray.origin, ray.direction, port, slack);
+        };
+        out.push({ key: `island:${h.island}`, name: nameOf(h.island), ...port, pinY: 9, ...(shutOf(h.island) === null ? leadTo(h.island) : null), hit, run: () => sailIn(h.island) });
       }
     }
     return out;

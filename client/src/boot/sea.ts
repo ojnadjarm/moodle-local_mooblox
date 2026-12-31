@@ -100,7 +100,7 @@ import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/te
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
 import { MarkTrail, type TrailPoint } from '../sea/mark-trail';
-import { KEEPER_REACH, Teleporter } from '../travel/teleporter';
+import { Teleporter } from '../travel/teleporter';
 import type { AwayLoad } from '../travel/away';
 import { htmlToText } from '../ui/style';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
@@ -358,7 +358,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const laneTo = (from: number, to: number): Lane => {
     const sec = sectionOf(to);
     const todo = sec?.activities.find((x) => x.available && x.completion.tracking !== CompletionTracking.None && !isDone(x.completion));
-    return { points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles), sectionId: sec?.id ?? 0, cmid: todo?.id ?? null };
+    return { points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports), sectionId: sec?.id ?? 0, cmid: todo?.id ?? null };
   };
   const lanes: Lane[] = laneEnds(layout).map(([from, to]) => laneTo(from, to));
   const home = ports[0]!;
@@ -391,8 +391,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let nextAct = nextActivity(world);
   let next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
   const steps = [...world.sections].sort((a, b) => a.number - b.number).map((s) => ({ island: islandOfSection(s.id), finished: finished(s), open: s.available })).filter((s) => s.island >= 0);
-  const currents: Current[] = currentEdges(steps).map(([from, to]) => ({ from, to, points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles) }));
-  const lights: Light[] = circles.map((_, i) => ({ island: i, x: ports[i]!.light.x, z: ports[i]!.light.z, sectionId: sectionOf(i)?.id ?? null }));
+  const currents: Current[] = currentEdges(steps).map(([from, to]) => ({ from, to, points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports) }));
+  const lights: Light[] = circles.map((_, i) => ({ island: i, ...ports[i]!.light, sectionId: sectionOf(i)?.id ?? null }));
   const lightReady = (l: Light): boolean => l.sectionId !== null && tracked(sectionOf(l.island)) > 0 && finished(sectionOf(l.island)) && !save.has('lit', l.sectionId);
   const treasures: Treasure[] = seaIslands
     .filter((s) => s.section && tracked(s.section) > 0 && finished(s.section))
@@ -749,7 +749,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let goPlot: Plot | null = null;
   if (deps.start) {
     const target = Math.min(circles.length - 1, Math.max(layout.hubs.length, deps.start.to));
-    if (deps.start.autopilot) voyage = planVoyage(home.mouth, ports[target]!, circles);
+    if (deps.start.autopilot) voyage = planVoyage(home.mouth, ports[target]!, circles, ports);
     Object.assign(state, boatAt(home.mouth.x, home.mouth.z, home.mouth.yaw));
     moored = null;
     moor(null);
@@ -868,7 +868,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       }
       if (k) {
         const p = k.avatar.root.position;
-        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
+        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, run: () => goUse(keeperPoint(h).talk, 0.8, openKeeper) });
       }
     } else if (mode === 'sail') {
       for (const h of ports) {
@@ -1064,7 +1064,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         const c = circles[i]!;
         const s = sectionOf(i);
         seaIslands.push({ index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: 0, awake: s ? save.has('awake', s.id) : true });
-        lights.push({ island: i, x: ports[i]!.light.x, z: ports[i]!.light.z, sectionId: s?.id ?? null });
+        lights.push({ island: i, ...ports[i]!.light, sectionId: s?.id ?? null });
         sky.addPort(ports[i]!.mouth);
       }
       const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
@@ -1130,7 +1130,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     water.uniforms['uTime']!.value = ctx.time;
     const afloat = mode !== 'walk';
     ctx.afloat = afloat;
-    const raw = gated.frozen && mode === 'sail' ? input.read() : null;
+    const raw = gated.frozen && (mode === 'sail' || mode === 'cast') ? input.read() : null;
     const was = { x: state.x, z: state.z };
     if (mode === 'walk') {
       player.update(dt);
@@ -1159,11 +1159,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       state.speed = dt > 0 ? (ahead ? 1 : -1) * Math.min(12, moved / dt) : 0;
       state.turn = dt > 0 ? wrap(p.yaw - state.yaw) / dt : 0;
       Object.assign(state, { x: p.x, z: p.z, yaw: p.yaw });
-      if (glideT >= glide.duration) {
+      const helmed = mode === 'cast' && !voyage && glideT >= (glide.free ?? Infinity) && takesHelm(raw);
+      if (glideT >= glide.duration || helmed) {
         glide = null;
         if (mode === 'cast') {
           mode = 'sail';
-          state.speed = 4;
+          state.speed = Math.max(4, state.speed);
         } else {
           state.speed = 0;
           splashes.kick(state.x, WATER_Y, state.z, 8, 0.3);
@@ -1567,7 +1568,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const island = layout.hubs.length + layout.zones.findIndex((z) => z.sectionId === plot.sectionId);
     if (island < layout.hubs.length) return false;
     if (mode === 'walk' && island === sea.current) {
-      // From a quay wing (the keeper's counter) the walk crosses to the slip axis first, clear of the stand.
+      // From the port's walks the way leads back over the quay first, off the island's walk grid.
       const p = player.body.position;
       const lead = quayLead(ports[island]!, p);
       const route = lead.length ? plotRoute(walkGridOf(view), p, plot, lead) : null;
@@ -1604,10 +1605,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = plot;
     if (mode === 'walk') {
-      setOut(island, (from) => planVoyage(from, ports[island]!, circles));
+      setOut(island, (from) => planVoyage(from, ports[island]!, circles, ports));
       return true;
     }
-    voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles);
+    voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles, ports);
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
@@ -1619,7 +1620,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = null;
     const plan = (from: Pose): Voyage => {
-      const v = planVoyageTo(from, { x, z }, stop, circles);
+      const v = planVoyageTo(from, { x, z }, stop, circles, ports);
       if (skip) gateSkips.set(v, skip);
       return v;
     };

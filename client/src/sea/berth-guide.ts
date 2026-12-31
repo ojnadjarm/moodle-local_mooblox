@@ -4,9 +4,9 @@ import { WATER_Y } from '../world/dressing';
 import { PORT, portPoint, type Harbour } from './ports';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 
-/** The berth's outline (m: half beam, half length) and the chevrons' spots on the slip axis (u, out to in). */
+/** The berth's outline (m: half beam, half length) and the chevrons' spots on the slip axis (u, out to in), from the mouth to the pier heads. */
 const BERTH = { half: 1.5, long: 3.2, bar: 0.22 } as const;
-const CHEVRONS = [PORT.mouth - 1, PORT.tip + 2.5, PORT.tip - 1] as const;
+const chevrons = (h: Harbour): number[] => [h.reach - 1, (h.reach + PORT.tip) / 2, PORT.tip - 1];
 const GLOW = 0xffe066;
 /** Fade in/out (per s) and the chevrons' pulse running in (rad/s). */
 const FADE = 3;
@@ -27,7 +27,7 @@ export class BerthGuide implements SeaSystem {
   constructor(env: SeaEnv) {
     const material = (): MeshBasicMaterial => new MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0, depthWrite: false, fog: false });
     this.outline = new Mesh(outlineGeometry(), material());
-    this.chevrons = CHEVRONS.map(() => new Mesh(chevronGeometry(), material()));
+    this.chevrons = [0, 1, 2].map(() => new Mesh(chevronGeometry(), material()));
     this.root.add(this.outline, ...this.chevrons);
     this.root.visible = false;
     this.root.renderOrder = 3;
@@ -66,7 +66,7 @@ export class BerthGuide implements SeaSystem {
     this.shown = h;
     this.outline.position.set(h.berth.x, WATER_Y + 0.05, h.berth.z);
     this.outline.rotation.set(0, h.berth.yaw, 0);
-    CHEVRONS.forEach((u, k) => {
+    chevrons(h).forEach((u, k) => {
       const p = portPoint(h, u, 0);
       this.chevrons[k]!.position.set(p.x, WATER_Y + 0.05, p.z);
       this.chevrons[k]!.rotation.set(0, h.berth.yaw, 0);

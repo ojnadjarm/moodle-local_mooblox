@@ -17,7 +17,7 @@ export const STAIR_HALF = 2.3;
 const VAULT = { v: 5.35, w: 1.95, spring: WATER_Y + 0.55 } as const;
 
 /** Flat coloured polygons lying at `y`, each wound to face up. */
-function flat(y: number, polys: readonly { readonly at: readonly (readonly [number, number])[]; readonly colour: number }[]): BufferGeometry {
+export function flat(y: number, polys: readonly { readonly at: readonly (readonly [number, number])[]; readonly colour: number }[]): BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const c = new Color();
@@ -112,8 +112,8 @@ export function roseParts(p: LookPalette): BufferGeometry {
   return tag(flat(PORT.stageY + 0.015, polys), Surface.plain);
 }
 
-/** The timber: the landing's and piers' planks with round pier heads, beams under them, piles, and rope rails on every sea side. */
-export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
+/** The timber: the stage's planks and those of the piers on `sides` with round heads, beams under them, piles, and rope rails on every sea side. */
+export function pierParts(p: LookPalette, rand: () => number, sides: readonly number[]): { solid: BufferGeometry[]; trim: BufferGeometry[] } {
   const solid: BufferGeometry[] = [];
   const trim: BufferGeometry[] = [];
   const y = PORT.stageY;
@@ -134,7 +134,7 @@ export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGe
   planks(stage - 0.3, stageEnd, () => [-stageHalf, stageHalf]);
   floor(-stageHalf + 0.05, stageHalf - 0.05, stage - 0.3, stageEnd);
   const neck = PIER_HEAD.u - 1.4;
-  for (const s of [-1, 1]) {
+  for (const s of sides) {
     planks(stageEnd, neck, () => [s * finger - fh, s * finger + fh]);
     floor(s * finger - fh + 0.05, s * finger + fh - 0.05, stageEnd, neck);
     floor(s * PIER_HEAD.v - 1.2, s * PIER_HEAD.v + 1.2, neck, PIER_HEAD.u + 1.4);
@@ -156,7 +156,13 @@ export function pierParts(p: LookPalette, rand: () => number): { solid: BufferGe
       trim.push(limb([at(0), at(0.33), at(0.67), at(1)], ROPE, 3));
     }
   };
-  for (const s of [-1, 1]) {
+  if (!sides.includes(-1)) {
+    // The left arm is the rainbow's: a rope along the sea edge only.
+    const [a, b] = [-stageHalf + 0.12, -3.3].map((x): [number, number] => [x, stageEnd - 0.15]) as [[number, number], [number, number]];
+    for (const q of [a, b]) pile(...q, 1);
+    rope(a, b);
+  }
+  for (const s of sides) {
     const out = s * (stageHalf - 0.12);
     const side = s * (finger + fh + 0.05);
     const rail: [number, number][] = [[out, stage + 0.1], [out, stageEnd - 0.15], [side, stageEnd + 0.15], [side, (stageEnd + neck) / 2], [side, neck + 0.1]];

@@ -41,14 +41,22 @@ export function routeAround(a: { x: number; z: number }, b: { x: number; z: numb
   return [a, ...turns.map(({ x, z }) => ({ x, z })), b];
 }
 
+/** An island a way goes round, or a harbour's wall: that one is passed closer. */
+export interface Shore extends Circle {
+  readonly wall?: true;
+}
+/** The water kept off a wall (m), and the share of an island's when there is little. */
+const WALL_KEEP = { most: 9, share: 0.36 } as const;
+const off = (c: Shore, keep: number): number => c.radius + (c.wall ? Math.min(WALL_KEEP.most, keep * WALL_KEEP.share) : keep);
+
 /** Nearer a rim than this (m) a bent line counts as blocked; the water a way round then keeps, less where there is no more; the points tried round an island. */
 const BLOCKED = 26;
 const KEEP = [34, 28, 14] as const;
 const RING = 12;
 
-/** `routeAround`, or where that runs onto an island (several close together) the shortest way that does not. */
-export function openWay(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Circle[]): { x: number; z: number }[] {
-  const bent = routeAround(a, b, islands, []);
+/** `routeAround`, or where that runs onto an island (several close together) or a wall the shortest way that does not. */
+export function openWay(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Shore[]): { x: number; z: number }[] {
+  const bent = routeAround(a, b, islands.filter((c) => !c.wall), []);
   if (bent.every((p, i) => i === 0 || !blockers(bent[i - 1]!, p, a, b, islands, BLOCKED).length)) return bent;
   for (const keep of KEEP) {
     const way = shortestWay(a, b, islands, keep);
@@ -58,22 +66,22 @@ export function openWay(a: { x: number; z: number }, b: { x: number; z: number }
 }
 
 /** The islands the leg p-q passes within `keep` m of; one that a trip starts or ends near may be passed as near as that. */
-function blockers(p: { x: number; z: number }, q: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Circle[], keep: number): Circle[] {
+function blockers(p: { x: number; z: number }, q: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Shore[], keep: number): Shore[] {
   const [dx, dz] = [q.x - p.x, q.z - p.z];
   const len2 = dx * dx + dz * dz || 1;
   return islands.filter((c) => {
     const t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / len2));
     const ends = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
-    return Math.hypot(p.x + dx * t - c.x, p.z + dz * t - c.z) < Math.min(c.radius + keep, ends - 0.5);
+    return Math.hypot(p.x + dx * t - c.x, p.z + dz * t - c.z) < Math.min(off(c, keep), ends - 0.5);
   });
 }
 
 /** The shortest way from a to b by points round the islands met on the way, `keep` m off every rim; null when there is none. */
-function shortestWay(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Circle[], keep: number): { x: number; z: number }[] | null {
-  const met = new Set<Circle>();
+function shortestWay(a: { x: number; z: number }, b: { x: number; z: number }, islands: readonly Shore[], keep: number): { x: number; z: number }[] | null {
+  const met = new Set<Shore>();
   for (;;) {
     const ring = [...met].flatMap((c) => Array.from({ length: RING }, (_, k) => {
-      const r = (c.radius + keep + 1) / Math.cos(Math.PI / RING);
+      const r = (off(c, keep) + 1) / Math.cos(Math.PI / RING);
       return { x: c.x + Math.cos((k / RING) * 2 * Math.PI) * r, z: c.z + Math.sin((k / RING) * 2 * Math.PI) * r };
     }));
     const nodes = [{ ...a, d: 0, from: -1, done: false }, ...[...ring.filter((p) => !blockers(p, p, a, b, islands, keep).length), b].map((p) => ({ ...p, d: Infinity, from: -1, done: false }))];

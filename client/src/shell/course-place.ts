@@ -189,6 +189,8 @@ export class CoursePlace implements Place {
     let gate: PortalGate | null = null;
     if (viaPortal) {
       gate = portalArrival(sea, sea.ports[0]!);
+      // The boat sails on in and docks by itself, unless the kid steers.
+      sea.sailToIsland(0);
       view.stage.add(gate.group);
       scope.defer(() => gate?.dispose());
       audio.arrive();

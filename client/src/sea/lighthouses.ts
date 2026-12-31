@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
-import { paintPlace, WATER_Y } from '../world/dressing';
+import { paintPlace } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import { mergeParts } from './creatures';
 import { LIGHTHOUSE, lighthouseParts } from './light-art';
@@ -9,6 +9,8 @@ import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 export interface Light {
   readonly island: number;
   readonly x: number;
+  /** The tower's foot. */
+  readonly y: number;
   readonly z: number;
   readonly sectionId: number | null;
 }
@@ -17,7 +19,7 @@ export interface Light {
 const BEAM = { length: 60, turn: 0.9 } as const;
 
 /**
- * Lighthouses: one on each port's breakwater head. Finish the island's section and light it from the landing stage: the lamp turns
+ * Lighthouses: one on each port's left tower or breakwater head. Finish the island's section and light it from the landing stage: the lamp turns
  * on and two beams sweep, drawn without fog so they show from anywhere at sea (the course seen from the water).
  */
 export class Lighthouses implements SeaSystem {
@@ -41,7 +43,7 @@ export class Lighthouses implements SeaSystem {
     const tower = lights.length ? mergeParts(lighthouseParts()) : new BufferGeometry();
     this.towers = lights.map((l) => {
       const m = new Mesh(tower, env.kit.scenery);
-      m.position.set(l.x, WATER_Y - 0.4, l.z);
+      m.position.set(l.x, l.y, l.z);
       m.castShadow = true;
       env.add(m);
       return m;
@@ -73,7 +75,7 @@ export class Lighthouses implements SeaSystem {
         this.beams.hide(i * 2 + 1);
         return;
       }
-      const y = WATER_Y - 0.4 + LIGHTHOUSE.lampY;
+      const y = l.y + LIGHTHOUSE.lampY;
       let on = this.isLit(l) ? 1 : 0;
       const g = this.glow.get(l.island);
       if (g !== undefined) {

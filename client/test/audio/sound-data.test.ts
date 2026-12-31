@@ -40,7 +40,7 @@ describe('surfaceAt', () => {
   const g = {
     paths: [{ ax: 50, az: -10, bx: 50, bz: 10 }],
     plazas: [{ x: 0, z: 0, r: 8 }],
-    ports: [{ x: 100, z: 0, yaw: Math.PI / 2, radius: 26, big: false }],
+    ports: [{ x: 100, z: 0, yaw: Math.PI / 2, radius: 26, big: false, kind: 'walled' as const }],
   };
   it('tells paving and lawn apart', () => {
     expect(surfaceAt(g, 30, 3)).toBe('grass');
@@ -48,8 +48,9 @@ describe('surfaceAt', () => {
     expect(surfaceAt(g, 51, 5)).toBe('stone');
     expect(surfaceAt(g, 12, 0)).toBe('grass');
   });
-  it('hears stone on a quay and its stair, planks on the landing and the piers', () => {
+  it('hears stone on a quay and its stair, planks on the stage and the piers, stone on the rainbow\'s landing', () => {
     expect([90, 102, 107, 110, 118].map((x) => surfaceAt(g, x, 0))).toEqual(['grass', 'stone', 'stone', 'wood', 'wood']);
+    expect(surfaceAt(g, 116, 13.2)).toBe('stone');
     expect(surfaceAt(g, 110, 40)).toBe('grass');
   });
 });

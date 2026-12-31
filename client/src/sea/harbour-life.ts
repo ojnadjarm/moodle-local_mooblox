@@ -77,8 +77,10 @@ export class HarbourLife implements SeaSystem {
     this.ports.forEach((h, i) => {
       const on = this.shows(h.island);
       for (const b of this.boards[i]!) b.visible = on;
+      // A walled port's towers mark its channel.
+      const buoys = on && h.kind !== 'walled';
       for (const [herd, side] of [[this.red, -1], [this.green, 1]] as const) {
-        if (!on) {
+        if (!buoys) {
           herd.hide(i);
           continue;
         }

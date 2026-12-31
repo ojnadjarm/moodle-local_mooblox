@@ -12,7 +12,7 @@ const SHINE_S = 1.1;
 const SINK_AT = 2.8;
 const SINK_S = 1.2;
 /** Where the boat comes out (m off the port mouth, out to sea), how far behind it the arch stands (the sail camera, ~12 m back, starts inside the swirl) and how lit its portal is. */
-export const ARRIVE = { out: 30, behind: 1, glow: 0.6 } as const;
+export const ARRIVE = { out: 22, behind: 1, glow: 0.6 } as const;
 const GLOW = 0.55;
 
 /** A rainbow arch standing on its own with its portal lit: the one the boat sails out of at the course's central port. */

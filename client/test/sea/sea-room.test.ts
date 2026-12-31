@@ -79,7 +79,7 @@ describe('room round the section islands', () => {
       const arrives = (from: number, to: number): boolean => {
         const [a, out] = [ports[from]!.mouth, { hopped: false, landed: 0, bumped: false }];
         const boat = boatAt(a.x, a.z, a.yaw);
-        const trip = planVoyage(a, ports[to]!, islands);
+        const trip = planVoyage(a, ports[to]!, islands, ports);
         for (let t = 0; t < 90; t += 1 / 20) {
           const s = steerVoyage(trip, boat.x, boat.z);
           if (s.dock) return true;

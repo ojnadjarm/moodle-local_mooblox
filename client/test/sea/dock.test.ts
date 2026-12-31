@@ -15,11 +15,11 @@ describe('dock prompt (FLAWS4 #10)', () => {
   it('is offered off the mouth and alongside the jetties, not out at sea', async () => {
     for (const h of await ports()) {
       // His still: the boat in the slip right beside the landing stage.
-      for (const [u, v] of [[10, -0.6], [13, 0.5], [PORT.mouth, 0], [PORT.mouth + 15, 8], [PORT.tip - 2, 5.5]] as const) {
+      for (const [u, v] of [[10, -0.6], [13, 0.5], [h.reach, 0], [h.reach + 15, 8], [PORT.tip - 2, 5.5]] as const) {
         const p = portPoint(h, u, v);
         expect(dockDistance(h, p.x, p.z), `u ${u} v ${v}`).toBeLessThanOrEqual(0);
       }
-      for (const [u, v] of [[PORT.mouth + 30, 0], [PORT.mouth, 30], [PORT.mouth + 20, -20]] as const) {
+      for (const [u, v] of [[h.reach + 30, 0], [h.reach, 30], [h.reach + 20, -20]] as const) {
         const p = portPoint(h, u, v);
         expect(dockDistance(h, p.x, p.z)).toBeGreaterThan(0);
       }
@@ -30,7 +30,7 @@ describe('dock prompt (FLAWS4 #10)', () => {
     const h = (await ports())[1]!;
     const offer = new Offer<Harbour>();
     const at = (d: number): Harbour | null => {
-      const p = portPoint(h, PORT.mouth + DOCK_REACH.mouth + d, 0);
+      const p = portPoint(h, h.reach + DOCK_REACH.mouth + d, 0);
       return offer.pick([h], (x) => dockDistance(x, p.x, p.z) <= 0, (x) => dockDistance(x, p.x, p.z) <= DOCK_REACH.keepM);
     };
     expect(at(1)).toBeNull();
@@ -70,6 +70,29 @@ describe('dock prompt (FLAWS4 #10)', () => {
       expect(tried).toBeGreaterThan(5);
     }
   }, 30_000);
+
+  it('docks from anywhere within a wall and beside it, touching neither wall, tower nor landing', async () => {
+    for (const h of await ports()) {
+      let tried = 0;
+      for (let u = PORT.stageEnd + 1; u <= h.reach + 20; u += 3) {
+        for (let v = -27; v <= 27; v += 3) {
+          const p = portPoint(h, u, v);
+          // Behind the landing the wall leaves a closed pocket no boat gets into.
+          if (inSolid(h, p.x, p.z) || dockDistance(h, p.x, p.z) > 0 || (h.kind !== 'small' && u < 18 && v < -9)) continue;
+          tried++;
+          for (const yaw of [h.yaw, wrap(h.yaw + Math.PI), wrap(h.yaw + 1.3), wrap(h.yaw - 1.3)]) {
+            const g = dockRun({ ...p, yaw }, 8, h);
+            for (let t = 0; t <= g.duration; t += 0.05) {
+              const q = glideAt(g, t);
+              expect(inSolid(h, q.x, q.z, 0.6), `${h.kind} from u ${u} v ${v} yaw ${(yaw - h.yaw).toFixed(1)} at ${JSON.stringify(toPort(h, q.x, q.z))}`).toBe(false);
+            }
+            expect(g.duration).toBeLessThan(15);
+          }
+        }
+      }
+      expect(tried).toBeGreaterThan(40);
+    }
+  }, 60_000);
 
   it('the slide auto-aligns even from a standstill pointing out to sea', async () => {
     const h = (await ports())[0]!;

@@ -36,7 +36,7 @@ describe('the student’s mark as a trip in this sea (T2751)', () => {
 
 describe('a hub Go there sails to open water short of the course (T2751)', () => {
   it('steers out and hands the helm back `stop` m short of the placeholder', () => {
-    const v = planVoyageTo({ x: 0, z: 0, yaw: 0 }, { x: 0, z: 150 }, 30, []);
+    const v = planVoyageTo({ x: 0, z: 0, yaw: 0 }, { x: 0, z: 150 }, 30, [], []);
     expect(v.to).toBeNull();
     expect(steerVoyage(v, 0, 10).dock).toBe(false);
     expect(steerVoyage(v, 0, 10).z).toBeGreaterThan(0);

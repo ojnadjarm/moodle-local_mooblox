@@ -3,7 +3,7 @@ import { landReach } from '../world/land-plan';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
 import { toPort } from './harbour';
-import { onQuay, PORT, portPoint, type Harbour } from './ports';
+import { armAt, landingOf, onLanding, onQuay, PORT, portPoint, type Harbour } from './ports';
 import { quayHalf } from '../world/quay-edge';
 import { LANDING_IN } from './sea-dressing';
 
@@ -27,11 +27,40 @@ export function ashoreLead(h: Harbour): Leg[] {
   ];
 }
 
-/** From a spot on a wing of port `h`'s quay (off the island's walk grid): across to the slip axis, then to the island's landing; none elsewhere. */
+/** Where the slip starts left of the boat: past it a port without a left pier has no walk (port space). */
+const SLIP = -2.5;
+
+/** Whether (u, v) in port `h`'s frame is over its stair, stage or a pier. */
+const onStage = (h: Harbour, u: number, v: number): boolean => u > PORT.quay && u <= PORT.tip + 1.5 && Math.abs(v) <= BESIDE && (h.kind === 'small' || u <= PORT.stageEnd || v > SLIP);
+
+/** The turns a walk takes from port `h`'s quay out to a spot on its stair, stage, piers, arm or landing; none on the quay, null off the port. */
+function turnsTo(h: Harbour, p: GroundPoint): Leg[] | null {
+  const { u, v } = toPort(h, p.x, p.z);
+  const at = (q: { u: number; v: number }, r: number): Leg => ({ ...portPoint(h, q.u, q.v), r });
+  if (onQuay(h, u, v)) return [];
+  const down = [at({ u: STAIR_HEAD, v: 0 }, 0.6), at({ u: PORT.stage + 0.5, v: 0 }, 0.6)];
+  if (onStage(h, u, v)) return u <= PORT.stageEnd ? down : [...down, at({ u: PORT.stageEnd - 0.6, v: (v < SLIP ? -1 : 1) * PORT.finger }, 0.4)];
+  const l = landingOf(h);
+  const on = onLanding(h, u, v);
+  if (!l || !on) return null;
+  const arm = [0.05, 0.5, 1].map((t) => at(armAt(l, t), 0.6));
+  return [...down, ...(on === 'landing' ? arm : arm.slice(0, Math.hypot(u - l.arm[0].u, v - l.arm[0].v) < 2.5 ? 1 : 2))];
+}
+
+/** The way between two spots on port `h`, by the turns they do not share. */
+function across(a: readonly Leg[], b: readonly Leg[]): Leg[] {
+  let same = 0;
+  while (same < a.length && a[same]!.x === b[same]?.x && a[same]!.z === b[same]?.z) same++;
+  return [...a.slice(same).reverse(), ...b.slice(same)];
+}
+
+/** From a spot on port `h` (off the island's walk grid) back over its quay to the island's landing; none elsewhere. */
 export function quayLead(h: Harbour, from: GroundPoint): Leg[] {
   const l = toPort(h, from.x, from.z);
-  if (!onQuay(h, l.u, l.v) || Math.abs(l.v) < 1.5) return [];
-  return [{ ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 }, { ...portPoint(h, -LANDING_IN, 0), r: 1.2 }];
+  const turns = turnsTo(h, from);
+  if (!turns || (!turns.length && Math.abs(l.v) < 1.5)) return [];
+  const wing = { ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 };
+  return [...(turns.length ? turns.reverse() : [wing]), { ...portPoint(h, -LANDING_IN, 0), r: 1.2 }];
 }
 
 /** The walk from `from` on an island (or on its port's walks) down to the port's landing stage, ending on the boarding step; null when none gets there. */
@@ -39,10 +68,11 @@ export function departureRoute(grid: WalkGrid, h: Harbour, from: GroundPoint): L
   const step = { ...h.step, r: 0.4 };
   const quay = { ...portPoint(h, STAIR_HEAD, 0), r: 0.6 };
   const l = toPort(h, from.x, from.z);
-  if (l.u > PORT.stageEnd && Math.abs(l.v) < BESIDE) return [{ ...portPoint(h, PORT.stageEnd - 0.8, l.v), r: 0.6 }, step];
-  if (l.u > STAIR_HEAD && (l.u > PORT.quay || Math.abs(l.v) < 1.5)) return [step];
+  const turns = turnsTo(h, from);
+  if (turns?.length) return [...across(turns, turnsTo(h, h.step)!), step];
+  if (l.u > STAIR_HEAD && Math.abs(l.v) < 1.5) return [step];
   if (l.u > -LANDING_IN && Math.abs(l.v) < 1.5) return [quay, step];
-  if (onQuay(h, l.u, l.v)) return [{ ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 }, quay, step];
+  if (turns) return [{ ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 }, quay, step];
   try {
     return [...walkPath(grid, from, [portPoint(h, -LANDING_IN, 0)]), quay, step];
   } catch {
@@ -67,27 +97,25 @@ export function nearestWalkable(grid: WalkGrid, x: number, z: number): GroundPoi
   return null;
 }
 
-/** The walk from `from` to a clicked spot, both on an island or on port `h`'s quay, stage and finger piers, by the port's stair where it takes one; null when none gets there. */
-export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, to: GroundPoint): Leg[] | null {
+/** Where a kid stands for a click at `p` on port `h`: before the rainbow's foot when it is on it, else there. */
+function standAt(h: Harbour, p: GroundPoint): GroundPoint {
+  const l = landingOf(h);
+  if (!l) return p;
+  const { u, v } = toPort(h, p.x, p.z);
+  const [du, dv] = [u - l.u, v - l.v];
+  const [far, aside] = [du * l.out.u + dv * l.out.v, du * l.out.v - dv * l.out.u];
+  return far > 0.5 && far < l.r + 1 && Math.abs(aside) < 1.7 ? portPoint(h, l.u, l.v) : p;
+}
+
+/** The walk from `from` to a clicked spot, both on an island or on port `h`'s quay, stage, piers and landing, by the port's stair where it takes one; null when none gets there. */
+export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, clicked: GroundPoint): Leg[] | null {
+  const to = standAt(h, clicked);
   const quay = { ...portPoint(h, STAIR_HEAD, 0), r: 0.6 };
-  const foot = { ...portPoint(h, PORT.stage + 0.5, 0), r: 0.6 };
-  const roots = [-1, 1].map((side) => ({ ...portPoint(h, PORT.stageEnd - 0.6, side * PORT.finger), r: 0.4 }));
   const landing = { ...portPoint(h, -LANDING_IN, 0), r: 1.2 };
-  // The turns from the quay out to a spot on the port; null on the island itself.
-  const out = (p: GroundPoint): Leg[] | null => {
-    const l = toPort(h, p.x, p.z);
-    if (onQuay(h, l.u, l.v)) return [];
-    if (l.u <= PORT.quay || l.u > PORT.tip + 1.5 || Math.abs(l.v) > BESIDE) return null;
-    return l.u <= PORT.stageEnd ? [quay, foot] : [quay, foot, roots[l.v < 0 ? 0 : 1]!];
-  };
   const wing = (p: GroundPoint, turns: Leg[]): Leg[] => (turns.length || Math.abs(toPort(h, p.x, p.z).v) < 1.5 ? turns : [quay]);
-  const [a, b] = [out(from), out(to)];
+  const [a, b] = [turnsTo(h, from), turnsTo(h, to)];
   const end = { x: to.x, z: to.z, r: 0.5 };
-  if (a && b) {
-    let same = 0;
-    while (same < a.length && a[same] === b[same]) same++;
-    return [...a.slice(same).reverse(), ...b.slice(same), end];
-  }
+  if (a && b) return [...across(a, b), end];
   const up = a ? [...wing(from, a).reverse(), landing] : [];
   const goal = b ? landing : nearestWalkable(grid, to.x, to.z);
   if (!goal) return null;
@@ -103,11 +131,11 @@ export function spotRoute(grid: WalkGrid, h: Harbour, from: GroundPoint, to: Gro
 /** Metres past an island's rim its beach still counts as land. */
 const RIM = 2;
 
-/** Whether (x, z) is over an island (its beach included) or a port's walks (quay, stair, landing stage, finger piers). */
+/** Whether (x, z) is over an island (its beach included) or a port's walks (quay, stair, stage, piers, the rainbow's landing). */
 export function onLand(circles: readonly Circle[], ports: readonly Harbour[], x: number, z: number): boolean {
   if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM)) return true;
   return ports.some((h) => {
     const l = toPort(h, x, z);
-    return l.u > -RIM && l.u < PORT.tip + 1.5 && Math.abs(l.v) < (l.u > PORT.quay ? BESIDE : quayHalf(h.big) + 0.5);
+    return (l.u > -RIM && l.u <= PORT.quay && Math.abs(l.v) < quayHalf(h.big) + 0.5) || onStage(h, l.u, l.v) || onLanding(h, l.u, l.v) !== null;
   });
 }

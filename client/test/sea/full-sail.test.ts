@@ -22,7 +22,7 @@ function trip(a: number, b: number, pace: number): { seconds: number; bumps: num
   const end = glideAt(glide, glide.duration);
   const s = boatAt(end.x, end.z, end.yaw);
   s.speed = 4;
-  const v = planVoyage(s, ports[b]!, circles);
+  const v = planVoyage(s, ports[b]!, circles, ports);
   const ev = { hopped: false, landed: 0, bumped: false };
   const dt = 1 / 30;
   const track: { x: number; z: number }[] = [];

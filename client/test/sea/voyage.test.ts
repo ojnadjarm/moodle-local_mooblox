@@ -3,7 +3,7 @@ import e2e from '../fixtures/get_world_e2e90.json';
 import { toWorld } from '../../src/domain/mapper';
 import { boatAt, Sail, sail } from '../../src/sea/boat-motion';
 import { castOffGlide, glideAt } from '../../src/sea/harbour';
-import { harbours, portSites } from '../../src/sea/ports';
+import { harbours, portPoint, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { planVoyage, steerVoyage } from '../../src/sea/voyage';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -22,7 +22,7 @@ function voyage(a: number, b: number): { seconds: number; bumps: number; docked:
   const end = glideAt(glide, glide.duration);
   const s = boatAt(end.x, end.z, end.yaw);
   s.speed = 4;
-  const v = planVoyage(s, ports[b]!, circles);
+  const v = planVoyage(s, ports[b]!, circles, ports);
   const ev = { hopped: false, landed: 0, bumped: false };
   const dt = 1 / 30;
   let bumps = 0;
@@ -44,5 +44,33 @@ describe('Go there voyages on course 90', () => {
       expect(r.bumps, `${a} -> ${b}`).toBe(0);
       expect(r.seconds, `${a} -> ${b}`).toBeLessThan(20);
     }
+  });
+
+  it('leave a walled port from anywhere within it by its mouth, touching nothing', () => {
+    const h = ports[1]!;
+    let tried = 0;
+    for (let u = 25; u <= 38; u += 4) {
+      for (let v = -12; v <= 12; v += 6) {
+        for (const turn of [0, 1.6, Math.PI, -1.6]) {
+          const p = portPoint(h, u, v);
+          if (h.solids.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius)) continue;
+          const s = boatAt(p.x, p.z, h.yaw + turn);
+          const trip = planVoyage(s, ports[3]!, circles, ports);
+          const ev = { hopped: false, landed: 0, bumped: false };
+          let bumps = 0;
+          let docked = false;
+          for (let t = 0; t < 60 && !docked; t += 1 / 30) {
+            const aim = steerVoyage(trip, s.x, s.z);
+            docked = aim.dock;
+            sail(s, aim.x, aim.z, aim.boost, false, 1 / 30, solids, ev);
+            if (ev.bumped) bumps++;
+          }
+          tried++;
+          expect(docked, `u ${u} v ${v} turn ${turn}`).toBe(true);
+          expect(bumps, `u ${u} v ${v} turn ${turn}`).toBe(0);
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(50);
   });
 });

@@ -63,7 +63,7 @@ describe('ports replace bridges (FLAWS4 #5, #6)', () => {
       const island = [...layout.hubs, ...layout.zones][h.island]!;
       expect(Math.hypot(h.berth.x - island.x, h.berth.z - island.z)).toBeGreaterThan(island.radius + 3.2);
       const art = portArt(h, CAMPUS.palette);
-      expect(art.district.terrain.length).toBeGreaterThan(40);
+      expect(art.district.terrain.length).toBeGreaterThan(30);
       expect(art.district.placements.some((p) => p.id.includes('bridge'))).toBe(false);
     }
   });
@@ -85,17 +85,19 @@ describe('docking feels good', () => {
       }
       const end = glideAt(g, g.duration);
       expect(Math.hypot(end.x - h.berth.x, end.z - h.berth.z)).toBeLessThan(1e-6);
-      expect(g.duration).toBeLessThan(9);
+      expect(g.duration).toBeLessThan(11);
     }
   });
 
-  it('casts off astern, swings and leaves facing open water in a few seconds', async () => {
+  it('casts off astern, swings and leaves facing open water, clear of the port, the helm free in a few seconds', async () => {
     const { layout } = await seaOf(fixture);
     const h = harbours(layout)[0]!;
     const g = castOffGlide(h);
-    expect(g.duration).toBeLessThan(4);
+    expect(g.free).toBeLessThan(3);
+    expect(g.duration).toBeLessThan(7);
+    for (const p of g.poses) for (const c of h.solids) expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeGreaterThan(c.radius - 0.1);
     const end = glideAt(g, g.duration);
     expect(Math.abs(Math.atan2(Math.sin(end.yaw - h.yaw), Math.cos(end.yaw - h.yaw)))).toBeLessThan(1e-6);
-    expect(toPort(h, end.x, end.z).u).toBeGreaterThan(PORT.mouth);
+    expect(toPort(h, end.x, end.z).u).toBeGreaterThan(h.reach);
   });
 });

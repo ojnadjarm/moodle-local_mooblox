@@ -1,62 +1,110 @@
-import { PORT, portPoint, wrap, type Harbour, type Pose } from './ports';
+import { inBasin, PORT, portPoint, WALL, wrap, type Harbour, type Pose } from './ports';
 
 /** A scripted run on the water: timed poses the boat follows (docking, casting off). */
 export interface Glide {
   readonly poses: readonly (Pose & { readonly t: number })[];
   readonly duration: number;
+  /** Seconds in from which the kid may take the helm (casting off: the bow is round). */
+  readonly free?: number;
 }
 
-/** Docking speeds (m/s): the least glide speed, the most, and the creep alongside the stage. */
+/** Docking speeds (m/s): the least glide speed, the most, and the creep alongside the stage from `slow` m out. */
 const DOCK = { min: 5, max: 9, creep: 1.4, slow: 7 } as const;
-/** Casting off: reverse out of the slip, swing the bow round, run out past the mouth (seconds and metres). */
-const CAST = { back: PORT.tip + 1.5, reverse: 1.5, swing: 1.3, out: 0.8 } as const;
+/** Casting off: reverse out of the slip, swing the bow round, run out past the mouth (seconds, metres and m/s). */
+const CAST = { back: PORT.tip + 1.5, reverse: 1.5, swing: 1.3, speed: 9 } as const;
 /** How far in front of the mouth a boat must be to glide straight in; otherwise it rounds this outer point first. */
 const OUTER = 8;
+/** The slide inside the harbour: creep speed (m/s), the least time, the row across past the piers and the landing, and how wide it is. */
+const SLIDE = { speed: 3.8, min: 1.8, outU: PORT.tip + 4, wide: 8.6 } as const;
+/** Metres past its clearance a boat may cut by a solid before a way counts as touching it. */
+const GRAZE = 0.3;
+
+/** Docking from where the boat is: the first way in that touches nothing, a glide when it has room for one, else a slide. */
+export function dockRun(from: Pose, speed: number, h: Harbour): Glide {
+  const l = toPort(h, from.x, from.z);
+  const inside = inBasin(h, from.x, from.z) || l.u < PORT.tip + 1;
+  if (!inside) return dockGlide(from, speed, h);
+  const near = { ...portPoint(h, SLIDE.outU, 0), yaw: h.yaw };
+  if (l.u > SLIDE.outU + OUTER) {
+    const g = glideIn([...hermite(from, near, wrap(h.yaw + Math.PI), 20), ...line(near, h.berth, wrap(h.yaw + Math.PI), 8).slice(1)], speed);
+    if (touch(g, h) <= GRAZE) return g;
+  }
+  return berthSlide(from, h);
+}
 
 /**
- * Docking: from the boat's pose along a curve that leaves on its heading and arrives on the slip axis heading in (straight
- * to the mouth when the boat is in front of the harbour, round an outer point when it is beside it), then bow first up the
- * slip to the berth, easing to a creep at the end.
+ * Docking from the sea: from the boat's pose along a curve that leaves on its heading and arrives on the slip axis heading in,
+ * then bow first up the slip to the berth, easing to a creep at the end. Straight to the mouth when the boat is in front of the
+ * harbour, round an outer point when it is beside it, out along the wall when a tower is in the way.
  */
 export function dockGlide(from: Pose, speed: number, h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);
-  const local = toPort(h, from.x, from.z);
-  const via = local.u >= PORT.mouth + OUTER * 0.5 && Math.abs(local.v) < local.u - PORT.mouth + 4 ? h.mouth : { ...portPoint(h, PORT.mouth + OUTER, 0), yaw: h.yaw };
-  const pts: Pose[] = hermite(from, via, inward, 28);
-  if (via !== h.mouth) pts.push(...line(via, h.mouth, inward, 6).slice(1));
-  pts.push(...line(h.mouth, h.berth, inward, 14).slice(1));
+  const l = toPort(h, from.x, from.z);
+  const outer = { ...portPoint(h, h.reach + OUTER, 0), yaw: h.yaw };
+  const home = line(h.mouth, h.berth, inward, 14).slice(1);
+  const straight = (): Pose[] => [...hermite(from, h.mouth, inward, 28), ...home];
+  const round = (): Pose[] => [...hermite(from, outer, inward, 28), ...line(outer, h.mouth, inward, 6).slice(1), ...home];
+  const aside = (): Pose[] => {
+    const v = Math.sign(l.v) * Math.max(Math.abs(l.v), WALL.v + WALL.r + 4);
+    const by = [[Math.max(l.u, h.reach), v], [h.reach + OUTER, v * 0.5], [h.reach + OUTER * 0.5, 0]].map(([u, w]) => portPoint(h, u!, w!));
+    return [...steered([from, ...by, h.mouth], from.yaw), ...home];
+  };
+  const front = l.u >= h.reach + OUTER * 0.5 && Math.abs(l.v) < l.u - h.reach + 4;
+  const ways = (front ? [straight, round, aside] : [round, aside]).map((way) => glideIn(way(), speed));
+  const cuts = ways.map((g) => touch(g, h));
+  return ways[cuts.findIndex((c) => c <= GRAZE)] ?? ways[cuts.indexOf(Math.min(...cuts))]!;
+}
+
+/** A glide along `pts` at the boat's speed, slowing to a creep by the berth. */
+function glideIn(pts: readonly Pose[], speed: number): Glide {
   const v0 = Math.max(DOCK.min, Math.min(DOCK.max, speed));
   return timed(pts, (left) => (left < DOCK.slow ? DOCK.creep + (v0 - DOCK.creep) * (left / DOCK.slow) ** 1.5 : v0));
 }
 
-/** The slide from inside the harbour: creep speed (m/s), the least time, the lane half-width and the way round a pier. */
-const SLIDE = { speed: 3.8, min: 1.8, lane: PORT.finger - PORT.fingerHalf - 1, outU: PORT.tip + 3, left: -8.6, right: 8.6 } as const;
+/** How deep (m) a glide cuts into a solid of port `h`, counted from where it starts by one. */
+function touch(g: Glide, h: Harbour): number {
+  const from = g.poses[0]!;
+  return Math.max(0, ...h.solids.map((c) => {
+    const r = Math.min(c.radius, Math.hypot(from.x - c.x, from.z - c.z));
+    return r - Math.min(...g.poses.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
+  }));
+}
 
-/** Docking from where the boat is: a glide in from off the mouth, the berth slide from inside the harbour. */
-export function dockRun(from: Pose, speed: number, h: Harbour): Glide {
-  return toPort(h, from.x, from.z).u >= PORT.tip + 1 ? dockGlide(from, speed, h) : berthSlide(from, h);
+/** Samples along the corners `at`, the bow turning after the way it goes. */
+function steered(at: readonly { x: number; z: number }[], yaw: number): Pose[] {
+  const out: Pose[] = [{ x: at[0]!.x, z: at[0]!.z, yaw }];
+  for (let i = 1; i < at.length; i++) {
+    const [a, b] = [at[i - 1]!, at[i]!];
+    const far = Math.hypot(b.x - a.x, b.z - a.z);
+    if (far < 0.5) continue;
+    for (const q of line(a, b, Math.atan2(b.x - a.x, b.z - a.z), Math.ceil(far)).slice(1)) {
+      const was = out[out.length - 1]!.yaw;
+      out.push({ ...q, yaw: wrap(was + wrap(q.yaw - was) * 0.35) });
+    }
+  }
+  return out;
 }
 
 /**
- * The berth slide (auto-align): from inside the harbour the boat slides to the berth, turning bow in on the way; beside a
- * finger pier it first slips out past the tips and onto the slip axis. Creeps in, never fast.
+ * The berth slide (auto-align): from inside the harbour the boat slides to the berth, turning bow in on the way; with a pier or
+ * the landing between, it first slips out past them and onto the slip axis. Creeps in, never fast.
  */
 export function berthSlide(from: Pose, h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);
-  const l = toPort(h, from.x, from.z);
-  const pts: Pose[] = [from];
-  if (Math.abs(l.v) > SLIDE.lane) {
-    const v = Math.max(SLIDE.left, Math.min(SLIDE.right, l.v));
-    const out = portPoint(h, SLIDE.outU, v);
-    pts.push(...line(from, out, h.yaw, 6).slice(1));
-    const axis = portPoint(h, SLIDE.outU, 0);
-    pts.push(...line(out, axis, v < 0 ? wrap(h.yaw + Math.PI / 2) : wrap(h.yaw - Math.PI / 2), 4).slice(1));
-  }
+  const direct = slideHome([from], h, inward);
+  if (touch(direct, h) <= GRAZE) return direct;
+  const v = Math.max(-SLIDE.wide, Math.min(SLIDE.wide, toPort(h, from.x, from.z).v));
+  const out = portPoint(h, SLIDE.outU, v);
+  const axis = portPoint(h, SLIDE.outU, 0);
+  return slideHome([from, ...line(from, out, h.yaw, 6).slice(1), ...line(out, axis, wrap(h.yaw + (v < 0 ? 1 : -1) * (Math.PI / 2)), 4).slice(1)], h, inward);
+}
+
+/** The slide along `pts` and on to the berth, the bow swinging in over the first two thirds of that last leg. */
+function slideHome(pts: Pose[], h: Harbour, inward: number): Glide {
   const last = pts[pts.length - 1]!;
   const n = 12;
   for (let i = 1; i <= n; i++) {
     const u = ease(i / n);
-    // Bow swings in over the first two thirds of the slide.
     const turn = Math.min(1, ease(Math.min(1, (i / n) * 1.5)));
     pts.push({ x: last.x + (h.berth.x - last.x) * u, z: last.z + (h.berth.z - last.z) * u, yaw: wrap(last.yaw + wrap(inward - last.yaw) * turn) });
   }
@@ -68,25 +116,26 @@ export function berthSlide(from: Pose, h: Harbour): Glide {
 export function castOffGlide(h: Harbour): Glide {
   const inward = wrap(h.yaw + Math.PI);
   const back = portPoint(h, CAST.back, 0);
-  const out = portPoint(h, PORT.mouth + 4, 2.5);
+  const out = portPoint(h, h.reach + 4, h.kind === 'walled' ? 0 : 2.5);
   const poses: (Pose & { t: number })[] = [];
   const n = 10;
   for (let k = 0; k <= n; k++) {
     const u = ease(k / n);
     poses.push({ x: h.berth.x + (back.x - h.berth.x) * u, z: h.berth.z + (back.z - h.berth.z) * u, yaw: inward, t: (CAST.reverse * k) / n });
   }
-  // The swing turns through the side away from the breakwater.
+  // The swing turns through the side away from the landing.
   for (let k = 1; k <= n; k++) {
     const u = ease(k / n);
     const p = portPoint(h, CAST.back + 1.8 * u, 1.6 * Math.sin(u * Math.PI * 0.5));
     poses.push({ ...p, yaw: wrap(inward - Math.PI * u), t: CAST.reverse + (CAST.swing * k) / n });
   }
   const from = poses[poses.length - 1]!;
+  const run = Math.hypot(out.x - from.x, out.z - from.z) / CAST.speed;
   for (let k = 1; k <= n; k++) {
     const u = k / n;
-    poses.push({ x: from.x + (out.x - from.x) * u, z: from.z + (out.z - from.z) * u, yaw: h.yaw, t: CAST.reverse + CAST.swing + (CAST.out * k) / n });
+    poses.push({ x: from.x + (out.x - from.x) * u, z: from.z + (out.z - from.z) * u, yaw: h.yaw, t: CAST.reverse + CAST.swing + (run * k) / n });
   }
-  return { poses, duration: poses[poses.length - 1]!.t };
+  return { poses, duration: poses[poses.length - 1]!.t, free: CAST.reverse + CAST.swing };
 }
 
 /** The pose `t` seconds into a glide (clamped), positions and yaw (shortest turn) blended between samples. */

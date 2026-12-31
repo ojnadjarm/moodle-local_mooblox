@@ -5,7 +5,7 @@ import { portPoint } from '../../src/sea/ports';
 import { DECK_Y } from '../../src/world/dressing';
 import { CAMPUS } from '../../src/world/look';
 
-const harbour = { x: 10, z: -4, yaw: 0.6, island: 0, big: false, radius: 30 } as unknown as Parameters<typeof portArt>[0];
+const harbour = { x: 10, z: -4, yaw: 0.6, island: 0, big: false, radius: 30, kind: 'walled' } as unknown as Parameters<typeof portArt>[0];
 
 /** Pieces of a port's arch at its name board's height (the board frame, its rope ties and hangers). */
 const atBoard = (board: boolean): number =>

@@ -8,7 +8,9 @@ import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { Surface } from '../world/surfaces';
 import { RAINBOW } from '../travel/keeper';
-import { breakwater, PIER_HEAD, PORT, portPoint, STAND, type Harbour } from './ports';
+import { breakwater, landingOf, PIER_HEAD, PORT, portPoint, STAND, type Harbour } from './ports';
+import { wallParts } from './harbour-wall';
+import { rainbowLanding } from './rainbow-landing';
 import { quayHalf } from '../world/quay-edge';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
 
@@ -35,7 +37,8 @@ export interface PortArt {
  * A port in the Mooblox low-poly style: a stone quay on two arches, a grand stair down to a broad landing with a compass rose,
  * two piers with round heads and the slip between them, on each head a post carved as `beast` (the one asleep on the island)
  * with the red or green lamp in its mouth; a gate made of an upturned boat, cargo, a bench, the keeper's hop stand on the left
- * wing, a boulder breakwater out to the lighthouse rock. The plaza port is wider, with a fish stall, a cart and a tall flag.
+ * wing, and the rainbow's landing for a left pier; round it a wall with two towers, or a boulder breakwater out to the lighthouse
+ * rock. A plaza port is wider with a tall flag; the Lobby's and the small one have a fish stall and a cart.
  * Without `board` the gate hangs no name (the course main island's name is on its gateway).
  */
 export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKind = 'dragon'): PortArt {
@@ -55,15 +58,18 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   const top = DECK_Y;
 
   const quay = quayParts(half, h.radius, p, rand);
-  const pier = pierParts(p, rand);
-  place([...quay.solid, ...pier.solid], true);
-  place([...quay.trim, ...pier.trim, roseParts(p)], false);
+  const small = h.kind === 'small';
+  const pier = pierParts(p, rand, small ? [-1, 1] : [1]);
+  const landing = landingOf(h);
+  const rainbow = landing ? rainbowLanding(landing, p) : { solid: [], trim: [] };
+  place([...quay.solid, ...pier.solid, ...rainbow.solid], true);
+  place([...quay.trim, ...pier.trim, ...rainbow.trim, roseParts(p)], false);
   const s = at(PORT.quay, 0);
   const stair = makeStair(s.x, s.z, h.yaw, PORT.stageY, top, STAIR_HALF * 2 - 0.1);
   terrain.push({ geometry: stairFlight(stair, { tread: p.trim, riser: p.stone, side: p.stoneDark }), solid: true, detail: false });
 
-  // The carved posts on the pier heads, red on the left and green on the right as you sail in.
-  for (const side of [-1, 1]) {
+  // The small port's carved posts on the pier heads, red on the left and green on the right as you sail in.
+  for (const side of small ? [-1, 1] : []) {
     const [x, z, y] = [side * TOTEM.v, TOTEM.u, PORT.stageY];
     const head = beastHead(beast).rotateY(side * 0.25).translate(x, y + TOTEM.h + 0.55, z);
     place([
@@ -88,8 +94,9 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     bollard(PORT.quay - 0.75, side * (half - 0.75), top);
   }
 
+  if (h.kind === 'walled') place(wallParts(h.radius), true);
   // Breakwater: faceted boulders from the beach round to the lighthouse rock.
-  const rocks = breakwater(h.radius);
+  const rocks = h.kind === 'walled' ? [] : breakwater(h.radius, h.kind);
   rocks.forEach((b, k) => {
     const g = new IcosahedronGeometry(b.r, 0).scale(1, k === rocks.length - 1 ? 0.55 : 0.75, 1).rotateY(rand() * 6).rotateX((rand() - 0.5) * 0.4);
     part(g, k % 3 === 1 ? p.stoneDark : p.rock, b.u, WATER_Y + b.r * 0.22, b.v, false);
@@ -121,26 +128,35 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     placements.push({ id, x: q.x, y, z: q.z, yaw: h.yaw + yaw, height, solid, detail: !solid });
   };
   for (const side of [-1, 1]) put('town/lantern', PORT.quay - 0.25, side * (STAIR_HALF + 0.5), top + 1.3, 1.7, true);
-  // Cargo on the right wing (the plaza's on the left, its stall on the right), the keeper's stand on the left.
-  const cargo = h.big ? -1 : 1;
+  // A market wing has its cargo on the left, a stall and a cart on the right; else the cargo is on the right, a bench on the left.
+  const market = h.kind !== 'walled';
+  const cargo = market ? -1 : 1;
   put('pirate/barrel', 1.2, cargo * (half - 1.1), top, 1.05, true, rand());
   put('pirate/barrel', 2.2, cargo * (half - 1.0), top, 1.05, true, rand());
   put('pirate/crate', 1.8, cargo * (half - 2.1), top, 0.95, true, 0.2);
   put('pirate/crate', 1.85, cargo * (half - 2.1), top + 0.95, 0.7, false, 0.7);
-  if (!h.big) put('town/stall-bench', 3.2, 4.3, top, 0.95, true);
+  if (!market) put('town/stall-bench', 3.0, -5.6, top, 0.95, true);
   for (const side of [-1, 1]) planter(part, p, -0.9, side * (half - 1.1), top, rand);
-  hopStand(part, at, glow, p, top, rand);
-  const row = at(PORT.berth, PORT.finger + 4.4);
-  life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: row.x, y: WATER_Y - 0.15, z: row.z, yaw: h.yaw + 0.25, height: 1.1 });
-  if (h.big) {
+  if (small) {
+    hopStand(part, at, glow, p, top, rand);
+    const row = at(PORT.berth, PORT.finger + 4.4);
+    life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: row.x, y: WATER_Y - 0.15, z: row.z, yaw: h.yaw + 0.25, height: 1.1 });
+  } else {
+    // The boat's pier: a lamp on its head for the way in at night, a coil of its rope at the foot.
+    put('town/lantern', PIER_HEAD.u + 0.7, PIER_HEAD.v + 0.7, PORT.stageY, 2.7, true);
+    for (const [r, y] of [[0.42, 0.08], [0.4, 0.2], [0.36, 0.32]] as const) part(new TorusGeometry(r, 0.075, 5, 12).rotateX(Math.PI / 2), ROPE, PIER_HEAD.u - 0.5, PORT.stageY + y, PIER_HEAD.v + 1.1, false);
+  }
+  if (market) {
     put('town/stall-red', 1.0, half - 2.4, top, 2.6, true, -Math.PI / 2);
     put('town/cart', 2.6, 4.0, top, 1.3, true, 0.4);
+  }
+  if (h.big) {
     const f = at(PORT.quay - 0.9, half - 2.2);
     life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: f.x, y: top, z: f.z, yaw: h.yaw, height: 3.4 });
   }
 
-  const centre = at(PORT.light.u / 2, -2);
-  return { district: { island: { x: centre.x, z: centre.z, radius: PORT.light.u / 2 + 10 }, placements, terrain, glow, blockers: [] }, life };
+  const centre = at(h.reach / 2, -2);
+  return { district: { island: { x: centre.x, z: centre.z, radius: h.reach / 2 + 10 }, placements, terrain, glow, blockers: [] }, life };
 }
 
 /** The landing's mooring bollards: metres either side of the slip. */

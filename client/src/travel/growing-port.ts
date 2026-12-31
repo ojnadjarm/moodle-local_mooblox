@@ -1,12 +1,15 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { CompletionTracking, isDone, type WorldData } from '../domain/types';
-import { ARCH, TOTEM } from '../sea/port-art';
-import { PORT, portPoint, type Harbour } from '../sea/ports';
+import { ARCH } from '../sea/port-art';
+import { ARM_HALF, landingOf, PORT, portPoint, type Harbour } from '../sea/ports';
+import { ARM_POSTS, armSide } from '../sea/rainbow-landing';
 import { DECK_Y } from '../world/dressing';
 import { mergeParts } from '../sea/creatures';
 
-/** Pennants per bunting line (two lines), lantern posts per finger pier (two fingers). */
+/** Pennants per bunting line (two lines), lanterns per walk out (the pier, the rainbow's arm). */
 export const PORT_DRESS = { pennants: 9, lanterns: 3 } as const;
+/** The bunting's masts on the stage's sea corners. */
+const MAST = { u: PORT.stageEnd - 0.45, v: PORT.stageHalf - 0.45, h: 4.6 } as const;
 const COLOURS = [0xe5484d, 0xffc21a, 0x2fa39a, 0x1e88e5, 0xa463f2, 0xff8a3d];
 /** Seconds between two pennants (then lanterns) coming up as the port grows. */
 const POP_EVERY = 0.12;
@@ -36,16 +39,16 @@ export function courseShare(world: Pick<WorldData, 'sections'>): number {
   return p.total ? p.done / p.total : 0;
 }
 
-/** How dressed the port is at `share` done: pennants on its two lines and lanterns lit on its two fingers. */
+/** How dressed the port is at `share` done: pennants on its two lines and lanterns lit along its two walks. */
 export function portDress(share: number): { pennants: number; lanterns: number } {
   const k = Math.max(0, Math.min(1, share));
   return { pennants: Math.round(k * PORT_DRESS.pennants * 2), lanterns: Math.round(k * PORT_DRESS.lanterns * 2) };
 }
 
-/** A bunting line on side `side` (-1 left, 1 right): from the gate's post out to the pier head's carved post, sagging. */
+/** A bunting line on side `side` (-1 left, 1 right): from the gate's post out to its mast, sagging. */
 function line(h: Harbour, side: number, t: number): Vector3 {
   const a = { u: ARCH.u, v: side * (ARCH.half + 0.2), y: DECK_Y + ARCH.beam - 0.2 };
-  const b = { u: TOTEM.u, v: side * TOTEM.v, y: PORT.stageY + TOTEM.h };
+  const b = { u: MAST.u, v: side * MAST.v, y: PORT.stageY + MAST.h - 0.1 };
   const u = a.u + (b.u - a.u) * t;
   const v = a.v + (b.v - a.v) * t;
   const p = portPoint(h, u, v);
@@ -61,8 +64,8 @@ function pennant(): BufferGeometry {
 }
 
 /**
- * The growing port (plan L11): bunting from the quay arch out along both finger piers and lantern posts on the fingers, with as
- * many pennants and lit lanterns as the student has done of the course; `grow` brings them up one by one (an arrival).
+ * The growing port (plan L11): bunting from the quay arch out to a mast on each corner of the stage, and lantern posts on the pier and the
+ * rainbow's arm, with as many pennants and lit lanterns as the student has done of the course; `grow` brings them up one by one (an arrival).
  */
 export class GrowingPort {
   readonly group = new Group();
@@ -105,10 +108,16 @@ export class GrowingPort {
       }
     }
     const posts: BufferGeometry[] = [];
+    for (const side of [-1, 1]) {
+      const p = portPoint(h, MAST.u, side * MAST.v);
+      posts.push(new CylinderGeometry(0.09, 0.13, MAST.h, 6).translate(p.x, PORT.stageY + MAST.h / 2, p.z));
+    }
+    const landing = landingOf(h);
     for (let k = 0; k < PORT_DRESS.lanterns; k++) {
       for (const side of [-1, 1]) {
-        const u = PORT.stageEnd + 1.2 + k * 2.2;
-        const p = portPoint(h, u, side * (PORT.finger - PORT.fingerHalf + 0.2));
+        // On the arm the lanterns stand in line with its rope posts.
+        const q = side < 0 && landing ? armSide(landing, ARM_POSTS[k]!, ARM_HALF - 0.02) : null;
+        const p = portPoint(h, q ? q.z : PORT.stageEnd + 1.2 + k * 2.2, q ? q.x : side * (PORT.finger - PORT.fingerHalf + 0.2));
         posts.push(new CylinderGeometry(0.07, 0.09, 1.7, 5).translate(p.x, PORT.stageY + 0.85, p.z));
         posts.push(new BoxGeometry(0.5, 0.08, 0.5).translate(p.x, PORT.stageY + 1.95, p.z));
         this.lampAt.push(new Vector3(p.x, PORT.stageY + 1.7, p.z));

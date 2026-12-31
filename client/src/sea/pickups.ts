@@ -72,8 +72,8 @@ export function alongLane(l: Lane, u: number, side = 0): { x: number; z: number;
 export const FINDS_PER_LANE = 6;
 
 /**
- * Seeded finds along each lane, few and spaced: one arc of five stars past the middle (raised for a hop on every other
- * lane), and one find further on: a gem chest off the route when the far section has an open step, else a bottle.
+ * Seeded finds along each lane, few and spaced: one arc of five stars (four on a short lane) past the middle (raised
+ * for a hop on every other lane), and one find further on: a gem chest off the route when the far section has an open step, else a bottle.
  * `first` is the first lane's number, for lanes that join a running sea.
  */
 export function layFinds(lanes: readonly Lane[], seed: number, first = 0): Find[] {
@@ -86,7 +86,8 @@ export function layFinds(lanes: readonly Lane[], seed: number, first = 0): Find[
     const u = 0.42 + rand() * 0.12;
     const side = (rand() - 0.5) * 16;
     const raised = k % 2 === 1;
-    for (let i = 0; i < 5; i++) {
+    const stars = len < 200 ? 4 : 5;
+    for (let i = 0; i < stars; i++) {
       const p = alongLane(l, u + (i - 2) * (3.2 / len), side + Math.sin((i / 4) * Math.PI) * 3);
       out.push({ id: id(i), what: 'star', x: p.x, z: p.z, y: raised ? 2.2 + Math.sin((i / 4) * Math.PI) * 0.8 : 0.9, payload: { sectionId: l.sectionId }, taken: false });
     }

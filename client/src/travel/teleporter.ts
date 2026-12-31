@@ -1,7 +1,7 @@
 import type { Material } from 'three';
 import type { AvatarFactory } from '../player/avatar-kit';
 import { WAVE } from '../player/idle-acts';
-import { keeperPoint, type Harbour } from '../sea/ports';
+import { keeperPoint, wrap, type Harbour } from '../sea/ports';
 import { makeKeeper, umbrellaGeometry, type Keeper } from './keeper';
 
 /** Metres within which the keeper waves (re-armed past `again`), offers the menu, and animates at all. */
@@ -9,9 +9,11 @@ export const KEEPER_REACH = { wave: 6, again: 10, talk: 3, live: 45 } as const;
 /** Umbrella spin (rad/s) idle and while casting. */
 const SPIN = { idle: 0.6, cast: 14 } as const;
 
-/** The rainbow keepers, one on every island's quay: they wave at the kid, offer the hop menu up close, twirl while casting. */
+/** The rainbow keepers, one in every island's port: they turn to the kid and wave, offer the hop menu up close, twirl while casting. */
 export class Teleporter {
   private readonly waved: boolean[];
+  /** How each keeper faces with nobody near. */
+  private readonly rest = new Map<Keeper, number>();
   /** The keeper casting a hop, or null. */
   casting: Keeper | null = null;
 
@@ -67,6 +69,10 @@ export class Teleporter {
       root.visible = shows(k.island);
       const d = Math.hypot(root.position.x - x, root.position.z - z);
       if (!root.visible || d > KEEPER_REACH.live) return;
+      // He is reached from the boat and from the sky: he turns to whoever is near.
+      if (!this.rest.has(k)) this.rest.set(k, root.rotation.y);
+      const to = d <= KEEPER_REACH.again ? Math.atan2(x - root.position.x, z - root.position.z) : this.rest.get(k)!;
+      root.rotation.y += wrap(to - root.rotation.y) * Math.min(1, dt * 4);
       if (d <= KEEPER_REACH.wave && !this.waved[i]) this.waved[i] = k.avatar.emote(WAVE);
       else if (d > KEEPER_REACH.again) this.waved[i] = false;
       k.umbrella.rotation.y += dt * (this.casting === k ? SPIN.cast : SPIN.idle);

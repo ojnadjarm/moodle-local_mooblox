@@ -20,7 +20,7 @@ function seaOf(world: WorldData) {
   const layout = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(world);
   const circles: Circle[] = [...layout.hubs, ...layout.zones];
   const ports = harbours(layout, portSites(layout));
-  const lanes: Lane[] = laneEnds(layout).map(([from, to]) => ({ points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles), sectionId: to, cmid: to % 2 ? to : null }));
+  const lanes: Lane[] = laneEnds(layout).map(([from, to]) => ({ points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports), sectionId: to, cmid: to % 2 ? to : null }));
   const solids: Circle[] = [
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
     ...ports.flatMap((h) => h.solids),

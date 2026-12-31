@@ -1,13 +1,13 @@
-import type { Harbour } from './ports';
+import { inBasin, type Harbour } from './ports';
 
 /** Dock offer: reach round a port's mouth (m), the slowest boat it waits for (m/s), and the hysteresis kept once shown. */
 export const DOCK_REACH = { mouth: 24, slow: 11, keepM: 4, keepSlow: 2 } as const;
 /** Set-sail offer on foot: reach from the landing step or the moored hull (m), and the hysteresis kept once shown. */
 export const BOARD_REACH = { near: 3.8, keepM: 0.8, hull: 3 } as const;
 
-/** Metres the boat at (x, z) lies outside port `h`'s dock reach (0 or less: inside, from off the mouth to alongside the stage). */
-export function dockDistance(h: Pick<Harbour, 'mouth'>, x: number, z: number): number {
-  return Math.hypot(h.mouth.x - x, h.mouth.z - z) - DOCK_REACH.mouth;
+/** Metres the boat at (x, z) lies outside port `h`'s dock reach (0 or less: inside, from off the mouth to alongside the stage, anywhere within its wall). */
+export function dockDistance(h: Harbour, x: number, z: number): number {
+  return inBasin(h, x, z) ? 0 : Math.hypot(h.mouth.x - x, h.mouth.z - z) - DOCK_REACH.mouth;
 }
 
 /** Metres from (x, z) to where a kid can board port `h`'s moored boat: the landing step or alongside the hull. */

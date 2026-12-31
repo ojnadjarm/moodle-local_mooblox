@@ -2,7 +2,7 @@ import type { Dressing, District } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import type { PortArt } from './port-art';
 import { toPort } from './harbour';
-import { PORT, type Harbour } from './ports';
+import { WALL, type Harbour } from './ports';
 
 /** Sea islets the designer scatters this far past their island's rim are dropped (they would switch on with their island in view). */
 export const ISLET_REACH = 12;
@@ -34,10 +34,10 @@ export function clearGround(d: Dressing, clear: readonly Circle[]): Dressing {
   return { ...d, districts: d.districts.map((k) => ({ ...k, placements: k.placements.filter((p) => free(p.x, p.z)) })), life: d.life.filter((l) => free(l.x, l.z)) };
 }
 
-/** Whether (x, z) lies in a port's harbour water: the slip, the stage and the approach to the mouth. */
+/** Whether (x, z) lies in a port's harbour water: the slip, the stage and the approach to the mouth, its wall and landing. */
 export function inAnyHarbour(ports: readonly Harbour[], x: number, z: number): boolean {
   return ports.some((h) => {
     const l = toPort(h, x, z);
-    return l.u > 1.5 && l.u < PORT.mouth + 7 && Math.abs(l.v) < 16;
+    return l.u > 1.5 && l.u < h.reach + 7 && Math.abs(l.v) < (h.kind === 'walled' ? WALL.wide : h.kind === 'lobby' && l.v < 0 ? 26 : 16);
   });
 }

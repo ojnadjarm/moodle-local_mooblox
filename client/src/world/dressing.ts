@@ -4,7 +4,6 @@ import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountai
 import { frameArcs, planterBeds, planterBushes, planterRun, POST, runFootprint, SOIL, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
 import { bakeAo, box, paint } from './landmarks/shapes';
-import { chimney } from './chimney';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
 import { bushes, grove, SPECIES, type Species } from './tree';
@@ -31,6 +30,7 @@ import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier
 import type { SmokeSource } from './smoke';
 import { SWING_BED, swings } from './swings';
 import { ARCH, BEDS, COTTAGES, GROVES, HALL, homePoint, homeYaw, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
+import { musicHouse, spyglassHouse } from './home-houses';
 import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
 import type { ShopParts } from '../hub/hub-shops';
 
@@ -729,7 +729,16 @@ class Designer {
     this.playground(park, inward(park));
     for (const c of COTTAGES) {
       const p = at(c.u, c.v);
-      this.building(c.id, c.h, p.x, p.z, homeYaw(b, c.turn), c.roof);
+      const yaw = homeYaw(b, c.turn);
+      const parts = c.id === 'spyglass' ? spyglassHouse(this.p) : musicHouse(this.p);
+      for (const g of parts.solid) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: true, detail: false });
+      for (const g of parts.trim) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: false, detail: true });
+      for (const [x, z, r] of c.discs) {
+        const q = shopPoint(c, x, z);
+        const w = at(q.u, q.v);
+        this.reserve(w.x, w.z, r + 0.2);
+        this.obstacles.push({ x: w.x, z: w.z, r });
+      }
     }
     // A kerbed slab from the walk to each shop's door.
     const slabs: Segment[] = [];
@@ -1209,18 +1218,6 @@ class Designer {
       if (Math.abs(wrap(Math.atan2(t.z, t.x) - at)) < (half + t.r + 0.4) / r) t.geometry.dispose();
       else this.district.terrain.push({ geometry: t.geometry.translate(x, 0, z), solid: false, detail: true });
     }
-  }
-
-  private building(id: string, h: number, x: number, z: number, face: number, roofColour = this.theme.accent): void {
-    const reach = this.reach(id, h);
-    if (!this.free(x, z, reach * 2, 1, true)) return;
-    const house = id.startsWith('suburb');
-    const roof = house ? roofColour : undefined;
-    const yaw = face + (house ? Math.PI : 0);
-    if (!this.model(id, x, 0, z, yaw, h, { solid: true, ...(roof !== undefined ? { roof } : {}) }) || !house) return;
-    const stack = chimney(id, FOOT[id]!.h, h, x, z, yaw, this.p);
-    if (stack) for (const part of stack.parts) this.terrain(part.geometry, part.color, stack.x, stack.y + part.y, stack.z, yaw, false, false);
-    if (this.random() < 0.4 && stack) this.smoke.push({ ...stack.smoke, kind: 'chimney' });
   }
 
   /** The island's designed cliff (`cliff-wall.ts`) under the grass lip, merged into the district; its toe rocks wait for `shore`. */

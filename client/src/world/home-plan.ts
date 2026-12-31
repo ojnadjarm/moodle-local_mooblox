@@ -48,10 +48,10 @@ export const MARKET: HomeSpot = { u: 0, v: -19, turn: Math.PI / 2 };
 /** The playground on the front-right lawn, facing the plaza. */
 export const PARK: HomeSpot = { u: 9.2, v: 17.2, turn: -2.06 };
 
-/** The cottages on the back diagonals: kit id, height, roof colour, doors to the plaza. */
-export const COTTAGES: readonly (HomeSpot & { readonly id: string; readonly h: number; readonly roof: number })[] = [
-  { u: -8.6, v: 14.8, turn: -1.04, id: 'suburb/building-type-a', h: 3.6, roof: 0xf07a5f },
-  { u: -8.6, v: -14.8, turn: 1.04, id: 'suburb/building-type-h', h: 3.8, roof: 0x2fa39a },
+/** ROUGH: the two houses on the back diagonals, doors to the plaza, with the discs they stand on in their own frame ([x, z, r]). */
+export const COTTAGES: readonly (HomeSpot & { readonly id: 'music' | 'spyglass'; readonly discs: readonly (readonly [number, number, number])[] })[] = [
+  { u: -8.6, v: 14.8, turn: -1.04, id: 'music', discs: [[-1.1, 0, 1.9], [1.1, 0, 1.9], [-1.05, 2.4, 1.1]] },
+  { u: -8.6, v: -14.8, turn: 1.04, id: 'spyglass', discs: [[-1.6, 0, 1.8], [0.6, 0, 1.8], [2.9, 0, 1.2], [2.7, 1.8, 0.9], [-2.85, 1.75, 0.4]] },
 ];
 
 /** Groves framing the island: the front corners (out of the walk's view) and between the cottages and the side walks' ends. */

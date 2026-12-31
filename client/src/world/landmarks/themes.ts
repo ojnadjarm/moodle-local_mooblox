@@ -1,4 +1,5 @@
-import { clockTower, library, lighthouse, science, stadium, theatre, type LandmarkBuilder } from './landmarks';
+import { library, lighthouse, science, stadium, theatre, type LandmarkBuilder } from './landmarks';
+import { timekeeper } from './timekeeper';
 
 export type ThemeId = 'library' | 'science' | 'sports' | 'arts' | 'harbour';
 
@@ -10,7 +11,7 @@ export interface DistrictTheme {
   readonly landmark: LandmarkBuilder;
 }
 
-export const HUB_THEME: DistrictTheme = { id: 'hub', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: clockTower };
+export const HUB_THEME: DistrictTheme = { id: 'hub', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: timekeeper };
 
 export const THEMES: Readonly<Record<ThemeId, DistrictTheme>> = {
   library: { id: 'library', accent: 0x2fa39a, accentShade: 0x1f7a78, landmark: library },

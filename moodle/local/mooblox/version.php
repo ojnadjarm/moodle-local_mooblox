@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.97 (the pink specks are gone)';
-$plugin->version = 2026123126;
+$plugin->release = '0.3.98 (no white dots and no names in the air, a click goes to the thing itself)';
+$plugin->version = 2026123127;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

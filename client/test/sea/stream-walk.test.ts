@@ -27,7 +27,7 @@ function islands(shape: string) {
   const grid = new WalkGrid(layout, seaDressing(designed, ports.map((h) => portArt(h, CAMPUS.palette)), [...layout.hubs, ...layout.zones], ports));
   return layout.zones.map((zone, i) => {
     const f = zoneFrame(zone);
-    const stream = streamOf(landPlan(zone.plots.length, zone.radius), zone.plots.length, zone.radius);
+    const stream = streamOf(landPlan(zone.plots.length, zone.radius), zone.plots.length, zone.radius, designed.landmarks.some((l) => l.theme === 'harbour' && Math.hypot(l.x - zone.x, l.z - zone.z) < zone.radius));
     const o = f.at(0, 0);
     const [eu, ev] = [f.at(1, 0).sub(o), f.at(0, 1).sub(o)];
     /** A ground point as [metres from the bridge's middle towards the port, metres to the side]. */

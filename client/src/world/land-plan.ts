@@ -64,11 +64,11 @@ const bump = (d: number, at: number, w: number): number => Math.exp(-((wrap(d - 
 export const rowPoint = (p: Pick<LandPlan, 'off'>, r: number, t: number, inner = 0): UV => [p.off - (r - inner) * Math.cos(t), (r - inner) * Math.sin(t)];
 
 /** `make`'s answers, each worked out once. */
-function once<T>(make: (count: number, radius: number) => T): (count: number, radius?: number) => T {
+function once<T>(make: (count: number, radius: number, whale: boolean) => T): (count: number, radius?: number, whale?: boolean) => T {
   const made = new Map<string, T>();
-  return (count, radius = 0) => {
-    const key = `${count} ${radius}`;
-    if (!made.has(key)) made.set(key, make(count, radius));
+  return (count, radius = 0, whale = false) => {
+    const key = `${count} ${radius} ${whale}`;
+    if (!made.has(key)) made.set(key, make(count, radius, whale));
     return made.get(key)!;
   };
 }
@@ -148,31 +148,39 @@ export const HILL = -2.38;
 export const BEAST_TURN = -0.85;
 /** How far its face is turned from the port (rad): back over its shoulder, to whoever comes over the bridge. */
 export const BEAST_LOOK = 0.36;
-/** Along the beast's own body, where the middle of what stands on its back is (m, unscaled). */
-const BACK = -4.9;
 /** The beast's size on an island of `radius`. */
 export const beastScale = (radius: number): number => Math.min(1.25, Math.max(0.8, (1.25 * radius) / 26.5));
-/** The spot the beast lies on: by the rim, slid along its own length until its landmark shows between two of the `count` activities from the port. */
-const beastAt: (count: number, radius: number) => UV = once((count, radius) => {
-  const r = radius - 0.9 * beastScale(radius);
-  const at = (slide: number): UV => [Math.cos(HILL) * r + Math.cos(BEAST_TURN) * slide, Math.sin(HILL) * r + Math.sin(BEAST_TURN) * slide];
+/** Where a beast wears its landmark, along its own body, and the middle of its face as [x, z] (m, unscaled): one that lifts its head, and the whale that lies long. */
+const LIFTED = { back: -4.9, face: [1.6, 2.6] } as const;
+const LONG = { back: -1.7, face: [0.8, 7.3] } as const;
+/** The spot the beast lies on: by the rim, slid along its own length until its landmark shows between two of the `count` activities from the port, and its face between two from the bridge. */
+const beastAt: (count: number, radius: number, whale: boolean) => UV = once((count, radius, whale) => {
+  const s = beastScale(radius);
+  const r = radius - 0.9 * s;
+  const [c, n] = [Math.cos(BEAST_TURN), Math.sin(BEAST_TURN)];
+  const at = (slide: number): UV => [Math.cos(HILL) * r + c * slide, Math.sin(HILL) * r + n * slide];
   if (!count || count > FIRST_ROW) return at(0);
-  const bearing = ([u, v]: UV): number => Math.atan2(v, radius - 3 - u);
-  const props = landPlan(count, radius).spots.map(bearing);
-  const room = (slide: number): number => Math.min(0.09, ...props.map((p) => Math.abs(p - bearing(at(slide + BACK * beastScale(radius))))));
+  const { spots } = landPlan(count, radius);
+  const clear = ([gu, gv]: UV, [u, v]: UV): number => Math.min(...spots.map((p) => Math.abs(Math.atan2(p[1] - gv, gu - p[0]) - Math.atan2(v - gv, gu - u))));
+  const { back, face: [x, z] } = whale ? LONG : LIFTED;
+  const room = (slide: number): number => {
+    const [u, v] = at(slide);
+    // The landmark is wider than a face, so its gap counts for less.
+    return Math.min(0.09, 0.7 * clear([radius - 3, 0], at(slide + back * s)), clear([radius * 0.47 + 8.7, 1], [u + (z * c - x * n) * s, v + (z * n + x * c) * s]));
+  };
   const slides = Array.from({ length: 41 }, (_, i) => Math.ceil(i / 2) * (i % 2 ? -0.2 : 0.2));
   return at(slides.reduce((a, b) => (room(b) > room(a) + 1e-9 ? b : a)));
 });
 /** The spot (x, z) of the beast's own frame on an island of `count` activities: +z to its chest, +x to its near side. */
-export function beastSpot(count: number, radius: number, x: number, z: number): UV {
+export function beastSpot(count: number, radius: number, x: number, z: number, whale = false): UV {
   const s = beastScale(radius);
-  const [u, v] = beastAt(count, radius);
+  const [u, v] = beastAt(count, radius, whale);
   const [c, n] = [Math.cos(BEAST_TURN), Math.sin(BEAST_TURN)];
   return [u + (z * c - x * n) * s, v + (z * n + x * c) * s];
 }
 /** Ground the beast lies on, as [u, v, r]: rump and chest with what it curls in front, and its tail end. */
-export const beastDiscs = (count: number, radius: number): (readonly [number, number, number])[] =>
-  ([[1.2, -5.8, 6.6], [1.6, 1.8, 6.6], [1.5, -12, 3]] as const).map(([x, z, r]) => [...beastSpot(count, radius, x, z), r * beastScale(radius)]);
+export const beastDiscs = (count: number, radius: number, whale = false): (readonly [number, number, number])[] =>
+  ([[1.2, -5.8, 6.6], [1.6, 1.8, 6.6], [1.5, -12, 3]] as const).map(([x, z, r]) => [...beastSpot(count, radius, x, z, whale), r * beastScale(radius)]);
 
 /** Bearings of the two headlands that hold the island's bays (right, left). */
 export const HEADLANDS = [1.42, -1.62] as const;
@@ -214,9 +222,9 @@ export interface Stream {
 }
 
 /** From the spring under the beast's chin, through a gap in the first row, under the avenue and over the rim beside the port. */
-export function streamOf(p: LandPlan, count: number, radius: number): Stream {
+export function streamOf(p: LandPlan, count: number, radius: number, whale = false): Stream {
   const s = beastScale(radius);
-  const [bu, bv] = beastSpot(count, radius, 0, 0);
+  const [bu, bv] = beastSpot(count, radius, 0, 0, whale);
   const spring: UV = [bu + Math.cos(BEAST_LOOK) * 4.6 * s, bv + Math.sin(BEAST_LOOK) * 4.6 * s];
   const r = p.rows[0]!.r;
   const g = rowPoint(p, r, p.gap);

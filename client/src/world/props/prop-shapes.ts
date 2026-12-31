@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Path, Shape, TubeGeometry, Vector3 } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Path, Shape, TubeGeometry, Vector3 } from 'three';
 import { seededRandom } from '../random';
 
 /** Art-bible colours the activity props are painted in (ART-BIBLE.md palette). */
@@ -26,6 +26,16 @@ export const PropColour = {
   pink: 0xff8fb8,
   peach: 0xffc9b5,
   dark: 0x2b2f3a,
+  /** Writing on paper. */
+  ink: 0x5d5675,
+  /** The pale end of sawn wood. */
+  sawn: 0xdcae80,
+  rope: 0xe2d2ae,
+  /** Field stone, the warm one. */
+  stone: 0xb59f86,
+  brassShade: 0xc8922e,
+  /** Whatever burns or shines (lamps, bulbs, flames' hearts, lit windows) wears this one colour, so that a night can find it. */
+  lamp: 0xffd890,
 } as const;
 
 /** A w x h panel `d` thick facing +z, centred on the origin: rounded corners of radius `r` and a soft bevelled edge. */
@@ -82,21 +92,21 @@ export function star(r: number, d: number, points = 5, inner = 0.45): BufferGeom
 export const arrow = (len: number, h: number, d: number): BufferGeometry =>
   poly([[0, -h * 0.3], [len - h * 0.6, -h * 0.3], [len - h * 0.6, -h * 0.62], [len, 0], [len - h * 0.6, h * 0.62], [len - h * 0.6, h * 0.3], [0, h * 0.3]], d);
 
-/** The question mark, 1 high, standing on y = 0. */
-export function question(h: number, d: number): BufferGeometry[] {
+/** The question mark `h` high, standing on y = 0; `inset` draws the same mark that much slimmer (its inlaid face). */
+export function question(h: number, d: number, inset = 0): BufferGeometry[] {
   const s = new Shape();
-  const [cx, cy, R, r] = [0, 0.7, 0.3, 0.13];
+  const [cx, cy, R, r, w] = [0, 0.7, 0.3 - inset, 0.13 + inset, 0.085 - inset];
   s.absarc(cx, cy, R, Math.PI, -Math.PI * 0.32, true);
-  s.lineTo(0.085, 0.4);
-  s.lineTo(0.085, 0.27);
-  s.lineTo(-0.085, 0.27);
-  s.lineTo(-0.085, 0.47);
+  s.lineTo(w, 0.4);
+  s.lineTo(w, 0.27 + inset);
+  s.lineTo(-w, 0.27 + inset);
+  s.lineTo(-w, 0.47);
   s.lineTo(Math.cos(-Math.PI * 0.3) * r, cy + Math.sin(-Math.PI * 0.3) * r);
   s.absarc(cx, cy, r, -Math.PI * 0.3, Math.PI, false);
   s.closePath();
   const dot = new Shape();
-  dot.absarc(0, 0.1, 0.1, 0, Math.PI * 2, false);
-  return [solid(s, d / h, 10).scale(h, h, h), solid(dot, d / h, 6).scale(h, h, h)];
+  dot.absarc(0, 0.1, 0.1 - inset, 0, Math.PI * 2, false);
+  return [solid(s, d / h, 7).scale(h, h, h), solid(dot, d / h, 5).scale(h, h, h)];
 }
 
 /** Letters A, B and C about 1 high, centred. */
@@ -162,26 +172,47 @@ export const sheet = (w: number, h: number, d: number, f: number): BufferGeometr
 export const tube = (points: readonly (readonly [number, number, number])[], r: number, steps = 30, sides = 6): BufferGeometry =>
   new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), false, 'catmullrom', 0.35), steps, r, sides);
 
-/** A faceted globe of radius r: sea with lumps of land. */
+/** A globe of radius r: the sea, land standing out of it with a sandy coast and a few peaks, ice at the poles. */
 export function globe(r: number, sea: number, land: number): BufferGeometry {
-  const g = new IcosahedronGeometry(r, 3);
-  g.deleteAttribute('uv');
+  const g = new IcosahedronGeometry(1, 3);
   const rand = seededRandom(5);
   const lumps = Array.from({ length: 9 }, () => ({ v: new Vector3(rand() - 0.5, (rand() - 0.5) * 0.9, rand() - 0.35).normalize(), k: 0.84 + rand() * 0.1 }));
-  const pos = g.getAttribute('position');
-  const col = new Float32Array(pos.count * 3);
+  const from = g.getAttribute('position');
+  const pos: number[] = [];
+  const col: number[] = [];
   const c = new Color();
+  const tri = (a: Vector3, b: Vector3, d: Vector3, hex: number, k = 1): void => {
+    c.set(hex).multiplyScalar(k);
+    for (const p of [a, b, d]) pos.push(p.x, p.y, p.z), col.push(c.r, c.g, c.b);
+  };
   const m = new Vector3();
-  const v = new Vector3();
-  for (let t = 0; t < pos.count; t += 3) {
-    m.set(0, 0, 0);
-    for (let i = 0; i < 3; i++) m.add(v.fromBufferAttribute(pos, t + i));
-    m.normalize();
-    c.set(lumps.some((l) => l.v.dot(m) > l.k) ? land : sea);
-    for (let i = 0; i < 3; i++) col.set([c.r, c.g, c.b], (t + i) * 3);
+  for (let t = 0; t < from.count; t += 3) {
+    const v = [0, 1, 2].map((i) => new Vector3().fromBufferAttribute(from, t + i));
+    m.copy(v[0]!).add(v[1]!).add(v[2]!).normalize();
+    const ice = Math.abs(m.y) > 0.9;
+    if (!ice && !lumps.some((l) => l.v.dot(m) > l.k)) {
+      tri(v[0]!.multiplyScalar(r), v[1]!.multiplyScalar(r), v[2]!.multiplyScalar(r), sea, 0.94 + ((t / 3) % 3) * 0.05);
+      continue;
+    }
+    // Each piece of land is a low block: its walls are the coast.
+    const top = v.map((p) => p.clone().multiplyScalar(r * 1.035));
+    const foot = v.map((p) => p.clone().multiplyScalar(r * 0.995));
+    tri(top[0]!, top[1]!, top[2]!, ice ? PropColour.page : land, 0.86 + ((t / 3) % 4) * 0.08);
+    for (let i = 0; i < 3; i++) {
+      const mid = foot[i]!.clone().add(foot[(i + 1) % 3]!).normalize();
+      const over = mid.multiplyScalar(2).sub(m).normalize();
+      if (lumps.some((l) => l.v.dot(over) > l.k) || Math.abs(over.y) > 0.9) continue;
+      const j = (i + 1) % 3;
+      tri(foot[i]!, foot[j]!, top[j]!, ice ? PropColour.glass : 0xf0d79a);
+      tri(foot[i]!, top[j]!, top[i]!, ice ? PropColour.glass : 0xf0d79a);
+    }
   }
-  g.setAttribute('color', new BufferAttribute(col, 3));
-  return g;
+  g.dispose();
+  const out = new BufferGeometry();
+  out.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  out.setAttribute('color', new Float32BufferAttribute(col, 3));
+  out.computeVertexNormals();
+  return out;
 }
 
 export const ball = (r: number, detail = 1): BufferGeometry => new IcosahedronGeometry(r, detail);

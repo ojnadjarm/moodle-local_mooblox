@@ -80,7 +80,7 @@ describe('campus layout and dressing for any course shape', () => {
         const solids = [...designed.obstacles].sort((a, b) => a.x - b.x);
         const maxR = Math.max(0, ...solids.map((o) => o.r));
         // A beast is one model standing on many circles.
-        const bodies = new Set(layout.zones.flatMap((z) => beastDiscs(z.plots.length, z.radius).map(([u, v]) => { const p = zoneFrame(z).at(u, v); return `${p.x},${p.z}`; })));
+        const bodies = new Set(layout.zones.flatMap((z) => [false, true].flatMap((whale) => beastDiscs(z.plots.length, z.radius, whale)).map(([u, v]) => { const p = zoneFrame(z).at(u, v); return `${p.x},${p.z}`; })));
         const beast = (o: { x: number; z: number; r: number }) => o.r === FEET.r || bodies.has(`${o.x},${o.z}`);
         const overlaps: string[] = [];
         for (let i = 0; i < solids.length; i++) {

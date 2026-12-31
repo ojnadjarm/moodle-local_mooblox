@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.95 (stone animals lie across the hill with their landmark in full view, a whale-spout lighthouse)';
-$plugin->version = 2026123124;
+$plugin->release = '0.3.96 (every activity prop made as richly as the tent and the campfire)';
+$plugin->version = 2026123125;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

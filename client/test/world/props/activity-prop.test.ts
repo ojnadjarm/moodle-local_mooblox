@@ -29,16 +29,26 @@ describe('activity props', () => {
     let total = 0;
     for (const modname of KINDS) {
       const prop = createProp(activity({ modname }), { ...plot, x: 0, z: 0, facing: 0 }, ctx);
-      const tris = body(prop).geometry.getAttribute('position').count / 3;
+      const tris = body(prop).geometry.drawRange.count / 3;
       total += tris;
-      expect(tris, modname).toBeLessThanOrEqual(2600);
+      expect(tris, modname).toBeLessThanOrEqual(2200);
       expect(movers(prop).some((m) => m.visible), modname).toBe(false);
       prop.root.updateMatrixWorld(true);
       const box = new Box3().setFromObject(body(prop));
       expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), modname).toBeLessThanOrEqual(plot.radius + 0.35);
       expect(box.max.y, modname).toBeGreaterThan(3);
     }
-    expect(total / KINDS.length).toBeLessThanOrEqual(1500);
+    expect(total / KINDS.length).toBeLessThanOrEqual(1200);
+  });
+
+  it('stays low enough, waiting or finished, for the face of the stone animal behind it', () => {
+    for (const modname of KINDS) for (const a of [activity({ modname }), done(activity({ modname }))]) {
+      const g = body(createProp(a, plot, ctx)).geometry;
+      const y = g.getAttribute('position');
+      let top = 0;
+      for (let i = 0; i < g.drawRange.count; i++) top = Math.max(top, y.getY(i));
+      expect(top, modname).toBeLessThanOrEqual(3.5);
+    }
   });
 
   it('stands on its plot facing as told, and shows its padlock only when locked', () => {
@@ -57,12 +67,13 @@ describe('activity props', () => {
     for (const modname of KINDS) {
       const prop = createProp(activity({ modname }), plot, ctx);
       const before = Array.from(body(prop).geometry.getAttribute('position').array);
+      const drawn = body(prop).geometry.drawRange.count;
       run(prop, true, 1);
       expect(movers(prop).every((m) => m.visible), modname).toBe(true);
-      expect(body(prop).geometry.drawRange.count, modname).toBeLessThan(before.length / 3);
+      expect(body(prop).geometry.drawRange.count, modname).toBeLessThan(drawn);
       run(prop, false, 3);
       expect(movers(prop).some((m) => m.visible), modname).toBe(false);
-      expect(body(prop).geometry.drawRange.count, modname).toBe(Infinity);
+      expect(body(prop).geometry.drawRange.count, modname).toBe(drawn);
       expect(Array.from(body(prop).geometry.getAttribute('position').array), modname).toEqual(before);
     }
   });

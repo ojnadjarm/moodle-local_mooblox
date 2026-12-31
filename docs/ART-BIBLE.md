@@ -179,13 +179,15 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
 - **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
   and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
-  head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark). Its head also sits on the pier's posts.
+  head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark or, from the bridge, before its face). Its head also sits on the pier's posts.
 - **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
   the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours.
 - **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the
   way in, its purpose colour on it and its name on a leaning plaque. It moves a little only while a kid stands at it; finishing
-  changes it for good (the paper plane flies off, the last jigsaw piece drops in). About 1,300 triangles on average. A plugin
-  without a model gets the coin with its own icon.
+  changes it for good (the paper plane flies off, the last jigsaw piece drops in). A plugin without a model gets the coin with
+  its own icon. Made like the tent and the campfire: real parts with a thickness, joints that hold (`craft.ts`), nothing without
+  a use. At most 4.2 m high, so the stone beast's face shows over it. About 1,100 triangles on average; nails, stitches and rope
+  are only drawn within 18 m. Whatever burns or shines wears `PropColour.lamp`.
 - **The horizon is scenery** (`sea/far-shapes.ts`): sights, pale ridges and balloons that never come nearer, in front of the clouds
   and never behind a rainbow arch.
 - **The spawn plaza is framed, not open lawn** (hub concept): a ring of raised planters just outside the paving (terracotta

@@ -613,8 +613,12 @@ class Designer {
     return landPlan(z.plots.length, z.radius);
   }
 
+  private get whale(): boolean {
+    return BEASTS[this.theme.id as ThemeId] === 'whale';
+  }
+
   private stream(z: Zone): Stream {
-    return streamOf(this.plan(z), z.plots.length, z.radius);
+    return streamOf(this.plan(z), z.plots.length, z.radius, this.whale);
   }
 
   /** Paved walks from the plaza edge out to each bridge on this hub. */
@@ -829,7 +833,7 @@ class Designer {
     const f = zoneFrame(z);
     const s = beastScale(z.radius);
     const g = beast(BEASTS[this.theme.id as ThemeId]);
-    const m = new Matrix4().compose(f.at(...beastSpot(z.plots.length, z.radius, 0, 0), -0.05), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), f.yaw + BEAST_TURN), new Vector3(s, s, s));
+    const m = new Matrix4().compose(f.at(...beastSpot(z.plots.length, z.radius, 0, 0, this.whale), -0.05), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), f.yaw + BEAST_TURN), new Vector3(s, s, s));
     const skin = g.stone.applyMatrix4(m);
     this.district.terrain.push({ geometry: skin, solid: true, detail: false });
     const lm = buildLandmark(this.theme.landmark, this.p, this.theme.accent, this.theme.accentShade);
@@ -837,7 +841,7 @@ class Designer {
     const k = Math.min(1.1, (g.back.r * s) / lm.radius);
     this.placeLandmark(lm, b.x, b.y - 0.1, b.z, Math.atan2(z.x - b.x, z.z - b.z), k);
     this.terrain(new CylinderGeometry(lm.reach * k * 1.06, lm.reach * k * 1.08, 1.4, 12), this.p.stoneDark, b.x, b.y - 0.82, b.z, 0, true, false);
-    for (const [u, v, r] of beastDiscs(z.plots.length, z.radius)) {
+    for (const [u, v, r] of beastDiscs(z.plots.length, z.radius, this.whale)) {
       const p = f.at(u, v);
       this.reserve(p.x, p.z, r);
       this.obstacles.push({ ...p, r: Math.min(r, landReach(z, p.x, p.z) - Math.hypot(p.x - z.x, p.z - z.z)) });
@@ -1175,7 +1179,7 @@ class Designer {
     const trunks: { x: number; z: number }[] = [];
     const eyes = [-5, 0, 5].map((v) => zoneFrame(z).at(z.radius, v));
     // Nor does one stand between the port and the beast with what is on its back.
-    const seen = [...z.plots, ...[4, -4, -12].map((k) => zoneFrame(z).at(...beastSpot(z.plots.length, z.radius, 0, k)))];
+    const seen = [...z.plots, ...[4, -4, -12].map((k) => zoneFrame(z).at(...beastSpot(z.plots.length, z.radius, 0, k, this.whale)))];
     const open = (x: number, zz: number, r: number): boolean => eyes.every((e) => seen.every((p) => segmentDistance(x, zz, { ax: e.x, az: e.z, bx: p.x, bz: p.z }) > r));
     const outer = z.radius - 2.4;
     const inner = z.radius * 0.66;

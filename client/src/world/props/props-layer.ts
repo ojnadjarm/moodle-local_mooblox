@@ -5,6 +5,8 @@ import type { CreateProp, Prop, PropContext } from './prop';
 
 /** Metres before `near` a sign is wanted (painted ahead of the walk). */
 const SIGN_AHEAD = 15;
+/** Metres from the camera a prop's fine detail shows: with the kid standing at it, and a few steps before. */
+const FINE = 18;
 
 /** Every activity's prop on its plot; keeps them in step with the course. */
 export class PropsLayer {
@@ -91,6 +93,7 @@ export class PropsLayer {
       const d = Math.sqrt(dx * dx + dz * dz);
       prop.root.visible = all || d < far;
       prop.detail.visible = all || d < near;
+      if (prop.fine) prop.fine.visible = d < FINE;
       if (!prop.sign) continue;
       if (all || d < near + SIGN_AHEAD) this.ctx.signs.want(prop.sign);
       else if (d > near + SIGN_AHEAD * 2) this.ctx.signs.release(prop.sign);

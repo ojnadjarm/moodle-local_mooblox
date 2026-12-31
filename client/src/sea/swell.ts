@@ -1,4 +1,4 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, type BufferAttribute, type BufferGeometry, type Vector4 } from 'three';
+import { BufferAttribute, Mesh, PlaneGeometry, ShaderMaterial, type BufferGeometry, type Vector4 } from 'three';
 import { WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import { SEA_VERTEX, SEA_VERTEX_PARS, WATER_ORDER } from '../world/water';
@@ -14,6 +14,9 @@ export interface SeaSurface {
 /** The sea as it is drawn: its mesh, and the one material whose uniforms every wave reads. */
 export type SeaMesh = Mesh<BufferGeometry, ShaderMaterial>;
 
+/** How far the patch stands above the flat sea (m). */
+const PROUD = 0.03;
+
 /** How much swell a point carries: none on the beach, full past `shoreOut` m of open water. */
 export function shoreFade(x: number, z: number, islands: readonly Circle[]): number {
   let shore = Infinity;
@@ -23,8 +26,8 @@ export function shoreFade(x: number, z: number, islands: readonly Circle[]): num
 }
 
 /**
- * The swell on the real sea surface: a grid patch round the boat drawn with the sea's own shader (flat where the swell is
- * zero, so it melts into the sea; pushed back in depth so only raised water wins), crests lifted on the CPU from one height
+ * The swell on the real sea surface: a grid patch round the boat drawn with the sea's own shader (its shade
+ * goes with the swell each point carries, so its rim melts into the sea), crests lifted on the CPU from one height
  * function the boat rides too. The low tier has no patch: its sea lifts its own corners (`surge`), and inks
  * crests only while there are any (`rough`). `want(a)` asks for crests
  * `a` m high this frame (the biggest ask wins, eased); 0 hides it.
@@ -58,8 +61,8 @@ export class SwellField implements SeaSurface {
     const g = new PlaneGeometry(SWELL.radius * 2, SWELL.radius * 2, SWELL.cells, SWELL.cells).rotateX(-Math.PI / 2);
     g.deleteAttribute('uv');
     this.weight = new Float32Array(g.getAttribute('position').count);
-    // Flat water loses the depth test to the sea itself; raised water (a few cm up) wins.
-    this.mesh = new Mesh(g, Object.assign(swellMaterial(sea.material), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }));
+    g.setAttribute('weight', new BufferAttribute(this.weight, 1));
+    this.mesh = new Mesh(g, swellMaterial(sea.material));
     this.mesh.renderOrder = WATER_ORDER + 0.01;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -112,8 +115,8 @@ export class SwellField implements SeaSurface {
     const a = pos.array as Float32Array;
     for (let i = 0; i < this.weight.length; i++) {
       const w = this.weight[i]!;
-      const h = w > 0 ? this.amp * w * swellShape(a[i * 3]! + sx, a[i * 3 + 2]! + sz, this.t, this.yaw) : 0;
-      a[i * 3 + 1] = h;
+      // Troughs stay just above the flat sea, which would show through them.
+      a[i * 3 + 1] = w > 0 ? this.amp * w * swellShape(a[i * 3]! + sx, a[i * 3 + 2]! + sz, this.t, this.yaw) + PROUD * Math.min(1, w * 8) : 0;
     }
     pos.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
@@ -146,6 +149,7 @@ export class SwellField implements SeaSurface {
       const e = this.edge(lx, lz);
       this.weight[i] = e > 0 ? e * shoreFade(lx + x, lz + z, this.islands) : 0;
     }
+    this.mesh.geometry.getAttribute('weight').needsUpdate = true;
   }
 }
 
@@ -157,12 +161,12 @@ export function swellMaterial(sea: ShaderMaterial): ShaderMaterial {
   const marker = 'gl_FragColor = vec4(col, 1.0);';
   if (!sea.fragmentShader.includes(marker)) throw new Error('swell: sea shader changed');
   const fragment = sea.fragmentShader
-    .replace('varying vec2 vShade;', 'varying vec2 vShade, vSurge;\n      varying vec3 vNrm;\n      varying float vLift;\n      uniform vec4 uSwell;')
+    .replace('varying vec2 vShade;', 'varying vec2 vShade, vSurge;\n      varying vec3 vNrm;\n      varying float vLift, vWeight;\n      uniform vec4 uSwell;')
     .replace(
       marker,
       `float amp = max(uSwell.z, 0.01);
         float up = vLift / amp;
-        col *= mix(1.0, (1.0 + 2.2 * (dot(normalize(vNrm), uSun) - uSun.y)) * (0.78 + 0.3 * up), smoothstep(0.1, 0.4, amp));
+        col *= mix(1.0, (1.0 + 2.2 * (dot(normalize(vNrm), uSun) - uSun.y)) * (0.78 + 0.3 * up), vWeight * smoothstep(0.1, 0.4, amp));
         // Each crest inked as the sea's own rows are, its lace trailing down its back.
         float behind = fract(${SURGE_FRONT} - vSurge.x);
         float pixel = fwidth(vSurge.x) * 1.1 + 1e-4;
@@ -178,11 +182,13 @@ export function swellMaterial(sea: ShaderMaterial): ShaderMaterial {
     uniforms: sea.uniforms,
     vertexShader: /* glsl */ `${SEA_VERTEX_PARS}${SWELL_GLSL}
       varying vec3 vNrm;
-      varying float vLift;
+      attribute float weight;
+      varying float vLift, vWeight;
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
         vNrm = normal;
         vLift = position.y;
+        vWeight = min(1.0, weight * 2.0);
         surge(world.xz);
         vec4 mvPosition = viewMatrix * world;
         gl_Position = projectionMatrix * mvPosition;

@@ -33,7 +33,7 @@ const CSS = `
 .mooblox-yard .pane { overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 12px; align-content: start; touch-action: pan-y; }
 .mooblox-yard .pane[hidden] { display: none; }
 .mooblox-yard .label { font-size: 13px; color: #5b6475; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
-.mooblox-yard .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mooblox-yard .mooblox-yard-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .mooblox-yard .sw { width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #dde6f0; }
 .mooblox-yard .chip { min-height: 52px; min-width: 52px; padding: 0 14px; border-radius: 14px; border: 3px solid #dde6f0; background: #f7fafd; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -359,7 +359,7 @@ export class Boatyard {
   private group(pane: HTMLElement, label: string): HTMLElement {
     const g = this.div('group', pane);
     this.div('label', g).textContent = label;
-    return this.div('row', g);
+    return this.div('mooblox-yard-row', g);
   }
 
   private button(cls: string, html: string, run: () => void, label?: string): HTMLButtonElement {

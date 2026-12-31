@@ -201,6 +201,7 @@ export function startAvatarPicker(
   look: AvatarLook,
   keep: (look: AvatarLook) => Promise<void>,
   strings: AvatarPickerStrings,
+  draw: (done: () => void) => void,
 ): AvatarPicker {
   let latest = 0;
   return new AvatarPicker(view.stage.canvasHost, avatars, look, strings, {
@@ -220,6 +221,7 @@ export function startAvatarPicker(
       }
     },
     kept: (next) => void keep(next).catch((e: unknown) => console.error('mooblox: saving the avatar failed', e)),
+    draw,
   });
 }
 

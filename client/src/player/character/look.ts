@@ -33,10 +33,19 @@ export const DEFAULT_LOOK: CharacterLook = {
   bladec: 'blue',
   top: 'tee',
   topc: 'red',
+  print: 'none',
+  printc: 'white',
   bottom: 'trousers',
   bottomc: 'denim',
+  socks: 'none',
+  socksc: 'yellow',
   shoes: 'sneakers',
   shoesc: 'white',
+  shoescb: 'same',
+  head: 'none',
+  headc: 'red',
+  back: 'none',
+  backc: 'orange',
 };
 
 type Preset = Partial<Record<Field, string>>;
@@ -116,7 +125,7 @@ export function encodeCharacter(look: CharacterLook): string {
 }
 
 /** How often a random kid has something on, for the fields that can go without. */
-const WORN: Partial<Record<Field, number>> = { glasses: 0.33, tips: 0.35, eyecb: 0.12, paint: 0.2, hearing: 0.08, blade: 0.08 };
+const WORN: Partial<Record<Field, number>> = { glasses: 0.33, tips: 0.35, eyecb: 0.12, paint: 0.2, hearing: 0.08, blade: 0.08, print: 0.5, socks: 0.3, shoescb: 0.12, head: 0.15, back: 0.3 };
 
 /** A random valid look. Fields only a newer version knows stay as in `from`. */
 export function randomLook(random: () => number = Math.random, from?: CharacterLook): CharacterLook {

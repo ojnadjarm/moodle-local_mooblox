@@ -3,7 +3,7 @@ import type { CharacterLook } from '../../player/character/look';
 import { HAIRSTYLES, type Hairstyle } from '../../player/character/hair';
 import { VIEWS, type View } from './portraits';
 
-export type TabId = 'hair' | 'face' | 'skin' | 'clothes';
+export type TabId = 'hair' | 'face' | 'skin' | 'clothes' | 'back';
 
 /** One set of picture tiles: the options of `field`, seen from `view`, with the swatches of `colour` below. */
 export interface FieldGroup {
@@ -12,15 +12,16 @@ export interface FieldGroup {
   readonly colour?: Field;
 }
 
-const tipsView = ({ tipsBehind, tipsLow }: Hairstyle): View => ({ ...(tipsBehind ? VIEWS.hairBehind : VIEWS.hair), ...(tipsLow && { y: 1.85, size: 2.5 }) });
+const tipsView = ({ tipsBehind, tipsLow, tall }: Hairstyle): View => ({ ...(tipsBehind ? VIEWS.hairBehind : tall ? VIEWS.hairTall : VIEWS.hair), ...(tipsLow && { y: 1.85, size: 2.5 }) });
 
 /** The creator's tabs and their groups; one group shows at a time. */
 export const TABS: readonly { readonly id: TabId; readonly groups: readonly FieldGroup[] }[] = [
   {
     id: 'hair',
     groups: [
-      { field: 'hair', view: ({ hair }) => (HAIRSTYLES[hair]!.behind ? VIEWS.hairBehind : VIEWS.hair), colour: 'hairc' },
+      { field: 'hair', view: ({ hair }) => (HAIRSTYLES[hair]!.behind ? VIEWS.hairBehind : HAIRSTYLES[hair]!.tall ? VIEWS.hairTall : VIEWS.hair), colour: 'hairc' },
       { field: 'tips', view: ({ hair }) => tipsView(HAIRSTYLES[hair]!), colour: 'tipsc' },
+      { field: 'head', view: ({ hair }) => (HAIRSTYLES[hair]!.tall ? VIEWS.hairTall : VIEWS.hair), colour: 'headc' },
     ],
   },
   {
@@ -47,8 +48,12 @@ export const TABS: readonly { readonly id: TabId; readonly groups: readonly Fiel
     id: 'clothes',
     groups: [
       { field: 'top', view: VIEWS.top, colour: 'topc' },
+      { field: 'print', view: VIEWS.top, colour: 'printc' },
       { field: 'bottom', view: VIEWS.bottom, colour: 'bottomc' },
+      { field: 'socks', view: VIEWS.socks, colour: 'socksc' },
       { field: 'shoes', view: VIEWS.shoes, colour: 'shoesc' },
+      { field: 'shoescb', view: VIEWS.shoes },
     ],
   },
+  { id: 'back', groups: [{ field: 'back', view: VIEWS.back, colour: 'backc' }] },
 ];

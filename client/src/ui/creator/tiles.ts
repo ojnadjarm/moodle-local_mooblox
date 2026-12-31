@@ -14,6 +14,11 @@ const CSS = `
 .mooblox-tile small { padding: 0 8px 10px; width: 100%; font: 700 13px/1.25 ${UI_FONT}; color: #4a4e5a; text-align: center; }
 .mooblox-tile .none { position: absolute; inset: 0 0 auto; width: 44%; margin: 28% auto 0; color: #a9b8c9; }
 .mooblox-tile .lock { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; color: #5b6475; }
+.mooblox-tile .pencil { color: #1e88e5; }
+.mooblox-tiles-action { flex: none; min-height: 48px; margin: 0 5px; border: 0; border-radius: 999px; background: #1e88e5; color: #fff; font: 800 16px ${UI_FONT}; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
+.mooblox-tiles-action[hidden] { display: none; }
+.mooblox-tiles-action svg { width: 20px; height: 20px; }
 .mooblox-swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px; }
 .mooblox-swatch { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #fff; cursor: pointer; box-shadow: 0 0 0 2px #dde6f0;
   touch-action: manipulation; }
@@ -25,6 +30,7 @@ const CSS = `
 `;
 
 const NONE = '<svg class="none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/></svg>';
+const PENCIL = '<svg class="lock pencil" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 const LOCK = '<svg class="lock" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1v11H6V10zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
 
 /** One thing to pick: a picture, or a colour. */
@@ -44,6 +50,8 @@ export interface Tile extends Choice {
   readonly empty?: boolean;
   /** How to earn it, while it is locked. */
   readonly locked?: string;
+  /** A pencil on the picture: the child draws this one. */
+  readonly drawn?: boolean;
 }
 
 export interface Swatch extends Choice {
@@ -55,12 +63,15 @@ export interface TileGroup {
   readonly id: string;
   readonly label: string;
   readonly tiles: readonly Tile[];
+  /** A button under the tiles, there while `shown`. */
+  readonly action?: { readonly label: string; shown(look: CharacterLook): boolean; run(): void };
   readonly colours?: { readonly label: string; readonly swatches: readonly Swatch[] };
 }
 
 /** The buttons of one group: the tiles scroll, the colours stay below. One Tab stop each, arrows move inside. */
 export class TileSheet {
   readonly elements: readonly HTMLElement[];
+  private readonly action: HTMLButtonElement | null = null;
   private readonly buttons: { readonly button: HTMLButtonElement; readonly choice: Choice; readonly row: HTMLElement }[] = [];
   private readonly pictures: { readonly canvas: HTMLCanvasElement; readonly tile: Tile }[] = [];
 
@@ -87,17 +98,27 @@ export class TileSheet {
         button.append(words);
       }
       if (tile.empty) button.insertAdjacentHTML('beforeend', NONE);
+      if (tile.drawn) button.insertAdjacentHTML('beforeend', PENCIL);
       if (tile.locked) button.insertAdjacentHTML('beforeend', LOCK);
     }
     const colours = group.colours ? this.row('mooblox-swatches', group.colours.label) : null;
     for (const swatch of group.colours?.swatches ?? []) {
       this.button(colours!, 'mooblox-swatch', swatch).style.background = `#${swatch.colour.toString(16).padStart(6, '0')}`;
     }
-    this.elements = colours ? [tiles, colours] : [tiles];
+    if (group.action) {
+      this.action = document.createElement('button');
+      this.action.type = 'button';
+      this.action.className = 'mooblox-tiles-action';
+      this.action.innerHTML = PENCIL;
+      this.action.append(group.action.label);
+      this.action.addEventListener('click', () => group.action!.run());
+    }
+    this.elements = [tiles, ...(this.action ? [this.action] : []), ...(colours ? [colours] : [])];
   }
 
   /** Marks what `look` has on and asks for the pictures that changed. */
   mark(look: CharacterLook): void {
+    if (this.action) this.action.hidden = !this.group.action!.shown(look);
     for (const row of this.elements) {
       const own = this.buttons.filter((b) => b.row === row);
       const on = own.find((b) => b.choice.on());

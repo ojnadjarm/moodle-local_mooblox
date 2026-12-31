@@ -156,7 +156,7 @@ export class CoursePlace implements Place {
     const strings = config.strings;
     const words = { ...DEFAULT_SCREEN_STRINGS, ...strings };
     const keep = (l: typeof look) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l));
-    const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings });
+    const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings }, (done) => sea.draw(done));
     scope.defer(() => picker.preview.dispose());
     // The main island's small shops: the tailor's kiosk opens the look, the boat-repair hut the boatyard (as the hub's shops do).
     for (const shop of sea.home ? [{ at: sea.home.tailor.door, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {

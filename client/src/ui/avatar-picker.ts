@@ -1,3 +1,5 @@
+import type { Look } from '../domain/rewards';
+import { uncover } from '../player/attachments';
 import type { AvatarFactory, AvatarLook } from '../player/avatar-kit';
 import { colourOf, labelOf, OPTIONS, type Field } from '../player/character/catalog';
 import { randomLook, withField, type CharacterLook } from '../player/character/look';
@@ -10,7 +12,7 @@ import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
 .mooblox-creator button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
-.mooblox-creator { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr);
+.mooblox-creator { position: absolute; inset: 0; z-index: 29; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: linear-gradient(#a9dcff, #e8f6ff 60%); font: 700 16px/1.3 ${UI_FONT}; color: #2b2f3a; overflow: hidden; }
@@ -63,6 +65,8 @@ export interface AvatarPickerStrings {
   readonly creator_face: string;
   readonly creator_skin: string;
   readonly creator_clothes: string;
+  readonly creator_back: string;
+  readonly creator_draw: string;
   readonly creator_random: string;
   readonly creator_undo: string;
   readonly creator_save: string;
@@ -76,6 +80,8 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_face: 'Face',
   creator_skin: 'Body',
   creator_clothes: 'Clothes',
+  creator_back: 'Back',
+  creator_draw: 'Draw your own',
   creator_random: 'Surprise me',
   creator_undo: 'Undo',
   creator_save: 'Save',
@@ -101,10 +107,19 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_field_skin: 'Skin tone',
   creator_field_top: 'Top',
   creator_field_topc: 'Top colour',
+  creator_field_print: 'Print and trim',
+  creator_field_printc: 'Colour of print and trim',
   creator_field_bottom: 'Bottom',
   creator_field_bottomc: 'Bottom colour',
+  creator_field_socks: 'Socks',
+  creator_field_socksc: 'Socks colour',
   creator_field_shoes: 'Shoes',
   creator_field_shoesc: 'Shoes colour',
+  creator_field_shoescb: 'Other shoe',
+  creator_field_head: 'On your head',
+  creator_field_headc: 'Colour of what is on your head',
+  creator_field_back: 'On your back',
+  creator_field_backc: 'Bag colour',
 };
 
 /** A tab another module adds to the creator (the wardrobe): it edits a draft the preview shows, kept on Save. */
@@ -113,6 +128,9 @@ export interface CreatorTab {
   readonly label: string;
   /** What the tab shows now; a picked tile edits the draft. */
   groups(): readonly TileGroup[];
+  /** What the draft wears now, and putting on another (Undo, or clothes picked over an outfit). */
+  readonly current: Look;
+  wear(draft: Look): void;
   /** Keeps the draft on Save; true when it changed what the player wears. */
   commit(): boolean;
   /** Drops the draft (on open and Cancel). */
@@ -127,13 +145,21 @@ export interface AvatarPickerActions {
   picked(look: AvatarLook): void;
   /** Called on Save when the look differs from the one last kept. */
   kept(look: AvatarLook): void;
+  /** Opens the drawing board over the creator; `done` runs when the child is back. */
+  draw(done: () => void): void;
+}
+
+/** One step of the edit: the look, and what an added tab wears over it. */
+interface Step {
+  readonly look: CharacterLook;
+  readonly worn?: Look | undefined;
 }
 
 /** The Tailor's full-screen character creator: tabs, live turntable, random, undo; Save keeps, Cancel or Esc drops. */
 export class AvatarPicker {
   readonly element: HTMLElement;
   readonly preview: CreatorPreview;
-  private readonly history: LookHistory;
+  private readonly history: LookHistory<Step>;
   private readonly tabButtons = new Map<string, HTMLButtonElement>();
   private readonly options: HTMLElement;
   private readonly undoButton: HTMLButtonElement;
@@ -156,7 +182,7 @@ export class AvatarPicker {
   ) {
     injectStyle('mooblox-creator-style', CSS);
     this.keptLook = toCharacter(look);
-    this.history = new LookHistory(this.keptLook);
+    this.history = new LookHistory<Step>({ look: this.keptLook });
     this.element = document.createElement('section');
     this.element.className = 'mooblox-creator';
     this.element.hidden = true;
@@ -172,9 +198,9 @@ export class AvatarPicker {
     const save = this.button_('mooblox-creator-btn mooblox-creator-save', strings.creator_save, () => this.close(true));
     bar.append(cancel, save);
     const tools = this.element.querySelector('.mooblox-creator-tools')!;
-    this.undoButton = this.button_('mooblox-creator-btn mooblox-creator-undo', strings.creator_undo, () => this.show(this.history.undo()));
+    this.undoButton = this.button_('mooblox-creator-btn mooblox-creator-undo', strings.creator_undo, () => this.undo());
     tools.append(
-      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.change(randomLook(Math.random, this.current))),
+      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.dress(randomLook(Math.random, this.current), 'top')),
       this.undoButton,
     );
     const stage = this.element.querySelector<HTMLElement>('.mooblox-creator-stage')!;
@@ -200,7 +226,7 @@ export class AvatarPicker {
 
   /** The look being edited (the saved one while closed). */
   get current(): CharacterLook {
-    return this.history.current;
+    return this.history.current.look;
   }
 
   get isOpen(): boolean {
@@ -209,8 +235,8 @@ export class AvatarPicker {
 
   open(): void {
     if (this.isOpen) return;
-    this.history.reset(this.keptLook);
     for (const t of this.extra) t.revert();
+    this.history.reset(this.step(this.keptLook));
     this.element.hidden = false;
     this.actions.opened();
     this.preview.start();
@@ -235,14 +261,29 @@ export class AvatarPicker {
     } else if (dressed) {
       this.actions.picked(look);
     }
-    this.history.reset(this.keptLook);
+    this.history.reset(this.step(this.keptLook));
     this.preview.warm(this.keptLook);
     this.actions.closed();
   }
 
-  private change(look: CharacterLook): void {
-    this.history.push(look);
-    this.show(this.current);
+  private step(look: CharacterLook): Step {
+    return { look, worn: this.extra[0]?.current };
+  }
+
+  /** Puts on `look`, picked in `field`: an outfit or hat that would hide it comes off. */
+  private dress(look: CharacterLook, field: Field): void {
+    for (const t of this.extra) {
+      const seen = uncover(t.current, field);
+      if (seen !== t.current) t.wear(seen);
+    }
+    this.history.push(this.step(look));
+    this.show(look);
+  }
+
+  private undo(): void {
+    const { look, worn } = this.history.undo();
+    if (worn) this.extra[0]!.wear(worn);
+    this.show(look);
   }
 
   private show(look: CharacterLook): void {
@@ -271,6 +312,7 @@ export class AvatarPicker {
   private showGroup(groups: readonly TileGroup[], id: string): void {
     this.groupOf.set(this.tab, id);
     this.sheet = new TileSheet(groups.find((g) => g.id === id)!, this.preview.portraits, () => {
+      this.history.push(this.step(this.current));
       this.show(this.current);
       this.turn();
     });
@@ -304,18 +346,25 @@ export class AvatarPicker {
       name: labelOf(id),
       data: { field: f, option: id },
       on: () => this.current[f] === id,
-      pick: () => this.history.push(withField(this.current, f, id)),
+      pick: () => this.dress(withField(this.current, f, id), f),
     });
     const label = (f: Field) => this.strings[`creator_field_${f}`] ?? f;
     return {
       id: field,
       label: label(field),
-      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), portrait: (kid) => {
+      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), drawn: id === 'drawing', portrait: (kid) => {
         const look = withField(kid, field, id);
         return { view: typeof view === 'function' ? view(look) : view, look };
       } })),
+      ...(field === 'print' && { action: { label: this.strings.creator_draw, shown: (look: CharacterLook) => look.print === 'drawing', run: () => this.actions.draw(() => this.redrawn()) } }),
       ...(colour && { colours: { label: label(colour), swatches: OPTIONS[colour].map((id) => ({ ...choice(colour, id), colour: colourOf(colour, id)! })) } }),
     };
+  }
+
+  private redrawn(): void {
+    this.preview.portraits.redrawn();
+    this.mark();
+    this.options.querySelector<HTMLElement>('.mooblox-tiles-action')?.focus();
   }
 
   private mark(): void {

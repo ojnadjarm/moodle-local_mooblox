@@ -62,7 +62,7 @@ export function buildGeometry(parts: readonly Part[]): BufferGeometry {
     if (part.kind === 'box' && part.bevel) addBlock(b, part.min, part.max, part.bevel, colour, bone);
     else if (part.kind === 'box') addBox(b, part.min, part.max, colour, bone);
     else if (part.kind === 'spike') addSpike(b, part.min, part.max, part.apex, colour, bone);
-    else addQuad(b, part.centre, part.width, part.height, tileUv(part.tile), part.mirror ?? false, colour, bone);
+    else addQuad(b, part.centre, part.width, part.height, tileUv(part.tile), part.mirror ?? false, part.behind ? -1 : 1, colour, bone);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(b.position, 3));
@@ -157,15 +157,16 @@ function addSpike(b: Buffers, min: Vec3, max: Vec3, apex: Vec3, c: Color, bone: 
   b.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-function addQuad(b: Buffers, centre: Vec3, w: number, h: number, uv: readonly number[], mirror: boolean, c: Color, bone: number): void {
+function addQuad(b: Buffers, centre: Vec3, w: number, h: number, uv: readonly number[], mirror: boolean, side: 1 | -1, c: Color, bone: number): void {
   const [u0, v0, u1, v1] = uv as [number, number, number, number];
   const [ul, ur] = mirror ? [u1, u0] : [u0, u1];
   const [x, y, z] = centre;
   const base = b.count;
-  b.vertex([x - w / 2, y - h / 2, z], [0, 0, 1], c, ul, v0, bone);
-  b.vertex([x + w / 2, y - h / 2, z], [0, 0, 1], c, ur, v0, bone);
-  b.vertex([x + w / 2, y + h / 2, z], [0, 0, 1], c, ur, v1, bone);
-  b.vertex([x - w / 2, y + h / 2, z], [0, 0, 1], c, ul, v1, bone);
+  const half = (side * w) / 2;
+  b.vertex([x - half, y - h / 2, z], [0, 0, side], c, ul, v0, bone);
+  b.vertex([x + half, y - h / 2, z], [0, 0, side], c, ur, v0, bone);
+  b.vertex([x + half, y + h / 2, z], [0, 0, side], c, ur, v1, bone);
+  b.vertex([x - half, y + h / 2, z], [0, 0, side], c, ul, v1, bone);
   b.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 

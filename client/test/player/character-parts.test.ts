@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATLAS_H, ATLAS_W, TILES } from '../../src/player/character/atlas';
+import { ATLAS_H, ATLAS_W, groundOf, TILES } from '../../src/player/character/atlas';
 import { FIELDS, OPTIONS } from '../../src/player/character/catalog';
 import { composeParts } from '../../src/player/character/compose';
 import { glassesParts } from '../../src/player/character/face';
@@ -7,6 +7,7 @@ import { HAIRSTYLES, hairParts } from '../../src/player/character/hair';
 import { DEFAULT_LOOK, type CharacterLook } from '../../src/player/character/look';
 import { buildGeometry } from '../../src/player/character/mesh';
 import { BODY, BONES, type BoxPart, type Part, type Vec3 } from '../../src/player/character/parts';
+import { FLAG_H, FLAG_W } from '../../src/sea/boat-look';
 
 type Aabb = { min: Vec3; max: Vec3 };
 const EPS = 1e-6;
@@ -49,7 +50,36 @@ function everyOption(): CharacterLook[] {
 const triangles = (part: Part): number =>
   part.kind === 'box' ? (part.bevel ? 28 : 12) : part.kind === 'spike' ? 6 : part.kind === 'mesh' ? part.positions.length / 9 : 2;
 
+describe('own drawing', () => {
+  const flag = (draw: (x: number, y: number) => number): Uint8Array => Uint8Array.from({ length: FLAG_W * FLAG_H }, (_, i) => draw(i % FLAG_W, Math.floor(i / FLAG_W)));
+
+  it('leaves out the ground round a drawing, not what it encloses', () => {
+    const ring = flag((x, y) => (x >= 3 && x <= 7 && y >= 3 && y <= 7 && !(x === 5 && y === 5) ? 2 : 1));
+    const ground = groundOf(ring);
+    expect(ground.has(0)).toBe(true);
+    expect(ground.has(5 * FLAG_W + 5)).toBe(false);
+    expect(ground.size).toBe(FLAG_W * FLAG_H - 25);
+    ring[3] = 2;
+    expect(groundOf(ring).size).toBe(FLAG_W * FLAG_H - 26);
+  });
+
+  it('keeps a drawing that reaches the edge whole', () => {
+    expect(groundOf(flag((x) => (x < 4 ? 1 : 2))).size).toBe(0);
+  });
+});
+
 describe('character parts', () => {
+  it('wears a print of every kind on every top, and shows one picture on the back only when nothing hangs there', () => {
+    const pictures = (look: Partial<CharacterLook>) => composeParts({ ...DEFAULT_LOOK, ...look }).filter((p) => p.kind === 'quad' && p.tile === 'drawing').length;
+    for (const top of OPTIONS.top) {
+      for (const print of OPTIONS.print.filter((p) => p !== 'none')) {
+        expect(composeParts({ ...DEFAULT_LOOK, top, print }).length, `${top} ${print}`).toBeGreaterThan(composeParts({ ...DEFAULT_LOOK, top }).length);
+      }
+      expect(pictures({ top, print: 'drawing' }), top).toBe(2);
+      expect(pictures({ top, print: 'drawing', back: 'satchel' }), top).toBe(1);
+    }
+  });
+
   it('has a hairstyle for every hair id, each a few hundred triangles at most', () => {
     for (const id of OPTIONS.hair) {
       const parts = HAIRSTYLES[id]!.draw(0x806040, 0);

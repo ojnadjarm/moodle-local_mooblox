@@ -85,6 +85,7 @@ export function colourOf(field: Field, id: string): number | null {
 /** English label of an option id. */
 export function labelOf(id: string): string {
   if (id in SKIN) return `Skin ${id.slice(1)}`;
+  if (/^n\d+$/.test(id)) return `Number ${id.slice(1)}`;
   return LABELS[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 
@@ -115,5 +116,13 @@ const LABELS: Readonly<Record<string, string>> = {
   sport: 'Sports goggles',
   aid: 'Hearing aids',
   implant: 'Cochlear implants',
-  same: 'Same as the other eye',
+  same: 'Same as the other',
+  layered: 'T-shirt over long sleeves',
+  varsity: 'Team jacket',
+  puffer: 'Warm jacket',
+  vest: 'Explorer vest',
+  drawing: 'My drawing',
+  leggings: 'Striped leggings',
+  pleats: 'Pleated skirt',
+  longskirt: 'Long skirt',
 };

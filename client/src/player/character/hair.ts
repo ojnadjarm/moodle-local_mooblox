@@ -17,6 +17,8 @@ export interface Hairstyle {
   readonly behind: boolean;
   readonly tipsBehind: boolean;
   readonly tipsLow: boolean;
+  /** Stands high over the head: its tile looks from further away. */
+  readonly tall: boolean;
 }
 
 /** Shell over the head top and forehead down to the fringe line. */
@@ -322,10 +324,11 @@ const WRAPS: Partial<Record<string, number>> = { headscarf: 0.08, turban: 0 };
 const BEHIND = ['long', 'ponytail', 'braids'];
 const TIPS_BEHIND = [...BEHIND, 'cornrows', 'highbraids'];
 const TIPS_LOW = ['long', 'braids', 'waves', 'boxbraids', 'sidebraid', 'headscarf'];
+const TALL = ['hero', 'hightop', 'topknot', 'puffs', 'highbraids', 'mop'];
 
 /** Hairstyles by id; every style is solid parts, clear of the face, eyes and glasses. */
 export const HAIRSTYLES: Readonly<Record<string, Hairstyle>> = Object.fromEntries(
-  Object.entries(DRAW).map(([id, draw]) => [id, { draw, tips: TIPS[id as keyof typeof DRAW], wrap: WRAPS[id], behind: BEHIND.includes(id), tipsBehind: TIPS_BEHIND.includes(id), tipsLow: TIPS_LOW.includes(id) }]),
+  Object.entries(DRAW).map(([id, draw]) => [id, { draw, tips: TIPS[id as keyof typeof DRAW], wrap: WRAPS[id], behind: BEHIND.includes(id), tipsBehind: TIPS_BEHIND.includes(id), tipsLow: TIPS_LOW.includes(id), tall: TALL.includes(id) }]),
 );
 
 const LEFT: Half = [-1, 0, 0, 0];

@@ -151,6 +151,8 @@ export interface SeaView {
   /** The student's own flag and trail in the world (probes). */
   readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean; readonly up: number } | null; readonly trail: boolean };
   openYard(open: boolean): void;
+  /** Opens the boatyard to draw; `done` runs once it is closed. */
+  draw(done: () => void): void;
   /** The student's bag. */
   readonly bag: Bag;
   readonly settings: Settings;

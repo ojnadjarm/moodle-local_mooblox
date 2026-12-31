@@ -129,9 +129,10 @@ function liftCoplanar(tris: readonly Tri[], buckets: Map<number, number[]>, step
     list.sort((a, b) => tris[a]!.d - tris[b]!.d);
     for (let a = 0; a < list.length; a++) {
       const ta = tris[list[a]!]!;
+      let pa: ReturnType<typeof flat> | null = null;
       for (let b = a + 1; b < list.length && tris[list[b]!]!.d - ta.d < 4 * step + TILT * size; b++) {
         const tb = tris[list[b]!]!;
-        if (ta.n.dot(tb.n) < 0.998 || Math.abs(offset(tb, ta)) >= 4 * step || overlapArea(flat(ta, ta.n), flat(tb, ta.n)) < 1e-3 * Math.min(ta.area, tb.area)) continue;
+        if (ta.n.dot(tb.n) < 0.998 || Math.abs(offset(tb, ta)) >= 4 * step || overlapArea((pa ??= flat(ta, ta.n)), flat(tb, ta.n)) < 1e-3 * Math.min(ta.area, tb.area)) continue;
         for (const [x, y] of [[list[a]!, list[b]!], [list[b]!, list[a]!]] as const) {
           const set = near.get(x);
           if (set) set.add(y);

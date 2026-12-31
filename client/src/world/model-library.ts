@@ -18,24 +18,21 @@ export class ModelLibrary {
   private readonly models = new Map<string, BakedModel>();
   private readonly pixels = new Map<Texture, { data: Uint8ClampedArray; w: number; h: number }>();
 
-  /** Loads `kit.glb` (one node per model, `tools/pack-kit.mjs`); `hd` loads the bevelled `kit-hd/` variants (xhigh) where there are some. */
-  static async load(base: string, ids: readonly string[], hd = false): Promise<ModelLibrary> {
+  /** Loads `kit.glb` (one node per model, `tools/pack-kit.mjs`). */
+  static async load(base: string, ids: readonly string[]): Promise<ModelLibrary> {
     const lib = new ModelLibrary();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const kit = (await loader.loadAsync(`${base}kit.glb`)).scene;
-    await Promise.all(
-      ids.map(async (id) => {
-        const bevelled = hd ? await loader.loadAsync(`${base}kit-hd/${id}.glb`).catch(() => null) : null;
-        const node = bevelled?.scene ?? kit.getObjectByName(id.replace('/', '__'));
-        if (!node) throw new Error(`mooblox: model ${id} is not in kit.glb`);
-        node.removeFromParent();
-        const baked = lib.bake(node);
-        const { geometry, materials } = furnishHouse(id, baked.model.geometry, baked.materials);
-        const model = { ...baked.model, geometry };
-        tagModel(geometry, id, materials);
-        lib.models.set(id, /fountain/.test(id) ? { ...model, geometry: kitPools(model.geometry, (i) => materials[i] === 'Water') } : model);
-      }),
-    );
+    for (const id of ids) {
+      const node = kit.getObjectByName(id.replace('/', '__'));
+      if (!node) throw new Error(`mooblox: model ${id} is not in kit.glb`);
+      node.removeFromParent();
+      const baked = lib.bake(node);
+      const { geometry, materials } = furnishHouse(id, baked.model.geometry, baked.materials);
+      const model = { ...baked.model, geometry };
+      tagModel(geometry, id, materials);
+      lib.models.set(id, /fountain/.test(id) ? { ...model, geometry: kitPools(model.geometry, (i) => materials[i] === 'Water') } : model);
+    }
     return lib;
   }
 

@@ -17,11 +17,6 @@ export class Music {
 
   constructor(private readonly engine: AudioEngine) {}
 
-  /** The loop now playing (or waiting for the unlock). */
-  get current(): string | null {
-    return this.wanted;
-  }
-
   /** Fades to `stem`; a no-op when it already plays. */
   play(stem: string): void {
     if (stem === this.wanted && (this.deck || !this.engine.context)) return;

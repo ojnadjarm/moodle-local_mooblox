@@ -107,11 +107,20 @@ function whaleFace(r: Rock): BufferGeometry[] {
 /** A beast's face alone, about 1.6 m wide: the port's carved posts. */
 export function beastHead(kind: BeastKind): BufferGeometry {
   const k = kind === 'whale' ? 0.2 : 0.29;
-  return tag(join(face(kind, ROCK[kind])).scale(k, k, k), Surface.rock);
+  let head = heads.get(kind);
+  if (!head) heads.set(kind, (head = tag(join(face(kind, ROCK[kind])).scale(k, k, k), Surface.rock)));
+  return head.clone();
 }
+const heads = new Map<BeastKind, BufferGeometry>();
 
 /** The stone beast asleep on an island's hill. */
 export function beast(kind: BeastKind): Beast {
+  const b = carved.get(kind) ?? carved.set(kind, carve(kind)).get(kind)!;
+  return { ...b, stone: b.stone.clone() };
+}
+const carved = new Map<BeastKind, Beast>();
+
+function carve(kind: BeastKind): Beast {
   const r = ROCK[kind];
   const stone: BufferGeometry[] = [];
   let turn = 0.25;
@@ -171,18 +180,24 @@ export const FEET = { cell: 1.2, r: 0.7, low: 0.45, high: 2.3 } as const;
 export function beastFeet(skin: BufferGeometry): { x: number; z: number; r: number }[] {
   const pos = skin.getAttribute('position');
   const [a, b, c, p] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-  const cells = new Map<string, { x: number; z: number; n: number }>();
+  const cells = new Map<number, { x: number; z: number; n: number }>();
   for (let t = 0; t < pos.count; t += 3) {
-    [a, b, c].forEach((v, k) => v.fromBufferAttribute(pos, t + k));
-    if (Math.min(a.y, b.y, c.y) > FEET.high || Math.max(a.y, b.y, c.y) < FEET.low) continue;
+    const [ya, yb, yc] = [pos.getY(t), pos.getY(t + 1), pos.getY(t + 2)];
+    if (Math.min(ya, yb, yc) > FEET.high || Math.max(ya, yb, yc) < FEET.low) continue;
+    a.fromBufferAttribute(pos, t);
+    b.fromBufferAttribute(pos, t + 1);
+    c.fromBufferAttribute(pos, t + 2);
     const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.5);
     for (let i = 0; i <= n; i++) {
       for (let j = 0; i + j <= n; j++) {
         p.copy(a).multiplyScalar(1 - (i + j) / n).addScaledVector(b, i / n).addScaledVector(c, j / n);
         if (p.y < FEET.low || p.y > FEET.high) continue;
-        const key = `${Math.round(p.x / FEET.cell)},${Math.round(p.z / FEET.cell)}`;
-        const cell = cells.get(key) ?? { x: 0, z: 0, n: 0 };
-        cells.set(key, { x: cell.x + p.x, z: cell.z + p.z, n: cell.n + 1 });
+        const key = Math.round(p.x / FEET.cell) * 0x100000 + Math.round(p.z / FEET.cell);
+        let cell = cells.get(key);
+        if (!cell) cells.set(key, (cell = { x: 0, z: 0, n: 0 }));
+        cell.x += p.x;
+        cell.z += p.z;
+        cell.n++;
       }
     }
   }

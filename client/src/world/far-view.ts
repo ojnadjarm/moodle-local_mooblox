@@ -24,6 +24,7 @@ import type { District } from './dressing';
 import type { LookPalette } from './look';
 import type { Circle } from './layout';
 import type { ModelLibrary } from './model-library';
+import { paint } from './landmarks/shapes';
 import { withFade } from './island-fade';
 
 /**
@@ -78,29 +79,29 @@ export function silhouetteGeometry(district: District, lib: ModelLibrary, landma
     if (p.id.includes('tree')) {
       const g = new CylinderGeometry(0, w * 0.45, h, 5, 1);
       place(g, p.x, p.y + h / 2, p.z, p.yaw);
-      parts.push(painted(stripBottom(g), colour));
+      parts.push(paint(stripBottom(g), colour));
     } else if (p.roof !== undefined) {
       // A house: walls and a four-sided roof in its roof colour.
       const body = new BoxGeometry(w * 0.75, h * 0.62, w * 0.75);
       place(body, p.x, p.y + h * 0.31, p.z, p.yaw);
-      parts.push(painted(stripBottom(body), colour));
+      parts.push(paint(stripBottom(body), colour));
       const roof = new CylinderGeometry(0, w * 0.62, h * 0.38, 4, 1);
       place(roof, p.x, p.y + h * 0.81, p.z, p.yaw + Math.PI / 4);
-      parts.push(painted(stripBottom(roof), new Color(p.roof)));
+      parts.push(paint(stripBottom(roof), new Color(p.roof)));
     } else {
       const g = new BoxGeometry(w * 0.8, h, w * 0.8);
       place(g, p.x, p.y + h / 2, p.z, p.yaw);
-      parts.push(painted(stripBottom(g), colour));
+      parts.push(paint(stripBottom(g), colour));
     }
   }
   if (landmark) {
     // The district landmark: a cream tower with a coloured cap, the island's sign from afar.
     const body = new CylinderGeometry(2.4, 3, landmark.top * 0.75, 8, 1);
     place(body, landmark.x, landmark.top * 0.375, landmark.z, 0);
-    parts.push(painted(stripBottom(body), new Color(landmark.colour)));
+    parts.push(paint(stripBottom(body), new Color(landmark.colour)));
     const cap = new CylinderGeometry(0, 3.2, landmark.top * 0.3, 8, 1);
     place(cap, landmark.x, landmark.top * 0.85, landmark.z, 0);
-    parts.push(painted(stripBottom(cap), new Color(landmark.cap)));
+    parts.push(paint(stripBottom(cap), new Color(landmark.cap)));
   }
   if (!parts.length) return null;
   const merged = mergeGeometries(parts, false);
@@ -122,7 +123,7 @@ export function groundGeometry(islands: readonly Circle[], p: Pick<LookPalette, 
     const r = c.radius;
     const top = new CylinderGeometry(r - 0.3, r - 0.3, 0.01, n, 1, false).toNonIndexed();
     place(top, c.x, -0.06, c.z, 0);
-    parts.push(atIsland(painted(stripBottom(onlyUp(top)), new Color(p.grass)), c));
+    parts.push(atIsland(paint(stripBottom(onlyUp(top)), new Color(p.grass)), c));
     const bands: readonly (readonly [number, number, number, number, number])[] = [
       [r - 0.3, r, -0.06, -0.5, p.grassLight],
       [r, r + 0.15, -0.5, waterY * 0.45, p.cliffHigh],
@@ -132,7 +133,7 @@ export function groundGeometry(islands: readonly Circle[], p: Pick<LookPalette, 
     for (const [r0, r1, y0, y1, colour] of bands) {
       const side = new CylinderGeometry(r0, r1, y0 - y1, n, 1, true);
       place(side, c.x, (y0 + y1) / 2, c.z, 0);
-      parts.push(atIsland(painted(stripBottom(side), new Color(colour)), c));
+      parts.push(atIsland(paint(stripBottom(side), new Color(colour)), c));
     }
   }
   if (!parts.length) return null;
@@ -557,14 +558,6 @@ function stripBottom(g: BufferGeometry): BufferGeometry {
   out.setAttribute('normal', new Float32BufferAttribute(keepN, 3));
   flat.dispose();
   return out;
-}
-
-function painted(g: BufferGeometry, c: Color): BufferGeometry {
-  const n = g.getAttribute('position').count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new BufferAttribute(col, 3));
-  return g;
 }
 
 function dist(c: Circle, p: { x: number; z: number }): number {

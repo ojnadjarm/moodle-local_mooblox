@@ -89,11 +89,11 @@ async function open(ctx, url, errors) {
   return page;
 }
 
-/** In-page: the mark, the leg to it, and what the big button leads to for it (null when it is not the mark's). */
+/** In-page: the mark, the leg to it, and what the pin stands on for it (null when it is not the mark's). */
 function state() {
   const m = window.mooblox.marks;
-  const step = window.mooblox.pointing.step?.step;
-  return { mark: m.mark, leg: m.leg(), flag: step?.rank === 0 ? step.name : null };
+  const pin = window.mooblox.pointing.lead;
+  return { mark: m.mark, leg: m.leg(), flag: pin?.lead.own ? (pin.lead.sail?.name ?? pin.name) : null };
 }
 
 /** In-page: empties the mark through the store (the chart's card clears it for a kid, T2769). */

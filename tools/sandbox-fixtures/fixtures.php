@@ -51,6 +51,8 @@ set_config('enablecompletion', 1);
 const MBX_FX_COUNTS = [0, 1, 3, 10, 12, 40, 100];
 /** Name of the fixture path. */
 const MBX_FX_PATH = 'Mooblox voyage (fixture)';
+/** Name of the second path, for the student on two. */
+const MBX_FX_STARS = 'Star islands (fixture)';
 
 /**
  * The fixture category, made once.
@@ -269,6 +271,33 @@ if ($options['finish']) {
     $cm = array_values(get_fast_modinfo($course->id)->get_instances_of('page'))[0];
     (new completion_info($course))->update_state($cm, COMPLETION_COMPLETE, $learner);
     cli_writeln('agent-fx-path finished ' . $course->fullname);
+}
+
+// A student on two paths that share Voyage 2: "Mooblox voyage", its first course done, and "Star islands", not begun.
+$stars = [
+    mbx_fx_course('mbx-fx-star-1', 'Star island', $category, ['Finish star island']),
+    $pathcourses[1],
+    mbx_fx_course('mbx-fx-star-2', 'Moon island', $category, ['Finish moon island']),
+];
+$both = mbx_fx_user('agent-fx-two', 'Twopaths');
+$starcohort = $DB->get_field('cohort', 'id', ['idnumber' => 'mbx-fx-star']) ?: cohort_add_cohort((object) [
+    'contextid' => context_system::instance()->id, 'name' => 'Star islands fixture', 'idnumber' => 'mbx-fx-star']);
+if (!array_filter($repository->paths(), fn($p) => $p->name === MBX_FX_STARS)) {
+    $draft = \local_flow\template\registry::path('linear', MBX_FX_STARS, context_system::instance()->id, array_column($stars, 'id'));
+    $data = $draft->with(['cohortid' => (int) $starcohort, 'accesspolicy' => 'enrol'])->to_array();
+    $service->apply($service->wanted(0, $data, context_system::instance()), get_admin()->id);
+}
+foreach ([$cohortid, $starcohort] as $id) {
+    if (!cohort_is_member($id, $both)) {
+        cohort_add_member($id, $both);
+    }
+}
+$cm = array_values(get_fast_modinfo($first->id)->get_instances_of('page'))[0];
+(new completion_info($first))->update_state($cm, COMPLETION_COMPLETE, $both);
+cli_writeln('agent-fx-two id ' . $both);
+foreach (\local_flow\api::paths_for_user($both) as $summary) {
+    $steps = \local_flow\api::path_graph($summary['id'], $both)['steps'];
+    cli_writeln('  ' . $summary['name'] . ': ' . implode(', ', array_map(fn($s) => $s['name'] . ' ' . $s['state'], $steps)));
 }
 
 cli_writeln(sprintf(

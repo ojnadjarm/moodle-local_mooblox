@@ -37,7 +37,6 @@ final class world_strings {
         $strings = [
             'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
-            'do_sailing' => get_string('do_sailing', 'local_mooblox', '{name}'),
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
             'sea_closed' => get_string('sea_closed', 'local_mooblox', '{name}'),
             'sea_gem_of' => get_string('sea_gem_of', 'local_mooblox', '{activity}'),
@@ -45,8 +44,8 @@ final class world_strings {
         $same = ['sound', 'sound_on', 'sound_off', 'sound_volume', 'hub_nextcourse', 'point_boat',
             'bag', 'bag_book', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
             'controls_both', 'controls_both_help', 'controls_keys', 'controls_keys_help', 'controls_mouse', 'controls_mouse_help',
-            'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_go', 'do_haul',
-            'do_light', 'do_locked', 'do_open', 'do_pickcourse', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
+            'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_haul',
+            'do_light', 'do_locked', 'do_open', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
             'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
             'key_cheer', 'key_close', 'key_faster', 'key_jump', 'key_move', 'key_no', 'key_stretch', 'key_use', 'key_wave',
             'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn', 'sea_found', 'sea_gem', 'sea_spotted',

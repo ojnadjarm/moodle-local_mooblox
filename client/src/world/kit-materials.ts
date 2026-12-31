@@ -46,20 +46,19 @@ const LEAF = /^(leafs(?!Fall)|grass|sprout|melon-stem|moss)/;
 const KINDS: readonly { readonly name: RegExp; readonly family: (mat: string, r: number, g: number, b: number) => Family }[] = [
   { name: /hedge/, family: (_m, r, g, b) => (tone(r, g, b).green ? 'hedge' : 'wood') },
   { name: /tree|palm/, family: (m, r, g, b) => (LEAF.test(m) || tone(r, g, b).green ? 'leaves' : 'bark') },
-  { name: /^crop_melon/, family: (m) => (m === 'melon-stem' ? 'leaves' : m === 'woodBark' ? 'soil' : 'smooth') },
   { name: /^crop/, family: (m) => (LEAF.test(m) ? 'leaves' : /dirt|woodBark/.test(m) ? 'soil' : /woodInner|_defaultMat/.test(m) ? 'straw' : 'smooth') },
-  { name: /plant_|bush|grass|flower|lily|mushroom/, family: (m, r, g, b) => (LEAF.test(m) || tone(r, g, b).green ? 'leaves' : 'smooth') },
+  { name: /plant_|bush|grass|flower|lily/, family: (m, r, g, b) => (LEAF.test(m) || tone(r, g, b).green ? 'leaves' : 'smooth') },
   { name: /pot_large/, family: (m) => (LEAF.test(m) ? 'leaves' : 'wood') },
   { name: /campfire/, family: (m) => (m === 'stone' ? 'stone' : m === 'campfire-log' ? 'wood' : 'smooth') },
-  { name: /rock|cliff|stone|statue/, family: (m, r, g, b) => (LEAF.test(m) || tone(r, g, b).green ? 'leaves' : 'stone') },
+  { name: /rock|stone|statue/, family: (m, r, g, b) => (LEAF.test(m) || tone(r, g, b).green ? 'leaves' : 'stone') },
   { name: /fountain|planter/, family: (m, r, g, b) => (m === 'Water' ? 'smooth' : tone(r, g, b).green ? 'leaves' : tone(r, g, b).warm ? 'smooth' : 'stone') },
-  { name: /log|stump/, family: (m) => (/woodInner/.test(m) ? 'wood' : 'bark') },
+  { name: /log/, family: (m) => (/woodInner/.test(m) ? 'wood' : 'bark') },
   { name: /tent/, family: (m) => (/^color/.test(m) ? 'cloth' : 'wood') },
   { name: /stall-green|stall-red|banner/, family: (_m, r, g, b) => (tone(r, g, b).brown ? 'wood' : 'cloth') },
   { name: /flag|ship/, family: (_m, r, g, b) => (tone(r, g, b).brown ? 'wood' : tone(r, g, b).pale ? 'cloth' : 'iron') },
   { name: /lantern|lamp/, family: (_m, r, g, b) => (tone(r, g, b).pale ? 'smooth' : 'iron') },
   { name: /building|house/, family: buildingPart },
-  { name: /bridge|fence|sign|dock|platform|boat|canoe|crate|barrel|cart|bench|stool|plank/, family: (m, r, g, b) => (/^(wood|deck|dirt)/.test(m) || tone(r, g, b).warm ? 'wood' : m === '_defaultMat' ? 'smooth' : 'iron') },
+  { name: /bridge|fence|sign|dock|platform|boat|crate|barrel|cart|bench|stool|plank/, family: (m, r, g, b) => (/^(wood|deck|dirt)/.test(m) || tone(r, g, b).warm ? 'wood' : m === '_defaultMat' ? 'smooth' : 'iron') },
 ];
 
 /** Kit houses: cream walls plaster, plinth and quoins stone, frames and doors timber, green faces roof; window glass, rooms behind it and iron smooth. */

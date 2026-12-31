@@ -215,6 +215,66 @@ final class hub_test extends \advanced_testcase {
     }
 
     /**
+     * Two paths share a course: closed, it gives one reason, that of the path the student can go on with; one path that
+     * cannot be read leaves the other.
+     */
+    public function test_two_paths(): void {
+        $this->resetAfterTest();
+        [$courses, $learner, $pathid] = $this->path('enrol');
+        $gen = $this->getDataGenerator();
+        $extra = $gen->create_course(['enablecompletion' => 1, 'fullname' => 'Extra']);
+        $cohort = $gen->create_cohort();
+        cohort_add_member($cohort->id, $learner->id);
+        $ids = [$extra->id, $courses[2]->id];
+        $second = \local_flow\template\registry::path('linear', 'Zebra', \context_system::instance()->id, $ids);
+        $second = $second->with(['cohortid' => (int) $cohort->id, 'accesspolicy' => 'enrol']);
+        $service = new \local_flow\service\path_service();
+        $second = $service->apply($service->wanted(0, $second->to_array(), \context_system::instance()), 2)['id'];
+        $this->setUser($learner);
+
+        $hub = $this->hub();
+        $this->assertSame([$pathid, $second], array_column($hub['paths'], 'id'));
+        $listed = array_column($hub['courses'], null, 'id');
+        $this->assertSame('locked', $listed[$courses[2]->id]['state']);
+        $this->assertStringContainsString('Extra', $listed[$courses[2]->id]['reason']);
+        foreach ($hub['paths'] as $path) {
+            $this->assertStringContainsString('Extra', array_column($path['steps'], 'reason', 'courseid')[$courses[2]->id]);
+        }
+
+        $broken = new class {
+            /** @var int the path that fails */
+            public static int $fails = 0;
+
+            /**
+             * Path flow's own list.
+             *
+             * @param int $userid user id
+             * @return array[]
+             */
+            public static function paths_for_user(int $userid): array {
+                return \local_flow\api::paths_for_user($userid);
+            }
+
+            /**
+             * Path flow's own graph, but for the one that fails.
+             *
+             * @param int $pathid path id
+             * @param int $userid user id
+             * @return array
+             */
+            public static function path_graph(int $pathid, int $userid): array {
+                if ($pathid === self::$fails) {
+                    throw new \coding_exception('broken path');
+                }
+                return \local_flow\api::path_graph($pathid, $userid);
+            }
+        };
+        $broken::$fails = $pathid;
+        $this->assertSame([$second], array_column((new flow_source($broken::class))->paths($learner->id), 'id'));
+        $this->assertDebuggingCalled();
+    }
+
+    /**
      * Site and course badges come back oldest first, a course badge with its course.
      */
     public function test_badges(): void {

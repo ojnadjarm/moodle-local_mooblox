@@ -13,7 +13,7 @@ function depthAt(mesh: Mesh, from: Vector3, dir: Vector3): number {
 }
 
 describe('kit houses: closed doors and cosy windows (play-test round 2, items 5 and 6)', () => {
-  it('finds all six house kinds', () => expect(houses.length).toBe(6));
+  it('finds all three house kinds', () => expect(houses.length).toBe(3));
 
   for (const [id, { model, materials }] of houses) {
     const mesh = new Mesh(model.geometry, new MeshBasicMaterial({ side: FrontSide }));

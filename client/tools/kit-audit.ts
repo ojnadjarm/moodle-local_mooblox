@@ -1,10 +1,10 @@
 import { Color } from 'three';
-import { familyOf, fits, type Family } from './kit-materials';
-import type { Placement } from './dressing';
-import { prepDistrict, runPrep, type ModelSource } from './district-prep';
-import { sealedPlacement } from './model-seal';
-import type { BakedModel } from './model-library';
-import { drawnLayer, type SurfaceId } from './surfaces';
+import { familyOf, fits, type Family } from '../src/world/kit-materials';
+import type { Placement } from '../src/world/dressing';
+import { prepDistrict, runPrep, type ModelSource } from '../src/world/district-prep';
+import { sealedPlacement } from '../src/world/model-seal';
+import type { BakedModel } from '../src/world/model-library';
+import { drawnLayer, type SurfaceId } from '../src/world/surfaces';
 
 /** Mesh arrays as the GPU gets them (a baked model, or a prepped district mesh); `index` null = non-indexed. */
 export interface AuditMesh {
@@ -62,17 +62,17 @@ export function modelMesh(model: BakedModel): AuditMesh {
   return { color: g.getAttribute('color').array, normal: g.getAttribute('normal').array, surface: g.getAttribute('surface')?.array ?? null, index: null };
 }
 
-/** One placement of each look a model is placed with (model, tint, roof and bands colours), in first-seen order. */
+/** One placement of each look a model is placed with (model, tint and roof colours), in first-seen order. */
 export function placementVariants(placements: readonly Placement[]): Placement[] {
   const seen = new Map<string, Placement>();
   for (const p of placements) {
-    const key = `${p.id}|${p.tint}|${p.roof}|${p.bands?.hi}|${p.bands?.lo}`;
+    const key = `${p.id}|${p.tint}|${p.roof}`;
     if (!seen.has(key)) seen.set(key, p);
   }
   return [...seen.values()];
 }
 
-/** A placement prepped alone as a district is (tint, roof, bands, AO, rich-tier tags, weld), audited per drawn triangle. */
+/** A placement prepped alone as a district is (tint, roof, AO, rich-tier tags, weld), audited per drawn triangle. */
 export function auditPlacement(p: Placement, lib: ModelSource, families: readonly { family: Family | null; material: string }[], rich: boolean): AuditPart[] {
   const prepped = runPrep(prepDistrict({ terrain: [], placements: [p], blockers: [], minor: true, rich, solids: false, detail: true }, lib));
   const mesh = prepped.meshes.find((m) => m !== null);

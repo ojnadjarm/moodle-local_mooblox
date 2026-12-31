@@ -12,8 +12,6 @@ import type { Circle } from '../world/layout';
 import type { HubData } from './courses';
 import { nextCourses } from '../travel/path-voyage';
 import { pickable } from './course-pick';
-import { RANK } from '../interaction/next-target';
-import type { ScreenStrings } from '../ui/screen-strings';
 import { nextCourseRow } from './departure-board';
 import { pathOrder } from './path-order';
 import { gateSpot, gateTo } from './course-gate-plan';
@@ -47,7 +45,6 @@ export interface CourseGateDeps {
   readonly marks: Marks;
   readonly hub: () => Promise<HubData>;
   readonly strings: HubStrings;
-  readonly words: Pick<ScreenStrings, 'do_sail'>;
   readonly book: BookController;
   readonly loader: PlaceLoader;
   readonly travel: (to: TravelTo) => void;
@@ -90,7 +87,7 @@ export class CourseGate {
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
       if (!a) return [];
-      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, step: { rank: RANK.mark, verb: d.words.do_sail, name: this.name, picture: 'sail' }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
     });
     this.sync();
     this.first = false;
@@ -127,7 +124,7 @@ export class CourseGate {
     if (!a) return;
     const sea = this.d.sea;
     const afloat = sea.mode === 'sail';
-    if (a.update(dt, this.key, null, afloat ? sea.boat : null)) this.d.view.gate.invalidate();
+    if (a.update(dt, this.key, [], afloat ? sea.boat : null)) this.d.view.gate.invalidate();
     const spot = this.key === null ? null : a.spot(this.key);
     this.beam?.aim(spot ? { x: spot.x, y: ARCH.r * 0.55, z: spot.z } : null);
     this.beam?.update(dt);
@@ -246,7 +243,7 @@ export class CourseGate {
   private sail(past = 0, stop = GO_STOP): boolean {
     const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
     if (!a) return false;
-    return this.d.sea.sailTo(a.x - Math.sin(a.yaw) * past, a.z - Math.cos(a.yaw) * past, stop, this.name, this.skip);
+    return this.d.sea.sailTo(a.x - Math.sin(a.yaw) * past, a.z - Math.cos(a.yaw) * past, stop, this.skip);
   }
 
   private drop(): void {

@@ -1,8 +1,9 @@
-import { Box3, BoxGeometry, BufferAttribute, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Box3, BoxGeometry, Color, CylinderGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { buildLandmark, type Landmark } from './landmarks/landmarks';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountain';
 import { frameArcs, planterRun, runFootprint, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc, kerbRun } from './landmarks/kerb';
+import { paint } from './landmarks/shapes';
 import { chimney } from './chimney';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
@@ -144,8 +145,6 @@ export interface Placement {
   readonly rich?: boolean;
   /** Repaints the model's green roof faces with this colour. */
   readonly roof?: number;
-  /** Repaints the model in two horizontal bands (keeping its shading): `hi` above world y `split`, `lo` below (banded cliffs). */
-  readonly bands?: { readonly split: number; readonly hi: number; readonly lo: number };
 }
 
 /** An animal of the life layer, wandering a small circle round (x, z). */
@@ -337,7 +336,6 @@ export function modelIds(): string[] {
       'pirate/rocks-b',
       'pirate/grass-plant',
       'pirate/ship-small',
-      'pirate/flag-high',
       'nature/crops_dirtRow',
       'nature/fence_simple',
       'nature/pot_large',
@@ -1361,7 +1359,6 @@ class Designer {
     }
   }
 
-  /** Stamps a recipe at (x, y, z) facing `face`: its grounding patch and items; the cluster claims one footprint, its solids trunk-sized obstacles. */
   /** Whether a ground-level recipe's sights (its sign or stall) would be laid at (x, z): a stop without its sight is no stop. */
   private sightFits(rec: Recipe, x: number, z: number, face: number): boolean {
     return rec.items.every((it) => {
@@ -1561,7 +1558,6 @@ class Designer {
       ...(o.minor ? { minor: true } : {}),
       ...(o.rich ? { rich: true } : {}),
       ...(o.roof !== undefined ? { roof: o.roof } : {}),
-      ...(o.bands ? { bands: o.bands } : {}),
     });
     return true;
   }
@@ -1832,7 +1828,6 @@ interface ModelOptions {
   roof?: number;
   /** Footprint radius of an abutting wall piece (hedges, fences) instead of its full reach. */
   wall?: number;
-  bands?: { readonly split: number; readonly hi: number; readonly lo: number };
   /** Extra clearance claimed round the footprint (default 0.2 m). */
   margin?: number;
 }
@@ -1917,11 +1912,7 @@ function widestGap(bearings: readonly number[], fallback: number): number {
 export function paintPlace(g: BufferGeometry, color: number, x: number, y: number, z: number, yaw: number): BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), new Vector3(1, 1, 1)));
-  const c = new Color(color);
-  const n = flat.getAttribute('position').count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  flat.setAttribute('color', new BufferAttribute(col, 3));
+  paint(flat, color);
   flat.computeVertexNormals();
   return flat;
 }

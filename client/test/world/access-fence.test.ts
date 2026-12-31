@@ -35,23 +35,23 @@ describe('AccessFence', () => {
 
   it('stops a body on the bridge in front of the gate', () => {
     const p = at(g.t + 0.3);
-    const push = fence.push(p.x, p.z, 0.5);
+    const push = fence.pushPoint(p, 0.5);
     const t = (p.x + push.x) * g.dx + (p.z + push.z) * g.dz;
     expect(t).toBeCloseTo(g.t - 0.5, 5);
   });
 
   it('leaves the open part of the bridge and other zones alone', () => {
     const p = at(g.t - 1);
-    expect(fence.push(p.x, p.z, 0.5)).toEqual({ x: 0, z: 0 });
+    expect(fence.pushPoint(p, 0.5)).toEqual({ x: 0, z: 0 });
     const other = layout.zones.find((z) => z.sectionId === 34)!;
-    expect(fence.push(other.x, other.z, 0.5)).toEqual({ x: 0, z: 0 });
+    expect(fence.pushPoint(other, 0.5)).toEqual({ x: 0, z: 0 });
   });
 
   it('pushes a body off the island and its shore from any side', () => {
     for (let a = 0; a < 8; a++) {
       const x = zone.x + Math.cos(a) * (zone.radius + 1);
       const z = zone.z + Math.sin(a) * (zone.radius + 1);
-      const push = fence.push(x, z, 0.5);
+      const push = fence.pushPoint({ x, z }, 0.5);
       expect(dist({ x: x + push.x, z: z + push.z }, zone)).toBeGreaterThanOrEqual(zone.radius + ZONE_SHORE + 0.5 - 1e-6);
     }
   });
@@ -60,7 +60,7 @@ describe('AccessFence', () => {
     const open = new AccessFence(layout);
     open.setClosed(new Set());
     const p = at(g.t + 1);
-    expect(open.push(p.x, p.z, 0.5)).toEqual({ x: 0, z: 0 });
+    expect(open.pushPoint(p, 0.5)).toEqual({ x: 0, z: 0 });
   });
 });
 

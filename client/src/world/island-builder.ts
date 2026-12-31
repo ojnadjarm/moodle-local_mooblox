@@ -19,8 +19,9 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldData } from '../domain/types';
 import type { Look, LookPalette } from './look';
+import { paint } from './landmarks/shapes';
 import type { Circle, WorldLayout, Zone } from './layout';
-import { paint, type MaterialKit } from './material-kit';
+import type { MaterialKit } from './material-kit';
 import { Palette, PurposeColor } from './palette';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { seededRandom } from './random';

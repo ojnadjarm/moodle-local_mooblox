@@ -4,7 +4,7 @@ import { decodeLook, encodeLook } from '../player/look';
 import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
 import { preloadAssets } from '../boot/asset-preload';
 import { BOOT_MODELS } from '../boot/boot-assets';
-import { bootTier, startActivities, startAvatarPicker } from '../boot/app';
+import { startActivities, startAvatarPicker } from '../boot/app';
 import { courseUrl, fallbackStrings, showFallback } from '../ui/world-fallback';
 import { watchContext } from '../world/context-watch';
 import { liveHandle } from '../boot/live-handle';
@@ -87,7 +87,6 @@ export class CoursePlace implements Place {
     const store = new CourseStore();
     store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
-    const xhigh = bootTier() === 'xhigh';
     await preloaded;
     const models = await ctx.models();
     const progress = ctx.progress(courseid, entry?.sea);
@@ -146,7 +145,6 @@ export class CoursePlace implements Place {
       stuck: () => (card ??= fallback()),
       restored: reloadOnContextLoss,
     }));
-    if (xhigh) void view.kit.loadDetail(assets);
     const look = decodeLook(config.avatar, avatars.bodies.map((b) => b.id));
     const course = { store, gateway };
     const interaction = startActivities(view, player, createOpenerRegistry(gateway), course, config.strings);
@@ -219,7 +217,7 @@ export class CoursePlace implements Place {
     }));
     scope.defer(() => marks.dispose());
     // The way out by boat: a pick of the hub or another course raises its arch off the port; the Lobby in the bag picks the hub.
-    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, words, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
     gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));

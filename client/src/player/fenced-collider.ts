@@ -7,14 +7,9 @@ export class FencedCollider implements Collider {
   private readonly at = { x: 0, z: 0 };
 
   constructor(
-    private inner: Collider,
+    private readonly inner: Collider,
     private readonly fence: AccessFence,
   ) {}
-
-  /** Swaps the static world collider after a rebuild. */
-  setInner(inner: Collider): void {
-    this.inner = inner;
-  }
 
   resolve(start: Vector3, end: Vector3, radius: number): Vector3 {
     const push = this.inner.resolve(start, end, radius);

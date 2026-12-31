@@ -1,8 +1,7 @@
 import type { Harbour } from './ports';
 
-/** Dock offer: reach round a port's mouth (m), the slowest boat it waits for (m/s), the hysteresis kept once shown, and the
- * speed under which the port just left is offered again. */
-export const DOCK_REACH = { mouth: 24, slow: 11, keepM: 4, keepSlow: 2, stop: 2 } as const;
+/** Dock offer: reach round a port's mouth (m), the slowest boat it waits for (m/s), and the hysteresis kept once shown. */
+export const DOCK_REACH = { mouth: 24, slow: 11, keepM: 4, keepSlow: 2 } as const;
 /** Set-sail offer on foot: reach from the landing step or the moored hull (m), and the hysteresis kept once shown. */
 export const BOARD_REACH = { near: 3.8, keepM: 0.8, hull: 3 } as const;
 

@@ -17,6 +17,7 @@ export function* weldChunks(m: MeshArrays, chunk: number): Generator<void, Welde
   const parts: [Float32Array, number][] = [[m.position, 3], [m.normal, 3], [m.color, m.colorSize], [m.sway, 1]];
   if (m.surface) parts.push([m.surface, 1]);
   const src = parts.map(([a]) => new Uint32Array(a.buffer, a.byteOffset, a.length));
+  const [position, normal] = src as [Uint32Array, Uint32Array];
   const sizes = parts.map(([, s]) => s);
   const dst = parts.map(([a]) => new Uint32Array(a.length));
   const n = m.position.length / 3;
@@ -41,13 +42,15 @@ export function* weldChunks(m: MeshArrays, chunk: number): Generator<void, Welde
     const first = used;
     table.fill(-1);
     for (let v = a; v < b; v++) {
-      let h = 0x811c9dc5;
-      for (let p = 0; p < src.length; p++) {
-        const s = sizes[p]!;
-        const arr = src[p]!;
-        for (let k = v * s, e = k + s; k < e; k++) h = Math.imul(h ^ arr[k]!, 0x01000193);
+      let h = 0;
+      // Round floats differ in their high bits only: fold those down, or whole chunks share a few slots.
+      for (let k = v * 3, e = k + 3; k < e; k++) {
+        h = Math.imul(h ^ position[k]!, 0x9e3779b1);
+        h ^= h >>> 15;
+        h = Math.imul(h ^ normal[k]!, 0x9e3779b1);
+        h ^= h >>> 15;
       }
-      let slot = (h ^ (h >>> 15)) & mask;
+      let slot = h & mask;
       let local = -1;
       for (let t = table[slot]!; t >= 0; t = table[slot]!) {
         if (same(v, first + t)) {
@@ -61,7 +64,8 @@ export function* weldChunks(m: MeshArrays, chunk: number): Generator<void, Welde
         table[slot] = local;
         for (let p = 0; p < src.length; p++) {
           const s = sizes[p]!;
-          dst[p]!.set(src[p]!.subarray(v * s, v * s + s), used * s);
+          const [from, to] = [src[p]!, dst[p]!];
+          for (let k = 0; k < s; k++) to[used * s + k] = from[v * s + k]!;
         }
         used++;
       }

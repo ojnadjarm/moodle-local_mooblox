@@ -45,10 +45,4 @@ export class Dust {
     this.mesh.visible = n > 0;
     if (n > 0) this.mesh.instanceMatrix.needsUpdate = true;
   }
-
-  dispose(): void {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    (this.mesh.material as MeshLambertMaterial).dispose();
-  }
 }

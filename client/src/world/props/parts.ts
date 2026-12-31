@@ -1,6 +1,5 @@
 import {
   BoxGeometry,
-  CylinderGeometry,
   Euler,
   Matrix4,
   Mesh,
@@ -10,7 +9,7 @@ import {
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paint } from '../material-kit';
+import { paint } from '../landmarks/shapes';
 
 /** Collects painted, placed primitives and merges them into one mesh (one draw call). */
 export class Parts {
@@ -18,10 +17,6 @@ export class Parts {
 
   box(w: number, h: number, d: number, color: number, x: number, y: number, z: number, yaw = 0, pitch = 0): this {
     return this.add(new BoxGeometry(w, h, d), color, x, y, z, yaw, pitch);
-  }
-
-  cylinder(r: number, h: number, color: number, x: number, y: number, z: number, segments = 12): this {
-    return this.add(new CylinderGeometry(r, r, h, segments), color, x, y, z);
   }
 
   /** Places a primitive painted `color`; null keeps its own vertex colours (striped or banded pieces). */

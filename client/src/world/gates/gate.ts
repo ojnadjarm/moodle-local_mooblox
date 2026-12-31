@@ -57,10 +57,6 @@ export class Gate {
     this.root.add(this.board);
   }
 
-  get isOpen(): boolean {
-    return this.target === 1;
-  }
-
   /** Poses the leaves shut or open at once. */
   snap(closed: boolean): void {
     this.open = this.target = closed ? 0 : 1;

@@ -92,7 +92,7 @@ export class IslandBuilder {
     });
     this.owner = 0;
     if (!home) this.plaza();
-    layout.zones.forEach((zone, i) => this.zone(world.courseId, zone, i, layout.hubs.length + i, purposes));
+    layout.zones.forEach((zone, i) => this.zone(zone, layout.hubs.length + i, purposes));
     this.cloudBank(world.courseId, layout.extent);
 
     const group = new Group();
@@ -121,17 +121,16 @@ export class IslandBuilder {
     this.landOwner = [];
     this.topsOwner = [];
     const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-    for (const i of indices) this.zone(world.courseId, layout.zones[i - layout.hubs.length]!, i - layout.hubs.length, i, purposes);
+    for (const i of indices) this.zone(layout.zones[i - layout.hubs.length]!, i, purposes);
     const out = new Map(indices.map((i) => [i, this.part(i)]));
     for (const g of [...this.land, ...this.tops]) g.dispose();
     return out;
   }
 
-  /** Zone `k` (island `owner`): its ground, decals and the plot pads with their purpose-coloured studded tops. */
-  private zone(courseId: number, zone: Zone, k: number, owner: number, purposes: ReadonlyMap<number, string>): void {
+  /** A zone (island `owner`): its ground and the plot pads with their purpose-coloured studded tops. */
+  private zone(zone: Zone, owner: number, purposes: ReadonlyMap<number, string>): void {
     this.owner = owner;
     this.lawn(zone, Math.max(this.low ? 24 : 32, Math.round(zone.radius * this.rimDetail)));
-    this.decals(zone, courseId * 31 + 1000 + k, zone.plots.map((p) => ({ x: p.x, z: p.z, r: PAD })));
     for (const p of zone.plots) {
       const color = PurposeColor[purposes.get(p.activityId) ?? 'other'] ?? Palette.pink;
       this.surface = Surface.paving;

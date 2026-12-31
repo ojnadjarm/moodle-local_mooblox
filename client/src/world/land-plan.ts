@@ -203,7 +203,7 @@ export interface Stream {
 export function streamOf(p: LandPlan, radius: number): Stream {
   const s = beastScale(radius);
   const [bu, bv] = beastAt(radius);
-  const spring: UV = [bu + Math.cos(BEAST_TURN) * 7 * s, bv + Math.sin(BEAST_TURN) * 7 * s];
+  const spring: UV = [bu + Math.cos(BEAST_TURN) * 5 * s, bv + Math.sin(BEAST_TURN) * 5 * s];
   const r = p.rows[0]!.r;
   const g = rowPoint(p, r, p.gap);
   const w = rowPoint(p, r, p.gap, ROW_WALK);

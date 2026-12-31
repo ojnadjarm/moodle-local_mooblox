@@ -1,5 +1,6 @@
 import { Vector3, type BufferGeometry } from 'three';
 import { bakeAo } from './landmarks/shapes';
+import { seededRandom } from './random';
 import { Surface } from './surfaces';
 import { block, join, limb, loft, plate, tag, type Cut, type Paint } from './loft';
 
@@ -114,13 +115,13 @@ export function beastHead(kind: BeastKind): BufferGeometry {
 const heads = new Map<BeastKind, BufferGeometry>();
 
 /** The stone beast asleep on an island's hill. */
-export function beast(kind: BeastKind): Beast {
-  const b = carved.get(kind) ?? carved.set(kind, carve(kind)).get(kind)!;
+export function beast(kind: BeastKind, look = 0): Beast {
+  const b = carved.get(kind) ?? carved.set(kind, carve(kind, look)).get(kind)!;
   return { ...b, stone: b.stone.clone() };
 }
 const carved = new Map<BeastKind, Beast>();
 
-function carve(kind: BeastKind): Beast {
+function carve(kind: BeastKind, look: number): Beast {
   const r = ROCK[kind];
   const stone: BufferGeometry[] = [];
   let turn = 0.25;
@@ -128,7 +129,10 @@ function carve(kind: BeastKind): Beast {
   let back = { x: 0, y: 4.4, z: -4.6, r: 3.6 };
   if (kind === 'fox') {
     stone.push(...lying(r, 4.2, 4.4));
-    stone.push(limb([[-3.2, 1.6, -8.6, 1.0], [-6.2, 1.5, -8.2, 1.5], [-8.2, 1.35, -5.2, 1.75], [-8.4, 1.15, -1.4, 1.7], [-7.4, 0.85, 1.8, 1.25], [-6.4, 0.5, 3.8, 0.3]], (p, n) => (p.z > -0.2 ? r.pale : cut(r, 2)(p, n)), 7));
+    // Lying across, the tail comes round in front and the head rests low on its chest, a pale bib under the chin.
+    at = new Vector3(0, 5.5, 2.5);
+    stone.push(limb([[3.0, 1.6, -9.2, 1.0], [5.2, 1.45, -8.2, 1.4], [6.3, 1.35, -5.0, 1.6], [6.4, 1.15, -1.8, 1.5], [5.8, 0.85, 0.8, 1.05], [5.2, 0.5, 2.6, 0.3]], (p, n) => (p.z > -2.2 ? r.pale : cut(r, 2)(p, n)), 7));
+    stone.push(loft([{ z: -1.4, y: -2.4, w: 1.6, h: 1.8 }, { z: 1.2, y: -2.3, w: 1.9, h: 1.7 }, { z: 2.0, y: -2.6, w: 1.2, h: 1.2 }], (p, n) => (p.z > 0.4 ? r.pale : cut(r, 3, false)(p, n))).rotateY(turn + look).translate(at.x, at.y, at.z));
   } else if (kind === 'bear') {
     stone.push(...lying(r, 4.6, 4.8));
     at = new Vector3(0, 6.4, 3.0);
@@ -167,10 +171,21 @@ function carve(kind: BeastKind): Beast {
       ]),
     );
   }
-  stone.push(...face(kind, r).map((g) => g.rotateY(turn).translate(at.x, at.y, at.z)));
+  stone.push(...face(kind, r).map((g) => g.rotateY(turn + look).translate(at.x, at.y, at.z)));
   // The long whale lies further back, its chin clear of the nearest prop.
   if (kind === 'whale') stone.forEach((g) => g.scale(0.92, 0.92, 0.92).translate(0, 0, -1.7));
-  return { stone: bakeAo(tag(join(stone), Surface.rock), 0, 3, 0.3), back };
+  return { stone: bakeAo(hewn(tag(join(stone), Surface.rock)), 0, 3, 0.3), back };
+}
+
+/** Every face a slightly different cut of the same rock. */
+function hewn(g: BufferGeometry): BufferGeometry {
+  const col = g.getAttribute('color');
+  const rand = seededRandom(77);
+  for (let t = 0; t < col.count; t += 3) {
+    const k = 0.93 + rand() * 0.14;
+    for (let i = t; i < t + 3; i++) col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+  }
+  return g;
 }
 
 /** Ground cells (m) a standing beast's sides are sampled on, and the heights (m) that stop a walker. */

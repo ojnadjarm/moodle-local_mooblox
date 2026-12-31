@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, TorusGeometry, Vector3 } from 'three';
 import { lathe } from '../../landmarks/shapes';
 import type { Mover } from '../activity-prop';
 import { Parts } from '../parts';
@@ -155,23 +155,93 @@ export const label: ModelOf = (p, c) => {
   ];
 };
 
+/** Canvas between two edges given as `at(along, up)`: sewn from `panels` strips of two near tones, pale seams, a cream hem. */
+function canvas(at: (v: number, u: number) => Vector3, panels: number, c: number, out: Vector3): BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const [a, b, n] = [new Vector3(), new Vector3(), new Vector3()];
+  const quad = (q: readonly [Vector3, Vector3, Vector3, Vector3], hex: number, k = 1): void => {
+    const [p0, p1, p2, p3] = n.crossVectors(a.subVectors(q[1], q[0]), b.subVectors(q[2], q[0])).dot(out) > 0 ? q : [q[3], q[2], q[1], q[0]];
+    const t = new Color(hex).multiplyScalar(k);
+    for (const p of [p0, p1, p2, p0, p2, p3]) pos.push(p.x, p.y, p.z), col.push(t.r, t.g, t.b);
+  };
+  const rows = 4;
+  const lift = out.clone().multiplyScalar(0.025);
+  const up = (p: Vector3): Vector3 => p.add(lift);
+  for (let i = 0; i < panels; i++) for (let j = 0; j < rows; j++) {
+    const [v0, v1, u0, u1] = [i / panels, (i + 1) / panels, j / rows, (j + 1) / rows];
+    quad([at(v0, u0), at(v1, u0), at(v1, u1), at(v0, u1)], c, i % 2 ? 0.8 : 1.06);
+    if (i) quad([up(at(v0 - 0.012, u0)), up(at(v0 + 0.012, u0)), up(at(v0 + 0.012, u1)), up(at(v0 - 0.012, u1))], C.cream);
+  }
+  for (let i = 0; i < panels * 2; i++) quad([up(at(i / panels / 2, 0)), up(at((i + 1) / panels / 2, 0)), up(at((i + 1) / panels / 2, 0.075)), up(at(i / panels / 2, 0.075))], C.cream, i % 2 ? 0.9 : 1);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A camp: a group of activities starts here. Its door flaps lift; done, a star stands over it. */
 export const subsection: ModelOf = (p, c) => {
-  p.add(poly([[-1.75, 0], [1.75, 0], [0, 2.75]], 2.1), c, 0, 0.05, -0.75);
-  p.add(poly([[-0.72, 0], [0.72, 0], [0, 1.85]], 0.1), C.dark, 0, 0.05, 0.3);
-  p.add(ball(0.22), C.orange, 0, 0.55, 0.36);
-  for (const s of [-1, 1]) p.add(new BoxGeometry(0.13, 3.35, 0.13), C.woodShade, s * 0.86, 1.6, 0.36, 0, 0, s * 0.565);
-  p.add(tube([[-1.75, 3.45, 0.42], [-0.7, 3.12, 0.42], [0, 3.06, 0.42], [0.7, 3.12, 0.42], [1.75, 3.45, 0.42]], 0.035, 12, 4), C.cream, 0, 0, 0);
-  for (const s of [-1, 1]) p.add(rod(0.08, 3.5), C.woodShade, s * 1.75, 1.75, 0.42);
-  for (let i = 0; i < 5; i++) p.add(poly([[-0.2, 0], [0.2, 0], [0, -0.42]], 0.05), [C.red, C.sun, C.green, C.orange, C.purple][i]!, -1.3 + i * 0.65, 3.32 - Math.sin((i / 4) * Math.PI) * 0.26, 0.44);
+  const [W, H, FRONT, BACK] = [1.7, 2.85, 0.3, -1.85];
+  // The slopes: the ridge dips between its poles and the canvas hangs in towards the ground.
+  for (const s of [-1, 1]) {
+    const slope = (v: number, u: number): Vector3 => new Vector3(s * (W * (1 - u) - 0.2 * Math.sin(Math.PI * u)), 0.05 + (H - 0.16 * Math.sin(Math.PI * v)) * u, BACK + (FRONT + 0.16 - BACK) * v);
+    p.add(canvas(slope, 4, c, new Vector3(s, 0.6, 0).normalize()), null, 0, 0, 0);
+    // The front wall beside the door, and the cream edge that is sewn round it.
+    const edge = (u: number): number => W * (1 - u) - 0.2 * Math.sin(Math.PI * u);
+    p.add(canvas((v, u) => new Vector3(s * (0.74 * (1 - u) + (edge(u) - 0.74 * (1 - u)) * v), 0.05 + H * 0.97 * u, FRONT), 2, c, new Vector3(0, 0, 1)), null, 0, 0, 0);
+    p.add(canvas((v, u) => new Vector3(s * (edge(u) - 0.17 + 0.2 * v), 0.05 + H * u, FRONT + 0.05), 1, C.cream, new Vector3(0, 0, 1)), null, 0, 0, 0);
+    // Crossed poles, front and back, and the guy ropes out to their pegs.
+    for (const z of [FRONT + 0.14, BACK - 0.06]) p.add(rod(0.075, 3.75, 7), C.wood, s * 0.72, 1.62, z, 0, 0, s * 0.5);
+    p.add(tube([[s * 0.1, 2.95, FRONT + 0.16], [s * 1.0, 1.72, 0.75], [s * 1.75, 0.32, 1.15]], 0.028, 5, 4), C.cream, 0, 0, 0);
+    p.add(rod(0.06, 0.6, 5), C.woodShade, s * 1.78, 0.2, 1.17, 0, 0.3, s * -0.25);
+    // Bunting along the ropes that hold the poles up: folded cloth, each flag its own colour.
+    const line = (t: number): Vector3 => new Vector3(s * (0.22 + 1.5 * t), 3.18 + 0.2 * t - 0.32 * Math.sin(Math.PI * t), 0.5);
+    p.add(tube([0, 0.33, 0.66, 1].map((t) => line(t).toArray() as [number, number, number]), 0.03, 6, 4), C.cream, 0, 0, 0);
+    p.add(rod(0.065, 3.5, 7), C.wood, s * 1.72, 1.75, 0.5).add(ball(0.12, 0), C.sun, s * 1.72, 3.52, 0.5);
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = [line(0.1 + i * 0.29), line(0.33 + i * 0.29)];
+      const tip = a.clone().add(b).multiplyScalar(0.5).add(new Vector3(0, -0.46, 0.05));
+      const mid = a.clone().add(b).multiplyScalar(0.5).add(new Vector3(0, 0, 0.09));
+      const hex = [C.red, C.sun, C.green, C.orange, C.purple, C.teal][(s > 0 ? 3 : 0) + i]!;
+      for (const [u, v, k] of [[a, mid, 1], [mid, b, 0.78]] as const) {
+        const flag = new BufferGeometry();
+        flag.setAttribute('position', new BufferAttribute(new Float32Array([u, tip, v, u, v, tip].flatMap((q) => q.toArray())), 3));
+        flag.computeVertexNormals();
+        p.add(flag, new Color(hex).multiplyScalar(k).getHex(), 0, 0, 0);
+      }
+    }
+  }
+  p.add(poly([[-W, 0], [W, 0], [0, H]], 0.04), new Color(c).multiplyScalar(0.7).getHex(), 0, 0.05, BACK);
+  // Lashing where the poles cross, the ridge pole through it.
+  for (let i = 0; i < 3; i++) p.add(new TorusGeometry(0.15, 0.04, 4, 8), C.cream, 0, 2.86 + i * 0.075, FRONT + 0.14, 0, Math.PI / 2 - 0.12 + i * 0.12);
+  p.add(rod(0.06, 2.6, 6), C.woodShade, 0, 2.92, -0.75, 0, Math.PI / 2);
+  // Inside: dark, a striped mat, and the lamp that says somebody is in.
+  p.add(poly([[-0.74, 0], [0.74, 0], [0, 2.1]], 0.05), C.dark, 0, 0.05, 0.16);
+  for (let i = 0; i < 4; i++) p.box(0.95, 0.06, 0.16, i % 2 ? C.cream : C.coral, 0, 0.06, 0.44 + i * 0.16);
+  p.add(tube([[0, 1.9, 0.36], [0, 1.62, 0.37]], 0.02, 1, 4), C.cream, 0, 0, 0);
+  p.add(new CylinderGeometry(0.05, 0.17, 0.12, 6), C.iron, 0, 1.56, 0.38).add(rod(0.13, 0.26, 6), 0xffd76a, 0, 1.38, 0.38).add(rod(0.16, 0.06, 6), C.iron, 0, 1.22, 0.38);
   return [
     ...[-1, 1].map((s): Mover => ({
-      build: () => new Parts().add(poly([[0, 1.85], [0, 0], [s * 0.72, 0]], 0.06), C.page, 0, -1.85, 0),
+      // A door flap folded back in two creases, tied with a cord.
+      build: () => {
+        const g = new Parts();
+        const [a, b, d, e] = [new Vector3(0, 1.95, 0), new Vector3(s * 0.34, 0, 0.1), new Vector3(s * 0.56, 0, 0.02), new Vector3(s * 0.8, 0, 0.08)];
+        for (const [u, v, hex] of [[b, d, C.page], [d, e, C.creamShade]] as const) {
+          const q = new BufferGeometry();
+          const f = s > 0 ? [a, u, v] : [a, v, u];
+          q.setAttribute('position', new BufferAttribute(new Float32Array(f.flatMap((x) => x.toArray())), 3));
+          q.computeVertexNormals();
+          g.add(q, hex, 0, -1.95, 0);
+        }
+        return g.box(0.3, 0.07, 0.06, C.coral, s * 0.42, -1.2, 0.08);
+      },
       pose: (o, { near }) => {
-        at(o, s * 0.02, 1.92, 0.44).rotation.set(0, 0, s * (0.08 + near * 0.42));
-        o.scale.x = 1 - near * 0.45;
+        at(o, s * 0.02, 2.0, 0.36).rotation.set(0, 0, s * near * 0.2);
+        o.scale.x = 1 - near * 0.3;
       },
     })),
-    prize(goldStar(0.5), 0, 3.75, 0.1),
+    prize(goldStar(0.5), 0, 3.85, 0.1),
   ];
 };

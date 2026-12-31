@@ -1,4 +1,5 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, OctahedronGeometry, Shape, TorusGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, OctahedronGeometry, Shape, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { skin } from '../../loft';
 import { lathe } from '../../landmarks/shapes';
 import type { Mover } from '../activity-prop';
 import { Parts } from '../parts';
@@ -14,22 +15,55 @@ function bubble(w: number, h: number, tail: number, colour: number, dots: number
   return g;
 }
 
+/** A tongue of flame `h` high that curls to one side. */
+const tongue = (h: number, r: number, curl: number, colour: number): BufferGeometry =>
+  skin([[0, 0.55, 0], [0.24, 1, 0.1], [0.55, 0.62, -0.25], [0.8, 0.28, 0.35], [1, 0.02, 1]].map(([y, k, x]) => Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2 + y! * 1.2;
+    return new Vector3(Math.cos(a) * r * k! + x! * curl, y! * h, Math.sin(a) * r * k!);
+  })), colour).deleteAttribute('surface') as BufferGeometry;
+
+/** A log to sit on: bark in ridges, rings on its sawn ends, a stub where a branch was. */
+function seat(p: Parts, x: number, z: number, yaw: number): void {
+  const [len, r] = [1.4, 0.3];
+  const ring = (q: number, k: number): Vector3[] => Array.from({ length: 10 }, (_, i) => new Vector3(q, Math.cos((i / 10) * Math.PI * 2) * r * k * (i % 2 ? 1 : 0.86), Math.sin((i / 10) * Math.PI * 2) * r * k * (i % 2 ? 1 : 0.86)));
+  const bark = skin([ring(-len / 2, 0.97), ring(-len * 0.1, 1.04), ring(len / 2, 0.95)], (q, n) => (n.y > 0.8 && q.x < 0 ? 0x7fa652 : (Math.floor(Math.atan2(n.z, n.y) * 4 + 40) % 2 ? C.wood : C.woodShade)));
+  bark.deleteAttribute('surface');
+  p.add(bark, null, x, 0.29, z, yaw);
+  for (const s of [-1, 1]) for (const [k, d, hex] of [[0.24, 0.03, C.peach], [0.16, 0.045, C.wood], [0.1, 0.06, C.peach]] as const) {
+    p.add(new CylinderGeometry(k, k, d, 8).rotateZ(Math.PI / 2), hex, x + Math.cos(yaw) * s * (len / 2), 0.29, z - Math.sin(yaw) * s * (len / 2), yaw);
+  }
+  p.add(new CylinderGeometry(0.07, 0.1, 0.24, 6), C.woodShade, x + Math.cos(yaw) * 0.25, 0.62, z - Math.sin(yaw) * 0.25, yaw, 0, 0.4);
+}
+
 /** Talk together: speech bubbles rising from a campfire. They bob in turn; done, one with a heart joins them. */
 export const forum: ModelOf = (p, c) => {
-  for (const [x, z, yaw] of [[-1.35, -0.3, 1.2], [1.35, -0.3, -1.2]] as const) {
-    p.add(rod(0.26, 1.35, 9).rotateZ(Math.PI / 2), C.woodShade, x, 0.26, z, yaw);
-    for (const s of [-1, 1]) p.add(rod(0.2, 0.04, 9).rotateZ(Math.PI / 2), C.peach, x + Math.cos(yaw) * s * 0.68, 0.26, z - Math.sin(yaw) * s * 0.68, yaw);
+  for (const s of [-1, 1]) seat(p, s * 1.36, -0.3, -s * 1.2);
+  // A hearth laid in two rounds of field stones, no two alike, soot on the inside.
+  for (const [n, r, y, k] of [[10, 0.8, 0.13, 0.2], [8, 0.66, 0.38, 0.17]] as const) for (let i = 0; i < n; i++) {
+    const a = ((i + y * 2) / n) * Math.PI * 2;
+    const q = k * (0.9 + ((i * 7) % 5) * 0.06);
+    p.add(new BoxGeometry(q * 2.3, q * 1.5, q * 1.9), [C.rock, 0xb59f86, C.creamShade][(i * 5 + n) % 3]!, Math.cos(a) * r, y, -0.55 + Math.sin(a) * r, -a + Math.PI / 2 + ((i * 3) % 4) * 0.08, ((i * 5) % 3) * 0.08 - 0.08, ((i * 7) % 4) * 0.06 - 0.09);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    p.add(new DodecahedronGeometry(0.2, 0), C.rock, Math.cos(a) * 0.66, 0.12, -0.55 + Math.sin(a) * 0.66);
+  p.add(new CylinderGeometry(0.62, 0.62, 0.06, 10), C.dark, 0, 0.4, -0.55);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    p.add(new CylinderGeometry(0.05, 0.09, 1.05, 5), i % 2 ? C.woodShade : C.wood, Math.cos(a) * 0.26, 0.78, -0.55 + Math.sin(a) * 0.26, -a, 0, 0.5);
+    p.add(new CylinderGeometry(0.052, 0.062, 0.26, 5), C.dark, Math.cos(a) * 0.07, 1.14, -0.55 + Math.sin(a) * 0.07, -a, 0, 0.5);
   }
   const talk = (x: number, y: number, z: number, phase: number, build: () => Parts): Mover => ({ build, pose: (o, { near, t }) => void at(o, x, y + near * 0.16 * Math.sin(t * 2.6 + phase), z) });
   return [
-    { build: () => ([[0, 1.15, 0.42, C.red, 0], [0.16, 0.85, 0.3, C.orange, 0.2], [-0.16, 0.7, 0.26, C.sun, 0.22]] as const).reduce((g, [x, h, r, k, z]) => g.add(new ConeGeometry(r, h, 7), k, x, h / 2, z), new Parts()), pose: (o, { near, t }) => void at(o, 0, 0.1, -0.55).scale.set(1, 1 + near * 0.16 * Math.sin(t * 7), 1) },
-    talk(-0.62, 2.1, -0.6, 0, () => bubble(1.95, 1.2, 1, c, C.page)),
-    talk(0.55, 3.35, -0.9, 2.2, () => bubble(2.1, 1.25, -1, C.page, c)),
-    { build: () => bubble(1.15, 1.0, -1, C.red, null).add(heart(0.62, 0.12), C.page, 0, 0, 0.2), pose: (o, { done }) => size(at(o, 1.15, 1.95, -0.25), pop(span(done, 0.2, 0.9))) },
+    {
+      build: () => {
+        const g = new Parts();
+        for (const [h, r, curl, k, x, z] of [[1.35, 0.4, 0.16, 0xf0602c, 0, -0.06], [1.0, 0.27, -0.18, C.orange, -0.22, 0.12], [1.1, 0.26, 0.14, C.orange, 0.2, 0.14], [0.92, 0.23, 0.1, C.sun, 0.02, 0.24], [0.6, 0.13, -0.08, 0xfff3b0, -0.02, 0.38]] as const) g.add(tongue(h, r, curl, k), null, x, 0, z);
+        for (const [x, y, z] of [[-0.42, 1.25, 0.1], [0.46, 1.4, 0], [0.28, 1.72, -0.1], [-0.2, 1.62, 0.2]] as const) g.add(new OctahedronGeometry(0.055), C.sun, x, y, z);
+        return g;
+      },
+      pose: (o, { near, t }) => void at(o, 0, 0.42, -0.55).scale.set(1, 1 + near * 0.16 * Math.sin(t * 7), 1),
+    },
+    talk(-0.78, 2.35, -0.6, 0, () => bubble(2.0, 1.25, 1, c, C.page)),
+    talk(0.62, 3.6, -0.9, 2.2, () => bubble(2.2, 1.35, -1, C.page, c)),
+    { build: () => bubble(1.15, 1.0, -1, C.red, null).add(heart(0.62, 0.12), C.page, 0, 0, 0.27), pose: (o, { done }) => size(at(o, 1.15, 2.15, -0.25), pop(span(done, 0.2, 0.9))) },
   ];
 };
 

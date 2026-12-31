@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.110 (the dock no longer flickers where it meets the rainbow platform and the boat stage)';
-$plugin->version = 2026123141;
+$plugin->release = '0.3.111 (new boats at the Boatyard: an outrigger and a paddle boat, a plain front, checks or your own drawing on the sail, lanterns, bunting and a bed for the pet)';
+$plugin->version = 2026123142;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

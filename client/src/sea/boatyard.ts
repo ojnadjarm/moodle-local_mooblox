@@ -1,6 +1,10 @@
+import { Portraits } from '../ui/creator/portraits';
+import { CreatorPreview } from '../ui/creator/preview';
+import { TileSheet } from '../ui/creator/tiles';
 import { injectStyle, UI_FONT } from '../ui/style';
-import { FLAG_COLOURS, FLAG_H, FLAG_W, HULLS, presetFlag, SAILS, TRIMS, type BoatLook } from './boat-look';
-import { FlagPreview } from './flag-preview';
+import type { Boat } from './boat';
+import { FLAG_COLOURS, FLAG_H, FLAG_W, presetFlag, type BoatLook } from './boat-look';
+import { BoatModel, BoatSitters, frameBoat, yardGroups, type YardStrings, type YardTab } from './boatyard-tiles';
 import { BoatHistory, fillAt, paintLine, STAMPS, stampAt, type FlagStamp } from './flag-tools';
 
 const CSS = `
@@ -19,19 +23,29 @@ const CSS = `
 .mooblox-yard .pill:disabled { opacity: .45; cursor: default; }
 .mooblox-yard .pill svg { width: 22px; height: 22px; flex: none; }
 .mooblox-yard .done { background: #2fbf4a; color: #fff; padding: 0 22px; }
-.mooblox-yard .body { width: min(1500px, 100%); margin: 0 auto; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 7fr) minmax(320px, 4fr); }
-.mooblox-yard .stage { min-height: 0; container-type: size; display: grid; place-items: center; border-radius: 24px;
+.mooblox-yard .body { width: min(1500px, 100%); margin: 0 auto; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.mooblox-yard .stage { position: relative; min-height: 0; border-radius: 24px; background: radial-gradient(circle at 50% 60%, #fff 0, #d7efff 55%, transparent 80%); touch-action: none; cursor: grab; overflow: hidden; }
+.mooblox-yard .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mooblox-yard .board { min-height: 0; container-type: size; display: grid; place-items: center; border-radius: 24px;
   background: radial-gradient(circle at 50% 50%, #fff 0, #d7efff 70%); }
+.mooblox-yard .board[hidden] { display: none; }
+.mooblox-yard .body.drawing { grid-template-columns: minmax(0, 7fr) minmax(320px, 4fr); grid-template-rows: clamp(110px, 26vh, 300px) minmax(0, 1fr); }
+.mooblox-yard .drawing .board { grid-row: 1 / 3; grid-column: 1; }
+.mooblox-yard .drawing .stage { grid-column: 2; grid-row: 1; }
 .mooblox-yard .flag { width: min(calc(100cqw - 24px), calc((100cqh - 24px) * ${FLAG_W / FLAG_H})); aspect-ratio: ${FLAG_W} / ${FLAG_H}; display: block;
   border-radius: 12px; border: 4px solid #2b2f3a; box-shadow: 0 8px 0 rgba(0, 40, 80, .15); background: #fff; touch-action: none; cursor: crosshair; }
-.mooblox-yard .side { min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; background: #fff; border-radius: 24px; padding: 12px;
+.mooblox-yard .side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 24px; padding: 12px;
   box-shadow: 0 10px 30px rgba(0, 30, 70, .18); }
-.mooblox-yard .preview { width: 100%; height: clamp(110px, 28vh, 340px); display: block; border-radius: 16px; }
-.mooblox-yard .tabs { display: flex; gap: 8px; }
-.mooblox-yard .tab { flex: 1 1 0; min-height: 52px; border-radius: 16px; border: 0; background: #eef4fb; font: 900 18px ${UI_FONT}; }
+.mooblox-yard .groups { display: flex; flex: none; gap: 8px; padding: 0 4px; }
+.mooblox-yard .groups[hidden] { display: none; }
+.mooblox-yard .groups button { min-height: 48px; padding: 0 16px; border-radius: 999px; border: 0; background: none; color: #5b6475; font-weight: 800; }
+.mooblox-yard .groups button[aria-pressed="true"] { background: #e3effb; color: #1566b0; box-shadow: none; }
+.mooblox-yard .mooblox-tiles { flex: 1; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.mooblox-yard .mooblox-swatches { flex: none; }
+.mooblox-yard .tabs { display: flex; flex: none; gap: 8px; padding: 4px; }
+.mooblox-yard .tab { flex: 1 1 auto; min-width: max-content; min-height: 52px; padding: 0 8px; border-radius: 16px; border: 0; background: #eef4fb; font: 900 clamp(15px, 1.4vw, 20px) ${UI_FONT}; }
 .mooblox-yard .tab[aria-selected="true"] { background: #1e88e5; color: #fff; }
-.mooblox-yard .pane { overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 12px; align-content: start; touch-action: pan-y; }
-.mooblox-yard .pane[hidden] { display: none; }
+.mooblox-yard .pane { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 12px; align-content: start; touch-action: pan-y; }
 .mooblox-yard .label { font-size: 13px; color: #5b6475; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
 .mooblox-yard .mooblox-yard-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .mooblox-yard .sw { width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #dde6f0; }
@@ -45,17 +59,22 @@ const CSS = `
 .mooblox-yard .inks .sw { width: 100%; height: auto; aspect-ratio: 1; }
 .mooblox-yard .clear { color: #b3261e; background: #fff0ed; border-color: #ffd2cb; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
-  .mooblox-yard .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-  .mooblox-yard .stage { container-type: inline-size; padding: 10px 0; }
+  .mooblox-yard .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 38%) minmax(0, 1fr); gap: 10px; }
+  .mooblox-yard .body.drawing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .mooblox-yard .drawing .board { grid-row: 1; container-type: inline-size; padding: 10px 0; }
+  .mooblox-yard .drawing .stage { display: none; }
   .mooblox-yard .flag { width: min(calc(100cqw - 20px), 60vh); }
-  .mooblox-yard .side { grid-template-rows: auto auto minmax(0, 1fr); padding: 10px; }
-  .mooblox-yard .preview { height: 88px; }
+  .mooblox-yard .side { padding: 10px; }
+  .mooblox-yard .mooblox-tiles { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); }
   .mooblox-yard .pill .word { display: none; }
   .mooblox-yard .done .word { display: inline; }
   .mooblox-yard .sw { width: 46px; height: 46px; }
   .mooblox-yard .chip { min-height: 48px; min-width: 48px; padding: 0 10px; }
 }
-@media (max-width: 520px) { .mooblox-yard .inks { grid-template-columns: repeat(4, minmax(0, 56px)); } }
+@media (max-width: 420px) {
+  .mooblox-yard .tabs { gap: 4px; padding: 4px 0; }
+  .mooblox-yard .tab { min-height: 48px; padding: 0 4px; font-size: 14px; }
+}
 `;
 
 const ICON = {
@@ -73,7 +92,7 @@ const icon = (name: keyof typeof ICON): string =>
 type Tool = 'pen' | 'fill' | FlagStamp;
 const STARTERS = ['star', 'heart', 'wave', 'smile', 'stripes'] as const;
 
-/** The boatyard: a full-screen flag drawer (pen, fill, stamps, mirror, starters, undo) and the boat's colours, with a live waving preview; every change applies live. */
+/** The boatyard: the child's boat on a turntable and picture tiles for each part of it, or the drawing board for the flag (pen, fill, stamps, mirror, starters); every change applies live, with undo. */
 export class Boatyard {
   readonly element: HTMLElement;
   private look: BoatLook;
@@ -84,7 +103,17 @@ export class Boatyard {
   private mirror = false;
   private hover: [number, number] | null = null;
   private readonly canvas: HTMLCanvasElement;
-  private readonly preview: FlagPreview;
+  private readonly body: HTMLElement;
+  private readonly board: HTMLElement;
+  private readonly side: HTMLElement;
+  private readonly groups: HTMLElement;
+  private readonly flagPane: HTMLElement;
+  private readonly stage: HTMLElement;
+  /** The turntable and its boats, made when the boatyard first opens. */
+  private show: { readonly preview: CreatorPreview<BoatLook>; readonly model: BoatModel; readonly sitters: BoatSitters } | null = null;
+  private sheet: TileSheet<BoatLook> | null = null;
+  private tab: YardTab = 'boat';
+  private drawingFlag = false;
   private readonly refreshers: (() => void)[] = [];
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
@@ -92,6 +121,9 @@ export class Boatyard {
   constructor(
     host: HTMLElement,
     look: BoatLook,
+    private readonly words: YardStrings,
+    /** Another boat of the child's, for the turntable and the tiles. */
+    private readonly makeBoat: () => Boat,
     private readonly onChange: (look: BoatLook) => void,
     private readonly onOpen: (open: boolean) => void = () => undefined,
   ) {
@@ -104,43 +136,44 @@ export class Boatyard {
     el.hidden = true;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Boatyard');
+    el.setAttribute('aria-label', words.yard_title);
     this.element = el;
 
     const bar = this.div('bar', el);
     const title = document.createElement('h2');
-    title.textContent = 'Boatyard';
-    this.undoButton = this.button('pill', `${icon('undo')}<span class="word">Undo</span>`, () => this.step(-1), 'Undo');
-    this.redoButton = this.button('pill', `${icon('redo')}<span class="word">Redo</span>`, () => this.step(1), 'Redo');
-    bar.append(title, this.undoButton, this.redoButton, this.button('pill done', '<span class="word">Done</span>', () => this.toggle(false), 'Done'));
+    title.textContent = words.yard_title;
+    this.undoButton = this.button('pill', `${icon('undo')}<span class="word">${words.yard_undo}</span>`, () => this.step(-1), words.yard_undo);
+    this.redoButton = this.button('pill', `${icon('redo')}<span class="word">${words.yard_redo}</span>`, () => this.step(1), words.yard_redo);
+    bar.append(title, this.undoButton, this.redoButton, this.button('pill done', `<span class="word">${words.yard_done}</span>`, () => this.toggle(false), words.yard_done));
 
-    const body = this.div('body', el);
-    const stage = this.div('stage', body);
+    this.body = this.div('body', el);
+    this.stage = this.div('stage', this.body);
+    this.board = this.div('board', this.body);
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'flag';
     this.canvas.setAttribute('aria-label', 'Your flag: draw on it');
-    stage.append(this.canvas);
+    this.board.append(this.canvas);
     this.drawing();
     new ResizeObserver(() => this.paint()).observe(this.canvas);
 
-    const side = this.div('side', body);
-    this.preview = new FlagPreview(look);
-    side.append(this.preview.canvas);
-    const tabs = this.div('tabs', side);
+    this.side = this.div('side', this.body);
+    const tabs = this.div('tabs', this.side);
     tabs.setAttribute('role', 'tablist');
-    const flagPane = this.div('pane', side);
-    const boatPane = this.div('pane', side);
-    boatPane.hidden = true;
-    for (const [label, pane] of [['Flag', flagPane], ['Boat', boatPane]] as const) {
-      const t = this.button('tab', label, () => {
-        flagPane.hidden = pane !== flagPane;
-        boatPane.hidden = pane !== boatPane;
-        this.refresh();
-      });
+    for (const id of ['boat', 'sail', 'front', 'extras'] as const) {
+      const t = this.button('tab', words[`yard_tab_${id}`], () => this.openTab(id));
       t.setAttribute('role', 'tab');
+      t.dataset['tab'] = id;
       tabs.append(t);
-      this.refreshers.push(() => t.setAttribute('aria-selected', String(!pane.hidden)));
+      this.refreshers.push(() => t.setAttribute('aria-selected', String(this.tab === id)));
     }
+    this.groups = this.div('groups', this.side);
+    for (const flag of [false, true]) {
+      const b = this.button('', flag ? words.yard_flag : words.yard_sail, () => this.openTab('sail', flag));
+      b.dataset['group'] = flag ? 'flag' : 'sail';
+      this.groups.append(b);
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(this.drawingFlag === flag)));
+    }
+    const flagPane = (this.flagPane = this.div('pane', this.side));
 
     const inks = this.group(flagPane, 'Colour');
     inks.classList.add('inks');
@@ -192,16 +225,6 @@ export class Boatyard {
     }
     starters.append(this.button('chip clear', `${icon('clear')}Clear`, () => this.replace(presetFlag('blank')), 'Clear'));
 
-    this.swatches(boatPane, 'Hull', HULLS, () => this.look.hull, (c) => this.keep({ hull: c }));
-    this.swatches(boatPane, 'Sail', SAILS, () => this.look.sail, (c) => this.keep({ sail: c }));
-    this.swatches(boatPane, 'Trim', TRIMS, () => this.look.trim, (c) => this.keep({ trim: c }));
-    const patterns = this.group(boatPane, 'Sail pattern');
-    for (const p of ['plain', 'stripes', 'half'] as const) {
-      const b = this.button('chip', p, () => this.keep({ pattern: p }));
-      patterns.append(b);
-      this.refreshers.push(() => b.setAttribute('aria-pressed', String(this.look.pattern === p)));
-    }
-
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.code === 'Escape' || (e.code === 'KeyY' && !e.ctrlKey && !e.metaKey)) this.toggle(false);
@@ -222,19 +245,68 @@ export class Boatyard {
   toggle(open = !this.open): void {
     if (open === this.open) return;
     this.element.hidden = !open;
-    this.preview.run(open);
     if (open) {
-      this.paint();
-      // Focus inside, so keys reach the editor and not the game.
-      this.canvas.focus({ preventScroll: true });
-    }
+      const { preview } = (this.show ??= this.furnish());
+      preview.start();
+      void preview.show(this.look);
+      this.openTab(this.tab, false);
+      // Focus inside, so keys reach the boatyard and not the game.
+      this.side.querySelector<HTMLElement>('[aria-selected="true"]')!.focus({ preventScroll: true });
+    } else this.show!.preview.stop();
     this.onOpen(open);
+  }
+
+  /** Opens on the drawing board. */
+  draw(): void {
+    this.tab = 'sail';
+    this.toggle(true);
+    this.openTab('sail', true);
+  }
+
+  /** Frees the turntable (the place is left). */
+  dispose(): void {
+    if (!this.show) return;
+    this.show.preview.dispose();
+    this.show.model.free();
+    this.show.sitters.dispose();
+    this.show = null;
+  }
+
+  private furnish(): NonNullable<Boatyard['show']> {
+    const model = new BoatModel(this.makeBoat);
+    const noKid = (): Promise<never> => Promise.reject(new Error('the boatyard has no kids'));
+    return { model, sitters: new BoatSitters(this.makeBoat), preview: new CreatorPreview<BoatLook>(this.stage, model, new Portraits(noKid), frameBoat) };
+  }
+
+  /** Shows `tab`: its tiles, or the drawing board of the flag. */
+  private openTab(tab: YardTab, flag = false): void {
+    this.tab = tab;
+    this.drawingFlag = flag;
+    this.body.classList.toggle('drawing', flag);
+    this.board.hidden = !flag;
+    this.groups.hidden = tab !== 'sail';
+    this.sheet = flag || !this.show ? null : new TileSheet<BoatLook>(this.tilesOf(tab), this.show.preview.portraits, () => this.turn());
+    while (this.groups.nextSibling) this.groups.nextSibling.remove();
+    this.side.append(...(this.sheet ? this.sheet.elements : [this.flagPane]));
+    this.refresh();
+    this.sheet?.reveal();
+    this.turn();
+  }
+
+  private tilesOf(tab: YardTab): ReturnType<typeof yardGroups>[YardTab] {
+    return yardGroups({ words: this.words, sitters: this.show!.sitters, look: () => this.look, keep: (change) => this.keep(change), draw: () => this.openTab('sail', true) })[tab];
+  }
+
+  /** Turns the boat so that the part on the panel is seen. */
+  private turn(): void {
+    const view = this.sheet?.view(this.look);
+    if (view) this.show!.preview.turnTo(view.yaw);
   }
 
   /** Applies a change live without keeping an undo step (a stroke in progress). */
   private set(change: Partial<BoatLook>): void {
     this.look = { ...this.look, ...change, flag: this.flag.slice() };
-    this.preview.set(this.look);
+    void this.show?.preview.show(this.look);
     this.paint();
     this.refresh();
     this.onChange(this.look);
@@ -255,7 +327,7 @@ export class Boatyard {
   private step(dir: -1 | 1): void {
     const l = dir < 0 ? this.history.undo() : this.history.redo();
     this.flag.set(l.flag);
-    this.set({ hull: l.hull, sail: l.sail, trim: l.trim, pattern: l.pattern });
+    this.set(l);
   }
 
   private drawing(): void {
@@ -303,7 +375,7 @@ export class Boatyard {
 
   /** Draws the cells with a light grid at the canvas's own pixel size; the hovered cell is outlined. */
   private paint(): void {
-    if (this.element.hidden) return;
+    if (this.element.hidden || !this.drawingFlag) return;
     const c = this.canvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(FLAG_W, Math.round(c.clientWidth * dpr));
@@ -343,6 +415,7 @@ export class Boatyard {
   }
 
   private refresh(): void {
+    this.sheet?.mark(this.look);
     for (const r of this.refreshers) r();
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
@@ -373,16 +446,6 @@ export class Boatyard {
       run();
     });
     return b;
-  }
-
-  private swatches(pane: HTMLElement, label: string, colours: readonly number[], current: () => number, pick: (c: number) => void): void {
-    const row = this.group(pane, label);
-    for (const c of colours) {
-      const b = this.button('sw', '', () => pick(c), `${label} ${hex(c)}`);
-      b.style.background = hex(c);
-      row.append(b);
-      this.refreshers.push(() => b.setAttribute('aria-pressed', String(current() === c)));
-    }
   }
 }
 

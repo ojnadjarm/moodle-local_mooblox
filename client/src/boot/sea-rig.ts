@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import type { AudioEngine } from '../audio/engine';
 import type { Destination } from '../domain/destination';
 import type { WorldData } from '../domain/types';
@@ -151,6 +152,10 @@ export interface SeaView {
   openYard(open: boolean): void;
   /** Opens the boatyard to draw; `done` runs once it is closed. */
   draw(done: () => void): void;
+  /** Frees the boatyard's own picture of the boat (the place is left). */
+  closeYard(): void;
+  /** Where a pet rides while the kid is in the boat, else null. */
+  petPerch(): Object3D | null;
   /** The student's bag. */
   readonly bag: Bag;
   readonly settings: Settings;

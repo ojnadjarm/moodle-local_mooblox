@@ -1,9 +1,10 @@
-import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, Object3D, SRGBColorSpace, type BufferAttribute, type Material } from 'three';
+import { BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, Object3D, RepeatWrapping, SRGBColorSpace, type BufferAttribute, type Material, type MeshLambertMaterial } from 'three';
 import type { MaterialKit } from '../world/material-kit';
 import { WATER_Y } from '../world/dressing';
 import { WATER_ORDER } from '../world/water';
-import { FLAG_COLOURS, FLAG_H, FLAG_W, type BoatLook } from './boat-look';
-import { BOAT, boatGeometry, flagGeometry, hullCap, paintBoat, wingGeometry } from './boat-model';
+import { FLAG_COLOURS, FLAG_H, FLAG_W, shownPattern, type BoatLook } from './boat-look';
+import { BOAT, boatGeometry, CROWN, flagGeometry, hullCap, paintBoat, PLANS, printed, sailGeometry, wheelGeometry } from './boat-model';
+import { PET_BED } from './boat-extras';
 import { Sail, type BoatState } from './boat-motion';
 import type { SeaSurface } from './swell';
 
@@ -11,16 +12,29 @@ import type { SeaSurface } from './swell';
 const FLOAT = -0.06;
 /** How far the folded sails still reach from the mast (share of open). */
 const FOLD = 0.16;
+/** Flag pixels to a side of one check. */
+const CHECK = 4;
+/** What a change of rebuilds the boat; the rest is paint. */
+const shapeOf = (l: BoatLook): string => [l.type, l.front, l.lanterns, l.bunting, l.petbed, printed(l)].join();
 
-/** The kid's boat in the scene: hull, sails that fold at the dock and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
+/** The kid's boat in the scene, of the type they chose: hull, sails that fold at the dock and a drawn flag that flutters; bobs, leans into turns and lifts on a hop. */
 export class Boat {
   readonly group = new Group();
   /** Where a sitting kid goes (stern bench), in the boat's frame. */
   readonly seat = new Object3D();
+  /** Where a pet rides. */
+  readonly pet = new Object3D();
   private readonly hull: Mesh;
   private readonly cap: Mesh;
   private readonly wing: Mesh;
-  private readonly roles: readonly [Uint8Array, Uint8Array];
+  /** The mainsail's cloth when it wears a picture. */
+  private readonly print: Mesh;
+  private readonly panes: Mesh;
+  private readonly wheel: Mesh;
+  /** The meshes in the child's colours, with the role of every vertex. */
+  private painted: (readonly [Mesh, Uint8Array])[] = [];
+  private shape = '';
+  private look: BoatLook;
   /** The sails are folded against the mast (moored), and how far they are open now (0..1). */
   folded = false;
   private open = 1;
@@ -29,6 +43,8 @@ export class Boat {
   private readonly flag: Mesh;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
+  private readonly checkCanvas = document.createElement('canvas');
+  private readonly checks: CanvasTexture;
   private readonly rest: Float32Array;
   private pitch = 0;
   private roll = 0;
@@ -38,12 +54,12 @@ export class Boat {
   private readonly slope = { x: 0, z: 0 };
 
   constructor(kit: MaterialKit, look: BoatLook) {
-    const { geometry, roles } = boatGeometry();
-    const sails = wingGeometry();
-    this.roles = [roles, sails.roles];
-    this.hull = new Mesh(geometry, kit.plastic);
-    this.wing = new Mesh(sails.geometry, kit.plastic);
-    this.wing.position.z = BOAT.mastZ;
+    this.look = look;
+    const mesh = (material: Material): Mesh => new Mesh(new BufferGeometry(), material);
+    this.hull = mesh(kit.plastic);
+    this.wing = mesh(kit.plastic);
+    this.wheel = mesh(kit.plastic);
+    this.panes = mesh(kit.glow);
     this.hull.castShadow = this.wing.castShadow = true;
     this.canvas.width = FLAG_W;
     this.canvas.height = FLAG_H;
@@ -55,11 +71,14 @@ export class Boat {
     cloth.side = DoubleSide;
     this.flag = new Mesh(flagGeometry(), cloth);
     this.rest = (this.flag.geometry.getAttribute('position').array as Float32Array).slice();
+    this.checks = checkTexture(this.checkCanvas);
+    this.print = mesh(kit.textured(this.texture));
+    this.print.castShadow = true;
     // Depth only, after the boat and before the sea: whatever the swell, bob or heel, no water draws inside the hull.
-    this.cap = new Mesh(hullCap(), new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }));
+    this.cap = mesh(new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }));
     this.cap.renderOrder = WATER_ORDER - 0.5;
     this.seat.position.set(0, BOAT.bench, BOAT.benchZ);
-    this.group.add(this.hull, this.wing, this.flag, this.cap, this.seat);
+    this.group.add(this.hull, this.wing, this.print, this.wheel, this.panes, this.flag, this.cap, this.seat, this.pet);
     this.setLook(look);
   }
 
@@ -68,17 +87,58 @@ export class Boat {
     return this.texture;
   }
 
-  /** Repaints hull, sails, trim and the flag at once. */
+  /** The top of the bow (m ahead of the middle, over the water), where a gull sits. */
+  get crown(): { readonly z: number; readonly y: number } {
+    return CROWN[this.look.front];
+  }
+
+  /** Puts on `look`: a new shape is built, colours and drawing are painted in place. */
   setLook(look: BoatLook): void {
-    paintBoat(this.hull.geometry, this.roles[0], look);
-    paintBoat(this.wing.geometry, this.roles[1], look);
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
+    this.look = look;
+    if (shapeOf(look) !== this.shape) this.build(look);
+    for (const [mesh, roles] of this.painted) paintBoat(mesh.geometry, roles, look);
+    const [ctx, checks] = [this.canvas.getContext('2d'), this.checkCanvas.getContext('2d')];
+    if (!ctx || !checks) return;
+    [look.sail, look.trim, look.trim, look.sail].forEach((c, i) => {
+      checks.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
+      checks.fillRect(i % 2, i >> 1, 1, 1);
+    });
+    this.checks.needsUpdate = true;
+    (this.print.material as MeshLambertMaterial).map = shownPattern(look) === 'checks' ? this.checks : this.texture;
     for (let i = 0; i < FLAG_W * FLAG_H; i++) {
       ctx.fillStyle = `#${FLAG_COLOURS[look.flag[i]!]!.toString(16).padStart(6, '0')}`;
       ctx.fillRect(i % FLAG_W, Math.floor(i / FLAG_W), 1, 1);
     }
     this.texture.needsUpdate = true;
+  }
+
+  private build(look: BoatLook): void {
+    this.shape = shapeOf(look);
+    const plan = PLANS[look.type];
+    const boat = boatGeometry(look);
+    const sails = sailGeometry(look.type, printed(look));
+    const wheel = wheelGeometry(look.type);
+    const none = new BufferGeometry();
+    const show = (mesh: Mesh, geometry: BufferGeometry | null): void => {
+      mesh.geometry.dispose();
+      mesh.geometry = geometry ?? none;
+      mesh.visible = !!geometry;
+    };
+    show(this.hull, boat.geometry);
+    show(this.panes, boat.panes);
+    show(this.wing, sails.roles.length ? sails.geometry : null);
+    show(this.print, sails.print);
+    show(this.wheel, wheel?.geometry ?? null);
+    show(this.cap, hullCap(plan.frames));
+    this.wheel.position.set(0, plan.wheel?.y ?? 0, plan.wheel?.z ?? 0);
+    // A sail that folds up hangs from its yard.
+    const yard = plan.fold === 'yard' ? plan.print.top : 0;
+    for (const m of [this.wing, this.print]) {
+      if (m.visible) m.geometry.translate(0, -yard, 0);
+      m.position.set(0, yard, BOAT.mastZ);
+    }
+    this.pet.position.set(plan.pet[0], plan.pet[1] + (look.petbed ? PET_BED + 0.03 : 0), plan.pet[2]);
+    this.painted = [[this.hull, boat.roles], ...(sails.roles.length ? [[this.wing, sails.roles] as const] : []), ...(wheel ? [[this.wheel, wheel.roles] as const] : [])];
   }
 
   /** Spins the boat once round over `seconds` (looks only: the heading, the controls and the camera are untouched). */
@@ -116,7 +176,11 @@ export class Boat {
     this.group.rotation.set(this.pitch + Math.sin(t * 1.3) * 0.02, s.yaw + spin, this.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
     this.wave(t, speed);
     this.open += ((this.folded ? FOLD : 1) - this.open) * (1 - Math.exp(-5 * dt));
-    this.wing.scale.set(this.open * this.reach, 1, this.open);
+    const { fold, wheel } = PLANS[this.look.type];
+    if (fold === 'yard') this.wing.scale.set(1, this.open, 1);
+    else this.wing.scale.set(this.open * this.reach, 1, this.open);
+    this.print.scale.copy(this.wing.scale);
+    if (wheel) this.wheel.rotation.x = (this.wheel.rotation.x + (s.speed / wheel.r) * dt) % (Math.PI * 2);
   }
 
   /** Flag cloth: a travelling wave, stronger away from the pole and with speed. */
@@ -132,12 +196,21 @@ export class Boat {
   }
 
   dispose(): void {
-    this.hull.geometry.dispose();
-    this.wing.geometry.dispose();
-    this.cap.geometry.dispose();
-    (this.cap.material as Material).dispose();
-    this.flag.geometry.dispose();
+    for (const m of [this.hull, this.wing, this.print, this.wheel, this.panes, this.cap, this.flag]) m.geometry.dispose();
+    for (const m of [this.cap, this.print, this.flag]) (m.material as Material).dispose();
     this.texture.dispose();
-    (this.flag.material as Material).dispose();
+    this.checks.dispose();
   }
+}
+
+/** Two by two checks, laid over the drawing's place on the sail in cells of `CHECK` flag pixels. */
+function checkTexture(canvas: HTMLCanvasElement): CanvasTexture {
+  canvas.width = canvas.height = 2;
+  const t = new CanvasTexture(canvas);
+  t.magFilter = t.minFilter = NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(FLAG_W / CHECK / 2, FLAG_H / CHECK / 2);
+  return t;
 }

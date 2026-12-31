@@ -157,7 +157,7 @@ export class CoursePlace implements Place {
     const words = { ...DEFAULT_SCREEN_STRINGS, ...strings };
     const keep = (l: typeof look) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l));
     const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings }, (done) => sea.draw(done));
-    scope.defer(() => picker.preview.dispose());
+    scope.defer(() => (picker.preview.dispose(), sea.closeYard()));
     // The main island's small shops: the tailor's kiosk opens the look, the boat-repair hut the boatyard (as the hub's shops do).
     for (const shop of sea.home ? [{ at: sea.home.tailor.door, body: sea.home.tailor, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, body: sea.home.yard, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
       const near = (): number | null => {
@@ -176,7 +176,7 @@ export class CoursePlace implements Place {
         if (on !== shown) prompt.show((shown = on) ? { name: shop.name, locked: null, openable: true } : null);
       });
     }
-    const rewards = await startRewards(view, interaction, { gateway, courseId: courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store });
+    const rewards = await startRewards(view, interaction, { gateway, courseId: courseid, userId: config.userid, strings, assets, player, outfitter: dressed, picker, course: store, petPerch: () => sea.petPerch() });
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);

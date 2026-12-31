@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { archParts, bottleGeometry, chestGeometry, flyingFishGeometry, dolphinGeometry, FISH, fishGeometry, gullBody, gullWing, mergeParts, sandbarParts, turtleGeometry, whaleGeometry } from '../../src/sea/creatures';
 import { lighthouseParts } from '../../src/sea/light-art';
+import { DEFAULT_BOAT } from '../../src/sea/boat-look';
 import { boatGeometry, flagGeometry } from '../../src/sea/boat-model';
 
 describe('sea art', () => {
@@ -26,7 +27,7 @@ describe('sea art', () => {
   });
 
   it('keeps the boat under 3k triangles with a role per vertex', () => {
-    const { geometry, roles } = boatGeometry();
+    const { geometry, roles } = boatGeometry(DEFAULT_BOAT);
     const n = geometry.getAttribute('position').count;
     expect(roles.length).toBe(n);
     expect(n / 3).toBeLessThan(3000);

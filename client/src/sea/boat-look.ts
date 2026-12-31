@@ -8,7 +8,11 @@ export const SAILS = [0xfff8ee, 0xe23d2b, 0x1e88e5, 0xf5cd30, 0x5ed8d2, 0xff7fb6
 export const TRIMS = [0xf8f8f8, 0xf5cd30, 0xe23d2b, 0x1e88e5, 0x2b2f3a, 0x5ed8d2] as const;
 export const FLAG_COLOURS = [0xf8f8f8, 0x2b2f3a, 0xe23d2b, 0xff9a2e, 0xf5cd30, 0x2fbf4a, 0x1e88e5, 0x8e5ad8] as const;
 
-export type SailPattern = 'plain' | 'stripes' | 'half';
+export type SailPattern = 'plain' | 'stripes' | 'half' | 'checks' | 'drawing';
+export type BoatType = 'sailboat' | 'outrigger' | 'paddle';
+export type BoatFront = 'dragon' | 'plain';
+/** What a boat can carry, each on its own. */
+export type BoatExtra = 'lanterns' | 'bunting' | 'petbed';
 
 export interface BoatLook {
   readonly hull: number;
@@ -17,13 +21,30 @@ export interface BoatLook {
   readonly pattern: SailPattern;
   /** FLAG_W x FLAG_H colour indices, row by row from the top. */
   readonly flag: Uint8Array;
+  readonly type: BoatType;
+  readonly front: BoatFront;
+  readonly lanterns: boolean;
+  readonly bunting: boolean;
+  readonly petbed: boolean;
   /** Stored parts this version cannot read, by letter: saved again as they came. */
   readonly kept?: Readonly<Record<string, string>>;
 }
 
-const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half'];
+/** A stored choice is its place in its list: only ever add at the end. */
+export const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half', 'checks', 'drawing'];
+export const TYPES: readonly BoatType[] = ['sailboat', 'outrigger', 'paddle'];
+export const FRONTS: readonly BoatFront[] = ['dragon', 'plain'];
+export const EXTRAS: readonly BoatExtra[] = ['lanterns', 'bunting', 'petbed'];
 
-export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[1], pattern: 'stripes', flag: presetFlag('star') };
+export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[1], pattern: 'stripes', flag: presetFlag('star'), type: 'sailboat', front: 'dragon', lanterns: false, bunting: false, petbed: false };
+
+/** Whether nothing is drawn on `flag`. */
+export const isBlank = (flag: Uint8Array): boolean => flag.every((c) => c === 0);
+
+/** The pattern the sail shows: without a drawing it is plain, never an empty sheet. */
+export function shownPattern(b: Pick<BoatLook, 'pattern' | 'flag'>): SailPattern {
+  return b.pattern === 'drawing' && isBlank(b.flag) ? 'plain' : b.pattern;
+}
 
 /** A ready-made flag to start drawing from. */
 export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes' | 'blank'): Uint8Array {
@@ -59,7 +80,7 @@ export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes'
   return f;
 }
 
-/** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>`. */
+/** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>.b<type>.n<front>.l<lanterns>.g<bunting>.y<pet's bed>`. */
 export function encodeBoat(b: BoatLook): string {
   const parts = partsOf(b);
   if (b.kept) {
@@ -72,7 +93,10 @@ export function encodeBoat(b: BoatLook): string {
 
 /** The stored value of each part, by its letter. */
 function partsOf(b: BoatLook): Record<string, string> {
-  return { h: hex(b.hull), s: hex(b.sail), t: hex(b.trim), p: String(PATTERNS.indexOf(b.pattern)), f: Array.from(b.flag, (c) => c.toString(8)).join('') };
+  return {
+    h: hex(b.hull), s: hex(b.sail), t: hex(b.trim), p: String(PATTERNS.indexOf(b.pattern)), f: Array.from(b.flag, (c) => c.toString(8)).join(''),
+    b: String(TYPES.indexOf(b.type)), n: String(FRONTS.indexOf(b.front)), l: String(Number(b.lanterns)), g: String(Number(b.bunting)), y: String(Number(b.petbed)),
+  };
 }
 
 /** Reads a stored boat; anything missing or off-palette falls back to the default part. */
@@ -82,15 +106,19 @@ export function decodeBoat(text: string | null | undefined): BoatLook {
     const v = parseInt(parts.get(key) ?? '', 16);
     return list.includes(v) ? v : fallback;
   };
-  const pattern = PATTERNS[Number(parts.get('p'))] ?? DEFAULT_BOAT.pattern;
   const raw = parts.get('f') ?? '';
   const flag = raw.length === FLAG_W * FLAG_H && /^[0-7]+$/.test(raw) ? Uint8Array.from(raw, (c) => Number(c)) : DEFAULT_BOAT.flag.slice();
   const look: BoatLook = {
     hull: colour('h', HULLS, DEFAULT_BOAT.hull),
     sail: colour('s', SAILS, DEFAULT_BOAT.sail),
     trim: colour('t', TRIMS, DEFAULT_BOAT.trim),
-    pattern,
+    pattern: PATTERNS[Number(parts.get('p'))] ?? DEFAULT_BOAT.pattern,
     flag,
+    type: TYPES[Number(parts.get('b'))] ?? DEFAULT_BOAT.type,
+    front: FRONTS[Number(parts.get('n'))] ?? DEFAULT_BOAT.front,
+    lanterns: parts.get('l') === '1',
+    bunting: parts.get('g') === '1',
+    petbed: parts.get('y') === '1',
   };
   const read = partsOf(look);
   const kept = [...parts].filter(([key, raw]) => read[key] !== raw);

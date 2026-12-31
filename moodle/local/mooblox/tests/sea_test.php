@@ -47,6 +47,9 @@ final class sea_test extends \advanced_testcase {
         $boat = self::BOAT . $flag;
         $this->assertSame($boat, sea::clean_boat($boat));
         $this->assertSame($boat, sea::clean_boat($boat . '.bnarwhal.nfox'));
+        $new = str_replace('p1', 'p4', $boat) . '.b2.n1.l1.g0.y1';
+        $this->assertSame($new, sea::clean_boat($new));
+        $this->assertSame($boat . '.n1', sea::clean_boat($boat . '.b3.n1.l2.y'));
         $this->assertSame($boat, sea::clean_boat('f' . $flag . '.' . substr(self::BOAT, 0, -2)));
         $this->assertSame($boat, sea::clean_boat($boat . '.b' . str_repeat('x', 300)));
         $this->assertSame('h1e88e5.p1', sea::clean_boat('h1e88e5.p1'));

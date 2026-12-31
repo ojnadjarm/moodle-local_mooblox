@@ -199,6 +199,8 @@ export interface Dressing {
   readonly works?: readonly WorksSpot[];
   /** The tree that lets go of petals, where there is one. */
   readonly petals?: PetalTree;
+  /** Every tree of a grove: its trunk's foot and whether it is a fir. */
+  readonly trees: readonly { readonly x: number; readonly y: number; readonly z: number; readonly pine: boolean }[];
   /** Every placed hero landmark: its district theme, ground spot and top height. */
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */
@@ -380,6 +382,7 @@ class Designer {
   private frame: FrameArc[] = [];
   /** Waterline rocks of the current island's cliff, laid in `shore` once its bridges and dock are known. */
   private toes: CliffToe[] = [];
+  private readonly trees: { x: number; y: number; z: number; pine: boolean }[] = [];
   private readonly landmarks: { theme: string; x: number; z: number; y: number; reach: number; top: number }[] = [];
   private readonly stairs: Stair[] = [];
   private readonly lookouts: { kind: Lookout['kind'] | null; x: number; z: number; y: number; stair: { x: number; z: number } }[] = [];
@@ -460,7 +463,7 @@ class Designer {
     if (!part) this.sea(districts);
     return {
       districts, life: this.life, paths: this.paths, obstacles: this.obstacles, streams: this.streams,
-      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, works: this.works, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
+      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, works: this.works, focus: this.focus, trees: this.trees, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
       hall: this.hall,
@@ -1226,6 +1229,7 @@ class Designer {
   private grove(species: Species, x: number, y: number, z: number): { x: number; z: number }[] {
     this.reserve(x, z, 3);
     const trunks = plantGrove(this.district, species, x, y, z);
+    this.trees.push(...trunks.map((t) => ({ x: t.x, y, z: t.z, pine: species === 'fir' })));
     if (y < LEVEL_MIN) this.obstacles.push(...trunks.map((t) => ({ ...t, r: 0.45 })));
     return trunks;
   }

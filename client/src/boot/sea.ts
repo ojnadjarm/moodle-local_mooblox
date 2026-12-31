@@ -125,6 +125,7 @@ import { FlyingFish } from '../sea/flying-fish';
 import { Squall } from '../sea/squall';
 import { Surprises } from '../sea/surprises';
 import { FarIsles } from '../sea/far-isles';
+import { IsleShadows } from '../sea/isle-shadows';
 import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
 
@@ -544,7 +545,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { island: i, name: nameOf(i), done: doneOf(s), total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
     });
   // The far isles: scenery on the far horizon, the same 16 in every place (`?farisles=0` leaves them out).
-  const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), deps.farClear ?? (() => ({ arches: [], home: null })));
+  const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), deps.farClear ?? (() => ({ arches: [], home: null })), !!deps.home || new URLSearchParams(location.search).get('isles') === '0');
+  const shadows = deps.home || new URLSearchParams(location.search).get('isles') === '0' ? null : new IsleShadows((o) => stage.add(o), circles.map((c, i) => {
+    const zone = layout.zones[i - layout.hubs.length];
+    const port = ports[i]!;
+    const [s, k] = [Math.sin(port.yaw), Math.cos(port.yaw)];
+    const theme = zone ? themeOf.get(zone.sectionId)! : null;
+    const trees = dressing.trees.filter((t) => Math.hypot(t.x - c.x, t.z - c.z) < c.radius + 9).map((t, n) => ({ x: (t.x - c.x) * k - (t.z - c.z) * s, z: (t.x - c.x) * s + (t.z - c.z) * k, h: 5.2 + (n % 3) * 0.9, pine: t.pine }));
+    return { x: c.x, z: c.z, port, shape: { radius: c.radius, count: zone ? zone.plots.length : null, theme, main: i === 0, guard: theme ? BEASTS[theme] : PLAZA_BEAST, trees } };
+  }), haze, policy.view, (i) => builds[i]!.isBuilt && builds[i]!.group.visible);
   const reefClear = (x: number, z: number): boolean => !inAnyHarbour(ports, x, z) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius));
   const systems: SeaSystem[] = [
     schools,
@@ -563,6 +572,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     phenomena,
     weather,
     ...(far ? [far] : []),
+    ...(shadows ? [shadows] : []),
   ];
   const fishing = new FishingView(root, kit, (o) => stage.add(o), (name, size) => events.emit({ kind: 'catch', fish: name, size }), () => undefined);
   // The HUD counts and the taken finds are kept in the sea memory: a reload shows the same catch.
@@ -1324,11 +1334,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     warmup.step(budget);
     signs.step(budget);
     const eye = stage.camera.position;
-    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, settings.sceneryTris);
+    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, shadows && afloat ? Math.max(settings.districtDistance, 190) : settings.districtDistance, settings.sceneryTris);
     if (sea.landmark !== null) builds[sea.landmark]!.group.visible = true;
     for (let i = 0; i < builds.length; i++) {
       const c = circles[i]!;
-      const fog = i === sea.landmark ? 0 : haze.fogAt(c.x, c.z, c.radius);
+      const fog = i === sea.landmark ? 0 : (shadows?.fog(i) ?? haze.fogAt(c.x, c.z, c.radius));
       const s = sea.shows(i, builds[i]!.isBuilt, fog, first);
       builds[i]!.group.visible = s.on && builds[i]!.group.visible;
       landParts[i]!.visible = s.on;

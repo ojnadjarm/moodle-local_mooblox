@@ -2,8 +2,8 @@
 //   --other <second course> [--hub-user <u> --hub-password <pw> --voyage <open course>]] [--rigs medium,low] [--steps course,hub] [--shots]
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
 //   activity again in turn: always 1 mark (1 own flag, or 1 arch standing alone, the preference holds the newest); the own flag stands on the
-//   island's port, the trail leads there; ashore on its island the flag moves onto the activity; standing at the pad clears it
-//   (flag, trail, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
+//   island's port, the way leads there; ashore on its island the flag moves onto the activity; standing at the pad clears it
+//   (flag, way, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
 //   mark that stays until the student walks away and comes back (T2745). --shots: own flag beside the guide's orange Next, and
 //   the spot just arrived.
 // hub (the Path flow student): a locked voyage refuses the mark with Path flow's reason; marking a voyage raises its arch and the
@@ -97,7 +97,7 @@ async function pref(page) {
 
 /** In-page: the store behind this place's marks. */
 const STORE = `(window.mooblox.marks.marks ?? window.mooblox.marks.book.marks)`;
-/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the trail, the pin when it leads there. */
+/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the way, the pin when it leads there. */
 function signs() {
   const v = window.mooblox;
   let flags = 0;
@@ -110,7 +110,7 @@ function signs() {
     mark: v.marks.mark,
     flags,
     flag: v.own.flag,
-    trail: v.own.trail,
+    way: v.own.way.shown,
     gate,
     to: v.out ? v.out().to : (v.gate?.course ?? null),
     beam: v.hub?.horizon?.beam ?? null,
@@ -182,14 +182,14 @@ async function inCourse(rig) {
     check(`${t}: marking ${name} leaves 1 mark (1 flag, or 1 arch alone beyond this sea) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
   }
   let s = await page.evaluate(signs);
-  check(`${t}: the trail and the big button lead to it`, s.trail && !!s.pennant, `trail ${s.trail}, pennant ${s.pennant}`);
+  check(`${t}: the way and the big button lead to it`, s.way && !!s.pennant, `way ${s.way}, pennant ${s.pennant}`);
   // Ashore on its island the flag moves onto the activity.
   await page.evaluate((i) => window.mooblox.keepers.hop(i), plan.act.island);
   await page.waitForFunction(() => window.mooblox.keepers.running === null, null, { timeout: 60000 }).catch(() => undefined);
   await settle(page, 1500);
   s = await until(page, (x) => x.flag?.pad);
-  check(`${t}: on its island the own flag stands at the activity, the trail leads there`, s.flags === 1 && s.flag?.pad && s.trail, JSON.stringify(s.flag));
-  if (shots) await shot(page, 'own-trail', rig);
+  check(`${t}: on its island the own flag stands at the activity, the way leads there`, s.flags === 1 && s.flag?.pad && s.way, JSON.stringify(s.flag));
+  if (shots) await shot(page, 'own-way', rig);
   const pad = await page.evaluate((id) => {
     const p = window.mooblox.view.layout.zones.flatMap((z) => z.plots).find((x) => x.activityId === id);
     return p ? { x: p.x, z: p.z, facing: p.facing } : null;
@@ -204,7 +204,7 @@ async function inCourse(rig) {
   }
   const after = await pref(page);
   s = await page.evaluate(signs);
-  check(`${t}: arriving clears flag, trail, big button and the preference`, s.mark === null && s.flags === 0 && !s.trail && !s.pennant && after === '', `${JSON.stringify(s)} pref '${after}'`);
+  check(`${t}: arriving clears flag, way, big button and the preference`, s.mark === null && s.flags === 0 && !s.way && !s.pennant && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);

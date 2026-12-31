@@ -50,6 +50,19 @@ export function planVoyageTo(boat: Pose, end: { x: number; z: number }, stop: nu
   return { to: null, end: { x: end.x, z: end.z, stop }, route: points.slice(1), leg: 0, warp: Math.min(VOYAGE.maxWarp, Math.max(1, length / (Sail.boost * VOYAGE.seconds))) };
 }
 
+/** The way the water shows from the boat to `to`'s berth, or to a spot on the open sea: the autopilot's route, but from the boat itself and on past the mouth. */
+export function seaWay(boat: Pose, to: Harbour | { readonly x: number; readonly z: number }, islands: readonly Circle[], ports: readonly Harbour[]): { x: number; z: number }[] {
+  const h = 'mouth' in to ? to : null;
+  const berth = h ? [portPoint(h, PORT.tip - 2, 0)] : [];
+  if (h && inBasin(h, boat.x, boat.z)) {
+    const l = toPort(h, boat.x, boat.z);
+    return [boat, ...(Math.abs(l.v) > 3 && l.u > PORT.tip ? [portPoint(h, Math.max(PORT.tip + 4, l.u - Math.abs(l.v)), 0)] : []), ...berth];
+  }
+  const { via, from } = wayOut(boat, ports);
+  const end = h ? h.mouth : { x: to.x, z: to.z, yaw: Math.atan2(from.x - to.x, from.z - to.z) };
+  return [...via, ...seaRoute(from, end, islands, ports, via.length ? undefined : 0), ...berth];
+}
+
 /** Where the autopilot steers from (x, z): the next waypoint (boost far from any port), or `dock` once at the mouth (at `end`'s stop: the helm goes back to the kid). */
 export function steerVoyage(v: Voyage, x: number, z: number): { x: number; z: number; boost: boolean; dock: boolean } {
   const m = v.to ? v.to.mouth : v.end!;

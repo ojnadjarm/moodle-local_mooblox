@@ -14,6 +14,7 @@ import type { Harbour } from '../sea/ports';
 import type { DemoPhase } from '../sea/sea-demo';
 import type { SeaEvents, SeaIsland } from '../sea/sea-life';
 import type { SeaMap } from '../sea/sea-map';
+import type { Way } from '../sea/way';
 import type { PhenomenonKind } from '../sea/weather-plan';
 import type { AwayHops } from '../travel/away';
 import type { AwayRow } from '../travel/teleport-model';
@@ -147,8 +148,8 @@ export interface SeaView {
   arrived(): void;
   /** Holds sky tint `index`, or lets go of it with null. */
   tint(index: number | null): void;
-  /** The student's own flag and trail in the world (probes). */
-  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly trail: boolean };
+  /** The student's own flag, and the way to their mark (probes). */
+  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly way: Way };
   openYard(open: boolean): void;
   /** Opens the boatyard to draw; `done` runs once it is closed. */
   draw(done: () => void): void;

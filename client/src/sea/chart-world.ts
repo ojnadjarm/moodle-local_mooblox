@@ -4,6 +4,7 @@ import { drawIsland, drawShallows, type DrawnIsland } from './chart-islands';
 import { islandLabel, INK, type ChartType } from './chart-ink';
 import { drawBoat, drawPort, drawRibbon, drawRose, portParts, ribbonBox } from './chart-marks';
 import { chartFrame, freeSpot, placeLabels, type Box, type ChartFrame, type Pt } from './chart-plan';
+import type { Disc } from './chart-room';
 import { corners, drawLegend, drawNeatline, paintSheet } from './chart-sheet';
 import type { ChartWorld, WorldStop } from './world-chart-plan';
 
@@ -66,6 +67,8 @@ export interface ChartHit {
   readonly dest: Destination;
   readonly name: string;
   readonly here: boolean;
+  /** Its port's badge, which a tap may land on as well. */
+  readonly port?: Disc;
   /** The island's index at the course level (its activities). */
   readonly island?: number;
 }

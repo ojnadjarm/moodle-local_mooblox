@@ -3,6 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
+import { harbours } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { asleep, chartType } from '../../src/sea/chart-ink';
 import { chartLayout, spread } from '../../src/sea/chart-plan';
@@ -21,7 +22,8 @@ const islandsOf = async (extra: number) => {
   course.sections.push(...Array.from({ length: extra }, (_, k) => ({ ...structuredClone(fixture.sections[1]!), id: 100 + k, name: `Extra ${k}`, modules: fixture.sections[1]!.modules.map((m) => ({ ...m, id: 1000 + k })) })));
   const world = await new FakeGateway(course).getWorld(30);
   const l = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(world);
-  return [...l.hubs, ...l.zones];
+  const ports = harbours(l);
+  return [...l.hubs, ...l.zones].map((c, i) => ({ x: c.x, z: c.z, radius: c.radius, port: ports[i]! }));
 };
 
 describe('sea chart design (T2668)', () => {

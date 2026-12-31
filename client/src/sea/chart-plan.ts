@@ -1,4 +1,5 @@
 import type { Circle } from '../world/layout';
+import { chartPoint, placeIslands, type ChartIsland, type Disc, type NameBox } from './chart-room';
 import { routeAround } from './currents';
 
 /** Chart projection: world metres to canvas pixels (north, -z, up). */
@@ -49,20 +50,28 @@ export interface ChartLayout {
   readonly sea: Box;
   readonly titleY: number;
   readonly titleH: number;
-  readonly frame: ChartFrame;
-  /** Islands as drawn: larger than life (at least 36 units across the radius) so a kid can read them. */
-  readonly discs: readonly { readonly x: number; readonly y: number; readonly r: number }[];
+  /** Islands as drawn: larger than life so a kid can read them, and moved apart where that makes them touch. */
+  readonly discs: readonly Disc[];
+  /** Which of the names tried got room beside its island; null for none. */
+  readonly named: number | null;
+  /** Each name's place (px): beside its island, or on it without room; [] with no names given. */
+  readonly spots: readonly Box[];
+  /** Where a true point (m) lies among the drawn islands (px). */
+  at(x: number, z: number): Pt;
 }
 
-export function chartLayout(islands: readonly Circle[], w: number, h: number, u: number, titlePx: number): ChartLayout {
+/** `bar` is the controls' box, kept clear; `names` the islands' name boxes (px) to try in turn. */
+export function chartLayout(islands: readonly ChartIsland[], w: number, h: number, u: number, titlePx: number, bar: Box | null = null, names: readonly (readonly NameBox[])[] = []): ChartLayout {
   const m = 10 * u;
   const band = 6 * u;
   const sea = { x: m + band, y: m + band, w: w - 2 * (m + band), h: h - 2 * (m + band) };
   const titleY = sea.y + 8 * u;
   const titleH = titlePx * 1.9 * 1.22;
   const frame = chartFrame(islands, w, h, { x: sea.x + 50 * u, top: titleY + titleH + 46 * u, bottom: m + band + 62 * u });
-  const discs = islands.map((c) => ({ x: frame.px(c.x), y: frame.py(c.z), r: Math.max(c.radius * frame.k, 36 * u) }));
-  return { m, band, sea, titleY, titleH, frame, discs };
+  const top = titleY + titleH + 4 * u;
+  const area = { x: sea.x + 6 * u, y: top, w: sea.w - 12 * u, h: sea.y + sea.h - top - 6 * u };
+  const { discs, named, spots } = placeIslands(islands, frame, u, area, bar, names);
+  return { m, band, sea, titleY, titleH, discs, named, spots, at: (x, z) => chartPoint(islands, discs, frame.k, x, z) };
 }
 
 /** Nudges marks apart so no two centres sit closer than `gap` px (later marks move away from earlier ones). */
@@ -85,7 +94,7 @@ export function spread(points: readonly Pt[], gap: number): Pt[] {
 }
 
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const hitsCircle = (a: Box, c: { x: number; y: number; r: number }): boolean => {
+export const hitsCircle = (a: Box, c: { x: number; y: number; r: number }): boolean => {
   const nx = Math.max(a.x, Math.min(c.x, a.x + a.w));
   const ny = Math.max(a.y, Math.min(c.y, a.y + a.h));
   return (nx - c.x) ** 2 + (ny - c.y) ** 2 < c.r * c.r;
@@ -173,16 +182,17 @@ export function trackPush(track: { x: number; z: number }[], x: number, z: numbe
   return true;
 }
 
-/** The hit under (x, y): the nearest whose centre is within its `r`; null for none. */
-export function hitAt<T extends { readonly x: number; readonly y: number; readonly r: number }>(hits: readonly T[], x: number, y: number): T | null {
+/** The hit under (x, y): the nearest whose centre is within its `r`, or whose port is under it; null for none. */
+export function hitAt<T extends Disc & { readonly port?: Disc }>(hits: readonly T[], x: number, y: number): T | null {
   let best: T | null = null;
   let bestD = Infinity;
-  for (const h of hits) {
-    const d = Math.hypot(h.x - x, h.y - y);
-    if (d <= h.r && d < bestD) {
-      best = h;
-      bestD = d;
+  for (const h of hits)
+    for (const at of h.port ? [h, h.port] : [h]) {
+      const d = Math.hypot(at.x - x, at.y - y);
+      if (d <= at.r && d < bestD) {
+        best = h;
+        bestD = d;
+      }
     }
-  }
   return best;
 }

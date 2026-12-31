@@ -19,7 +19,7 @@ const CSS = `
 .mooblox-fishing .bar i { display: block; height: 100%; width: 0; background: #2fbf4a; border-radius: 999px; }
 .mooblox-fishing .bar.strain i { background: #ff9a2e; }
 .mooblox-fishing .bar.strain.hot i { background: #e23d2b; }
-.mooblox-fishing .row { display: flex; gap: 8px; justify-content: center; }
+.mooblox-fishing .mooblox-fishing-row { display: flex; gap: 8px; justify-content: center; }
 .mooblox-fishing button { font: 900 17px ${UI_FONT}; min-height: 48px; padding: 0 20px; border-radius: 999px; border: 0; background: #1e88e5; color: #fff; cursor: pointer; touch-action: none; user-select: none; }
 .mooblox-fishing button.stop { background: #e9f4ff; color: #1e3a5f; }
 .mooblox-fishing button.hot { background: #e23d2b; animation: mooblox-fish-pulse .4s infinite alternate; }
@@ -86,7 +86,7 @@ export class FishingView {
     this.reel = bar('reel');
     this.strain = bar('strain');
     const row = document.createElement('div');
-    row.className = 'row';
+    row.className = 'mooblox-fishing-row';
     this.action = document.createElement('button');
     this.action.type = 'button';
     const stop = document.createElement('button');

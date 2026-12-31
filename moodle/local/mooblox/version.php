@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.108 (every island of a course has the big harbour, and the main port wakes when the course is done)';
-$plugin->version = 2026123139;
+$plugin->release = '0.3.110 (the dock no longer flickers where it meets the rainbow platform and the boat stage)';
+$plugin->version = 2026123141;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

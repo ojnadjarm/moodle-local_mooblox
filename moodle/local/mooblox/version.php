@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.86 (islands keep room, boards read from afar, wooden docks)';
-$plugin->version = 2026123115;
+$plugin->release = '0.3.87 (islands keep room, boards read from afar, wooden docks)';
+$plugin->version = 2026123116;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

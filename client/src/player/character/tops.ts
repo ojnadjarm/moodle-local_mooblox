@@ -28,7 +28,7 @@ export const TOPS: Readonly<Record<string, Top>> = {
       box('torso', -0.18, 0.18, 1.84, 1.9, 0.33, 0.35, shade(c, 0.78)),
       ...sleeves(c, 1.44, 1.91, 0.04),
       ...sleeves(shade(c, 0.86), 1.44, 1.48, 0.047),
-      ...mirrored((s) => [bands(s > 0 ? 'arm-left' : 'arm-right', s > 0 ? [0.4, 0.8, -0.3, 0.1] : [-0.8, -0.4, -0.3, 0.1], 0.06, [HAND, 1.08, 1.2, 1.32, 1.46], [second, accent(second), second, accent(second)])]),
+      ...mirrored((s) => [bands(s > 0 ? 'arm-left' : 'arm-right', s > 0 ? [0.4, 0.8, -0.3, 0.1] : [-0.8, -0.4, -0.3, 0.1], 0.06, [HAND, 1.08, 1.2, 1.32, 1.46], [second, accent(second), second, accent(second)], true)]),
     ],
   },
   varsity: {

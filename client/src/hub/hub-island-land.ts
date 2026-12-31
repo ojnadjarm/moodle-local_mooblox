@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { portPoint, type Harbour } from '../sea/ports';
+import { roughLand } from './hub-rough';
 import { WATER_Y } from '../world/dressing';
 import type { HomeLand } from '../world/island-builder';
 import { lawnColour } from '../world/lawn-colour';
 import type { LookPalette } from '../world/look';
 import { Surface, type SurfaceId } from '../world/surfaces';
-import { APRON, BEACH, COAST_SEGMENTS, coastRadius, fromPolar, PLAZA, PROMENADE, shoreDiscs, STREETS, STREET_HALF, type UV } from './hub-island-plan';
+import { APRON, BEACH, COAST_SEGMENTS, coastRadius, fromPolar, PLAZA, PROMENADE, STREETS, STREET_HALF, type UV } from './hub-island-plan';
 
 /** Harbour stone of the town's paving: cool cut stone in two shades (a course's walks are terracotta). */
 export const HARBOUR_STONE = [0xd7dde1, 0xc4ccd3] as const;
@@ -77,14 +78,11 @@ export function beachDepth(theta: number): number {
 /** The hub island's land round `port`: shore discs for the water, and lawn, cove sand, lip, skirt, beach apron and paving. */
 export function hubLand(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): HomeLand {
   const world = (p: UV) => portPoint(port, p.u, p.v);
-  return {
-    shore: shoreDiscs().map((d) => ({ ...world(d), radius: d.r })),
-    land: (p) => [...ground(world, p), ...paving(world, p)],
-  };
+  return roughLand(port, (p) => paving(world, p));
 }
 
 /** Lawn and cove sand on top, the grass lip rolling over the rim, the dirt skirt under it and the sand apron at the water. */
-function ground(world: (p: UV) => { x: number; z: number }, p: LookPalette): LandPart[] {
+export function oldGround(world: (p: UV) => { x: number; z: number }, p: LookPalette): LandPart[] {
   const n = COAST_SEGMENTS;
   const grass = new Mesher(world);
   const sand = new Mesher(world);

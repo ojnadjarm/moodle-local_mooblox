@@ -1,14 +1,14 @@
 import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
-import { beastHead, type BeastKind } from '../world/beasts';
+import type { BeastKind } from '../world/beasts';
 import { DECK_Y, paintPlace, WATER_Y, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
-import { join, limb, tag } from '../world/loft';
+import { join } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
-import { Surface } from '../world/surfaces';
 import { RAINBOW } from '../travel/keeper';
 import { breakwater, PIER_HEAD, PORT, portPoint, quayHalf, STAND, type Harbour } from './ports';
+import { bigHarbour } from './harbour-rough';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
 
 /** Gate over the quay's root: post spread, beam height, the name board's size and centre height (its frame clears `HEADROOM`). */
@@ -20,7 +20,6 @@ export const TOTEM = { u: PIER_HEAD.u + 1, v: PIER_HEAD.v + 0.6, h: 1.9 } as con
 const IRON = 0x2f3440;
 const ROPE = 0xd9c38f;
 const LAMP_RED = 0xff5a4a;
-const LAMP_GREEN = 0x58e07a;
 const LAMP_WARM = 0xffd27a;
 const CLOUD = 0xf7f4ee;
 
@@ -61,20 +60,6 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   const stair = makeStair(s.x, s.z, h.yaw, PORT.stageY, top, STAIR_HALF * 2 - 0.1);
   terrain.push({ geometry: stairFlight(stair, { tread: p.trim, riser: p.stone, side: p.stoneDark }), solid: true, detail: false });
 
-  // The carved posts on the pier heads, red on the left and green on the right as you sail in.
-  for (const side of [-1, 1]) {
-    const [x, z, y] = [side * TOTEM.v, TOTEM.u, PORT.stageY];
-    const head = beastHead(beast).rotateY(side * 0.25).translate(x, y + TOTEM.h + 0.55, z);
-    place([
-      tag(limb([[x, y - 0.1, z, 0.44], [x, y + 0.5, z, 0.4], [x, y + TOTEM.h, z, 0.46]], p.woodDark, 8), Surface.wood),
-      tag(limb([[x, y - 0.02, z, 0.62], [x, y + 0.24, z, 0.56]], p.trim, 8), Surface.rock),
-    ], true);
-    place([...[0.75, 0.93, 1.11].map((r) => tag(limb([[x, y + r, z, 0.48], [x, y + r + 0.13, z, 0.48]], ROPE, 8), Surface.plain)), head], false);
-    const [lx, lz] = [x + Math.sin(side * 0.25) * 1.05, z + Math.cos(side * 0.25) * 1.05];
-    const lamp = at(lz, lx);
-    glow.push(paintPlace(new SphereGeometry(0.24, 8, 6), side < 0 ? LAMP_RED : LAMP_GREEN, lamp.x, y + TOTEM.h + 0.12, lamp.z, 0));
-  }
-
   const gulls = [[PORT.stageEnd - 0.15, PORT.stageHalf - 0.12, PORT.stageY + 1.18, 0.9], [PORT.quay - 0.1, -half + 1.6, top + 0.22, -0.5]] as const;
   place(gulls.map(([u, v, y, turn]) => gullPerched().scale(1.25, 1.25, 1.25).rotateY(turn).translate(v, y, u)), false, true);
   // Bollards on the landing for the boat's ropes, and on the quay front.
@@ -87,8 +72,14 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     bollard(PORT.quay - 0.75, side * (half - 0.75), top);
   }
 
-  // Breakwater: faceted boulders from the beach round to the lighthouse rock.
-  const rocks = breakwater(h.radius);
+  const lobby = h.radius > 30;
+  const big = bigHarbour(h, p, beast, lobby);
+  terrain.push({ geometry: big.solid, solid: true, detail: false });
+  glow.push(...big.glow);
+  placements.push(...big.placements);
+
+  // The lighthouse's own rock.
+  const rocks = breakwater(h.radius).slice(-1);
   rocks.forEach((b, k) => {
     const g = new IcosahedronGeometry(b.r, 0).scale(1, k === rocks.length - 1 ? 0.55 : 0.75, 1).rotateY(rand() * 6).rotateX((rand() - 0.5) * 0.4);
     part(g, k % 3 === 1 ? p.stoneDark : p.rock, b.u, WATER_Y + b.r * 0.22, b.v, false);
@@ -129,8 +120,6 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   if (!h.big) put('town/stall-bench', 3.2, 4.3, top, 0.95, true);
   for (const side of [-1, 1]) planter(part, p, -0.9, side * (half - 1.1), top, rand);
   hopStand(part, at, glow, p, top, rand);
-  const row = at(PORT.berth, PORT.finger + 4.4);
-  life.push({ kind: 'boat', id: 'pirate/boat-row-small', x: row.x, y: WATER_Y - 0.15, z: row.z, yaw: h.yaw + 0.25, height: 1.1 });
   if (h.big) {
     put('town/stall-red', 1.0, half - 2.4, top, 2.6, true, -Math.PI / 2);
     put('town/cart', 2.6, 4.0, top, 1.3, true, 0.4);

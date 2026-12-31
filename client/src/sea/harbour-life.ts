@@ -7,7 +7,7 @@ import { PORT, portPoint, type Harbour } from './ports';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
 /** Channel buoys stand this far out on the approach, this far either side of the slip axis. */
-const BUOY = { u: PORT.mouth + 5, v: 5.5 } as const;
+const BUOY = { u: 51, v: 8.5 } as const;
 /** A buoy's float bottom rides this low: the float half under, the band and all above in the air. */
 export const BUOY_Y = WATER_Y - 0.2;
 /** Bow cleats in the boat's frame (x across, y up, z along the bow). */
@@ -77,6 +77,8 @@ export class HarbourLife implements SeaSystem {
     this.ports.forEach((h, i) => {
       const on = this.shows(h.island);
       for (const b of this.boards[i]!) b.visible = on;
+      // ROUGH: the guardians' lamps mark a section's channel, no buoys.
+      if (h.radius <= 30) return void (this.red.hide(i), this.green.hide(i));
       for (const [herd, side] of [[this.red, -1], [this.green, 1]] as const) {
         if (!on) {
           herd.hide(i);

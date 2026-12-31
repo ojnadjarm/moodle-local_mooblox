@@ -22,7 +22,7 @@ export const PORT = {
   berth: 15.9,
   mouth: 27,
   stageY: WATER_Y + 0.5,
-  light: { u: 26, v: -13 },
+  light: { u: 23, v: -26.5 },
 } as const;
 
 /** The round heads of the piers: their middle and radius. */
@@ -155,7 +155,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       berth: { ...at(PORT.berth, 0), yaw: wrap(yaw + Math.PI) },
       step: at(PORT.step, PORT.stepV),
       mouth: { ...at(PORT.mouth, 0), yaw },
-      light: at(PORT.light.u, PORT.light.v),
+      light: c.radius > 30 ? at(49, 24) : at(PORT.light.u, PORT.light.v),
       solids,
     };
   });

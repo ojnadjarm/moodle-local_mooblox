@@ -15,7 +15,7 @@ export function seaDressing(designed: Dressing, arts: readonly PortArt[], circle
   const districts: District[] = designed.districts.map((d, i) => {
     const art = arts[i]!.district;
     const c = circles[i]!;
-    const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + ISLET_REACH && !inHarbour(p.x, p.z));
+    const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + (c.radius > 30 ? 80 : ISLET_REACH) && !inHarbour(p.x, p.z));
     return { ...d, placements: [...near, ...art.placements], terrain: [...d.terrain, ...art.terrain], glow: [...d.glow, ...art.glow] };
   });
   const life = [...designed.life.filter((l) => !inHarbour(l.x, l.z)), ...arts.flatMap((a) => a.life)];

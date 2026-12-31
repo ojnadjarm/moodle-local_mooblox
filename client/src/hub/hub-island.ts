@@ -13,6 +13,7 @@ import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { buildHill } from './hub-island-hill';
 import { beachDepth, hubLand } from './hub-island-land';
 import { APRON, AVENUE, CAMP, coastRadius, fromPolar, GARDEN, GROVES, groundY, HOUSES, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLAZA, polar, PROMENADE, STREETS, STREET_HALF, TIERS, tierRadius, type UV } from './hub-island-plan';
+import { roughModels, roughParts } from './hub-rough';
 import { DOORSTEP, FIXTURES, HALL_R, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
@@ -78,7 +79,7 @@ class Town {
     this.park();
     this.market();
     this.garden();
-    this.rocks();
+    this.rough();
     this.trees();
     this.flowers();
     this.flags();
@@ -258,8 +259,14 @@ class Town {
     for (const [g, colour, px, py, pz] of parts) this.terrain.push({ geometry: paintPlace(g, colour, w.x + px * c + pz * s, py, w.z - px * s + pz * c, yaw), solid: true, detail: false });
   }
 
+  /** ROUGH: the new land's places. */
+  private rough(): void {
+    for (const geometry of roughParts(this.port, this.p)) this.terrain.push({ geometry, solid: true, detail: false });
+for (const [id, u, v, h, yaw] of roughModels()) this.model(id, { u, v }, h, yaw, { solid: true, sway: true, y: groundY({ u, v }), tint: LEAF_TINT, reach: TRUNK });
+  }
+
   /** Rock groups on the bare coast: the left inlet, the hill's seaward flank, the cove's horns. */
-  private rocks(): void {
+  protected rocks(): void {
     const groups: readonly (readonly [number, number])[] = [[-112, 2.2], [-100, 2.6], [-140, 2.4], [168, 2.4], [-172, 2.6], [108, 2.2], [48, 1.8]];
     for (const [deg, inset] of groups) {
       const t = deg * DEG;

@@ -1,6 +1,6 @@
 import { BufferAttribute, Color, type BufferGeometry } from 'three';
 import { portPoint, type Harbour } from '../sea/ports';
-import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffGap } from '../world/cliff-wall';
+import { cliffWall, TERRACE_CLIFF, type CliffGap } from '../world/cliff-wall';
 import type { TerrainPart } from '../world/dressing';
 import { box, cone, prism } from '../world/landmarks/shapes';
 import { lawnColour } from '../world/lawn-colour';
@@ -9,14 +9,10 @@ import { seededRandom } from '../world/random';
 import { makeStair, stairFlight, type Stair } from '../world/stair';
 import { Surface, type SurfaceId } from '../world/surfaces';
 import { Mesher } from './hub-island-land';
-import { CENTRE, coastRadius, LIGHTHOUSE, STAIRS, stairTop, TIERS, tierRadius, type UV } from './hub-island-plan';
+import { LIGHTHOUSE, STAIRS, stairTop, TIERS, tierRadius, type UV } from './hub-island-plan';
 
 /** A terrace's grass lip over its cliff (m), as a course's raised lawns. */
 const LIP = 0.16;
-/** The island cliff's top under the grass lip, and its ledges 5 mm off the beach's 1 cm grid (`dressing.ts`). */
-const RIM_TOP = -0.42;
-const ISLAND_CLIFF = { ...CLIFF, level: 0.005 } as const;
-const WATER_Y = -3;
 /** The lighthouse's courses from its plinth up (m): white and red bands, the gallery, the lantern, the roof. */
 const TOWER = { plinth: 1, shaft: 13, r0: 2.3, r1: 1.55, gallery: 0.25, lantern: 1.7, roof: 1.5 } as const;
 /** The Mooblox colours (the wordmark's): cream shaft, teal bands, terracotta cap; the harbour lights are red and white. */
@@ -43,19 +39,6 @@ export function buildHill(port: Pick<Harbour, 'x' | 'z' | 'yaw'>, p: LookPalette
   const toPort = (a: number): number => Math.atan2(Math.cos(a) * c - Math.sin(a) * s, Math.cos(a) * s + Math.sin(a) * c);
   const terrain: TerrainPart[] = [];
   const glow: BufferGeometry[] = [];
-
-  // The island cliff: the course's designed wall built round a circle, bent onto the coast.
-  const middle = world(CENTRE);
-  const coast = cliffWall(30, WATER_Y - 0.4, RIM_TOP, WATER_Y, p, seededRandom(0x4b1d), ISLAND_CLIFF);
-  terrain.push({ geometry: bend(coast.wall, 30, (a) => coastRadius(toPort(a))).translate(middle.x, 0, middle.z), solid: false, detail: false });
-  for (const t of coast.toes) {
-    const a = Math.atan2(t.z, t.x);
-    const q = world({ u: CENTRE.u + Math.cos(toPort(a)) * coastRadius(toPort(a)), v: CENTRE.v + Math.sin(toPort(a)) * coastRadius(toPort(a)) });
-    // Toe rocks stay out of the harbour (the quay, the slip, the breakwater's root).
-    const local = { u: (q.x - port.x) * s + (q.z - port.z) * c, v: (q.x - port.x) * c - (q.z - port.z) * s };
-    if (local.u > -4 && Math.abs(local.v) < 13) t.geometry.dispose();
-    else terrain.push({ geometry: bend(t.geometry, 30, (b) => coastRadius(toPort(b))).translate(middle.x, 0, middle.z), solid: false, detail: true });
-  }
 
   // Terraces, low to high: a solid core, a grass lip that is the walked top, the terrace cliff bent onto its edge, open at its stair.
   const stairs: Stair[] = [];

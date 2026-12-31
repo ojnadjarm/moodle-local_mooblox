@@ -204,7 +204,7 @@ export const HOUSES: readonly House[] = [
 ];
 
 /** The beach camp: campfire ring, its logs, a tent, a rowboat drawn up on the sand, and another off the cove. */
-export const CAMP = { fire: { u: -27, v: 22 }, tent: { u: -31.5, v: 20.5 }, beached: { u: -24, v: 25.5 }, boat: { u: -30.5, v: 30.5 } } as const;
+export const CAMP = { fire: { u: -16.5, v: 33 }, tent: { u: -21.5, v: 34.5 }, beached: { u: -8, v: 38.5 }, boat: { u: 6, v: 30 } } as const;
 /** The park by the left inlet: its centre and radius (a swing and a slide, flower beds, a sign, benches, a ring of trees). */
 export const PARK: Disc = { u: -41, v: -20, r: 6 };
 /** The harbour market on the market street (STREETS[3]) out of the plaza's left: two stalls, a cart and goods, fronts to the street. */

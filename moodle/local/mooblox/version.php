@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.113 (the small Tailor is a thread spool and the small Boatyard an old boat on its end, each with an apprentice at work)';
-$plugin->version = 2027010100;
+$plugin->release = '0.3.114 (the spikes of Hero spikes stay whole, as do the locs, braids and waves, tails and horns that pinched the same way)';
+$plugin->version = 2027010101;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

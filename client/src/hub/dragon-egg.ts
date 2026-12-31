@@ -2,7 +2,7 @@ import { Color, Vector3, type BufferGeometry } from 'three';
 import { prism, cone } from '../world/landmarks/shapes';
 import { join, limb, loft, painted, plate, type Paint } from '../world/loft';
 import { seededRandom } from '../world/random';
-import { RED, type P3 } from './sleeping-dragon';
+import { RED, type P3 } from './great-dragon';
 
 const DOOR = -90;
 

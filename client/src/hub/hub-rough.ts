@@ -10,7 +10,10 @@ import { Surface } from '../world/surfaces';
 import { eggNest, type Tally } from './dragon-egg';
 import { PLACES, TIERS } from './hub-island-plan';
 import { ringHead, ringTower, RING_Y } from './ring-light';
-import { EGG_AT, sleepingDragon } from './sleeping-dragon';
+import { EGG_AT, greatDragon, type P3 } from './great-dragon';
+
+/** What she looks at, in her own frame: `?gaze=x,y,z`, or the middle of the plaza. */
+const gazeOf = (): P3 => (new URLSearchParams(location.search).get('gaze')?.split(',').map(Number) as unknown as P3 | undefined) ?? [-2, 1, 36];
 
 /** ROUGH (never merge): what the new layout puts on the hub: the dragon with her egg, the small light, and plain stand-ins for the wharf, the theatre and the maze. */
 export class HubRough {
@@ -39,7 +42,9 @@ export class HubRough {
     };
     const mound = TIERS[0]!;
     const onMound = (g: BufferGeometry): BufferGeometry => g.translate(mound.v, mound.y, mound.u);
-    part(onMound(sleepingDragon(p.grassLight)), 'dragon');
+    const dragon = greatDragon(p.grassLight, gazeOf());
+    part(onMound(dragon.solid), 'dragon');
+    shine(onMound(dragon.eyes), 0.92, 'dragon-eyes');
     const egg = eggNest(tally);
     const inPaws = (g: BufferGeometry): BufferGeometry => onMound(g.translate(EGG_AT[0], 0, EGG_AT[1]));
     part(inPaws(egg.solid), 'egg');

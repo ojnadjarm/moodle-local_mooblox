@@ -3,7 +3,6 @@ export const Palette = {
   grass: 0x4b974b,
   grassLight: 0x6ec65a,
   leaves: 0x34a853,
-  leavesDark: 0x287f47,
   dirt: 0x8a5a33,
   sand: 0xf2d68a,
   stone: 0xa3a2a5,
@@ -11,7 +10,6 @@ export const Palette = {
   wood: 0xa0632e,
   woodDark: 0x694028,
   water: 0x2fb5e8,
-  waterDeep: 0x1b7fc4,
   white: 0xf8f8f8,
   red: 0xe23d2b,
   blue: 0x1e88e5,
@@ -22,7 +20,6 @@ export const Palette = {
   green: 0x2fbf4a,
   gold: 0xffc21a,
   ink: 0x2b2f3a,
-  skyTop: 0x4aa8ff,
   skyHorizon: 0xcdeeff,
 } as const;
 

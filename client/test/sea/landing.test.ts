@@ -10,9 +10,9 @@ import { IslandBuilder } from '../../src/world/island-builder';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
-import { STAND_OFF } from '../../src/world/plot-route';
+import { plotRoute, STAND_OFF } from '../../src/world/plot-route';
 import { WalkGrid } from '../../src/world/walk-grid';
-import { arrivalRoute, ashoreLead, onLand } from '../../src/sea/ashore';
+import { ashoreLead, onLand } from '../../src/sea/ashore';
 import { portArt } from '../../src/sea/port-art';
 import { harbours, PORT, portPoint, portSites, type Harbour } from '../../src/sea/ports';
 import { seaDressing } from '../../src/sea/sea-dressing';
@@ -73,7 +73,7 @@ describe('auto-travel lands the kid on walkable ground (T2724, FLAWS4 #17)', () 
     const bad: string[] = [];
     for (const h of islandPorts(ports, layout.hubs.length)) {
       for (const plot of layout.zones[h.island - layout.hubs.length]!.plots) {
-        const route = arrivalRoute(grid, h, plot);
+        const route = plotRoute(grid, h.step, plot, ashoreLead(h));
         if (!route) bad.push(`island ${h.island} activity ${plot.activityId}: no walk from the landing stage`);
         else bad.push(...badSteps(collider, h.step, route).map((b) => `island ${h.island} activity ${plot.activityId}: ${b}`));
       }

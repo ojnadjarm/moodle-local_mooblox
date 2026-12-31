@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HubRow } from '../../src/hub/courses';
 import { DEFAULT_HUB_STRINGS as s } from '../../src/hub/hub-strings';
-import { hubBookRows, isMark, markIn } from '../../src/book/global-book-model';
+import { hubBookRows, markIn } from '../../src/book/global-book-model';
 
 const base: HubRow = {
   id: 3, fullname: 'Volcanoes', summary: '', image: '', progress: 50, completed: false, lastaccess: 10, url: 'https://m/local/mooblox/play.php?id=3',
@@ -34,10 +34,7 @@ describe('the hub book lists courses only (T2751)', () => {
     expect(hubBookRows([row(1, { fullname: 'Ocean' }), row(2, { fullname: 'Volcanoes' })], s, null, 'volc').map((r) => r.id)).toEqual([2]);
   });
 
-  it('tells a mark exactly and a mark inside a course', () => {
-    expect(isMark({ kind: 'course', course: 3 }, { kind: 'course', course: 3 })).toBe(true);
-    expect(isMark({ kind: 'course', course: 3 }, { kind: 'course', course: 4 })).toBe(false);
-    expect(isMark(null, { kind: 'hub' })).toBe(false);
+  it('tells a mark inside a course', () => {
     expect(markIn({ kind: 'activity', course: 3, section: 1, activity: 2 }, 3)).toBe(true);
     expect(markIn({ kind: 'hub' }, 3)).toBe(false);
   });

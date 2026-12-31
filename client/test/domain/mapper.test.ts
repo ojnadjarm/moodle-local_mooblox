@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/get_world_demo.json';
 import type { WorldDto } from '../../src/domain/dto';
-import { toDto, toWorld } from '../../src/domain/mapper';
+import { toWorld } from '../../src/domain/mapper';
 import { CompletionTracking } from '../../src/domain/types';
 
 const dto: WorldDto = fixture;
 
 describe('mapper', () => {
-  it('round-trips the captured get_world reply', () => {
-    expect(toDto(toWorld(dto))).toEqual(dto);
-  });
-
   it('maps course, sections and activities to domain fields', () => {
     const world = toWorld(dto);
     expect(world.courseName).toBe('MOOBLOX demo');

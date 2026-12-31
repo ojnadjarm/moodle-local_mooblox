@@ -175,7 +175,7 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
+    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();

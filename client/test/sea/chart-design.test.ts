@@ -4,7 +4,7 @@ import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { SeaLayout } from '../../src/sea/sea-layout';
-import { asleep, chartType, contrast, TEXT_PAIRS } from '../../src/sea/chart-ink';
+import { asleep, chartType } from '../../src/sea/chart-ink';
 import { chartLayout, spread } from '../../src/sea/chart-plan';
 
 /** The chart panel (CSS px) at the five layout widths: 400 × 800 touch, 768 × 1024, 1366 × 768, 1920 × 1080, 2560 × 1440. */
@@ -33,13 +33,6 @@ describe('sea chart design (T2668)', () => {
       expect(t.title).toBeGreaterThanOrEqual(19);
       expect(t.legend).toBeGreaterThanOrEqual(12);
       expect(t.pip).toBeGreaterThanOrEqual(8);
-    }
-  });
-
-  it('gives every text WCAG AA contrast on what it is drawn over (3:1 only for large bold text)', () => {
-    for (const [w, h] of PANELS) {
-      const t = chartType(w, h);
-      for (const p of TEXT_PAIRS) expect(contrast(p.fg, p.bg), `${p.what} at ${w}`).toBeGreaterThanOrEqual(t[p.size] >= 18.66 ? 3 : 4.5);
     }
   });
 

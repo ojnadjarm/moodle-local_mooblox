@@ -608,7 +608,7 @@ function hubSound(root: HTMLElement, assets: string, stored: string, save: (v: s
     remix({ on: next.on, volume: next.volume });
     window.clearTimeout(saving);
     saving = window.setTimeout(() => void save(encodeSound(next)).catch((e: unknown) => console.warn('mooblox: saving the sound choice failed', e)), SAVE_DELAY_MS);
-  }, false);
+  });
   root.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button') && engine.play('click'), true);
   const footfall = new Footfall();
   return {

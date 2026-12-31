@@ -64,6 +64,13 @@ describe('nextCourses', () => {
     expect(nextCourses([p], 457)).toEqual([]);
   });
 
+  it('passes over a course done before, and offers what is open first', () => {
+    const a = chain([step(452, 0, { state: 'done' }), step(453, 1, { state: 'done' }), step(454, 2, { state: 'waiting', enter: false })]);
+    const b = chain([step(452, 0, { state: 'done' }), step(455, 1, { state: 'upnext' })]);
+    expect(nextCourses([a, b], 452).map((s) => [s.course, s.enter])).toEqual([[455, true], [454, false]]);
+    expect(nextCourses([chain([step(452, 0, { state: 'done' }), step(453, 1, { state: 'done' })])], 452)).toEqual([]);
+  });
+
   it('gives each course once over two paths', () => {
     const a = chain([step(452, 0), step(453, 1)]);
     const b = chain([step(452, 0), step(453, 1), step(454, 2)]);

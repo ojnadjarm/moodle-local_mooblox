@@ -15,6 +15,7 @@ export interface View {
 
 export const VIEWS = {
   hair: { y: 2.3, size: 1.85, yaw: 0.75 },
+  hairTall: { y: 2.47, size: 2.25, yaw: 0.75 },
   hairBehind: { y: 2.15, size: 1.95, yaw: 2.4 },
   skin: { y: 2.3, size: 1.45, yaw: 0.3 },
   face: { y: 2.24, size: 1.02, yaw: 0 },
@@ -25,6 +26,8 @@ export const VIEWS = {
   top: { y: 1.45, size: 1.75, yaw: 0.35 },
   bottom: { y: 0.6, size: 1.45, yaw: 0.35 },
   shoes: { y: 0.2, size: 1.2, yaw: 0.6, above: 0.45 },
+  socks: { y: 0.55, size: 1.3, yaw: 0.35 },
+  back: { y: 1.4, size: 1.95, yaw: 2.5 },
   body: { y: 1.4, size: 3.1, yaw: 0.35 },
   pet: { y: 0.47, size: 1.35, yaw: 0.5 },
 } as const satisfies Record<string, View>;
@@ -58,13 +61,19 @@ export class Portraits {
   private readonly viewport = new Vector4();
   private kid: Avatar | null = null;
   private busy = false;
+  private drawing = 0;
   private closed = false;
 
   constructor(private readonly factory: AvatarFactory) {}
 
+  /** The child's own drawing changed: its pictures are out of date. */
+  redrawn(): void {
+    this.drawing++;
+  }
+
   /** Asks for `portrait` on `canvas`; the picture there stays until the new one is painted. */
   want(canvas: HTMLCanvasElement, portrait: Portrait): void {
-    const key = keyOf(portrait);
+    const key = keyOf(portrait) + ('look' in portrait && portrait.look.print === 'drawing' ? this.drawing : '');
     if (this.keys.get(canvas) === key) return;
     this.keys.set(canvas, key);
     this.queue.set(canvas, portrait);

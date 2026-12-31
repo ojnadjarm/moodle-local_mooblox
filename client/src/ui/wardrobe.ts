@@ -50,6 +50,11 @@ export class WardrobeTab implements CreatorTab {
     }));
   }
 
+  wear(draft: Look): void {
+    this.draft = draft;
+    this.source.preview(draft);
+  }
+
   commit(): boolean {
     const changed = JSON.stringify(this.draft) !== JSON.stringify(this.source.worn);
     if (changed) this.source.keep(this.draft);
@@ -57,8 +62,7 @@ export class WardrobeTab implements CreatorTab {
   }
 
   revert(): void {
-    this.draft = this.source.worn;
-    this.source.preview(this.draft);
+    this.wear(this.source.worn);
   }
 
   private tile(id: string | null, slot: WardrobeSlot, name: string, locked = ''): Tile {
@@ -68,10 +72,7 @@ export class WardrobeTab implements CreatorTab {
       empty: slot === 'pet' && id === null,
       data: { slot, item: id ?? '' },
       on: () => this.draft[slot] === id,
-      pick: () => {
-        this.draft = toggle(this.draft, slot, id);
-        this.source.preview(this.draft);
-      },
+      pick: () => this.wear(toggle(this.draft, slot, id)),
       portrait: (look) => {
         if (slot === 'pet') return id ? { view: VIEWS.pet, id, model: () => this.source.pet(id) } : null;
         if (slot === 'outfit') return { view: VIEWS.body, look: toCharacter(withOutfit(look, id)) };

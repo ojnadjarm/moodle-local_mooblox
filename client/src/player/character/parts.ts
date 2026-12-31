@@ -30,7 +30,7 @@ export interface SpikePart {
   readonly tag?: HatTag;
 }
 
-/** A front-facing quad showing an atlas tile, multiplied by `colour`. */
+/** A quad showing an atlas tile, multiplied by `colour`; it faces the front, or `behind`. */
 export interface QuadPart {
   readonly kind: 'quad';
   readonly bone: BoneName;
@@ -40,6 +40,7 @@ export interface QuadPart {
   readonly tile: string;
   readonly colour: number;
   readonly mirror?: boolean;
+  readonly behind?: boolean;
 }
 
 /** A designed model (a hat from `cosmetics/hats.glb`): flat-shaded triangles with linear vertex colours, in bind space. */
@@ -82,5 +83,18 @@ export function mirrored(make: (sign: 1 | -1) => Part[]): Part[] {
 /** Scales an sRGB colour's channels by `k` (0..1 darker, >1 lighter, clamped). */
 export function shade(hex: number, k: number): number {
   const c = (s: number) => Math.min(255, Math.round(((hex >> s) & 255) * k));
+  return (c(16) << 16) | (c(8) << 8) | c(0);
+}
+
+/** The tone that goes with `hex` in stripes and trims: a pale one of its own, or a deeper one when it is pale itself. */
+export function accent(hex: number): number {
+  const [r, g, b] = [hex >> 16, (hex >> 8) & 255, hex & 255];
+  if (r * 0.3 + g * 0.6 + b * 0.1 > 185) return shade(hex, 0.7);
+  return mix(hex, 0xf6ead3, 0.72);
+}
+
+/** `k` of the way from colour `a` to `b`. */
+export function mix(a: number, b: number, k: number): number {
+  const c = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
   return (c(16) << 16) | (c(8) << 8) | c(0);
 }

@@ -1,11 +1,12 @@
 import type { WorldData } from '../domain/types';
 import type { LayoutPolicy, WorldLayout, Zone } from '../world/layout';
+import { makeRoom } from './sea-room';
 
 /** Open water (m) added between a section island and its plaza: the crossing the boat sails. */
 export const CROSSING = 230;
 /**
  * The course as an archipelago on open sea: the plazas stay where `IslandLayout` puts them, every section island moves
- * `crossing` metres further out along its bearing from its plaza (plots with it): the boat is the only way across.
+ * `crossing` metres further out along its bearing from its plaza (plots with it), and further where it would lie too near another: the boat is the only way across.
  */
 export class SeaLayout implements LayoutPolicy {
   constructor(
@@ -14,7 +15,7 @@ export class SeaLayout implements LayoutPolicy {
   ) {}
 
   layout(world: WorldData): WorldLayout {
-    return pushOut(this.base.layout(world), this.crossing);
+    return makeRoom(pushOut(this.base.layout(world), this.crossing));
   }
 }
 

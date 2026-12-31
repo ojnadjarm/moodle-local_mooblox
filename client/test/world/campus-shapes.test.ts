@@ -26,8 +26,6 @@ for (let i = 0; i < 6; i++) {
 }
 
 const build = seaWorld;
-/** Courses whose section islands overlap at sea today (`pushOut`): a fix turns these red, then drop them here. */
-const OVERLAPPING = /^(20x30|random 9,7,23|random 31,5,25)/;
 const plain = (d: Dressing) => ({
   placements: d.districts.map((x) => x.placements),
   terrain: d.districts.map((x) => x.terrain.map((t) => Array.from(t.geometry.getAttribute('position').array.slice(0, 9)))),
@@ -49,7 +47,7 @@ describe('campus layout and dressing for any course shape', () => {
 
       const apart = islandsApart(layout);
 
-      (OVERLAPPING.test(name) ? it.fails : it)('has no overlapping islands, plots, or solid models on plots', () => {
+      it('has no overlapping islands, plots, or solid models on plots', () => {
         const islands = [...layout.hubs, ...layout.zones];
         islands.forEach((a, i) => islands.slice(i + 1).forEach((b) => expect(gap(a, b)).toBeGreaterThan(0)));
         const plots = layout.zones.flatMap((z) => z.plots);

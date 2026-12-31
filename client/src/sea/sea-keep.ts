@@ -1,7 +1,6 @@
 import type { Circle, Plot, WorldLayout, Zone } from '../world/layout';
+import { apart, berthedHubs, berthedZone } from './sea-room';
 
-/** Open water (m) kept between a new island and every island already on the sea (ports, lighthouses and the boat's way round). */
-const SEA_GAP = 60;
 const BEARINGS = 120;
 const STEP = 4;
 
@@ -22,10 +21,10 @@ export function keepSea(prev: WorldLayout, fresh: WorldLayout): WorldLayout {
   const hub = prev.hubs[0]!;
   for (const f of fresh.zones) {
     if (prev.zones.some((z) => z.sectionId === f.sectionId)) continue;
-    const all: Circle[] = [...prev.hubs, ...zones];
-    const free = (x: number, z: number, r: number): boolean => all.every((c) => Math.hypot(x - c.x, z - c.z) >= r + c.radius + SEA_GAP);
+    const all = [...berthedHubs(prev), ...zones.map(berthedZone)];
+    const free = (z: Pick<Zone, 'x' | 'z' | 'radius' | 'angle'>): boolean => all.every((b) => apart(berthedZone(z), b));
     const anchor = prev.hubs.includes(f.anchor) ? f.anchor : (prev.hubs.find((h) => h.x === f.anchor.x && h.z === f.anchor.z) ?? null);
-    if (anchor && free(f.x, f.z, f.radius)) {
+    if (anchor && free(f)) {
       zones.push({ ...f, anchor });
       continue;
     }
@@ -66,13 +65,13 @@ function moveZone(z: Zone, at: { x: number; z: number }, angle: number, anchor: 
 }
 
 /** The free spot nearest `want` m out from the hub, any bearing; further out until one is free. */
-function freeSpot(hub: Circle, radius: number, want: number, free: (x: number, z: number, r: number) => boolean): { x: number; z: number; angle: number } {
+function freeSpot(hub: Circle, radius: number, want: number, free: (z: Pick<Zone, 'x' | 'z' | 'radius' | 'angle'>) => boolean): { x: number; z: number; angle: number } {
   for (let d = want; ; d += STEP) {
     for (let k = 0; k < BEARINGS; k++) {
       const angle = (k / BEARINGS) * 2 * Math.PI;
       const x = hub.x + Math.cos(angle) * d;
       const z = hub.z + Math.sin(angle) * d;
-      if (free(x, z, radius)) return { x, z, angle };
+      if (free({ x, z, radius, angle })) return { x, z, angle };
     }
   }
 }

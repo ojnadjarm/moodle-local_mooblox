@@ -184,7 +184,7 @@ export class HubPlace implements Place {
     pickedNow = picked;
     const board = new DepartureBoard(root, s);
     const look = decodeLook(config.avatar, rig.avatars.bodies.map((b) => b.id));
-    const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings });
+    const picker = startAvatarPicker(view, player, rig.outfitter, look, (l) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l)), { ...DEFAULT_AVATAR_PICKER_STRINGS, ...config.strings }, (done) => sea.draw(done));
     scope.defer(() => picker.preview.dispose());
     const busy = (): boolean => board.isOpen || picker.isOpen || book.isOpen;
     const sailOut = (id: number): boolean => {

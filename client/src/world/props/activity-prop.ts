@@ -42,6 +42,9 @@ const FINISH_S = 1.8;
 /** Shade baked at a prop's foot (m up) and the light baked on faces towards the kid. */
 const FOOT = { height: 1.1, shade: 0.34 } as const;
 const FRONT_LIGHT = 0.3;
+/** How far (m) before the plaque's middle the sign seen from afar lies; the painted one covers it from just before. */
+const FAR_SIGN = 0.09;
+const FACE = 0.125;
 
 const still = (p: Mover['pose'], act: Act, o: Object3D): Object3D => {
   o.position.set(0, 0, 0);
@@ -92,8 +95,8 @@ export class ActivityProp implements Prop {
     this.root.rotation.y = plot.facing;
     this.root.scale.setScalar(SCALE);
     const colour = PurposeColor[a.purpose] ?? Palette.pink;
-    const face = 0.078;
     model.body.add(roundedPanel(PLAQUE.w + 0.2, PLAQUE.h + 0.2, 0.14, 0.14), colour, 0, PLAQUE.y, PLAQUE.z, 0, PLAQUE.tilt);
+    farSign(model.body, a, colour);
 
     const all = [...model.movers, FLAG].map((mover) => ({ mover, mesh: mover.build().mesh('prop-mover', ctx.kit.plastic) }));
     for (const { mover, mesh } of all) {
@@ -125,7 +128,7 @@ export class ActivityProp implements Prop {
     this.signMaterial = ctx.kit.textured(this.sign);
     const board = new Mesh(new PlaneGeometry(PLAQUE.w, PLAQUE.h), this.signMaterial);
     board.name = 'prop-sign';
-    board.position.set(0, PLAQUE.y - face * Math.sin(PLAQUE.tilt), PLAQUE.z + face * Math.cos(PLAQUE.tilt));
+    board.position.set(0, PLAQUE.y - FACE * Math.sin(PLAQUE.tilt), PLAQUE.z + FACE * Math.cos(PLAQUE.tilt));
     board.rotation.x = PLAQUE.tilt;
     this.lock = padlock(ctx.kit.plastic);
     this.lock.position.set(0, 1.5, 0.9);
@@ -202,6 +205,27 @@ export class ActivityProp implements Prop {
     this.signMaterial.dispose();
     this.ctx.signs.forget(this.sign);
   }
+}
+
+/** The name sign as it reads from afar, on the plaque behind the real one: white with the coloured tile and lines for the name. */
+function farSign(body: Parts, a: Activity, colour: number): void {
+  const { w, h } = PLAQUE;
+  const pad = h * 0.1;
+  const tile = h - pad * 2;
+  const left = -w / 2 + pad * 2 + tile;
+  const room = w / 2 - pad - left;
+  const lay = (x0: number, x1: number, y0: number, y1: number, out: number, c: number): void => {
+    const g = new PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, out);
+    body.add(g, c, 0, PLAQUE.y, PLAQUE.z, 0, PLAQUE.tilt);
+  };
+  lay(-w / 2, w / 2, -h / 2, h / 2, FAR_SIGN, Palette.white);
+  lay(-w / 2 + pad, -w / 2 + pad + tile, -tile / 2, tile / 2, FAR_SIGN * 1.2, colour);
+  const long = Math.min(2, a.name.length / 13);
+  const lines = long > 1 ? [1, Math.max(0.35, long - 1)] : [Math.max(0.35, long)];
+  lines.forEach((share, i) => {
+    const y = (lines.length - 1) * h * 0.15 - i * h * 0.3;
+    lay(left, left + room * share, y - h * 0.07, y + h * 0.07, FAR_SIGN * 1.2, Palette.ink);
+  });
 }
 
 const WOOD = [C.wood, C.woodShade].map((k) => new Color(k));

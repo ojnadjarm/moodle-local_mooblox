@@ -355,6 +355,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The boat.
   let boatLook: BoatLook = decodeBoat(deps.boat);
   const boat = new Boat(kit, boatLook);
+  avatars.draw(boatLook.flag);
   stage.add(boat.group);
   // Sea lanes: from a plaza's port round to each island it serves (and plaza to plaza): finds and sights lie along them.
   const laneTo = (from: number, to: number): Lane => {
@@ -465,8 +466,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     saving = window.setTimeout(() => void deps.savePreference(BOAT_PREFERENCE, encodeBoat(l)).catch(() => undefined), SAVE_DELAY_MS);
   }, (open) => {
     paused.frozen = open;
-    mouse?.panel(open);
+    mouse?.panel(open || gate.isPaused);
+    if (open) return;
+    avatars.draw(boatLook.flag);
+    drawn?.();
+    drawn = null;
   });
+  let drawn: (() => void) | null = null;
   let saving = 0;
   /** The finds and the sights: a first set of each, then one per batch of islands that came into the course. */
   const isTaken = (id: number): boolean => save.has('taken', id);
@@ -1815,6 +1821,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false, up: ownFlag.up } : null, trail: trail.shown };
     },
     openYard: (o) => yard.toggle(o),
+    draw: (done) => {
+      yard.toggle(true);
+      drawn = done;
+    },
     bag,
     settings: gear,
     openMap: (o) => openMap(o),

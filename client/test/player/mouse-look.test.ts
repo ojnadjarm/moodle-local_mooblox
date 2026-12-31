@@ -30,7 +30,8 @@ async function page(grants = true) {
   const turned = { x: 0, y: 0 };
   const look = new MouseLook(canvas as unknown as HTMLElement, { turn: (x, y) => void ((turned.x += x), (turned.y += y)) }, doc as unknown as Document, target as unknown as Window);
   const hand = (dx: number, dy = 0): void => fire('pointermove', { movementX: dx, movementY: dy, getCoalescedEvents: () => [{ movementX: dx, movementY: dy }] });
-  return { look, fire, turned, hand, doc, canvas };
+  const click = (): void => (fire('pointerdown', { type: 'pointerdown' }), fire('pointerup', { type: 'pointerup' }));
+  return { look, fire, click, turned, hand, doc, canvas };
 }
 
 describe('MouseLook', () => {
@@ -68,8 +69,17 @@ describe('MouseLook', () => {
     expect(p.turned.x).toBe(2000);
   });
 
+  it('a press keeps the pointer in sight until the button is up, so its click lands where it began', () => {
+    p.fire('pointerdown', { type: 'pointerdown' });
+    p.look.step();
+    expect(p.look.held).toBe(false);
+    p.fire('pointerup', { type: 'pointerup' });
+    p.look.step();
+    expect(p.look.held).toBe(true);
+  });
+
   it('what opens gives the pointer back and holds the view; closing it takes hold again', () => {
-    p.fire('pointerdown');
+    p.click();
     p.look.step();
     p.look.panel(true);
     expect(p.look.held).toBe(false);
@@ -83,12 +93,12 @@ describe('MouseLook', () => {
   });
 
   it('after Escape the pointer stays free until the next click', () => {
-    p.fire('pointerdown');
+    p.click();
     p.look.step();
     p.doc.exitPointerLock();
     p.look.step();
     expect(p.look.held).toBe(false);
-    p.fire('pointerdown');
+    p.click();
     p.look.step();
     expect(p.look.held).toBe(true);
   });
@@ -96,7 +106,7 @@ describe('MouseLook', () => {
   it('the Escape that frees the pointer is told to the page once; another window taking it is not', () => {
     vi.useFakeTimers();
     const taken = (away = false, heard = false): number => {
-      p.fire('pointerdown');
+      p.click();
       p.look.step();
       p.canvas.escapes = 0;
       p.doc.focused = !away;
@@ -109,7 +119,7 @@ describe('MouseLook', () => {
     expect(taken(true)).toBe(0);
     expect(taken(false, true)).toBe(0);
     vi.advanceTimersByTime(1000);
-    p.fire('pointerdown');
+    p.click();
     p.look.step();
     p.look.panel(true);
     vi.advanceTimersByTime(200);
@@ -120,7 +130,7 @@ describe('MouseLook', () => {
   it('a browser that refuses is asked for a moment, then left alone', async () => {
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     const q = await page(false);
-    q.fire('pointerdown');
+    q.click();
     for (const t of [100, 1000, 2100, 2200, 2300]) {
       clock.mockReturnValue(t);
       q.look.step();

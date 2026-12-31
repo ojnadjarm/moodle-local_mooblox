@@ -257,6 +257,8 @@ try {
     const r = await state();
     check('a click walks nobody', Math.hypot(r.x - q.x, r.z - q.z) < 0.5);
     check('no names in the air but the pin\'s', !r.tags.some((t) => t.named && !t.next), r.tags.map((t) => t.name).join(', '));
+    // The choice is stored: left on "Only WASD", the next check's clicks would do nothing.
+    await choose('mouse');
   }
 } catch (e) {
   check('runs to the end', false, String(e).split('\n')[0]);

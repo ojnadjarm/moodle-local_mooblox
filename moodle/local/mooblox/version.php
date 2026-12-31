@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.101 (the arch of a marked course stands alone)';
-$plugin->version = 2026123130;
+$plugin->release = '0.3.102 (the main island made as richly as the section islands)';
+$plugin->version = 2026123131;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

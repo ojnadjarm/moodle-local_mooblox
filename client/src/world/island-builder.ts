@@ -28,7 +28,7 @@ import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
 import { headlandDiscs } from './land';
 import { zoneFrame } from './land-plan';
-import { bakedWaterGeometry, WATER_ORDER, waterMaterial } from './water';
+import { lowWaterGeometry, lowWaterMaterial, WATER_ORDER, waterMaterial } from './water';
 
 /** World units per stud on baseplate tops. */
 export const STUD = 0.5;
@@ -54,6 +54,8 @@ export class IslandBuilder {
   private landOwner: number[] = [];
   private topsOwner: number[] = [];
   private owner = 0;
+  /** The discs the sea's shore follows, once built. */
+  shore: readonly Circle[] = [];
   /** Atlas layer the next added part is tagged with. */
   private surface: SurfaceId = Surface.plain;
   private readonly p: LookPalette;
@@ -61,7 +63,7 @@ export class IslandBuilder {
   constructor(
     private readonly kit: MaterialKit,
     private readonly look: Look,
-    /** Low tier: baked vertex-colour water instead of the per-pixel shader, coarser island rims. */
+    /** Low tier: water coloured per corner instead of per pixel, coarser island rims. */
     private readonly low = false,
     /** Rim segments per metre of island radius (medium uses fewer than high). */
     private readonly rimDetail = low ? 1.5 : 4,
@@ -102,11 +104,11 @@ export class IslandBuilder {
     group.add(this.mesh('land', this.land, this.kit.plastic, false));
     // An island with no plots (the hub) has no studded tops.
     if (this.tops.length) group.add(this.mesh('tops', this.tops, this.kit.studs, true));
-    const circles = home ? [...home.shore, ...layout.hubs.slice(1), ...layout.zones] : [...layout.hubs, ...layout.zones];
-    circles.push(...layout.zones.flatMap((z) => headlandDiscs(zoneFrame(z))));
+    const headlands = layout.zones.flatMap((z) => headlandDiscs(zoneFrame(z)));
+    this.shore = [...(home ? [...home.shore, ...layout.hubs.slice(1)] : layout.hubs), ...layout.zones, ...headlands];
     const water = this.low
-      ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
-      : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);
+      ? this.mesh('water', [lowWaterGeometry(WATER_Y)], lowWaterMaterial(this.look), false)
+      : this.mesh('water', [this.water()], waterMaterial(this.look), false);
     water.receiveShadow = false;
     water.renderOrder = WATER_ORDER;
     group.add(water);

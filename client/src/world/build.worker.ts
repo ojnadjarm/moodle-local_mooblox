@@ -3,8 +3,9 @@ import type { PackedPart, WorkerReply, WorkerRequest } from './build-worker';
 import { prepDistrict, preppedTransferables, runPrep, type ModelSource, type Prepped } from './district-prep';
 import type { BakedModel } from './model-library';
 import { unpackGeometry } from './geometry-pack';
+import { seaMaps, waveTile } from './sea-maps';
 
-/** Build worker: lays courses out, places, merges and builds the collision BVH of a district's dressing off the main thread. */
+/** Build worker: lays courses out, draws the maps of their sea, places, merges and builds the collision BVH of a district's dressing off the main thread. */
 const reply = (m: WorkerReply, transfer: Transferable[] = []): void => (self as unknown as Worker).postMessage(m, transfer);
 const models = new Map<string, BakedModel>();
 const lib: ModelSource = {
@@ -35,6 +36,16 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   }
   if (m.kind === 'course') {
     reply({ id: m.id, course: layOut(m.world, m.named) });
+    return;
+  }
+  if (m.kind === 'waves') {
+    const waves = waveTile();
+    reply({ id: m.id, waves }, [waves.buffer]);
+    return;
+  }
+  if (m.kind === 'sea') {
+    const sea = seaMaps(m.islands);
+    reply({ id: m.id, sea }, [sea.shore.px.buffer, sea.shade.px.buffer]);
     return;
   }
   if (m.kind === 'part') {

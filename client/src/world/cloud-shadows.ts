@@ -33,18 +33,35 @@ export function cloudShadows(islands: readonly Circle[], seed = 11): CloudShadow
   });
 }
 
-/** Shadow cover 0..1 at a sea point when the ring has turned by `turn` radians (soft edge, no noise). */
-export function shadeAt(shadows: readonly CloudShadow[], x: number, z: number, turn = 0): number {
+/** Shadow cover 0..1 at a sea point when the ring has turned by `turn` radians (soft edge, `ragged` by noise). */
+export function shadeAt(shadows: readonly CloudShadow[], x: number, z: number, turn = 0, ragged = 0): number {
   let s = 0;
-  for (const c of shadows) {
+  for (const [i, c] of shadows.entries()) {
     const ca = Math.cos(c.angle + turn);
     const sa = Math.sin(c.angle + turn);
     const dx = x - ca * c.radius;
     const dz = z - sa * c.radius;
-    const r = Math.hypot((dz * ca - dx * sa) / c.along, (dx * ca + dz * sa) / c.across);
+    const u = (dz * ca - dx * sa) / c.along;
+    const v = (dx * ca + dz * sa) / c.across;
+    let r = Math.hypot(u, v);
+    if (r > 1.4) continue;
+    if (ragged) r += (noise(u * 1.7 + i * 7.3, v * 1.7 + i * 7.3) - 0.5) * ragged;
     s = Math.max(s, 1 - smooth(Math.min(1, Math.max(0, (r - 0.8) / 0.2))));
   }
   return s;
+}
+
+/** Soft value noise 0..1. */
+function noise(x: number, z: number): number {
+  const hash = (i: number, j: number): number => {
+    const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  const u = smooth(x - i);
+  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), smooth(z - j));
 }
 
 function smooth(t: number): number {

@@ -96,13 +96,17 @@ saturated things in a view; everything else sits a step calmer.
 2. **The sea pales with distance** (round 14, the concepts' aerial perspective): cerulean near the islands, lightening to a
    pale sky-blue band at the horizon (dome below the horizon, water by camera distance 60-700 m), one bright line where it
    meets the sky; the cream lives only in the sky. Never a saturated pure-blue sea.
+   **The waves are drawn** (`world/water.ts`): white brush strokes, thick in the middle and thin at the ends, lying across the
+   wind and rolling with it, a lighter teal behind each front, lace where it broke. They come in sets with plain water between,
+   turn to follow the shore and run out as foam on the beach. No facets, no hooks, no see-through shallows; strokes fade out
+   before they get too small to draw, so the far sea is still. A storm's big wave is one more drawn crest.
 3. **Clouds are always in view**: a ring just above an eye-level horizon (4-15 degrees) plus a few higher, drifting slowly.
    Sky and clouds are one mesh, one draw, one program on every tier. Clouds are soft (round 17, the concepts' cumulus):
    billows wider than tall (about 2.5:1), bright where they face up and high in the cloud, cool blue-grey at the flat base;
    never thin faceted slabs. The overview frames three of them over the far sea at the top of the map, seen from above.
 4. **Warm key, cool-violet bounce**: sun `#FFE6BF` from about 38 degrees, hemisphere sky `#DCE8F8` over a violet bounce
    `#8A7290`, so faces turned from the sun stay warm-violet, never grey. Neutral tone mapping keeps the palette's hue.
-5. **Life in every view**: gulls wheel over the player's island, water twinkles on the sun side, flags and trees sway.
+5. **Life in every view**: gulls wheel over the player's island, waves roll with the wind, flags and trees sway.
 
 ## 5. Shape language and landmarks
 
@@ -184,7 +188,7 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   the same cut-stone columns (1.1-1.8 m wide, upper block at most 70% of the height, strata stepping out 0.08-0.2 m) under
   an overhanging grass lip, grass tongues over the lip, small lavender rocks at the foot, open only where the stair comes
   down. Each island aims for 2 terraces (3 on big islands) counting its landmark terrace; raised lawns are 0.9-1.4 m high.
-- **Shore**: coves with sand, foam rings around rocks and islands, a turquoise-to-cobalt gradient, a dock per island at most,
+- **Shore**: coves with sand, drawn surf rolling in to the beach, a turquoise-to-cobalt gradient, a dock per island at most,
   reeds and lilies only in sheltered coves.
 - **Life** sits where the story is: kids at hangouts and on paths, gulls over docks, ducks in coves, butterflies over beds.
 - **Charming details that tell a story**: one per district (a rocket ready to launch, a giant book open on the lawn, a
@@ -219,8 +223,8 @@ above are what make it premium, and they cost almost nothing to render.
 3. **Lighting is baked in.** Lit/shade per face and AO are written by the generator; real-time light is one hemisphere plus one
    sun. Shadow maps are a tier extra.
 4. **No post-processing in the look.** The image is finished before any post pass; bloom, GTAO and DoF are never needed.
-5. **Sky and water are cheap shaders**: a gradient sky, flat-shaded water with a vertex-colour depth gradient and foam ring
-   meshes; no reflection or refraction passes.
+5. **Sky and water are cheap shaders**: a gradient sky, one sea mesh whose waves are drawn in its shader from small maps
+   made in the build worker (low tier: coloured per corner, strokes from a texture); no reflection or refraction passes.
 6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80, a rock 12-40, a flower bed one
    instanced mesh. Merge static scenery per district, instance repeats; distance drops minor dressing, never landmarks.
 7. **Measure every round** on the low tier with all 4 course shapes; draw-call and triangle budgets live in the repo

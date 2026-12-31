@@ -1,10 +1,10 @@
-import { Group, type ShaderMaterial } from 'three';
+import { Group } from 'three';
 import { Sail } from './boat-motion';
 import { Geyser } from './geyser';
 import type { BoatHooks, PhenomenonArt, PhenomenonDeps } from './phenomenon';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 import { StormCell } from './storm-cell';
-import { SwellField } from './swell';
+import { SwellField, type SeaMesh } from './swell';
 import { Waterspout } from './waterspout';
 import { view, type Weather, type WeatherWorld } from './weather';
 import { PHENOMENA, placePhenomenon, type PhenomenonKind, type PhenomenonSpot, type WeatherPlan } from './weather-plan';
@@ -77,11 +77,10 @@ export class Phenomena implements SeaSystem {
     private readonly world: WeatherWorld,
     sky: Weather,
     hooks: BoatHooks,
-    sea: ShaderMaterial | null,
-    colours: { deep: number; foam: number; sun: readonly [number, number, number] },
+    sea: SeaMesh | null,
   ) {
-    this.swell = new SwellField(world.islands, sea, colours, env.tier === 'low');
-    env.add(this.swell.mesh);
+    this.swell = new SwellField(world.islands, sea, env.tier === 'low');
+    if (this.swell.mesh) env.add(this.swell.mesh);
     const deps: PhenomenonDeps = { env, swell: this.swell, sky, hooks };
     this.arts = { swell: new Swell(deps), storm: new StormCell(deps), spout: new Waterspout(deps), geyser: new Geyser(deps) };
     for (const [k, a] of Object.entries(this.arts)) {

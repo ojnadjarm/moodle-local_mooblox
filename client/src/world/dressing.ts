@@ -32,7 +32,9 @@ import type { SmokeSource } from './smoke';
 import { SWING_BED } from './swings';
 import { ARCH, BEDS, GROVES, type Guard, HALL, homePoint, homeYaw, HOUSES, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
 import { musicHouse, spyglassHouse } from './home-houses';
-import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
+import { ARCH_BOXES, ARCH_DISCS, archParts } from './home-shops';
+import { uprightYard } from './trades/boatyards';
+import { spoolShop } from './trades/tailors';
 import type { ShopParts } from '../hub/hub-shops';
 import type { WorksSpot } from './clockwork';
 import { WORKS_GUARD } from './landmarks/timekeeper';
@@ -825,8 +827,8 @@ class Designer {
     };
     return {
       arch: lay(ARCH, archParts(this.p), ARCH_DISCS),
-      yard: { ...lay(SHOPS.yard, hutParts(this.p), SHOPS.yard.discs), door: door(SHOPS.yard) },
-      tailor: { ...lay(SHOPS.tailor, kioskParts(this.p), SHOPS.tailor.discs), door: door(SHOPS.tailor) },
+      yard: { ...lay(SHOPS.yard, uprightYard(this.p), SHOPS.yard.discs), door: door(SHOPS.yard) },
+      tailor: { ...lay(SHOPS.tailor, spoolShop(this.p), SHOPS.tailor.discs), door: door(SHOPS.tailor) },
     };
   }
 

@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { UI_FONT } from '../ui/style';
 import type { HomeFixture, HomeFixtures } from './dressing';
 import { ARCH } from './home-plan';
-import { HUT_NAME, KIOSK_NAME } from './home-shops';
+import { UPRIGHT_NAME } from './trades/boatyards';
+import { SPOOL_NAME } from './trades/tailors';
 
 /** What the course main island's signs say: the course's name over the gateway, the two shops' names. */
 export interface HomeSignText {
@@ -76,8 +77,8 @@ export class HomeSigns {
     const quads = [
       on(quad(board.w - 0.1, board.h - 0.1, CELLS.name).translate(0, board.y, 0.16), fixtures.arch),
       on(quad(board.w - 0.1, board.h - 0.1, CELLS.name).rotateY(Math.PI).translate(0, board.y, -0.16), fixtures.arch),
-      on(quad(HUT_NAME.w, HUT_NAME.h, CELLS.yard).translate(0, HUT_NAME.y, HUT_NAME.z), fixtures.yard),
-      on(quad(KIOSK_NAME.w, KIOSK_NAME.h, CELLS.tailor).translate(0, KIOSK_NAME.y, KIOSK_NAME.z), fixtures.tailor),
+      on(quad(UPRIGHT_NAME.w, UPRIGHT_NAME.h, CELLS.yard).translate(0, UPRIGHT_NAME.y, UPRIGHT_NAME.z), fixtures.yard),
+      on(quad(SPOOL_NAME.w, SPOOL_NAME.h, CELLS.tailor).translate(0, SPOOL_NAME.y, SPOOL_NAME.z), fixtures.tailor),
     ];
     this.mesh = new Mesh(mergeGeometries(quads, false)!, new MeshBasicMaterial({ map: texture, toneMapped: false }));
     this.mesh.name = 'home-signs';

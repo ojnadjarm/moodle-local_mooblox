@@ -17,7 +17,7 @@ const CSS = `
 .mooblox-swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px; }
 .mooblox-swatch { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #fff; cursor: pointer; box-shadow: 0 0 0 2px #dde6f0;
   touch-action: manipulation; }
-@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+@media (max-width: 760px), (max-aspect-ratio: 4/5), (max-height: 500px) {
   .mooblox-tiles { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
   .mooblox-tiles.worded { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
   .mooblox-swatches { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior: contain; }

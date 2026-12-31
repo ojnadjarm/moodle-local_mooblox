@@ -170,8 +170,8 @@ export class CreatorPreview {
     this.camera.aspect = w / h;
     const tall = h / w;
     const back = h / Math.max(h / 2, h - TOOLS_PX);
-    this.camera.position.set(0, 1.75, (tall > 1.1 ? 7.4 * Math.min(tall, 1.6) : 7) * back);
-    this.camera.setViewOffset(w, h, 0, TOOLS_PX / 2, w, h);
+    this.camera.position.set(0, 1.75, (tall > 1.1 ? 7.4 * Math.min(tall, 1.6) : 7.6) * back);
+    this.camera.setViewOffset(w, h, 0, TOOLS_PX / 3, w, h);
     this.camera.lookAt(0, 1.45, 0);
     this.camera.updateProjectionMatrix();
   }

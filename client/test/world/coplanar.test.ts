@@ -9,7 +9,9 @@ import type { HomeIsland } from '../../src/boot/sea-rig';
 import { hubIsland } from '../../src/hub/hub-island';
 import { HUB_WORLD } from '../../src/hub/hub-layout';
 import { portArt } from '../../src/sea/port-art';
-import { harbours, portSites } from '../../src/sea/ports';
+import { harbours, landingOf, PORT, portSites } from '../../src/sea/ports';
+import { pierParts } from '../../src/sea/quay-art';
+import { rainbowLanding } from '../../src/sea/rainbow-landing';
 import { seaDressing } from '../../src/sea/sea-dressing';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { designWorld, type Dressing } from '../../src/world/dressing';
@@ -281,6 +283,15 @@ function propFights(g: BufferGeometry, scale: number): number {
   }
   return count;
 }
+
+describe('coplanar dock', () => {
+  it.each(['walled', 'lobby'] as const)('%s: the planks of the arm share no plane with the stage or the stone of the landing', (kind) => {
+    const all: Face[] = [];
+    const landing = rainbowLanding(landingOf({ kind }), CAMPUS.palette, 0);
+    [...pierParts(CAMPUS.palette, () => 0.9).solid, ...landing.solid, ...landing.trim].forEach((g, part) => faces(g, part, all));
+    expect(fights(all).filter((f) => f.floors && f.y < PORT.stageY + 0.1)).toEqual([]);
+  });
+});
 
 describe('coplanar props', () => {
   it('no two same-facing faces of a placed kit model share a plane (4 mm at the model\'s placed size)', async () => {

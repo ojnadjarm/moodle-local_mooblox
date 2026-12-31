@@ -16,6 +16,8 @@ const Y = PORT.stageY;
 export const FLOOR = Y + 0.2;
 /** The rings: where the red one starts, each one's width. */
 export const RING = { r0: 0.95, w: 0.36 } as const;
+/** The arm's planks: a little under the stage and the landing's coping, which lie over their ends. */
+const ARM_Y = Y - 0.025;
 const REACH = RING.r0 + RING.w * RAINBOW.length;
 /** The rainbow as half an ellipse: half its span, its height, half its depth; a block's length and how many the red band has. */
 export const BOW = { a: 90, b: 30, deep: 0.72, block: 0.62, red: 12 } as const;
@@ -144,8 +146,8 @@ export function rainbowLanding(b: Landing, p: LookPalette, yaw: number): { solid
   const cut = (t: number, y0: number, y1: number, e: number): Vector3[] => [[-e, y0], [e, y0], [e, y1], [-e, y1]].map(([s, y]) => aside(t, s!).setY(y!));
   for (let k = 0; k < n; k++) {
     const tone = [p.wood, 0xc99a62, p.wood, 0xa8743f][(k * 7) % 4]!;
-    solid.push(wood(skin([cut((k + 0.06) / n, Y - 0.2, Y, half), cut((k + 0.94) / n, Y - 0.2, Y, half)], tone)));
-    solid.push(wood(skin([cut(k / n, Y - 0.3, Y - 0.12, half - 0.12), cut((k + 1) / n, Y - 0.3, Y - 0.12, half - 0.12)], p.woodDark)));
+    solid.push(wood(skin([cut((k + 0.06) / n, ARM_Y - 0.2, ARM_Y, half), cut((k + 0.94) / n, ARM_Y - 0.2, ARM_Y, half)], tone)));
+    solid.push(wood(skin([cut(k / n, ARM_Y - 0.3, ARM_Y - 0.12, half - 0.12), cut((k + 1) / n, ARM_Y - 0.3, ARM_Y - 0.12, half - 0.12)], p.woodDark)));
   }
   const post = (q: Vector3, up: number, foot = WATER_Y - 1.2): void => {
     solid.push(wood(limb([[q.x, foot, q.z, 0.25], [q.x, up, q.z, 0.19]], p.woodDark, 6)));

@@ -109,5 +109,9 @@ function scallop(): { ears: BufferGeometry[]; faces: BufferGeometry; lining: Buf
   }
   // An ear either side of the hinge, three ribs each.
   const ears = [-1, 1].flatMap((s) => [0, 1, 2].map((k) => plate([[s * 0.8, 0, 0], [s * (1.0 + k * 0.52), 0.95 - k * 0.2, -0.08], [s * (1.52 + k * 0.52), 0.75 - k * 0.2, -0.08], [s * 2.5, 0, 0]].map(([x, y, z]) => [x!, THEATRE.y + y!, SHELL.z - 1.82 + z! - k * 0.03] as const), 0.22, [0xf6a08a, 0xf28a70, 0xf07a5f][k]!)));
-  return { ears, faces: painted(pos, col), lining: painted(core, core.map(() => 1)) };
+  const faces = painted(pos, col);
+  // The inside has its back to the sun all day: a paint brighter than white keeps it coral and pearl in its own shade.
+  const [normal, colour] = [faces.getAttribute('normal'), faces.getAttribute('color')];
+  for (let i = 0; i < normal.count; i++) if (normal.getZ(i) > 0.05) colour.setXYZ(i, colour.getX(i) * 1.6, colour.getY(i) * 1.5, colour.getZ(i) * 1.45);
+  return { ears, faces, lining: painted(core, core.map(() => 1)) };
 }

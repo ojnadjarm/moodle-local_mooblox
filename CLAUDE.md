@@ -31,11 +31,12 @@ new work is told in its commit message).
 - **Same course, same world.** Layout is seeded by course id. When the course changes, the sea updates in place: no reload, no flash, music
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
-  The Book and quests suggest only with a guide (Path flow, or the course's own setting); without one the big button offers the nearest thing
-  still to do. A locked target is refused with its reason.
-- **A calm screen: the bag, the settings gear, one big button, the world.** Anything new for the screen goes in the bag (`ui/bag.ts`, Enter),
-  a choice of the player's in the settings (`ui/settings.ts`, Escape; the keys of both in `ui/screen-keys.ts`), or on the big button: an
-  `eKey()` action with a prompt, or a pointing target with a `step`. Character and boat change only at the Tailor and the Boatyard.
+  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way, with the amber pin (`lead` on a pointing
+  target); without either nothing on the screen suggests. A locked target is refused with its reason.
+- **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
+  a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
+  screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in
+  `ui/screen-keys.ts`). Character and boat change only at the Tailor and the Boatyard.
 - **Playable with only a mouse, or only a finger.** A click or tap walks, sails, or goes to a thing and uses it; anything new to use adds
   itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. The mouse turns the
   view as a drag does, no button held: a first key or click holds the pointer (`player/mouse-look.ts`), the mark in the view aims

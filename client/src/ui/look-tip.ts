@@ -8,13 +8,14 @@ const CSS = `
 .mooblox-look-tip[hidden] { display: none; }
 `;
 
-/** Seconds without moving after which the tip shows. */
+/** Seconds without moving after which the tip shows, and how long it stays. */
 const LOST = 10;
+const SHOWN = 10;
 
 /** Whether the player has found out how to move, kept across places. */
 let knows = false;
 
-/** One tip on how to move, for a player who has not moved after a while; gone for good at the first step. */
+/** One tip on how to move, for a player who has not moved after a while; gone for good at the first step or once it has had its time. */
 export class LookTip {
   readonly root: HTMLElement;
   private idle = 0;
@@ -30,7 +31,7 @@ export class LookTip {
     host.appendChild(this.root);
   }
 
-  /** The player just moved. */
+  /** The player just moved, or had the time to read it. */
   used(): void {
     knows = true;
     this.root.hidden = true;
@@ -41,6 +42,7 @@ export class LookTip {
     if (knows) return;
     this.idle += dt;
     if (this.idle < LOST) return;
+    if (this.idle > LOST + SHOWN) return this.used();
     const text = this.strings[`tip_${this.touch ? this.controls.touch : this.controls.pc}`];
     if (this.root.textContent !== text) this.root.textContent = text;
     this.root.hidden = false;

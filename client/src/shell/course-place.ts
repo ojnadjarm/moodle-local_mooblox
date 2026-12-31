@@ -217,7 +217,7 @@ export class CoursePlace implements Place {
     }));
     scope.defer(() => marks.dispose());
     // The way out by boat: a pick of the hub or another course raises its arch off the port; the Lobby in the bag picks the hub.
-    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, words, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
     gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));

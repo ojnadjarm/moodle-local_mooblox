@@ -183,7 +183,7 @@ async function goThere(page, rig, id) {
   const ok = await page.evaluate(() => {
     const m = window.mooblox;
     const p = m.ports[0];
-    return m.sailTo(p.x + Math.sin(p.yaw) * 60, p.z + Math.cos(p.yaw) * 60, 0, 'the test buoy');
+    return m.sailTo(p.x + Math.sin(p.yaw) * 60, p.z + Math.cos(p.yaw) * 60, 0);
   });
   await page.waitForTimeout(400);
   const first = await page.evaluate(where, id);

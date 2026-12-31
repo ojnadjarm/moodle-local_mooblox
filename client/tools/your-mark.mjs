@@ -97,14 +97,14 @@ async function pref(page) {
 
 /** In-page: the store behind this place's marks. */
 const STORE = `(window.mooblox.marks.marks ?? window.mooblox.marks.book.marks)`;
-/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the trail, the big button when it leads there. */
+/** In-page: what stands for the mark now: own flags shown, arches standing, the beam, the trail, the pin when it leads there. */
 function signs() {
   const v = window.mooblox;
   let flags = 0;
   v.view.stage.scene.traverse((o) => {
     if (o.name === 'own-flag' && o.visible) flags++;
   });
-  const step = v.pointing.step?.step;
+  const pin = v.pointing.lead;
   const gate = v.out ? v.out().raised : (v.gate?.raised ?? 0);
   return {
     mark: v.marks.mark,
@@ -114,7 +114,7 @@ function signs() {
     gate,
     to: v.out ? v.out().to : (v.gate?.course ?? null),
     beam: v.hub?.horizon?.beam ?? null,
-    pennant: step?.rank === 0 ? step.name : null,
+    pennant: pin?.lead.own ? (pin.lead.sail?.name ?? pin.name) : null,
   };
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

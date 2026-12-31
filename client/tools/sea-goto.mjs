@@ -1,7 +1,7 @@
 // Go there and the next step on a live course: node tools/sea-goto.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rigs medium,low] [--dist <dir>]
-// Per rig: the quest card and the Next mark name the same next step (at start, after completing one activity, after a reload);
+// Per rig: the quest card and the pin name the same next step (at start, after completing one activity, after a reload);
 // the Book's Go there to another island walks to the port, boards, sails and docks there, then walks to the activity (T2737); E skips a voyage;
-// during a trip the big button names the trip's island, after arrival and after Skip the next step again; the island tag never sits under the HUD;
+// during a trip Skip shows beside Full sail and no big button does, after arrival and after Skip the pin is on the next step again; the island tag never sits under the HUD;
 // Full sail (T2772: F, or a tap on the phone rig) shows at sea, turns on, sails the trip in and is gone on arrival, off on the next trip;
 // a camera drag leaves a voyage sailing, a steer (W, or the stick on the phone rig) cancels it with full sail kept on, the boat free sailing and the Go there mark left on the compass (T2774).
 // Completing moves the next step on only under a guide (Path flow or "Guide to activities", T2729): a course without one skips that check. Writes results.json.
@@ -33,7 +33,7 @@ const play = `${live}/local/mooblox/play.php?id=${course}`;
 const ready = (page) => page.waitForFunction(() => window.mooblox?.view && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 }).then(() => true, () => false);
 const settle = (page, ms) => page.waitForTimeout(ms);
 
-/** In-page: the next step as the course's guide says (the flow's, or the first open, tracked, unfinished activity; none without a guide) and what the quest card and the big button show. */
+/** In-page: the next step as the course's guide says (the flow's, or the first open, tracked, unfinished activity; none without a guide) and what the quest card and the pin show. */
 function agreement() {
   const m = window.mooblox;
   const w = m.store.world;
@@ -44,9 +44,9 @@ function agreement() {
   // Rewards off (T2735): no quest card, the big button alone names the step.
   const shown = !!card && !card.closest('.mooblox-hud-rewards[hidden]') && !card.hidden;
   const quest = shown ? (card.querySelector('span')?.textContent ?? '') : '';
-  const mark = m.pointing.step?.step.name ?? '';
-  // Without a guide the button offers anything still to do.
-  if (!act) return { ok: mark === '' || (!w.guide && w.sections.some((s) => s.name === mark || s.activities.some((a) => a.name === mark && a.available && !done(a.completion)))), act: null, quest, mark };
+  const pin = m.pointing.lead;
+  const mark = pin?.lead.sail?.name ?? pin?.name ?? '';
+  if (!act) return { ok: mark === '', act: null, quest, mark };
   const sec = w.sections.find((s) => s.id === act.sectionId);
   const ok = (!shown || quest === `Finish ${sec.name}`) && [sec.name, act.name].includes(mark);
   return { ok, act: act.name, section: sec.name, quest: shown ? quest : '(no card)', mark };
@@ -88,17 +88,18 @@ function farActivity(prefer) {
   return a ? { id: a.id, name: a.name, island: islandOf(a.sectionId), sectionId: a.sectionId, section: sec.name } : null;
 }
 
-/** In-page: where the big button says the trip goes ("Reading" of "Sailing to Reading"), else the step it offers. */
+/** In-page: whether Skip shows, whether the big button does, and where the pin leads. */
 function flagName() {
-  const trip = document.querySelector('.mooblox-prompt[data-kind="sea"]:not([hidden]) small')?.textContent.match(/^Sailing to (.*)$/);
-  return trip?.[1] ?? window.mooblox.pointing.step?.step.name ?? '';
+  const seen = (q) => [...document.querySelectorAll(q)].some((e) => e.offsetParent !== null);
+  const pin = window.mooblox.pointing.lead;
+  return { skip: seen('.mooblox-sea-hud .skip-trip'), button: seen('.mooblox-prompt-go'), pin: pin?.lead.sail?.name ?? pin?.name ?? '' };
 }
 
 /** In-page: a written name against every HUD box it must not sit under; '' when clear. */
 function tagClash() {
   for (const tag of document.querySelectorAll('.mooblox-point-tag.named:not([hidden]) span')) {
     const t = tag.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.mooblox-corner-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .full-sail')) {
+    for (const el of document.querySelectorAll('.mooblox-corner-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .helm button')) {
       const r = el.getBoundingClientRect();
       if (r.width && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.textContent} under ${el.className}`;
     }
@@ -169,14 +170,14 @@ async function rig(name) {
     }, null, { timeout: 15000 }).catch(() => undefined);
     await settle(page, 800);
     const a = await page.evaluate(agreement);
-    check(`quest card and big button agree ${label}`, a.ok, `next "${a.act}" (${a.section}); card "${a.quest}", mark "${a.mark}"`);
+    check(`quest card and pin agree ${label}`, a.ok, `next "${a.act}" (${a.section}); card "${a.quest}", mark "${a.mark}"`);
     return a;
   };
 
   // 1. At the start.
   await page.goto(play);
   if (!(await ready(page))) throw new Error(`${name}: the world did not open`);
-  // A mark another tool left (saved to Moodle) would stand in the button for the Next step.
+  // A mark another tool left (saved to Moodle) would stand in the pin for the Next step.
   await page.evaluate(() => {
     const m = window.mooblox.marks;
     if (m?.mark) (m.marks ?? m.book?.marks)?.clear();
@@ -196,7 +197,7 @@ async function rig(name) {
   const sailS = (Date.now() - t0) / 1000;
   await settle(page, 2500);
   const sailing = await page.evaluate(flagName);
-  check('the big button names the trip during the voyage', far && sailing === far.section, `sailing to ${far?.section}: flag "${sailing}"`);
+  check('Skip and no big button during the voyage', far && sailing.skip && !sailing.button, JSON.stringify(sailing));
   const offered = await page.evaluate(fullSail);
   if (RIGS[name].hasTouch) await page.tap('.mooblox-sea-hud .full-sail').catch(() => undefined);
   else await page.keyboard.press('KeyF');
@@ -223,7 +224,7 @@ async function rig(name) {
   check('Go there to another island walks to the port and sails there', pressed && sailed && leaving.island !== far.island && there.island === far.island && there.near === far.id, `${far?.name} on island ${far?.island}: left as ${leaving.mode}, sailing ${sailS.toFixed(1)} s, landed ${landedS.toFixed(1)} s, at the activity ${totalS.toFixed(1)} s`);
   await agree('after the trip arrives');
 
-  // 2b. Go there again, to an island off the next step, and Skip it (E): the big button names the trip, then the next step.
+  // 2b. Go there again, to an island off the next step, and Skip it (E).
   const far2 = await page.evaluate(farActivity, null);
   const pressed2 = far2 ? await goThere(page, far2.id) : false;
   await page.waitForFunction(() => window.mooblox.mode === 'sail', null, { timeout: 60000 }).catch(() => undefined);
@@ -231,7 +232,7 @@ async function rig(name) {
   const sailing2 = await page.evaluate(flagName);
   const offered2 = await page.evaluate(fullSail);
   check('the next voyage starts at normal pace', offered2 === 'off', `"${offered2}"`);
-  check('the big button names the trip before a Skip', pressed2 && sailing2 === far2.section, `sailing to ${far2?.section}: flag "${sailing2}"`);
+  check('Skip is offered', pressed2 && sailing2.skip, JSON.stringify(sailing2));
   await shot(page, '3b-voyage');
   await page.keyboard.press('KeyE');
   await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far2?.island, { timeout: 30000 }).catch(() => undefined);
@@ -268,7 +269,7 @@ async function rig(name) {
   else await page.keyboard.up('KeyW');
   check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on', JSON.stringify(helm));
   // The Book's Go there marked the activity: the mark stays as a plain mark; cleared so the next checks see the guide's Next alone.
-  check('the cancelled trip leaves its mark on the big button', helm.flag === far3?.section, `flag "${helm.flag}", trip to ${far3?.section}`);
+  check('the cancelled trip leaves its pin', helm.flag.pin === far3?.section, `pin "${helm.flag.pin}", trip to ${far3?.section}`);
   await page.evaluate(() => window.mooblox.marks.marks.clear());
 
   // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.

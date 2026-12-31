@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.71 (why an island is locked, and what you found)';
-$plugin->version = 2026122221;
+$plugin->release = '0.3.72 (the big button only at a thing to use)';
+$plugin->version = 2026122223;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

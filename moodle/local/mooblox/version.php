@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.99 (islands on the course map never lie on each other)';
-$plugin->version = 2026123128;
+$plugin->release = '0.3.100 (islands on the course map never lie on each other)';
+$plugin->version = 2026123129;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

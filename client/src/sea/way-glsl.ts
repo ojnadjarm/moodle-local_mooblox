@@ -9,6 +9,7 @@ const f = (v: number): string => v.toFixed(3);
 
 const PARS = /* glsl */ `
 uniform vec4 uWayAt;                   // middle x, z of what is lit, its reach squared, seconds
+uniform int uWayN;                     // arrows that lie there, the first ones below
 uniform vec4 uWay[${WAY_SLOTS}];       // an arrow's tip x, z, the way it points
 uniform vec4 uWayLit[${WAY_SLOTS}];    // its height at the tip, rise a metre back, how far it woke (below 0: it goes out), metres left to the goal; a wave's size
 vec2 wayIn(vec4 a, vec2 p) { p -= a.xy; return vec2(p.x * a.w - p.y * a.z, -dot(p, a.zw)); }`;
@@ -36,10 +37,10 @@ vec3 wayPaint(vec3 col, vec3 w) {
   vec2 o = w.xz - uWayAt.xy;
   if (dot(o, o) > uWayAt.z) return col;
   float stone = 0.0, joint = 0.0, spill = 0.0, level = 0.0, rim = 0.0;
-  for (int i = 0; i < ${WAY_SLOTS}; i++) {
+  for (int i = 0; i < uWayN; i++) {
     vec4 lit = uWayLit[i];
     vec2 p = wayIn(uWay[i], w.xz);
-    if (lit.z == 0.0 || abs(p.x) > ${f(ARROW.half + 0.5)} || abs(p.y - ${f(ARROW.long / 2)}) > ${f(ARROW.long / 2 + 0.5)}) continue;
+    if (abs(p.x) > ${f(ARROW.half + 0.5)} || abs(p.y - ${f(ARROW.long / 2)}) > ${f(ARROW.long / 2 + 0.5)}) continue;
     float up = w.y - lit.x - lit.y * p.y;
     // A kerb, and what lies beyond it, is no part of it.
     if (up > uWayGive[i] + W_BLADES || up < -uWayGive[i]) continue;
@@ -95,7 +96,7 @@ export const WAY_GRASS = {
   pars: PARS,
   lie: /* glsl */ `vec2 wayO = plant.xy - uWayAt.xy;
 if (dot(wayO, wayO) < uWayAt.z) {
-  for (int i = 0; i < ${WAY_SLOTS}; i++) {
+  for (int i = 0; i < uWayN; i++) {
     vec2 p = wayIn(uWay[i], plant.xy);
     float in_ = (1.0 - smoothstep(${f(ARROW.half)}, ${f(ARROW.half + 0.4)}, abs(p.x))) * (1.0 - smoothstep(${f(ARROW.long / 2)}, ${f(ARROW.long / 2 + 0.4)}, abs(p.y - ${f(ARROW.long / 2)})));
     transformed.y *= 1.0 - 0.88 * in_ * abs(uWayLit[i].z);
@@ -112,12 +113,12 @@ vec3 wayPaint(vec3 col, vec2 w) {
   float t = uWayAt.w;
   float bob = (textureGrad(uWaves, w * 0.03 + fract(vec2(0.012, -0.009) * t), gx * 0.03, gy * 0.03).r - 0.5) * 1.5;
   float back = ${f(WAVE.light)}, x = 0.0, woke = 0.0, wide = 1.0;
-  for (int i = 0; i < ${WAY_SLOTS}; i++) {
+  for (int i = 0; i < uWayN; i++) {
     float size = max(uWayLit[i].w, 0.01);
     vec2 p = wayIn(uWay[i], w) / size;
     p.x = abs(p.x + bob * 0.5);
     float b = p.y - p.x * ${f(WAVE.back)} + bob;
-    if (uWayLit[i].z != 0.0 && b >= 0.0 && b < back && p.x < ${f(WAVE.half)}) { back = b; x = p.x; woke = abs(uWayLit[i].z); wide = size; }
+    if (b >= 0.0 && b < back && p.x < ${f(WAVE.half)}) { back = b; x = p.x; woke = abs(uWayLit[i].z); wide = size; }
   }
   if (woke <= 0.0) return col;
   float px = min((length(gx) + length(gy)) * 1.6 / wide, 3.0);

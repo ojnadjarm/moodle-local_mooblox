@@ -67,7 +67,7 @@ export class Way {
   private readonly tips = new Float32Array(WAY_SLOTS * 4);
   private readonly lit = new Float32Array(WAY_SLOTS * 4);
   private readonly give = new Float32Array(WAY_SLOTS);
-  private readonly uniforms = { uWayAt: { value: this.at }, uWay: { value: this.tips }, uWayLit: { value: this.lit }, uWayGive: { value: this.give }, uWayGoal: { value: this.goalAt }, uWayRing: { value: 0 } };
+  private readonly uniforms = { uWayN: { value: 0 }, uWayAt: { value: this.at }, uWay: { value: this.tips }, uWayLit: { value: this.lit }, uWayGive: { value: this.give }, uWayGoal: { value: this.goalAt }, uWayRing: { value: 0 } };
   private readonly slots: (Arrow | null)[] = new Array<Arrow | null>(WAY_SLOTS).fill(null);
   private line: Line | null = null;
   private goal: WayGoal | null = null;
@@ -141,6 +141,7 @@ export class Way {
       this.wake(line);
     }
     let far = 0;
+    let n = 0;
     for (let i = 0; i < WAY_SLOTS; i++) {
       const a = slots[i];
       if (a) {
@@ -153,15 +154,15 @@ export class Way {
         else {
           const q = a.line.sea ? (a.pose = this.pose(a.line, a.k)) : a.pose;
           const shown = a.woke * (1 - smooth(reach * 0.7, reach, ahead)) * (a.line.sea ? smooth(4 * size, 11 * size, ahead) * smooth(0.5, 3, left) : 1);
-          this.tips.set([q.x, q.z, q.s, q.c], i * 4);
-          this.lit.set([q.y, q.rise, a.out ? -shown : shown, a.line.sea ? size : left], i * 4);
-          this.give[i] = q.give;
+          if (shown === 0) continue;
+          this.tips.set([q.x, q.z, q.s, q.c], n * 4);
+          this.lit.set([q.y, q.rise, a.out ? -shown : shown, a.line.sea ? size : left], n * 4);
+          this.give[n++] = q.give;
           far = Math.max(far, Math.hypot(q.x - p.x, q.z - p.z) + (a.line.sea ? WAVE.half * (WAVE.back + 1) + WAVE.light : ARROW.long + 1));
-          continue;
         }
       }
-      this.lit[i * 4 + 2] = 0;
     }
+    this.uniforms.uWayN.value = n;
     far = Math.max(far, this.stepGoal(dt, p));
     // The shaders look no further than this.
     at.set(p.x, p.z, far ** 2, (at.w + dt) % 1000);
@@ -174,7 +175,7 @@ export class Way {
 
   /** The arrows on show, by tip and how far each woke (probes). */
   get arrows(): { readonly x: number; readonly z: number; readonly y: number; readonly woke: number }[] {
-    return this.slots.flatMap((a, i) => (a ? [{ x: this.tips[i * 4]!, z: this.tips[i * 4 + 1]!, y: this.lit[i * 4]!, woke: this.lit[i * 4 + 2]! }] : []));
+    return Array.from({ length: this.uniforms.uWayN.value }, (_, i) => ({ x: this.tips[i * 4]!, z: this.tips[i * 4 + 1]!, y: this.lit[i * 4]!, woke: this.lit[i * 4 + 2]! }));
   }
 
   /** The next arrow in reach that sleeps wakes, once the ground under it is known. */

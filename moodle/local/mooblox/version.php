@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.89 (the sea is drawn: waves in brush strokes)';
-$plugin->version = 2026123118;
+$plugin->release = '0.3.91 (the sea is drawn: waves in brush strokes)';
+$plugin->version = 2026123120;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

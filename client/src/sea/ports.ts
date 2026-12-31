@@ -282,9 +282,9 @@ export function wrap(a: number): number {
 /** Open-water lead past a mouth before a route may turn (m). */
 const LEAD = 20;
 
-/** A sea route from one port mouth to another: straight out of the first, round the islands and the walls of `ports` in the way, in on the second's axis. */
-export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[], ports: readonly Harbour[] = []): { x: number; z: number }[] {
-  const a2 = { x: a.x + Math.sin(a.yaw) * LEAD, z: a.z + Math.cos(a.yaw) * LEAD };
+/** A sea route from one port mouth to another: straight out of the first for `lead` m, round the islands and the walls of `ports` in the way, in on the second's axis. */
+export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[], ports: readonly Harbour[] = [], lead = LEAD): { x: number; z: number }[] {
+  const a2 = { x: a.x + Math.sin(a.yaw) * lead, z: a.z + Math.cos(a.yaw) * lead };
   const b2 = { x: b.x + Math.sin(b.yaw) * LEAD, z: b.z + Math.cos(b.yaw) * LEAD };
   return [{ x: a.x, z: a.z }, ...openWay(a2, b2, [...islands, ...wallDiscs(ports)]), { x: b.x, z: b.z }];
 }

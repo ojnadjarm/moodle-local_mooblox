@@ -185,6 +185,8 @@ export interface District {
   meadows?: readonly Meadow[];
   /** An island so wide that a view holds only some of it: merged by place, so that the rest is not drawn, nor the fine detail of a far place. */
   readonly wide?: boolean;
+  /** Its kerbs in plan, where the island keeps them here. */
+  readonly kerbs?: KerbPiece[];
 }
 
 /** Everything the designer decides for a course; pure data, the same for the same layout and seed. */

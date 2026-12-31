@@ -33,15 +33,14 @@ export const HUB_ISLAND_R = 36;
  * ground is kept free of the town's dressing. The boatyard and the tailor's shop are buildings of their own (`SHOPS`).
  */
 export const FIXTURES = {
-  board: { u: -1.8, v: -6.2, turn: 2.73, clear: 3.2 },
+  board: { u: -1.9, v: -6.7, turn: 1.7, clear: 3.2 },
   treasury: [
     { u: -11.75, v: 3.25, turn: Math.PI / 4, clear: 1.3 },
     { u: -11.75, v: -3.25, turn: -Math.PI / 4, clear: 1.3 },
     { u: -18.25, v: 3.25, turn: (3 * Math.PI) / 4, clear: 1.3 },
     { u: -18.25, v: -3.25, turn: (-3 * Math.PI) / 4, clear: 1.3 },
   ],
-  hall: { u: -28.5, v: 0, turn: 0, clear: 4.2 },
-  logo: { u: -42.4, v: 0, turn: 0, clear: 1.2 },
+  hall: { u: -28.6, v: -13, turn: 0.78, clear: 4.2 },
   globe: { u: -15, v: 0, turn: 0, clear: 1.6 },
 } as const satisfies Record<string, PortSpot | readonly PortSpot[]>;
 
@@ -58,8 +57,8 @@ interface Shop extends UV {
  * out of the shed's door; the tailor's on the market side. The door spot is where the kid walks up to and E opens the customiser.
  */
 export const SHOPS = {
-  boatyard: { u: -14.5, v: 14.8, turn: -0.7, door: 4.3, discs: [[-2.2, -2.1, 1.7], [0, -2.1, 1.7], [2.2, -2.1, 1.7], [-2.2, 0.1, 1.7], [0, 0.1, 1.7], [2.2, 0.1, 1.7], [0, 1.8, 1.25], [3.65, 0.5, 0.55], [-2.0, 2.9, 0.7]] },
-  tailor: { u: -14.5, v: -14.8, turn: 0.7, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
+  boatyard: { u: -12, v: 15.8, turn: -0.7, door: 4.3, discs: [[-2.2, -2.1, 1.7], [0, -2.1, 1.7], [2.2, -2.1, 1.7], [-2.2, 0.1, 1.7], [0, 0.1, 1.7], [2.2, 0.1, 1.7], [0, 1.8, 1.25], [3.65, 0.5, 0.55], [-2.0, 2.9, 0.7]] },
+  tailor: { u: -12, v: -15.8, turn: 0.7, door: 3.9, discs: [[-2.3, -1.35, 1.73], [0, -1.35, 1.73], [2.3, -1.35, 1.73], [-2.3, 1.05, 1.73], [0, 1.05, 1.73], [2.3, 1.05, 1.73], [-3.2, 2.85, 0.7], [3.3, 2.9, 0.7]] },
 } as const satisfies Record<string, Shop>;
 
 /**
@@ -67,9 +66,9 @@ export const SHOPS = {
  * right street, the Kettle on the market street, its counter to the street.
  */
 export const HOUSES = {
-  story: { u: -29, v: 12.9, turn: -1, door: 4.2, discs: [[-1.5, -1.05, 1.8], [1.5, -1.05, 1.8], [-1.5, 1.05, 1.8], [1.5, 1.05, 1.8], [-3.2, 0, 0.8]] },
-  weather: { u: -40, v: 10.5, turn: -0.6, door: 3.8, discs: [[-1, -0.95, 1.65], [1, -0.95, 1.65], [-1, 0.95, 1.65], [1, 0.95, 1.65], [-1.7, -2.6, 0.6], [2.9, -1.7, 0.75]] },
-  kettle: { u: -28.6, v: -17.6, turn: 1.22, door: 6.5, discs: [[0, 0, 3.45], [3.6, 0, 0.75], [-1.1, 3.55, 0.75], [0, 3.55, 0.75], [1.1, 3.55, 0.75], [-2.3, 3.7, 0.6], [-0.45, -3.9, 0.65], [0.45, -3.9, 0.65], [-2.4, -2.4, 0.8]] },
+  story: { u: -24, v: 22, turn: -1.18, door: 4.2, discs: [[-1.5, -1.05, 1.8], [1.5, -1.05, 1.8], [-1.5, 1.05, 1.8], [1.5, 1.05, 1.8], [-3.2, 0, 0.8]] },
+  weather: { u: -29.8, v: 14.6, turn: -0.8, door: 3.8, discs: [[-1, -0.95, 1.65], [1, -0.95, 1.65], [-1, 0.95, 1.65], [1, 0.95, 1.65], [-1.7, -2.6, 0.6], [2.9, -1.7, 0.75]] },
+  kettle: { u: -24, v: -22, turn: 1.18, door: 6.5, discs: [[0, 0, 3.45], [3.6, 0, 0.75], [-1.1, 3.55, 0.75], [0, 3.55, 0.75], [1.1, 3.55, 0.75], [-2.3, 3.7, 0.6], [-0.45, -3.9, 0.65], [0.45, -3.9, 0.65], [-2.4, -2.4, 0.8]] },
 } as const satisfies Record<string, Shop>;
 /** Where the one rig of the houses' moving parts stands. */
 export const WORKS_AT: UV = { u: -33, v: -3 };
@@ -86,9 +85,6 @@ export function shopPoint(s: UV & { readonly turn: number }, x: number, z: numbe
 
 /** The hall's radius (its pedestal ring, `world/trophy-hall.ts`). */
 export const HALL_R = 3.6;
-/** The logo gateway's scale (its own frame: posts 12.8 m apart, beam at 9.6 m) and post spread once scaled. */
-export const LOGO_SCALE = 0.72;
-const LOGO_POST = 6.4 * LOGO_SCALE;
 
 /** Every fixture spot of the hub, placed in the frame of its port: the tailor and the boatyard are their door spots, `shops` their buildings. */
 export interface HubSpots {
@@ -97,7 +93,6 @@ export interface HubSpots {
   readonly treasury: readonly Spot[];
   readonly boatyard: Spot;
   readonly hall: Spot;
-  readonly logo: Spot;
   readonly globe: Spot;
   readonly shops: { readonly tailor: Spot; readonly boatyard: Spot };
 }
@@ -117,7 +112,6 @@ export function hubSpots(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): HubSpots {
     treasury: FIXTURES.treasury.map(at),
     boatyard: at(shopDoor(boatyard)),
     hall: at(FIXTURES.hall),
-    logo: at(FIXTURES.logo),
     globe: at(FIXTURES.globe),
     shops: { tailor: at(tailor), boatyard: at(boatyard) },
   };
@@ -130,10 +124,10 @@ export function shopDiscs(s: Shop): (UV & { r: number })[] {
 
 /** Ground the designer leaves free for the fixtures: one circle per fixture, two for the logo gateway's posts, the shops' footprints and doorsteps. */
 export function clearGround(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): Circle[] {
-  const { logo, treasury, ...one } = FIXTURES;
+  const { treasury, ...one } = FIXTURES;
   const circle = (s: UV & { readonly clear: number }): Circle => ({ ...portPoint(port, s.u, s.v), radius: s.clear });
   const shops = Object.values(SHOPS).flatMap((s) => [...shopDiscs(s).map((d) => circle({ ...d, clear: d.r })), circle({ ...shopDoor(s), clear: DOORSTEP })]);
-  return [...Object.values(one).map(circle), ...treasury.map(circle), ...[-1, 1].map((k) => circle({ ...logo, v: logo.v + k * LOGO_POST })), ...shops];
+  return [...Object.values(one).map(circle), ...treasury.map(circle), ...shops];
 }
 
 /** Metres from a fixture's spot within which its prompt shows (E or tap). */

@@ -20,22 +20,20 @@ import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
 import { kettle, SPOUT, storyHouse, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
-import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, LIGHTHOUSE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
-import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
+import { DRAGON_DISCS, DRAGON_TOP, EGG_AT } from './sleeping-dragon';
+import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, PARK, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
+import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
 const DEG = Math.PI / 180;
 const ROCK_TINT = 0xf0e2f4;
-/** The lighthouse's plinth reach (m) and its top over the hill (the pennant's foot). */
-const LIGHT_FOOT = 3.3;
-const LIGHT_TOP = 18.9;
 /** The walks' lamps: the walk and the corner of it each stands by. */
-const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 6], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
+const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 4], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
 /** Benches beyond the town, and what each looks at: the lagoon from its arm and from the arm's head, the sea from the back and from behind the hill, the maze's green. */
 const VIEWS: readonly (readonly [UV, UV])[] = [
   [{ u: 9.5, v: 44.2 }, { u: 10, v: 0 }],
   [{ u: 44.6, v: 22.8 }, { u: 0, v: 0 }],
-  [{ u: -41, v: 34.2 }, { u: -50, v: 80 }],
+  [{ u: -38.5, v: 36 }, { u: -45, v: 80 }],
   [{ u: -72.6, v: -1 }, { u: -120, v: -1 }],
   [{ u: -51.5, v: -29.4 }, { u: -44, v: -36.5 }],
 ];
@@ -101,7 +99,7 @@ class Town {
     this.walks();
     this.district.meadows = [this.green(), ...TIERS.map((_, k) => this.terrace(k))];
     const tree = this.world(BLOSSOM);
-    const light = this.world(LIGHTHOUSE);
+    const dragon = this.world(TIERS[0]!);
     const start = portPoint(this.port, -3, 0);
     return {
       districts: [this.district],
@@ -113,11 +111,11 @@ class Town {
       smoke: this.smoke,
       works: this.works,
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
-      landmarks: [{ theme: 'hub', x: light.x, z: light.z, y: TIERS[1]!.y, reach: LIGHT_FOOT, top: TIERS[1]!.y + LIGHT_TOP }],
+      landmarks: [{ theme: 'hub', x: dragon.x, z: dragon.z, y: TIERS[0]!.y, reach: 15, top: TIERS[0]!.y + DRAGON_TOP }],
       stairs: hill.stairs,
       lookouts: [],
       kerbs: [],
-      focus: light,
+      focus: dragon,
       start: { ...start, face: this.port.yaw + Math.PI },
       occupancy: this.occ,
       hall: null,
@@ -128,12 +126,11 @@ class Town {
 
   /** The fixtures' ground (board, plinths, hall, gateway posts, globe, the shops and their doorsteps) and the lighthouse: taken, and walked round. */
   private fixtures(): void {
-    const { logo, treasury, hall, ...one } = FIXTURES;
+    const { treasury, hall, ...one } = FIXTURES;
     for (const s of [...Object.values(one), ...treasury]) this.take(s, s.clear, true);
     this.take(hall, HALL_R + 0.4, true);
-    for (const k of [-1, 1]) this.take({ u: logo.u, v: logo.v + k * 6.4 * LOGO_SCALE }, logo.clear, true);
-    this.take(LIGHTHOUSE, LIGHT_FOOT, true);
-    this.take(LIGHT, 2, true);
+    for (const [x, z, r] of DRAGON_DISCS) this.take({ u: TIERS[0]!.u + z, v: TIERS[0]!.v + x }, r, true);
+    this.take(LIGHT, 3.2, true);
     for (const shop of [...Object.values(SHOPS), ...Object.values(HOUSES)]) {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
@@ -163,7 +160,7 @@ class Town {
     }
   }
 
-  /** A pair of lanterns where a walk begins: the plaza's way in from the quay, the beach lane, the market street, and each stair's head; one at each turn of the walks beyond the town. */
+  /** A pair of lanterns where a walk begins: the plaza's way in from the quay, the beach lane and the market street; one at each turn of the walks beyond the town. */
   private lamps(): void {
     const post = (q: UV): void => {
       const w = this.world(q);
@@ -173,12 +170,11 @@ class Town {
     };
     const pair = (q: UV, along: number, side: number): void => [-1, 1].forEach((k) => post(at(q, along + Math.PI / 2, k * side)));
     for (const k of [-1, 1]) post(at(PLAZA, k * 0.68, PLAZA.r + 0.8));
-    for (const [a, b] of STREETS.slice(2)) pair(at(a, bearing(a, b), 1.4), bearing(a, b), STREET_HALF + 0.8);
+    for (const [a, b] of STREETS.slice(0, 2)) pair(at(a, bearing(a, b), 1.4), bearing(a, b), STREET_HALF + 0.8);
     for (const [line, at] of LAMPS) {
       const [a, b] = [WALKS[line]![at]!, WALKS[line]![at + 1]!];
       post(beside(a, bearing(a, b), WALK.half + WALK.trim + 0.5));
     }
-    for (const s of STAIRS) pair(at(stairTop(s), s.phi, -0.7), s.phi, s.width / 2 + 0.6);
   }
 
   /** Cut-stone kerbs along the streets and the ways to the shops, and round the plaza between the openings to them. */
@@ -307,7 +303,7 @@ class Town {
       }
     };
     plant(BLOSSOM, (x, y, z) => plantTrees(this.district, blossomTree(7), x, y, z));
-    for (const g of GROVES) plant(g, (x, y, z) => plantGrove(this.district, 'oak', x, y, z));
+    for (const g of GROVES) plant(g, (x, y, z) => plantGrove(this.district, g.kind ?? 'oak', x, y, z));
   }
 
   /** Flower beds either side of every house's door, the shops' ways and the lighthouse's door, a colour to each. */
@@ -320,9 +316,6 @@ class Town {
     };
     [HOUSES.story, HOUSES.weather].forEach((h, k) => either(h, h.turn, h.door - 0.6, 1.9, 0.7, QUARTERS[k]!));
     DOOR_WALKS.forEach(([a, b], k) => either(b, bearing(b, a), 1.1, DOOR_HALF + 1.1, 0.7, QUARTERS[k * 2]!));
-    either(LIGHTHOUSE, 0, LIGHT_FOOT + 0.8, 2, 0.8, QUARTERS[3]!);
-    // A bed in the middle of each place that waits for its building.
-    Object.values(PLACES).forEach((q, k) => this.beds.push({ ...q, r: 1.6, colour: QUARTERS[k]! }));
   }
 
   /** What the town's level ground grows: round all that stands on it, clear of the hill, the sand, the quay and every door. */
@@ -351,7 +344,7 @@ class Town {
     const t = TIERS[k]!;
     const up = TIERS[k + 1];
     const from = stairTop(STAIRS[k]!);
-    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : LIGHTHOUSE;
+    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : { u: t.u + EGG_AT[1], v: t.v + EGG_AT[0] };
     const [a, b] = [this.world(from), this.world(to)];
     return {
       ...this.meadow(t, t.r, t.y, { rim: t.r, at: 0, edge: -t.r, radius: t.r }), parts: 2,
@@ -375,7 +368,7 @@ class Town {
     return this.obstacles.filter((o) => groundY(toPort(this.port, o.x, o.z)) === y && !this.trunks.some((t) => t.x === o.x && t.z === o.z));
   }
 
-  /** Pennants waving at the promenade's ends and over the lighthouse. */
+  /** Pennants waving at the promenade's ends. */
   private flags(): void {
     for (const t of [PROMENADE.from + 2 * DEG, PROMENADE.to - 2 * DEG]) {
       const q = fromPolar(t, frontRadius(t) - 1.4);
@@ -383,8 +376,6 @@ class Town {
       this.take(q, 0.4, true);
       this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
     }
-    const top = this.world(LIGHTHOUSE);
-    this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: top.x, y: TIERS[1]!.y + LIGHT_TOP, z: top.z, yaw: this.port.yaw, height: 1.6 });
   }
 
   /** A cat by the plaza, a dog in the park, butterflies over the beds, ducks on the lagoon. */
@@ -397,7 +388,6 @@ class Town {
     put('dog', at(PARK, 90 * DEG, 2.5), 0, 2);
     put('butterfly', at(PARK, 0, 1.3), 1.4, 2.2);
     put('butterfly', at(PLAZA, -60 * DEG, PLAZA.r + 1.8), 1.4, 2.4);
-    put('butterfly', { u: -47, v: 9 }, TIERS[0]!.y + 1.4, 2.2);
     for (const q of [{ u: -4, v: 29.5 }, { u: 18, v: 31 }]) put('duck', q, WATER_Y, 2.2);
   }
 

@@ -4,9 +4,10 @@ import { box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
 import type { LookPalette } from '../world/look';
 import { SIGN_CELLS, signCell, SignAtlas } from './hub-signs';
-import { LOGO_SCALE, type HubSpots, type Spot } from './hub-layout';
-import { boatyardParts, tailorParts, TAILOR_NAME, YARD_NAME, type NameBoard } from './hub-shops';
-import { logoSignParts } from './logo-sign';
+import type { HubSpots, Spot } from './hub-layout';
+import type { NameBoard } from './hub-shops';
+import { SHIP_NAME, SHIP_NAME_X, shipYard } from '../world/trades/boatyards';
+import { MACHINE_NAME, machineShop } from '../world/trades/tailors';
 
 /** Sign cells: the board's four course cards and its title, the treasury's four plaques, the tailor's and the boatyard's names. */
 export const CELL = { cards: 0, title: 4, treasury: 5, tailor: 9, boatyard: 10 } as const;
@@ -19,7 +20,7 @@ export const PLINTH = { r: 0.8, h: 1.05 } as const;
 const PLAQUE = { w: 2.2, h: 1.1, y: 0.62 } as const;
 const AWNING = THEMES.arts;
 /** The plaza's globe: pedestal, brass stand, the world (radius, tilt) and its course pins. */
-const GLOBE = { base: 0.95, plinth: 1.0, stand: 0.45, r: 1.35, tilt: 0.41 } as const;
+const GLOBE = { base: 0.95, plinth: 0.55, stand: 0.36, r: 1, tilt: 0.41 } as const;
 const BRASS = 0xd9a441;
 
 /** The hub's own fixtures: a solid mesh for each place they stand at, light trim of its own for each shop, the sign atlas they show, and the meshes the kid collides with. */
@@ -54,10 +55,9 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
   put([boardParts(p), spots.board]);
   const plinth = (): BufferGeometry[] => [prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)];
   put(...spots.treasury.map((s) => [plinth(), s] as const), [globeParts(p), spots.globe]);
-  const [tailor, yard] = [tailorParts(p), boatyardParts(p)];
+  const [tailor, yard] = [machineShop(p), shipYard(p)];
   put([tailor.solid, spots.shops.tailor]);
   put([yard.solid, spots.shops.boatyard]);
-  put([logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo]);
   const trim = [mesh('hub-trim', [[tailor.trim, spots.shops.tailor]]), mesh('hub-trim', [[yard.trim, spots.shops.boatyard]])];
 
   const signs = new SignAtlas();
@@ -72,8 +72,8 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
     quads.push(on(quad(BOARD.card.w, BOARD.card.h, CELL.cards + i).translate((col - 0.5) * (BOARD.card.w + 0.12), face - 1.42 - row * (BOARD.card.h + 0.1), 0.13), spots.board));
   }
   spots.treasury.forEach((s, i) => quads.push(on(quad(PLAQUE.w, PLAQUE.h, CELL.treasury + i).rotateX(-0.25).translate(0, PLAQUE.y, PLINTH.r + 0.17), s)));
-  const name = (n: NameBoard, cell: number, s: Spot): BufferGeometry => on(quad(n.w, n.h, cell).translate(0, n.y, n.z), s);
-  quads.push(name(TAILOR_NAME, CELL.tailor, spots.shops.tailor), name(YARD_NAME, CELL.boatyard, spots.shops.boatyard));
+  const name = (n: NameBoard, cell: number, s: Spot, x = 0): BufferGeometry => on(quad(n.w, n.h, cell).translate(x, n.y, n.z), s);
+  quads.push(name(MACHINE_NAME, CELL.tailor, spots.shops.tailor, -0.2), name(SHIP_NAME, CELL.boatyard, spots.shops.boatyard, SHIP_NAME_X));
   if (CELL.boatyard >= SIGN_CELLS) throw new Error('hub: more signs than atlas cells');
   const signMesh = new Mesh(mergeGeometries(quads, false)!, material);
   signMesh.name = 'hub-signs';

@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderG
 import { UI_FONT } from '../ui/style';
 import { DECK_Y, paintPlace, WATER_Y } from '../world/dressing';
 import { mergeParts } from './creatures';
-import { ARCH, BOLLARD } from './port-art';
+import { ARCH, gateLift, BOLLARD } from './port-art';
 import { PORT, portPoint, type Harbour } from './ports';
 import { Herd, type SeaContext, type SeaEnv, type SeaSystem } from './sea-life';
 
@@ -51,7 +51,7 @@ export class HarbourLife implements SeaSystem {
       const faces = [0, Math.PI].map((turn) => {
         const m = new Mesh(plane, material);
         const p = portPoint(h, ARCH.u + (turn ? -0.06 : 0.06), 0);
-        m.position.set(p.x, DECK_Y + ARCH.board.y, p.z);
+        m.position.set(p.x, DECK_Y + gateLift(h) + ARCH.board.y, p.z);
         m.rotation.y = h.yaw + turn;
         env.add(m);
         return m;

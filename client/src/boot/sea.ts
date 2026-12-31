@@ -90,7 +90,7 @@ import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
-import { ARCH } from '../sea/port-art';
+import { ARCH, gateLift } from '../sea/port-art';
 import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
@@ -808,7 +808,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     busy: () => guided.active || departing !== null,
     signs: () => {
       const eye = stage.camera.position;
-      const boards = ports.filter((h) => boardOf(h.island)).map((h) => ({ x: h.x, y: PORT.stageY + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
+      const boards = ports.filter((h) => boardOf(h.island)).map((h) => ({ x: h.x, y: PORT.stageY + gateLift(h) + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
       const name = homeSigns && dressing.home ? [{ x: dressing.home.arch.x, y: HOME_ARCH.board.y, z: dressing.home.arch.z, w: HOME_ARCH.board.w, h: HOME_ARCH.board.h }] : [];
       return [...name, ...boards].filter((s) => Math.hypot(s.x - eye.x, s.z - eye.z) < SIGN_NEAR);
     },

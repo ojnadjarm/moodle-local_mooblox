@@ -258,7 +258,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
 }
 
 /** Where the Lobby's harbour light stands, on the head of the lagoon's arm, and its foot's height. */
-export const LIGHT = { u: 49, v: 24 } as const;
+export const LIGHT = { u: 47.5, v: 24.5 } as const;
 export const LIGHT_FOOT = 0;
 
 export function wrap(a: number): number {

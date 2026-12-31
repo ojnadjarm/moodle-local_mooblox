@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, Sphere, Vector3, type Material } from 'three';
 import { focus } from '../player/attention';
+import { quayBack, quayHalf } from '../sea/ports';
 import type { Obstacle, Segment } from './dressing';
 import { headland } from './land-plan';
 import { lawnColour } from './lawn-colour';
@@ -62,9 +63,13 @@ const least = <T>(list: readonly T[], far: (t: T) => number): number => {
   for (const t of list) d = Math.min(d, far(t));
   return d;
 };
-/** Flat lawn left (m) towards the rim; headlands rise past the round rim and are not planted. */
-const lawnLeft = (m: Meadow, x: number, z: number): number =>
-  m.radius - 0.8 + Math.min(0, headland(m.angle + Math.PI - Math.atan2(z - m.z, x - m.x), m.radius)) - Math.hypot(x - m.x, z - m.z);
+/** Flat lawn left (m) towards the rim and the port's paving; headlands rise past the round rim and are not planted. */
+const lawnLeft = (m: Meadow, x: number, z: number): number => {
+  const [ux, uz, dx, dz] = [(m.gate.x - m.x) / m.radius, (m.gate.z - m.z) / m.radius, x - m.x, z - m.z];
+  const rim = m.radius - 0.8 + Math.min(0, headland(m.angle + Math.PI - Math.atan2(dz, dx), m.radius)) - Math.hypot(dx, dz);
+  const half = quayHalf(false);
+  return Math.abs(dx * uz - dz * ux) > half + 0.4 ? rim : Math.min(rim, m.radius + quayBack(m.radius, half) - 0.3 - dx * ux - dz * uz);
+};
 
 /** Where tall grass stands free for the wind to run through: the few widest pieces of lawn no walk, activity or view needs. */
 export function swathes(m: Meadow): Obstacle[] {

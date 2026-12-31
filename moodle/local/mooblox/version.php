@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.92 (storm waves meet the drawn sea without an edge)';
-$plugin->version = 2026123121;
+$plugin->release = '0.3.93 (richly made ground, planting, bridge and trees on every section island)';
+$plugin->version = 2026123122;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

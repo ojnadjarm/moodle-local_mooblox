@@ -74,7 +74,7 @@ export function placementVariants(placements: readonly Placement[]): Placement[]
 
 /** A placement prepped alone as a district is (tint, roof, AO, rich-tier tags, weld), audited per drawn triangle. */
 export function auditPlacement(p: Placement, lib: ModelSource, families: readonly { family: Family | null; material: string }[], rich: boolean): AuditPart[] {
-  const prepped = runPrep(prepDistrict({ terrain: [], placements: [p], blockers: [], minor: true, rich, solids: false, detail: true }, lib));
+  const prepped = runPrep(prepDistrict({ terrain: [], placements: [p], blockers: [], minor: true, rich }, lib));
   const mesh = prepped.meshes.find((m) => m !== null);
   if (!mesh) return [];
   if (mesh.chunks.length !== 4) throw new Error(`mooblox: ${p.id} spans ${mesh.chunks.length / 4} chunks`);

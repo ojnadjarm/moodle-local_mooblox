@@ -1,10 +1,4 @@
 {
- "nature/bridge_center_wood": {
-  "h": 0.3,
-  "w": 1,
-  "r": 0.707,
-  "tris": 52
- },
  "nature/campfire_stones": {
   "h": 0.078,
   "w": 0.541,
@@ -305,23 +299,11 @@
   "r": 4.605,
   "tris": 1370
  },
- "pirate/structure-platform-dock": {
-  "h": 1.312,
-  "w": 2.513,
-  "r": 1.768,
-  "tris": 324
- },
  "suburb/building-type-a": {
   "h": 0.834,
   "w": 1.3,
   "r": 0.809,
   "tris": 1174
- },
- "suburb/building-type-e": {
-  "h": 1.138,
-  "w": 1.3,
-  "r": 0.81,
-  "tris": 1731
  },
  "suburb/building-type-h": {
   "h": 0.737,

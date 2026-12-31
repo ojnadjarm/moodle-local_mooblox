@@ -38,12 +38,10 @@ describe('sound settings', () => {
 
 describe('surfaceAt', () => {
   const g = {
-    bridges: [{ ax: 20, az: 0, bx: 40, bz: 0 }],
     paths: [{ ax: 50, az: -10, bx: 50, bz: 10 }],
     plazas: [{ x: 0, z: 0, r: 8 }],
   };
-  it('tells planks, paving and lawn apart', () => {
-    expect(surfaceAt(g, 30, 1)).toBe('wood');
+  it('tells paving and lawn apart', () => {
     expect(surfaceAt(g, 30, 3)).toBe('grass');
     expect(surfaceAt(g, 3, 4)).toBe('stone');
     expect(surfaceAt(g, 51, 5)).toBe('stone');

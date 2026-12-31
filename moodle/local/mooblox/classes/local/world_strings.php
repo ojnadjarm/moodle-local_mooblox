@@ -35,7 +35,6 @@ final class world_strings {
      */
     public static function get(): array {
         $strings = [
-            'gate_open' => get_string('gate_open', 'local_mooblox'),
             'lock_notyet' => get_string('lock_notyet', 'local_mooblox'),
             'hub_sail_to' => get_string('hub_sail_to', 'local_mooblox', '{course}'),
             'sea_closed' => get_string('sea_closed', 'local_mooblox', '{name}'),

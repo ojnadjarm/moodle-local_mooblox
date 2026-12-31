@@ -106,7 +106,7 @@ export class Haze {
     public band: HazeBand,
   ) {}
 
-  /** Where the bubble heads; `snap` jumps there (first frame, teleports, overview). */
+  /** Where the bubble heads; `snap` jumps there (first frame, teleports). */
   target(x: number, z: number, radius: number, snap = false): void {
     this.tx = x;
     this.tz = z;

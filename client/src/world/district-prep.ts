@@ -23,10 +23,6 @@ export interface PrepInput {
   readonly minor: boolean;
   /** Keep the rich dressing and tag surfaces (xhigh). */
   readonly rich: boolean;
-  /** Gather the solids and build their collision BVH (false for a far-view capture). */
-  readonly solids: boolean;
-  /** Keep the detail dressing (false for a far-view capture: too small to read in its tile). */
-  readonly detail: boolean;
 }
 
 /** A district's merged meshes (big shapes, detail, minor; welded per chunk), each chunk's bounding sphere and the collision tree. */
@@ -52,20 +48,18 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   const add = (g: BufferGeometry, mesh: number, isSolid: boolean) => {
     const p = partArrays(g);
     meshes[mesh]!.add(p);
-    if (isSolid && input.solids) solid.add(p.position);
+    if (isSolid) solid.add(p.position);
   };
-  const detail = input.detail;
   for (const t of input.terrain) {
-    if (t.detail && !detail) continue;
     add(tag(withSway(t.geometry, false, 1), ''), t.detail ? 1 : 0, t.solid);
     yield;
   }
   for (const p of input.placements) {
-    if ((p.minor && !input.minor) || (p.rich && !input.rich) || (p.detail && !detail)) continue;
+    if ((p.minor && !input.minor) || (p.rich && !input.rich)) continue;
     add(tag(placeModel(p, lib), p.id), p.minor || p.rich ? 2 : p.detail ? 1 : 0, p.solid);
     yield;
   }
-  if (input.solids) for (const b of input.blockers) solid.add(floats((b.index ? b.toNonIndexed() : b).getAttribute('position')));
+  for (const b of input.blockers) solid.add(floats((b.index ? b.toNonIndexed() : b).getAttribute('position')));
   const position = solid.finish();
   if (position) yield;
   const merged = meshes.map((m) => m.finish());

@@ -29,7 +29,7 @@ try {
   await page.evaluate(() => (window.moobloxFirst = window.mooblox.player.avatar));
   await page.evaluate(() => void window.mooblox.picker.open());
   await creator.waitFor({ state: 'visible' });
-  check('world paused behind the creator', await page.evaluate(() => window.mooblox.gate.isPaused));
+  check('world paused behind the creator', await page.evaluate(() => window.mooblox.view.gate.isPaused));
   await page.waitForFunction(() => window.mooblox.picker.preview.frames > 10, null, { timeout: 10000 });
   check('preview draws one call per character', await page.evaluate(() => window.mooblox.picker.preview.calls) === 1);
   await pick(page, 'hair', 'afro');
@@ -86,17 +86,17 @@ try {
   const look = JSON.parse(saved ?? '{}');
   check('Save stores compact v2 JSON', look.v === 2 && look.hair === 'afro' && look.hairc === 'blonde' && look.glasses === 'round' && look.top === 'hoodie', saved);
   await page.waitForFunction(() => window.mooblox.player.avatar !== window.moobloxFirst, null, { timeout: 10000 });
-  check('Save swaps the player model and resumes the world', await page.evaluate(() => !window.mooblox.gate.isPaused && window.moobloxFirst.root.parent === null));
+  check('Save swaps the player model and resumes the world', await page.evaluate(() => !window.mooblox.view.gate.isPaused && window.moobloxFirst.root.parent === null));
   await page.evaluate(() => void window.mooblox.picker.open());
   await pick(page, 'skin', 's9').catch(() => {});
   await page.locator('[data-tab="skin"]').click();
   await pick(page, 'skin', 's9');
   await page.keyboard.press('Escape');
   check('Esc cancels without saving', await page.evaluate(() => window.mooblox.gateway.preferences.get('local_mooblox_avatar')) === saved);
-  await page.goto(`${base}?nokids&avatar=${encodeURIComponent(saved)}`);
+  await page.goto(`${base}?avatar=${encodeURIComponent(saved)}`);
   await page.waitForFunction(() => window.mooblox?.picker, null, { timeout: 60000 });
   check('reload with the saved value gives the same look', await page.evaluate(() => JSON.stringify(window.mooblox.picker.current)) === saved);
-  numbers.worldDrawCallsWithPlayer = await page.evaluate(() => window.mooblox.stage?.renderer?.info.render.calls ?? null);
+  numbers.worldDrawCallsWithPlayer = await page.evaluate(() => window.mooblox.view.stage?.renderer?.info.render.calls ?? null);
 } finally {
   await browser.close();
   await server.close();

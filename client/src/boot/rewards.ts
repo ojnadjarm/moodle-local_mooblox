@@ -37,8 +37,6 @@ export interface RewardsDeps {
   readonly picker: AvatarPicker;
   /** The course as last read: the HUD's quest is the next step in it, like the Next mark's and the Guide's. */
   readonly course: CourseStore;
-  /** Overrides the learning weeks shown by the leaf (dev page); null hides the leaf. */
-  readonly weeks?: () => number | null;
 }
 
 /** The running rewards UI. */
@@ -155,7 +153,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     );
   };
   const showHud = (next: Rewards): void => {
-    const shown = hudView(next, deps.weeks ? deps.weeks() : next.weeks.count || null, strings, deps.course.world ?? view.world);
+    const shown = hudView(next, next.weeks.count || null, strings, deps.course.world ?? view.world);
     if (shown && !hud) hud = new HudRewards(view.bag?.status ?? host);
     hud?.show(shown);
   };

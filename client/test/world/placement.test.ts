@@ -4,15 +4,13 @@ import { MeshBVH } from 'three-mesh-bvh';
 import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
-import { attached, designWorld, type Dressing, type Placement } from '../../src/world/dressing';
+import { attached, type Dressing, type Placement } from '../../src/world/dressing';
 import { IslandBuilder } from '../../src/world/island-builder';
-import { IslandLayout } from '../../src/world/island-layout';
+import { seaWorld } from '../helpers/sea-world';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { bakeKit, type KitModel } from '../../tools/kit-bake';
 
-/** Kit pieces laid as walkable ground (decks, bridges): they carry props rather than stand on ground. */
-const DECK = /dock|platform|bridge|plank/;
 /** Gap (m) under a prop's foot that reads as floating. */
 const AIR = 0.08;
 
@@ -29,8 +27,7 @@ function place(p: Placement): Matrix4 {
 
 function design(shape: string): { d: Dressing; ground: (skip: (g: BufferGeometry) => boolean) => MeshBVH } {
   const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(399, parseShape(shape));
-  const layout = new IslandLayout(CAMPUS.size).layout(world);
-  const d = designWorld(layout, world.courseId, CAMPUS.palette);
+  const { layout, designed: d } = seaWorld(world);
   const island: BufferGeometry[] = [];
   const group = new IslandBuilder(new MaterialKit('standard'), CAMPUS).build(world, layout);
   group.updateMatrixWorld(true);
@@ -39,11 +36,9 @@ function design(shape: string): { d: Dressing; ground: (skip: (g: BufferGeometry
     if (!m.isMesh || o.name === 'water' || o.name === 'clouds' || (o.parent === group && (o.name === 'land' || o.name === 'tops'))) return;
     island.push(m.geometry.clone().applyMatrix4(m.matrixWorld));
   });
-  const all = [...d.districts, ...d.spans];
-  const decks = all.flatMap((dd) => dd.placements.filter((p) => DECK.test(p.id)).map((p) => kit.get(p.id)!.model.geometry.clone().applyMatrix4(place(p))));
   const ground = (skip: (g: BufferGeometry) => boolean): MeshBVH => {
     const pos: number[] = [];
-    for (const g of [...island, ...decks, ...all.flatMap((dd) => dd.terrain.map((t) => t.geometry)).filter((g) => !skip(g))]) {
+    for (const g of [...island, ...d.districts.flatMap((dd) => dd.terrain.map((t) => t.geometry)).filter((g) => !skip(g))]) {
       pos.push(...((g.index ? g.toNonIndexed() : g).getAttribute('position').array as Float32Array));
     }
     const gb = new BufferGeometry();
@@ -66,7 +61,7 @@ function floating(shape: string): string[] {
   const bvh = ground(() => false);
   for (const dd of d.districts) {
     for (const p of dd.placements) {
-      if (p.y < -1 || DECK.test(p.id)) continue;
+      if (p.y < -1) continue;
       const g = kit.get(p.id)!.model.geometry;
       g.computeBoundingBox();
       const { min, max } = g.boundingBox!;
@@ -109,7 +104,7 @@ function overlaps(shape: string): string[] {
   const bvhs = new Map<string, MeshBVH>();
   const bvh = (id: string): MeshBVH => bvhs.get(id) ?? bvhs.set(id, new MeshBVH(kit.get(id)!.model.geometry)).get(id)!;
   const bad: string[] = [];
-  for (const dd of [...d.districts, ...d.spans]) {
+  for (const dd of d.districts) {
     const ps = dd.placements.filter((p) => !p.sway).map((p) => {
       const g = kit.get(p.id)!.model.geometry;
       g.computeBoundingBox();

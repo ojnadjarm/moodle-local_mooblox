@@ -64,12 +64,6 @@ describe('DistrictStreamer', () => {
     expect(units[4]!.isBuilt).toBe(true);
   });
 
-  it('overview keeps and builds everything', () => {
-    const { units, streamer } = setup();
-    for (let i = 0; i < 10; i++) streamer.pump(0, 0, true);
-    expect(units.every((u) => u.isBuilt)).toBe(true);
-  });
-
   it('skips a unit waiting on the worker and builds the next one', () => {
     const { units, streamer } = setup();
     const waiting = units[0]!;

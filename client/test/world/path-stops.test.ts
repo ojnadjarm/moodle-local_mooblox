@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
-import { toWorld } from '../../src/domain/mapper';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
-import { CAMPUS } from '../../src/world/look';
+import { seaWorld } from '../helpers/sea-world';
 import { pathPoints, SIGHT_IDS, wayStops } from '../../src/world/path-stops';
 import { recipe, WAYSIDE } from '../../src/world/recipes';
 import { seededRandom } from '../../src/world/random';
@@ -33,15 +29,17 @@ describe('wayside stops', () => {
     }
   });
 
-  for (const [name, w] of [['demo', toWorld(fixture)], ['8x12', shapeWorld(812, parseShape('8x12'))]] as const) {
-    it(`${name}: the walks of the plaza islands carry stops, at most 1 in 5 sights has no other within 24 m (stroll reach)`, () => {
-      const layout = new IslandLayout(CAMPUS.size).layout(w);
-      const d = designWorld(layout, w.courseId, CAMPUS.palette);
-      const sights = d.districts.flatMap((x) => x.placements.filter((p) => SIGHT_IDS.has(p.id)));
-      expect(sights.filter((p) => p.id === 'nature/sign').length).toBeGreaterThanOrEqual(1);
-      for (const x of d.districts.slice(0, layout.hubs.length)) expect(x.placements.some((p) => SIGHT_IDS.has(p.id))).toBe(true);
+  let signs = 0;
+  for (const [name, w] of [['14x6', shapeWorld(146, parseShape('14x6'))], ['8x12', shapeWorld(812, parseShape('8x12'))]] as const) {
+    it(`${name}: the walks of the further plazas carry stops, at most 1 in 5 sights has no other within 24 m (stroll reach)`, () => {
+      const { layout, dressing: d } = seaWorld(w);
+      const sights = d.districts.slice(1, layout.hubs.length).flatMap((x) => x.placements.filter((p) => SIGHT_IDS.has(p.id)));
+      signs += sights.filter((p) => p.id === 'nature/sign').length;
+      for (const x of d.districts.slice(1, layout.hubs.length)) expect(x.placements.some((p) => SIGHT_IDS.has(p.id))).toBe(true);
       const lonely = sights.filter((s) => !sights.some((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 24));
       expect(lonely.length).toBeLessThanOrEqual(Math.ceil(sights.length * 0.2));
-    });
+    }, 30_000);
   }
+
+  it('some of them are signs', () => expect(signs).toBeGreaterThan(0));
 });

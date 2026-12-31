@@ -32,7 +32,7 @@ const COURSES: [string, WorldData][] = [
 ];
 
 describe.each(COURSES)('the sea of %s', (_, world) => {
-  const { layout, circles, ports, designed, dressing } = seaOf(world);
+  const { layout, circles, ports, dressing } = seaOf(world);
 
   it('gives every section with activities one island holding all its activities', () => {
     const ids = layout.zones.map((z) => z.sectionId);
@@ -45,9 +45,7 @@ describe.each(COURSES)('the sea of %s', (_, world) => {
     }
   });
 
-  it('builds no bridges, one port per island and one at the hub', () => {
-    expect(designed.bridges).toHaveLength(0);
-    expect(designed.spans).toHaveLength(0);
+  it('builds one port per island and one at the hub', () => {
     expect(ports.map((h) => h.island)).toEqual(circles.map((_, i) => i));
     expect(ports.filter((h) => h.island === 0)).toHaveLength(1);
   });

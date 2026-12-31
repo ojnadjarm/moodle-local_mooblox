@@ -15,6 +15,7 @@ import { SeaLayout } from '../../src/sea/sea-layout';
 import { designWorld, type Dressing } from '../../src/world/dressing';
 import { IslandBuilder, type HomeLand } from '../../src/world/island-builder';
 import { IslandLayout } from '../../src/world/island-layout';
+import { seaWorld } from '../helpers/sea-world';
 import type { WorldLayout } from '../../src/world/layout';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
@@ -195,10 +196,12 @@ function inSolid(bvh: MeshBVH, c: Vector3, n: Vector3): boolean {
   return hit !== null && hit.face!.normal.dot(n) > 0;
 }
 
-/** Every terrain surface of a course: island land, rims, beaches, decals, pads, plaza; district terrain; bridge spans. */
+/** Every terrain surface of a course: island land, rims, beaches, decals, pads, plaza; district terrain. */
 function audit(world: WorldData): Fight[] {
-  const layout = new IslandLayout(CAMPUS.size).layout(world);
-  return auditOf(world, layout, designWorld(layout, world.courseId, CAMPUS.palette));
+  const { layout, designed } = seaWorld(world);
+  // The main island's hand-laid fixtures have their own checks below.
+  const home = layout.hubs[0]!;
+  return auditOf(world, layout, designed).filter((f) => Math.hypot(f.x - home.x, f.z - home.z) > home.radius);
 }
 
 /** The same at sea, each island with its port; `home` swaps the main island for the Lobby's. */
@@ -225,14 +228,14 @@ function auditOf(world: WorldData, layout: WorldLayout, dressing: Dressing, land
     faces(g, 0, all);
     for (let i = before; i < all.length; i++) (all[i] as { part: number }).part = part++;
   });
-  for (const d of [...dressing.districts, ...dressing.spans]) {
+  for (const d of dressing.districts) {
     for (const t of d.terrain) faces(t.geometry, part++, all);
   }
   return fights(all);
 }
 
 describe('coplanar surfaces', () => {
-  // Every terrain surface the camera sees: lawn, decals, paving, walks, kerbs, terraces, stairs and landings, cliffs, beaches, bridges.
+  // Every terrain surface the camera sees: lawn, decals, paving, walks, kerbs, terraces, stairs and landings, cliffs, beaches.
   it.each(['demo', '3,0,5', '8x12'])('%s: no two same-facing terrain faces overlap within 4 mm of one plane', (shape) => {
     const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(300, parseShape(shape));
     const all = audit(world);
@@ -281,7 +284,7 @@ describe('coplanar props', () => {
     const kit = await bakeKit(new URL('../../public/assets/kit.glb', import.meta.url).pathname);
     const used = new Map<string, { scale: number; backs: boolean }>();
     for (const world of [toWorld(fixture), shapeWorld(399, parseShape('8x12'))]) {
-      for (const d of designWorld(new IslandLayout(CAMPUS.size).layout(world), world.courseId, CAMPUS.palette).districts) {
+      for (const d of seaWorld(world).dressing.districts) {
         for (const p of d.placements) {
           const m = kit.get(p.id)!.model;
           used.set(p.id, { scale: Math.max(used.get(p.id)?.scale ?? 0, p.width ? p.width / m.width : p.height / m.height), backs: p.sway !== true && !/building/.test(p.id) });

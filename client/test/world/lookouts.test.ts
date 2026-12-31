@@ -2,16 +2,15 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
-import { designWorld, modelIds } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
-import { CAMPUS } from '../../src/world/look';
+import { modelIds } from '../../src/world/dressing';
+import { seaWorld } from '../helpers/sea-world';
 import { lookouts } from '../../src/world/lookouts';
 import { seededRandom } from '../../src/world/random';
 
 /** The dressing of a course shape. */
 function dress(shape: string, course = 399) {
   const world = shape === 'demo' ? toWorld(fixture) : shapeWorld(course, parseShape(shape));
-  return designWorld(new IslandLayout(CAMPUS.size).layout(world), world.courseId, CAMPUS.palette);
+  return seaWorld(world).dressing;
 }
 
 /** The shelf-stair destinations of a course shape. */

@@ -1,8 +1,7 @@
-// First-appearance hitch probe: node tools/hitch-probe.mjs [out.json] [--rigs low,medium] [--shapes demo,20x30] [--throttle 4]
-// Builds the dev pages, then per rig triggers each effect twice (first appearance, then a repeat) and reads the worst frame in a
+// First-appearance hitch probe: node tools/hitch-probe.mjs [out.json] [--rigs low,medium] [--throttle 4]
+// Builds the dev course page, then per rig triggers each effect twice (first appearance, then a repeat) and reads the worst frame in a
 // window after it, the programs and textures the world renderer added in that window, and long tasks: sparkles, a collectible
-// pick-up, the class-goal fireworks, the wardrobe (open, wear, save), the pet (on medium and up), and a walk to the farthest plot
-// (impostors, decals, new islands). Low = the realistic proxy (Iris Xe, DPR 1, 400x800, 4x CPU); medium = 1366x768 at the same CPU.
+// pick-up, the class-goal fireworks, the wardrobe (open, wear, save), and the pet (on medium and up). Low = the realistic proxy (Iris Xe, DPR 1, 400x800, 4x CPU); medium = 1366x768 at the same CPU.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,12 +15,11 @@ const opt = (name, fallback) => {
 };
 const out = args[0] && !args[0].startsWith('--') ? args[0] : null;
 const rigs = opt('rigs', 'low,medium').split(',');
-const shapes = opt('shapes', 'demo,20x30').split(',');
 const throttle = Number(opt('throttle', '4'));
 const RIG = { low: { w: 400, h: 800, touch: true }, medium: { w: 1366, h: 768, touch: false } };
 
 const dist = mkdtempSync(join(tmpdir(), 'mooblox-hitch-'));
-await build({ logLevel: 'error', build: { outDir: dist, emptyOutDir: true, rolldownOptions: { input: ['index.html', 'rewards.html'] } } });
+await build({ logLevel: 'error', build: { outDir: dist, emptyOutDir: true, rolldownOptions: { input: 'index.html' } } });
 const server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' } });
 const url = server.resolvedUrls.local[0];
 const chromium = await loadChromium();
@@ -30,7 +28,7 @@ const browser = await chromium.launch({ headless: true, args: ['--mute-audio', '
 /** In-page: records every frame (time, length, world programs, textures) and long tasks; `__hp.at()` is now. */
 function record() {
   const v = window.mooblox;
-  const r = v.stage.renderer;
+  const r = v.view.stage.renderer;
   const hp = { frames: [], long: [], at: () => performance.now() };
   window.__hp = hp;
   new PerformanceObserver((l) => {
@@ -46,11 +44,11 @@ function record() {
   hp.names = () => r.info.programs.map((p) => /mooblox-[\w-]+/.exec(p.cacheKey)?.[0] ?? p.cacheKey.slice(0, 40));
 }
 
-async function open(rig, page, q) {
+async function open(rig, q) {
   const p = await browser.newPage({ viewport: { width: rig.w, height: rig.h }, deviceScaleFactor: 1, hasTouch: rig.touch });
   p.on('pageerror', (e) => console.error('pageerror:', e.message));
   const cdp = await p.context().newCDPSession(p);
-  await p.goto(`${url}${page}?${q}`);
+  await p.goto(`${url}?${q}`);
   await p.waitForFunction(() => window.mooblox?.probe?.ready, null, { timeout: 180000, polling: 50 });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await p.evaluate(record);
@@ -95,7 +93,7 @@ const sparkle = (page) => page.evaluate(() => {
 /** Opens activity `cmid` through the world's interaction and closes it with Esc (the close completes it). */
 async function openAndClose(page, cmid, act) {
   await page.evaluate((id) => {
-    const a = window.mooblox.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
+    const a = window.mooblox.view.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
     void window.mooblox.interaction.open(a);
   }, cmid);
   const panel = page.locator('.mooblox-panel-backdrop');
@@ -141,8 +139,8 @@ try {
   for (const tier of rigs) {
     const rig = RIG[tier];
     const tag = { tier, w: rig.w, throttle };
-    // Rewards page: the goal one completion short, so closing an activity sets off the fireworks.
-    const page = await open(rig, 'rewards.html', `nokids&goal=5/6&xp=60&collect=all&quality=${tier}`);
+    // The goal one completion short, so closing an activity sets off the fireworks.
+    const page = await open(rig, `goal=5/6&xp=60&collect=all&quality=${tier}`);
     await page.waitForFunction(() => window.mooblox.rewards.goal?.monument && window.mooblox.rewards.collectibles?.spots.length, null, { timeout: 20000 });
     log({ ...tag, ...(await measure(page, 'idle', async () => {}, 1500)) });
     for (const n of ['1st', '2nd']) log({ ...tag, ...(await measure(page, `sparkles ${n}`, () => sparkle(page), 1500)) });
@@ -157,7 +155,7 @@ try {
     await page.close();
     if (tier !== 'low') {
       // The pet walks in the world from medium up; it loads and first draws a moment after ready.
-      const pp = await open(rig, 'rewards.html', `nokids&pet=pet-dog&quality=${tier}`);
+      const pp = await open(rig, `pet=pet-dog&quality=${tier}`);
       const from = await pp.evaluate(() => window.__hp.at());
       const n0 = await pp.evaluate(() => window.__hp.names().length);
       await pp.waitForFunction(() => !!window.mooblox.rewards.pet.pet, null, { timeout: 20000 });
@@ -165,17 +163,6 @@ try {
       const to = await pp.evaluate(() => window.__hp.at());
       log({ ...tag, event: 'pet appears', ...(await windowOf(pp, from, to, n0)) });
       await pp.close();
-    }
-    for (const shape of shapes) {
-      const q = `${shape === 'demo' ? '' : `shape=${shape}&course=${shape.length * 97 + 11}&`}quality=${tier}&walk=far`;
-      const wp = await open(rig, 'index.html', q);
-      const from = await wp.evaluate(() => window.__hp.at());
-      const n0 = await wp.evaluate(() => window.__hp.names().length);
-      await wp.waitForFunction(() => window.mooblox.probe.reached, null, { timeout: 60000, polling: 200 }).catch(() => null);
-      await wp.waitForTimeout(1000);
-      const to = await wp.evaluate(() => window.__hp.at());
-      log({ ...tag, event: `walk ${shape}`, ...(await windowOf(wp, from, to, n0)) });
-      await wp.close();
     }
   }
 } finally {

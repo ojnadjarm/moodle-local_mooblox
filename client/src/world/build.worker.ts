@@ -50,8 +50,6 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
         blockers: i.blockers.map(unpackGeometry),
         minor: i.minor,
         rich: i.rich,
-        solids: i.solids,
-        detail: i.detail,
       },
       lib,
     ),

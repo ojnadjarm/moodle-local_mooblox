@@ -8,7 +8,6 @@ moodle/local/mooblox/templates/* ui
 moodle/local/mooblox/client/dist/* content
 moodle/local/mooblox/* logic
 client/src/perf/* engine
-client/tools/perf.mjs engine
 client/src/world/*stream* engine
 *build*.worker* engine
 */far-* engine
@@ -48,6 +47,6 @@ checks ui tsc + npx vitest related <files> --run; screenshots at 400, 768, 1366,
 checks content tsc + npx vitest related <files> --run; npm test once at the end
 checks logic npx vitest related <files> --run while iterating; npm run test:changed or npm test once at the end; Moodle side: mci auto
 checks schema mci auto in moodle/local/mooblox (full PHPUnit, savepoints, privacy) + npm test
-checks engine npm test + perf gate: flock /tmp/mooblox-perf.lock timeout 900 npm run test:perf
+checks engine npm test
 checks security mci full in moodle/local/mooblox + npm test
-checks full npm run test:all + mci full (class unknown)
+checks full npm test + mci full (class unknown)

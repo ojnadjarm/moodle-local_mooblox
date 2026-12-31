@@ -1,6 +1,6 @@
 /** The shipped sound files (public/assets/audio, built by tools/intake-audio.mjs) and how loud each plays. */
 
-export type Surface = 'grass' | 'stone' | 'wood';
+export type Surface = 'grass' | 'stone';
 
 /** Calls of the world's animals and the sea, played at a point (`AudioEngine.playAt`). */
 export type CallId = 'bark' | 'meow' | 'quack' | 'gull' | 'wave' | 'crackle';
@@ -46,7 +46,6 @@ const variants = (stem: string, n: number) => Array.from({ length: n }, (_, i) =
 export const SFX: Readonly<Record<SfxId, SfxSpec>> = {
   'step-grass': { files: variants('step-grass', 5), gain: 0.32, vary: 0.08, gap: 0.12 },
   'step-stone': { files: variants('step-stone', 5), gain: 0.22, vary: 0.08, gap: 0.12 },
-  'step-wood': { files: variants('step-wood', 5), gain: 0.26, vary: 0.08, gap: 0.12 },
   jump: { files: variants('jump', 2), gain: 0.3, vary: 0.1, gap: 0.2 },
   land: { files: variants('land', 3), gain: 0.3, vary: 0.06, gap: 0.25 },
   open: { files: ['open'], gain: 0.3, vary: 0, gap: 0.2 },

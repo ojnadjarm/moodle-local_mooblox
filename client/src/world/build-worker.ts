@@ -37,8 +37,6 @@ export interface PackedInput {
   readonly blockers: readonly PackedGeometry[];
   readonly minor: boolean;
   readonly rich: boolean;
-  readonly solids: boolean;
-  readonly detail: boolean;
 }
 
 /** The build worker behind a promise per job (one worker, jobs in order). */
@@ -111,7 +109,7 @@ export class WorkerPrep implements DistrictPrepper {
       }
     }
     if (!this.ok) return Promise.reject(new Error('mooblox: build worker failed'));
-    const packed: PackedInput = { ...part, minor: input.minor, rich: input.rich, solids: input.solids, detail: input.detail };
+    const packed: PackedInput = { ...part, minor: input.minor, rich: input.rich };
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
       this.post({ kind: 'prep', id, input: packed });

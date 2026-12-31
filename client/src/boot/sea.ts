@@ -7,7 +7,6 @@ import { MUSIC, type SfxId } from '../audio/sounds';
 import { CompletionTracking, isDone, type Section, type WorldData } from '../domain/types';
 import { FrameGate } from '../perf/frame-gate';
 import { GuidedWalk } from '../player/guided-walk';
-import { AccessFence, closedSections } from '../world/access-fence';
 import { structureKey } from '../world/rebuild';
 import type { Plot } from '../world/layout';
 import { Bag } from '../ui/bag';
@@ -224,7 +223,7 @@ export interface SeaView {
   /** One port per island (shots and probes). */
   readonly ports: readonly Harbour[];
   /** What the running sea was built with: bridge spans, bridges and bridge-kit or dock parts (all 0), ports and hub ports (1). */
-  readonly built: { readonly spans: number; readonly bridges: number; readonly bridgeParts: number; readonly ports: number; readonly hubPorts: number };
+  readonly built: { readonly ports: number; readonly hubPorts: number };
   /** Whether island `index` is drawn now: false while it is still hidden in the sea haze. */
   drawn(index: number): boolean;
   /** Puts the boat at (x, z) heading `yaw`, under way at `speed` m/s (a portal crossing; dev, shots). */
@@ -938,7 +937,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   booted = true;
 
   const resize = (): void => {
-    stage.resize(pixelRatio(tier, window.devicePixelRatio, 1));
+    stage.resize(pixelRatio(tier, window.devicePixelRatio));
     boat.reach = stage.camera.aspect < 1 ? 0.55 : 1;
   };
   window.addEventListener('resize', resize);
@@ -1054,8 +1053,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The sea as the course world's view: activities, book, rewards and sound wire onto it like onto the bridge world.
   const frameSteps = new Set<(dt: number) => void>();
   const gate = new FrameGate((dt) => frame(dt));
-  const fence = new AccessFence(layout);
-  fence.setClosed(closedSections(world));
   const rebuilt = new Set<(before: WorldLayout, after: WorldLayout) => void>();
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
@@ -1072,7 +1069,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     get props() {
       return props;
     },
-    fence,
     kit,
     quality: { tier },
     get dressing() {
@@ -1080,7 +1076,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     collider,
     streaming: streamer,
-    far: 'fog',
     hallway,
     get island() {
       return sea.current;
@@ -1094,8 +1089,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       rebuilt.add(listener);
       return () => rebuilt.delete(listener);
     },
-    stopOverview: () => undefined,
-    follow: () => undefined,
     sparkle: (x: number, y: number, z: number) => {
       sparkles.kick(x, y, z, 18, 1);
       gate.invalidate();
@@ -1104,7 +1097,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const before = world;
       world = w;
       (ctx as { world: WorldData }).world = w;
-      fence.setClosed(closedSections(w));
       // Islands, activities or sections that come or go are built in place (T2807); only a failure there rebuilds the course.
       if (structureKey(w) !== structureKey(before)) {
         try {
@@ -1226,7 +1218,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (water) setWaterIslands(water, shores());
     props.sync(next, l);
     propIsland = propIslands(l);
-    fence.setLayout(l);
     goPlot = goPlot && plotOf(goPlot.activityId);
     // The new islands' port life: keepers, lighthouses, name boards and buoys, reefs; their sea-chart entries come with them.
     if (added.length) {
@@ -1463,7 +1454,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     warmup.step(budget);
     signs.step(budget);
     const eye = stage.camera.position;
-    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, false, settings.sceneryTris);
+    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, settings.sceneryTris);
     if (sea.landmark !== null) builds[sea.landmark]!.group.visible = true;
     for (let i = 0; i < builds.length; i++) {
       const c = circles[i]!;
@@ -2005,9 +1996,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     counts,
     ports,
     built: {
-      spans: dressing.spans.length,
-      bridges: dressing.bridges.length,
-      bridgeParts: dressing.districts.flatMap((d) => d.placements).filter((p) => p.id.includes('bridge') || p.id === 'pirate/structure-platform-dock').length,
       ports: ports.length,
       hubPorts: ports.filter((h) => h.island === 0).length,
     },

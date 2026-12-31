@@ -27,7 +27,7 @@ try {
   await noPointerLock(page.context());
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   await page.goto(`${server.resolvedUrls.local[0]}?${process.env.MOOBLOX_QUERY ?? ''}`);
-  await page.waitForFunction(() => window.mooblox?.sound && window.mooblox.streaming.pending === 0, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.mooblox?.probe && window.mooblox.view.streaming.pending === 0, null, { timeout: 90000 });
   await sleep(1500);
 
   const before = await page.evaluate(() => ({ ctx: window.mooblox.sound.engine.context, media: document.querySelectorAll('audio').length }));
@@ -75,7 +75,6 @@ try {
   check('an emote pops', !!(await waitFor(t, (e) => e.id === 'emote', 1500)));
   t = await now(page);
   await page.evaluate(() => document.exitPointerLock());
-  // The dev page has no sea and so no bag: B opens its Book.
   await page.keyboard.press('b');
   const book = await waitFor(t, (e) => e.id === 'book', 2000);
   check('the Book opens with a book sound', !!book);
@@ -100,7 +99,7 @@ try {
     check(`picking up a ${numbers.picked} plays its sound`, !!(await waitFor(t, (e) => e.id === numbers.picked, 3000)));
   } else console.log('SKIP no collectible on this page');
   const near = await page.evaluate(() => {
-    const p = window.mooblox.layout.zones[0]?.plots[0];
+    const p = window.mooblox.view.layout.zones[0]?.plots[0];
     if (!p) return false;
     window.mooblox.player.teleport(p.x + 2.4, p.z, 0);
     return true;
@@ -110,7 +109,7 @@ try {
     check('walking up to an activity chimes the prompt', !!(await waitFor(t, (e) => e.id === 'prompt', 3000)));
   }
   const pet = await page.evaluate(() => {
-    const d = window.mooblox.dressing.critters.find((c) => c.kind === 'dog') ?? window.mooblox.dressing.critters.find((c) => c.kind === 'cat');
+    const d = window.mooblox.view.dressing.critters.find((c) => c.kind === 'dog') ?? window.mooblox.view.dressing.critters.find((c) => c.kind === 'cat');
     if (!d) return null;
     window.mooblox.player.teleport(d.x + 3, d.z, 0);
     return { kind: d.kind, x: Math.round(d.x), z: Math.round(d.z) };
@@ -122,7 +121,7 @@ try {
     check(`a nearby ${pet.kind} calls now and then`, !!heard, `${pet.kind} at ${pet.x},${pet.z}${heard ? `, ${heard.id}` : ''}`);
   } else check('a dog or cat exists in this course', false);
   const fire = await page.evaluate(() => {
-    const f = window.mooblox.dressing.smoke.find((s) => s.kind === 'campfire');
+    const f = window.mooblox.view.dressing.smoke.find((s) => s.kind === 'campfire');
     if (!f) return null;
     window.mooblox.player.teleport(f.x + 2.5, f.z, 0);
     return { x: Math.round(f.x), z: Math.round(f.z) };
@@ -134,7 +133,7 @@ try {
     check('a campfire crackles beside it (loop + random pops at the fire)', bed?.gain > 0.15 && !!pop, `fire at ${fire.x},${fire.z}: bed ${bed?.gain}, ${pop?.id}`);
   } else console.log('SKIP no campfire in this course');
   const rim = await page.evaluate(() => {
-    const h = window.mooblox.layout.hubs[0];
+    const h = window.mooblox.view.layout.hubs[0];
     window.mooblox.player.teleport(h.x + h.radius - 2.5, h.z, 0);
     return Math.round(h.radius);
   });
@@ -146,13 +145,13 @@ try {
   check('the shore rolls in near the rim (bed + breaking waves + gulls)', sea?.gain > 0.25 && !!wave && !!gull, `hub r ${rim}: bed ${sea?.gain}, ${wave?.id}, ${gull?.id}`);
 
   t = await now(page);
-  await page.keyboard.press('KeyM');
+  await page.evaluate(() => document.querySelector('.mooblox-sound-toggle').click());
   await sleep(400);
   const muted = await page.evaluate(() => ({ audible: window.mooblox.sound.engine.audible, paused: [...document.querySelectorAll('audio')].every((a) => a.paused) }));
-  check('M mutes and pauses the music stream', !muted.audible);
-  await page.keyboard.press('KeyM');
+  check('the sound button mutes and pauses the music stream', !muted.audible);
+  await page.evaluate(() => document.querySelector('.mooblox-sound-toggle').click());
   await sleep(300);
-  check('M again unmutes', await page.evaluate(() => window.mooblox.sound.engine.audible));
+  check('and unmutes it again', await page.evaluate(() => window.mooblox.sound.engine.audible));
 
   const acts = await page.evaluate(() => window.mooblox.store.world.sections.flatMap((s) => s.activities).filter((a) => a.available).map((a) => ({ id: a.id, mod: a.modname, video: !!a.media && ((a.media.type === 'file' && a.media.mimetype.startsWith('video/')) || /youtu\.?be/.test(a.media.src)) })));
   const frame = acts.find((a) => !a.video && a.mod !== 'label');
@@ -180,17 +179,18 @@ try {
 
   t = await now(page);
   const zone = await page.evaluate(() => {
-    const z = window.mooblox.layout.zones[0];
+    const z = window.mooblox.view.layout.zones[0];
     window.mooblox.player.teleport(z.x, z.z, 0);
-    return { hubs: window.mooblox.layout.hubs.length };
+    return { hubs: window.mooblox.view.layout.hubs.length };
   });
-  await page.waitForFunction((h) => window.mooblox.island >= h, zone.hubs, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction((h) => window.mooblox.view.island >= h, zone.hubs, { timeout: 10000 }).catch(() => {});
   await sleep(800);
   const m = (await since(page, t)).filter((e) => e.kind === 'music');
   check('a district island crossfades to its own loop', m.some((e) => e.id !== 'music-hub'), m.map((e) => e.id).join(','));
 
   await page.evaluate(() => document.exitPointerLock());
   await sleep(200);
+  await page.click('.mooblox-settings-button');
   await page.fill('.mooblox-sound input', '40');
   await page.dispatchEvent('.mooblox-sound input', 'input');
   await sleep(2000);
@@ -199,8 +199,8 @@ try {
 
   numbers.levels = await page.evaluate(async () => {
     const e = window.mooblox.sound.engine;
-    const ids = { step: 'step-grass-0', stone: 'step-stone-0', wood: 'step-wood-0', jump: 'jump-0', land: 'land-0', open: 'open', xp: 'xp', complete: 'complete', levelup: 'levelup', music: 'music-catmint', gem: 'gem-0', crystal: 'crystal-0', star: 'star', goal: 'goal', click: 'click-0', page: 'page-0', book: 'book', prompt: 'prompt', equip: 'equip-0', emote: 'emote-0', bump: 'bump-0', bark: 'bark-4', meow: 'meow-1', quack: 'quack-2', gull: 'gull-1', wave: 'wave-1', shore: 'bed-shore', birds: 'bed-birds', crackle: 'crackle-2', fire: 'bed-fire' };
-    const gains = { step: 0.32, stone: 0.22, wood: 0.26, jump: 0.3, land: 0.3, open: 0.3, xp: 0.3, complete: 0.4, levelup: 0.36, music: 0.36, gem: 0.34, crystal: 0.34, star: 0.36, goal: 0.4, click: 0.16, page: 0.22, book: 0.9, prompt: 0.14, equip: 0.3, emote: 0.22, bump: 0.44, bark: 0.32, meow: 0.24, quack: 0.2, gull: 0.18, wave: 0.3, shore: 0.55, birds: 0.3, crackle: 0.2, fire: 0.5 };
+    const ids = { step: 'step-grass-0', stone: 'step-stone-0', jump: 'jump-0', land: 'land-0', open: 'open', xp: 'xp', complete: 'complete', levelup: 'levelup', music: 'music-catmint', gem: 'gem-0', crystal: 'crystal-0', star: 'star', goal: 'goal', click: 'click-0', page: 'page-0', book: 'book', prompt: 'prompt', equip: 'equip-0', emote: 'emote-0', bump: 'bump-0', bark: 'bark-4', meow: 'meow-1', quack: 'quack-2', gull: 'gull-1', wave: 'wave-1', shore: 'bed-shore', birds: 'bed-birds', crackle: 'crackle-2', fire: 'bed-fire' };
+    const gains = { step: 0.32, stone: 0.22, jump: 0.3, land: 0.3, open: 0.3, xp: 0.3, complete: 0.4, levelup: 0.36, music: 0.36, gem: 0.34, crystal: 0.34, star: 0.36, goal: 0.4, click: 0.16, page: 0.22, book: 0.9, prompt: 0.14, equip: 0.3, emote: 0.22, bump: 0.44, bark: 0.32, meow: 0.24, quack: 0.2, gull: 0.18, wave: 0.3, shore: 0.55, birds: 0.3, crackle: 0.2, fire: 0.5 };
     const master = 0.7 * 0.7;
     const res = {};
     for (const [k, stem] of Object.entries(ids)) {

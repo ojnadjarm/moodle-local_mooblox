@@ -8,15 +8,13 @@ import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { BvhCollider } from '../../src/player/collider';
 import { Physics, stepBody } from '../../src/player/controller';
-import { designWorld, type Dressing, type Placement } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
+import { type Dressing, type Placement } from '../../src/world/dressing';
+import { seaWorld } from '../helpers/sea-world';
 import type { WorldLayout } from '../../src/world/layout';
-import { CAMPUS } from '../../src/world/look';
 import { boxSamples, makeStair, STAIR, stairBoxes, stairFlight, stairSteps, type Stair } from '../../src/world/stair';
 import { bakeKit } from '../../tools/kit-bake';
 
 const kit = await bakeKit(new URL('../../public/assets/kit.glb', import.meta.url).pathname);
-const policy = new IslandLayout(CAMPUS.size);
 /** The demo fixture, the perf gate's shapes (course = name length x 97 + 11) and the shapes other world tests use. */
 const WORLDS: readonly (readonly [string, () => WorldData])[] = [
   ['demo', () => toWorld(fixture)],
@@ -46,7 +44,7 @@ function colliderNear(d: Dressing, s: { x: number; z: number }): { c: BvhCollide
     g.computeBoundingBox();
     if (g.boundingBox!.intersectsBox(area)) parts.push(g);
   };
-  for (const dist of [...d.districts, ...d.spans]) {
+  for (const dist of d.districts) {
     for (const t of dist.terrain) if (t.solid) keep(t.geometry);
     for (const b of dist.blockers) keep(b);
     for (const p of dist.placements) if (p.solid && Math.abs(p.x - s.x) <= REACH + 6 && Math.abs(p.z - s.z) <= REACH + 6) keep(placed(p));
@@ -189,8 +187,7 @@ describe('every stair of the generated worlds', () => {
   for (const [name, world] of WORLDS) {
     it(`${name}: faces its approach, the kid walks it up and down, landings clear`, () => {
       const w = world();
-      const layout = policy.layout(w);
-      const d = designWorld(layout, w.courseId, CAMPUS.palette);
+      const { layout, dressing: d } = seaWorld(w);
       const a = audit(layout, d);
       expect(a.stairs).toBeGreaterThan(0);
       expect(a.wrongFacing).toEqual([]);
@@ -209,7 +206,7 @@ describe('the kid never ends up inside a stair or a rock', () => {
   for (const [name, world] of WORLDS.slice(0, 3)) {
     it(`${name}: walking into every stair side and every rock over ankle height stops at its surface`, () => {
       const w = world();
-      const d = designWorld(policy.layout(w), w.courseId, CAMPUS.palette);
+      const d = seaWorld(w).dressing;
       const inside: string[] = [];
       const rocks = d.districts.flatMap((x) => x.placements).filter((p) => p.id.startsWith('nature/rock_') && p.height > 0.3);
       expect(rocks.length).toBeGreaterThan(0);

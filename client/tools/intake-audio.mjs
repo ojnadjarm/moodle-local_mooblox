@@ -49,7 +49,6 @@ const steps = (kind) => [0, 1, 2, 3, 4].map((i) => [`step-${kind === 'concrete' 
 const SFX = [
   ...steps('grass'),
   ...steps('concrete'),
-  ...steps('wood'),
   ['jump-0', 'rpg-audio/Audio/cloth2.ogg', RPG],
   ['jump-1', 'rpg-audio/Audio/cloth3.ogg', RPG],
   ['land-0', 'impact-sounds/Audio/impactSoft_medium_000.ogg', IMPACT],

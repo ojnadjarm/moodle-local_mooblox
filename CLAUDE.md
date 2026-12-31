@@ -17,7 +17,7 @@ new work is told in its commit message).
 - `.research/` (untracked): fixture scripts and raw assets.
 
 ## Run and test (from `client/`)
-- `npm ci`, then `npx vite` serves the dev pages without Moodle: `sea.html`, `hub.html`, `index.html` (`?shape=8x12`, `?quality=low`).
+- `npm ci`, then `npx vite` serves the dev pages without Moodle: `sea.html`, `hub.html` and `index.html`, the course as the game opens it (`?shape=8x12`, `?quality=low`).
 - `npm run build` type-checks and writes `dist/`. Commit it with the source.
 - One test: `npx vitest run test/marks/your-mark.test.ts`. What covers a file: `npx vitest related <file> --run`.
 - One browser check against a site: `node tools/sea-live.mjs <outdir> --live <site> --user <u> --password <p> --dist <dir>`; `--dist` tries a

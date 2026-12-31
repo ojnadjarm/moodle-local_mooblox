@@ -87,7 +87,6 @@ function clickSound(button: Element): 'equip' | 'page' | 'click' {
 
 function ground(view: WorldView): Ground {
   return {
-    bridges: view.dressing.bridges,
     paths: view.dressing.paths,
     plazas: view.layout.hubs.map((h, i) => ({ x: h.x, z: h.z, r: i === 0 ? SPAWN_PLAZA : PLAZA })),
   };

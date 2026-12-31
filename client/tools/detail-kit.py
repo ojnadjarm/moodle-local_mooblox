@@ -570,50 +570,6 @@ def stones(bm, mats, size):
         dome(bm, Vector((c.x, c.y, 0)) + n * 0.02 * size, Vector((0, 0, 1)), 0.035 * size, 0.025 * size, moss, None, sides=5, rot=k)
 
 
-def dock(bm, slot, uv):
-    """Rope lashings round the four piles under their caps and a rope coil on the middle board (crisp, tan colormap texel)."""
-    rope = texel_uv(32, 344)
-    zt = max(v.co.z for v in bm.verts)
-    n = Vector((0, 1, 0))
-    for cap in components([f for f in bm.faces if f.normal.z > 0.9 and f.calc_center_median().z > zt - 0.01]):
-        vs = [v.co for f in cap for v in f.verts]
-        c = Vector((sum(v.x for v in vs) / len(vs), sum(v.y for v in vs) / len(vs), 0))
-        posts = [v.co for v in bm.verts if abs(v.co.x - c.x) < 0.17 and abs(v.co.y - c.y) < 0.17 and 0.5 < v.co.z < zt - 0.25]
-        hw = max(max(abs(p.x - c.x), abs(p.y - c.y)) for p in posts) + 0.012 if posts else 0.16
-        for z in (0.96, 1.03):
-            block(bm, c + Vector((-hw, -hw, z)), c + Vector((hw, hw, z + 0.035)), n, 0, uv, rope)
-    deck = [f for f in bm.faces if f.normal.z > 0.9 and abs(f.calc_center_median().z - 0.9) < 0.01 and abs(f.calc_center_median().x) < 0.3]
-    if deck:
-        z = deck[0].calc_center_median().z
-        res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=10, radius1=0.16, radius2=0.16, depth=0.06,
-                                    matrix=Matrix.Translation((0, 0.45, z + 0.03)))
-        new = {f for v in res['verts'] for f in v.link_faces}
-        flat = bm.faces.layers.int.get('flat')
-        for f in new:
-            f.material_index = 0
-            f[flat] = 1
-            for lo in f.loops:
-                lo[uv].uv = rope
-        cap = max(new, key=lambda f: f.calc_center_median().z)
-        rings(bm, [cap], [(0.03, 0.012), (0.035, 0.012)], slot)
-
-
-def bridge(bm, mats, size, top, slot):
-    """The sunk stone panel between the end boards becomes 8 cross boards just under them in three warm wood tones, seamed."""
-    tones = [coloured(mats, 0, f'deck-{k}', rgb) for k, rgb in enumerate(((0.5, 0.26, 0.11), (0.66, 0.37, 0.16), (0.33, 0.15, 0.06)))]
-    deck = [f for f in bm.faces if f.normal.z > 0.9 and mats[f.material_index].name.startswith('stone')]
-    for v in {v for f in deck for v in f.verts}:
-        v.co.z = top - 0.015 * size
-    for f in deck:
-        f.material_index = tones[0]
-    lo, step = min(v.co.y for f in deck for v in f.verts), extent(deck, Vector((0, 1, 0))) / 8
-    boards(bm, deck, Vector((0, 1, 0)), 8, size, slot)
-    tag, z = bm.faces.layers.int.get('board'), top - (0.015 + DEPTH) * size
-    for f in bm.faces:
-        if f[tag] and f.material_index == tones[0] and f.normal.z > 0.9 and abs(f.calc_center_median().z - z) < 1e-3:
-            f.material_index = tones[(0, 1, 0, 2, 1, 0, 2, 0)[min(7, int((f.calc_center_median().y - lo) / step))]]
-
-
 def melon(bm, mats, uv):
     """A stem and a curled leaf on top of each melon (crisp stem, flat leaf)."""
     stem = coloured(mats, 0, 'melon-stem', (0.2, 0.24, 0.04))
@@ -749,16 +705,12 @@ def recipe(name):
         return 'flat'
     if name == 'path_stone':
         return 'path'
-    if name == 'structure-platform-dock':
-        return 'dock'
     if name == 'crop_melon':
         return 'melon'
     if name == 'crops_dirtRow':
         return 'furrow'
     if name == 'cliff_steps_rock':
         return 'steps'
-    if name == 'bridge_center_wood':
-        return 'bridge'
     return None
 
 
@@ -994,8 +946,6 @@ def detail(o, kind):
         fan(bm, [f for f in bm.faces if f.material_index in (li, sun)], [(0.785, 0.78)], sun)
     elif kind == 'path':
         stones(bm, me.materials, size)
-    elif kind == 'dock':
-        dock(bm, slot, uv)
     elif kind == 'melon':
         melon(bm, me.materials, uv)
     elif kind == 'furrow':
@@ -1003,8 +953,6 @@ def detail(o, kind):
     elif kind == 'steps':
         dirt = [f for f in bm.faces if me.materials[f.material_index].name == 'dirt' and abs(f.normal.z) < 0.3]
         lines(bm, dirt, Vector((0, 0, 1)), [0.36 * top, 0.68 * top], 1.6 * WIDTH * size, slot)
-    elif kind == 'bridge':
-        bridge(bm, me.materials, size, top, slot)
     bm.to_mesh(me)
     bm.free()
     if keep:

@@ -1,4 +1,3 @@
-import type { WorldLayout } from './layout';
 import type { WalkGrid } from './walk-grid';
 
 /** A point on the ground plane (metres). */
@@ -161,45 +160,4 @@ export function walkPath(grid: WalkGrid, from: GroundPoint, goals: readonly Grou
     at = goal;
   }
   return out;
-}
-
-/** A tour stop: the plot walked to. */
-export interface TourStop extends GroundPoint {
-  readonly activityId: number;
-  readonly radius: number;
-}
-
-/**
- * A tour over several bridges within a walk of about `reach` metres per stop: the entry plots (nearest their bridge) of the
- * `near` districts closest to the start by walk, nearest next first, then that of the farthest district within `reach` of the
- * start. On one hub it crosses into and out of each district; on an archipelago the last stop also crosses plaza links.
- */
-export function tourGoals(layout: WorldLayout, grid: WalkGrid, from: GroundPoint, near = 2, reach = 150): TourStop[] {
-  const prev = search(grid, grid.grid, grid.cell(from.x, from.z));
-  const metres = (c: number): number => {
-    let n = 0;
-    for (; c >= 0; c = prev[c]!) n++;
-    return c === -2 ? -1 : n * grid.cellSize;
-  };
-  const entries = layout.zones
-    .filter((z) => z.plots.length > 0)
-    .map((z) => z.plots.reduce((a, b) => (Math.hypot(b.x - z.anchor.x, b.z - z.anchor.z) < Math.hypot(a.x - z.anchor.x, a.z - z.anchor.z) ? b : a)))
-    .map((p) => ({ stop: { activityId: p.activityId, x: p.x, z: p.z, radius: p.radius }, d: metres(grid.cell(p.x, p.z)) }))
-    .filter((e) => e.d > 0)
-    .sort((a, b) => a.d - b.d);
-  const far = entries.filter((e) => e.d <= reach).at(-1) ?? entries.at(-1);
-  if (!far) return [];
-  const pool = entries.filter((e) => e !== far).slice(0, near).map((e) => e.stop);
-  const tour: TourStop[] = [];
-  let at = from;
-  while (pool.length) {
-    let k = 0;
-    pool.forEach((p, i) => {
-      if (Math.hypot(p.x - at.x, p.z - at.z) < Math.hypot(pool[k]!.x - at.x, pool[k]!.z - at.z)) k = i;
-    });
-    at = pool.splice(k, 1)[0]!;
-    tour.push(at as TourStop);
-  }
-  tour.push(far.stop);
-  return tour;
 }

@@ -8,7 +8,6 @@ export const PropColour = {
   wood: 0xb97a4a,
   woodShade: 0x8a5636,
   teal: 0x2fa39a,
-  tealLight: 0x48b8ad,
   tealShade: 0x1f7a78,
   coral: 0xf07a5f,
   sun: 0xf6c445,

@@ -16,11 +16,6 @@ export interface HubBookRow {
   readonly tag: PathTag | '';
 }
 
-/** Whether `mark` is exactly `dest`. */
-export function isMark(mark: Destination | null, dest: Destination): boolean {
-  return !!mark && JSON.stringify(mark) === JSON.stringify(dest);
-}
-
 /** Whether `mark` lies in course `course` (the course itself or one of its islands or activities). */
 export function markIn(mark: Destination | null, course: number): boolean {
   return !!mark && mark.kind !== 'hub' && mark.course === course;

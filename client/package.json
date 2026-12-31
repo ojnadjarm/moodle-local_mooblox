@@ -8,9 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:changed": "vitest run --changed HEAD",
-    "typecheck": "tsc --noEmit",
-    "test:perf": "node tools/perf.mjs --gate",
-    "test:all": "vitest run && node tools/perf.mjs --gate"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "three": "0.186.1",

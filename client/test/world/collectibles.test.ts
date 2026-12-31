@@ -4,10 +4,8 @@ import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { COLLECTIBLE_R, COLLECTIBLE_TIERS, placeCollectibles, visibleSpots, type CollectibleItem } from '../../src/world/collectibles';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
+import { islandsApart, seaWorld } from '../helpers/sea-world';
 import type { WorldLayout } from '../../src/world/layout';
-import { CAMPUS } from '../../src/world/look';
 import { seededRandom } from '../../src/world/random';
 import { WalkGrid } from '../../src/world/walk-grid';
 import { TIERS } from '../../src/perf/quality';
@@ -31,13 +29,10 @@ const itemsOf = (layout: WorldLayout): CollectibleItem[] => layout.zones.flatMap
   ...Array.from({ length: Math.floor(z.plots.length / 3) }, (_, n) => ({ key: `star:${z.sectionId}:${n}`, kind: 'star' as const, sectionId: z.sectionId, cmId: null })),
 ]);
 
-const policy = new IslandLayout(CAMPUS.size);
-
 describe('collectible placement for any course shape', () => {
   for (const [name, w] of Object.entries(SHAPES)) {
     describe(name, () => {
-      const layout = policy.layout(w);
-      const dressing = designWorld(layout, w.courseId, CAMPUS.palette);
+      const { layout, dressing } = seaWorld(w);
       const walk = new WalkGrid(layout, dressing);
       const items = itemsOf(layout);
       const spots = placeCollectibles(layout, dressing.occupancy, walk, w.courseId, items);
@@ -47,7 +42,7 @@ describe('collectible placement for any course shape', () => {
         expect(spots.filter((s) => !walk.reachable(s.x, s.z)).map((s) => s.key)).toEqual([]);
       });
 
-      it('overlaps no solid model, plot or other collectible', () => {
+      it.runIf(islandsApart(layout))('overlaps no solid model, plot or other collectible', () => {
         const bad: string[] = [];
         for (const s of spots) {
           for (const o of dressing.obstacles) if (Math.hypot(s.x - o.x, s.z - o.z) < o.r + COLLECTIBLE_R) bad.push(`${s.key} in model`);

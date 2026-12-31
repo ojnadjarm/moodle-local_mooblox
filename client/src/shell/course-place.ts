@@ -10,7 +10,8 @@ import { watchContext } from '../world/context-watch';
 import { liveHandle } from '../boot/live-handle';
 import { startRewards } from '../boot/rewards';
 import { startSound, type SoundRuntime } from '../boot/sound';
-import { startSea, type SeaRig, type SeaStay } from '../boot/sea';
+import { startSea } from '../boot/sea';
+import type { SeaRig, SeaStay } from '../boot/sea-rig';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
@@ -22,6 +23,7 @@ import type { HubData } from '../hub/courses';
 import { CourseGate } from '../hub/course-gate';
 import { hubStrings } from '../hub/hub-strings';
 import { awayHops } from '../travel/away';
+import { sharedPrep } from '../world/build-worker';
 import type { Circle } from '../world/layout';
 import { CourseMarking } from '../marks/course-marking';
 import { courseChartLink } from '../sea/chart-link';
@@ -87,6 +89,8 @@ export class CoursePlace implements Place {
     const store = new CourseStore();
     store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
+    // The islands are laid out in the build worker while the models load.
+    const laid = sharedPrep()?.layOut(store.world!, false).catch(() => null);
     await preloaded;
     const models = await ctx.models();
     const progress = ctx.progress(courseid, entry?.sea);
@@ -109,6 +113,7 @@ export class CoursePlace implements Place {
     let gateAt = (): { x: number; z: number; yaw: number } | null => null;
     const rig = await startSea(root, {
       world: store.world!,
+      ...(laid ? { laid } : {}),
       models,
       assets,
       avatar: config.avatar,
@@ -175,7 +180,7 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
+    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();

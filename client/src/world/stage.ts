@@ -33,9 +33,8 @@ export class Stage {
   readonly sun: DirectionalLight;
   readonly hemi: HemisphereLight;
   readonly sky: Sky;
-  private post: PostChain | null;
+  private readonly post: PostChain | null;
   private readonly sunDir: { x: number; y: number; z: number };
-  private readonly vignetteStrength: number;
 
   constructor(
     readonly canvasHost: HTMLElement,
@@ -61,7 +60,6 @@ export class Stage {
     this.sky = new Sky(look, SKY_SEED);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.sky.mesh);
     this.post = options.post ? new PostChain(this.renderer, this.scene, this.camera, look) : null;
-    this.vignetteStrength = look.post.vignette;
     if (!this.post) vignette(this.renderer.domElement, look.post.vignette);
 
     this.sun.castShadow = true;
@@ -100,22 +98,6 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.post?.setSize(w, h, pixelRatio);
-  }
-
-  /** Compiles the scene's programs for drawing straight to the canvas (tone mapping and colour space move into them), so a later `dropPost` links none in its frame. */
-  warmScreen(): void {
-    if (!this.post) return;
-    const target = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(null);
-    void this.renderer.compileAsync(this.scene, this.camera);
-    this.renderer.setRenderTarget(target);
-  }
-
-  /** Renders straight to the canvas from now on (a tier step-down); the grade's vignette moves to a CSS overlay. */
-  dropPost(): void {
-    if (!this.post) return;
-    this.post = null;
-    vignette(this.renderer.domElement, this.vignetteStrength);
   }
 
   render(): void {

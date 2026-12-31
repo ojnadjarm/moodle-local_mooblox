@@ -4,9 +4,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
-import { CAMPUS } from '../../src/world/look';
+import { seaWorld } from '../helpers/sea-world';
 import { sealModel } from '../../src/world/model-seal';
 import { bakeKit } from '../../tools/kit-bake';
 
@@ -77,7 +75,7 @@ describe('sealed kit models', () => {
     // The Lobby's tent, then what the course islands place.
     const props = new Set<string>(['nature/tent_smallOpen']);
     for (const world of [toWorld(fixture), shapeWorld(399, parseShape('8x12')), shapeWorld(496, parseShape('20x30'))]) {
-      for (const d of designWorld(new IslandLayout(CAMPUS.size).layout(world), world.courseId, CAMPUS.palette).districts) {
+      for (const d of seaWorld(world).dressing.districts) {
         for (const p of d.placements) if (p.sway !== true && !/building/.test(p.id)) props.add(p.id);
       }
     }

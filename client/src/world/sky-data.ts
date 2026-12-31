@@ -8,7 +8,7 @@ export interface CloudLump {
   readonly r: number;
 }
 
-/** One cloud: ring and high clouds round the camera (x, z relative to it, y absolute, m); overview clouds in extent units. */
+/** One cloud of the ring or the high ones, round the camera (x, z relative to it, y absolute, m). */
 export interface CloudPuff {
   readonly x: number;
   readonly y: number;
@@ -20,16 +20,6 @@ export interface CloudPuff {
 /** Clouds in the ring the eye-level camera sees above the horizon, plus a few high ones overhead (base height, width in m). */
 export const CLOUD_RING = { count: 14, near: 240, far: 420, low: 26, high: 52, width: [62, 100] } as const;
 export const CLOUD_HIGH = { count: 4, near: 130, far: 210, low: 70, high: 90, width: [40, 60] } as const;
-
-/**
- * The overview's composed clouds (archipelago centre and half-extent units): over the far sea at the top of the map camera's
- * frame, a big one on each side and a small one between, below the camera so they are seen from above as in the concept.
- */
-export const OVERVIEW_CLOUDS = [
-  { x: -0.98, y: 0.2, z: -1.18, width: 0.62 },
-  { x: 0.16, y: 0.2, z: -1.41, width: 0.4 },
-  { x: 1.41, y: 0.2, z: -0.22, width: 0.85 },
-] as const;
 
 /** A cumulus of the given width: a row of 3-5 billows on one flat base, biggest in the middle, and 1-2 crowns on top. */
 export function cumulus(random: () => number, width: number): CloudLump[] {
@@ -66,10 +56,4 @@ export function cloudPuffs(seed: number): CloudPuff[] {
   ring(CLOUD_RING);
   ring(CLOUD_HIGH);
   return out;
-}
-
-/** The overview's clouds in extent units, facing the map camera (which looks along -z). */
-export function overviewPuffs(seed: number): CloudPuff[] {
-  const random = seededRandom(seed ^ 0x0e7c10);
-  return OVERVIEW_CLOUDS.map((c) => ({ x: c.x, y: c.y, z: c.z, yaw: (random() - 0.5) * 0.5, lumps: cumulus(random, c.width) }));
 }

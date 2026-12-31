@@ -88,14 +88,6 @@ export function onIsland(p: UV, inset = 0): boolean {
   return rho <= coastRadius(theta) - inset;
 }
 
-/** The coast as `n` points from the harbour axis round to the right. */
-export function coastOutline(n = COAST_SEGMENTS): UV[] {
-  return Array.from({ length: n }, (_, i) => {
-    const theta = (i / n) * 2 * Math.PI;
-    return fromPolar(theta, coastRadius(theta));
-  });
-}
-
 /** Coast points: one every 3° (about 1.9 m), the low-poly facets of the island's outline. */
 export const COAST_SEGMENTS = 120;
 /** Shore discs the water's gradient and foam follow: each touches the coast from inside, their union is the island. */

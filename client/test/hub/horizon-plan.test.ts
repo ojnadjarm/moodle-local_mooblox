@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARC, ISLET_R, laneClear, plan, segmentDistance } from '../../src/hub/horizon-plan';
+import { ARC, laneClear, plan, segmentDistance } from '../../src/hub/horizon-plan';
 import { HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
@@ -9,6 +9,9 @@ import { CAMPUS } from '../../src/world/look';
 const mouth = { x: 12, z: -40, yaw: 0.7 };
 const courses = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 900 + i * 3 }));
 const COUNTS = [1, 2, 6, 10, 11, 21, 34, 35, 68, 100];
+
+/** An arch's reach on the water (m). */
+const ISLET_R = 4;
 
 describe('horizon-plan', () => {
   for (const n of COUNTS) {

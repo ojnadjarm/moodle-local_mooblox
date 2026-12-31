@@ -8,7 +8,7 @@ const HOUSES = Object.keys(FOOT).filter((id) => id.startsWith('suburb/building-t
 
 describe('chimney', () => {
   it('stands on every kit house, inside its footprint, and rises above the roof it sits on', () => {
-    expect(HOUSES.length).toBe(3);
+    expect(HOUSES.length).toBe(2);
     for (const id of HOUSES) {
       for (const yaw of [0, 1, 2.5]) {
         const h = 4;

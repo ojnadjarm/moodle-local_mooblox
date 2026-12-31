@@ -7,7 +7,7 @@ import { MUSIC } from '../audio/sounds';
 import { preloadAssets } from '../boot/asset-preload';
 import { BOOT_MODELS } from '../boot/boot-assets';
 import { startAvatarPicker } from '../boot/app';
-import { startSea, type SeaRig } from '../boot/sea';
+import { startSea } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
 import { HubBook } from '../book/hub-book';
 import type { Marks } from '../marks/marks';
@@ -51,7 +51,7 @@ import { awayHops } from '../travel/away';
 import { Showcase } from './showcase';
 import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
-import type { GateSkip } from '../boot/sea';
+import type { GateSkip, SeaRig } from '../boot/sea-rig';
 import { FarBeam, farBeamSpot } from '../travel/far-beam';
 import { ARCH_CLEAR, arrivalTint, flagBeside, tintFor } from '../travel/voyage-moments';
 import type { VoyageBeats } from '../travel/voyage-beats';
@@ -608,7 +608,7 @@ function hubSound(root: HTMLElement, assets: string, stored: string, save: (v: s
     remix({ on: next.on, volume: next.volume });
     window.clearTimeout(saving);
     saving = window.setTimeout(() => void save(encodeSound(next)).catch((e: unknown) => console.warn('mooblox: saving the sound choice failed', e)), SAVE_DELAY_MS);
-  }, false);
+  });
   root.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button') && engine.play('click'), true);
   const footfall = new Footfall();
   return {

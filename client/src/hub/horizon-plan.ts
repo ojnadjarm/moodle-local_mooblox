@@ -12,8 +12,6 @@ export const ARC = 240 * DEG;
 const SPREAD = 150 * DEG;
 export const MIN_PITCH = 7.27 * DEG;
 const MAX_PITCH = 30 * DEG;
-/** A placeholder islet's radius (m). */
-export const ISLET_R = 4;
 /** Water (m) round the lane to a pick inside which a placeholder lowers to its mast top while the gate is up. */
 export const LANE = 16;
 

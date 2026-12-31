@@ -5,8 +5,7 @@ import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import { BvhCollider } from '../../src/player/collider';
 import { Physics, stepBody, type Body } from '../../src/player/controller';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
+import { seaWorld } from '../helpers/sea-world';
 import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from '../../src/world/landmarks/fountain';
 import { CAMPUS } from '../../src/world/look';
 import { RIPPLE, SPLASH, STREAM } from '../../src/world/water-motion';
@@ -37,8 +36,7 @@ describe('tiered fountain', () => {
 
   for (const [name, w] of [['demo', toWorld(fixture)], ['8x12', shapeWorld(812, parseShape('8x12'))]] as const) {
     describe(name, () => {
-      const layout = new IslandLayout(CAMPUS.size).layout(w);
-      const d = designWorld(layout, w.courseId, CAMPUS.palette);
+      const { layout, dressing: d } = seaWorld(w);
       const hub = layout.hubs[0]!;
 
       it('stands on the plaza centre, walled above any jump, and the player starts outside it facing it and the landmark', () => {

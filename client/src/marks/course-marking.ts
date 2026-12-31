@@ -3,7 +3,7 @@ import { legFor, MarkStore, type Destination, type Leg, type Where } from '../do
 import type { Activity, WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import type { SeaIsland } from '../sea/sea-life';
-import type { OwnAim } from '../boot/sea';
+import type { OwnAim } from '../boot/sea-rig';
 import type { BookController } from '../ui/book-controller';
 import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';

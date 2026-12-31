@@ -52,28 +52,6 @@ export function toRewards(dto: RewardsDto): Rewards {
   };
 }
 
-/** Maps domain rewards back to the get_rewards wire shape. */
-export function toRewardsDto(r: Rewards): RewardsDto {
-  return {
-    enabled: r.enabled,
-    xp: r.xp,
-    level: r.level,
-    peaklevel: r.peakLevel,
-    levelstart: r.levelStart,
-    levelnext: r.levelNext,
-    quests: r.quests.map((q) => ({ id: q.id, kind: q.kind, name: q.name, text: q.text, done: q.done, total: q.total,
-      complete: q.complete, reward: q.reward ?? '' })),
-    collectibles: r.collectibles.map((c) => ({ key: c.key, kind: c.kind, sectionid: c.sectionId, cmid: c.cmId ?? 0,
-      unlocked: c.unlocked, found: c.found })),
-    unlocks: [...r.unlocks],
-    look: toLookDto(r.look),
-    trophies: r.trophies.map((t) => ({ badgeid: t.badgeId, name: t.name, image: t.imageUrl, timeissued: t.timeIssued })),
-    weeks: { weeks: r.weeks.count, welcomeback: r.weeks.welcomeBack },
-    goal: r.goal ? { week: r.goal.week, target: r.goal.target, progress: r.goal.progress, reached: r.goal.reached, timereached: r.goal.timeReached }
-      : { week: 0, target: 0, progress: 0, reached: false, timereached: 0 },
-  };
-}
-
 /** Maps a set_look reply or argument between wire ('' = none) and domain (null = none). */
 export function toLook(dto: LookDto): Look {
   return { hat: dto.hat || null, outfit: dto.outfit || null, pet: dto.pet || null };

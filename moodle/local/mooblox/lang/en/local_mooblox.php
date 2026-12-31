@@ -159,7 +159,6 @@ $string['find_whale'] = 'Whale';
 $string['fullsail'] = 'Full sail';
 $string['gamification'] = 'Rewards';
 $string['gamification_desc'] = 'When on, students earn XP, levels, items and trophies from completions, grades and badges. Off hides every reward.';
-$string['gate_open'] = 'Open!';
 $string['goal'] = 'Class goal';
 $string['goal_help'] = 'One shared weekly goal for the whole class, never per student. Hidden in classes of fewer than 5 students.';
 $string['goal_reached'] = 'Class goal reached!';

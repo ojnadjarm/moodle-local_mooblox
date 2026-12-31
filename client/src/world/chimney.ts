@@ -4,7 +4,6 @@ import type { LookPalette } from './look';
 /** Chimney spot per kit house in the model's own units: centre (x, z) on a roof slope, the roof height there and the stack top. */
 const SPOTS: Readonly<Record<string, { readonly x: number; readonly z: number; readonly roof: number; readonly top: number }>> = {
   'suburb/building-type-a': { x: -0.4, z: 0.2, roof: 0.52, top: 0.84 },
-  'suburb/building-type-e': { x: 0.35, z: 0.2, roof: 1.03, top: 1.3 },
   'suburb/building-type-h': { x: 0.4, z: 0.15, roof: 0.63, top: 0.9 },
 };
 /** Stack width (m) and how deep (m) it sinks into the roof so no gap shows on the slope. */

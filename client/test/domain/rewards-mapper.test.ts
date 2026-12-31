@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/get_rewards_demo.json';
-import { assertRewardsDto, toLook, toLookDto, toRewards, toRewardsDto } from '../../src/domain/rewards-mapper';
+import { assertRewardsDto, toLook, toLookDto, toRewards } from '../../src/domain/rewards-mapper';
 
 describe('rewards mapper', () => {
   it('accepts the get_rewards reply captured from Moodle 5.2 as the wire shape', () => {
     expect(() => assertRewardsDto(fixture)).not.toThrow();
-  });
-
-  it('round-trips the captured reply', () => {
-    assertRewardsDto(fixture);
-    expect(toRewardsDto(toRewards(fixture))).toEqual(fixture);
   });
 
   it('maps to domain fields: empty reward and gem-less cm become null', () => {

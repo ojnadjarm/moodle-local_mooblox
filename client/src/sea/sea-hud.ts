@@ -27,7 +27,8 @@ const CSS = `
 .mooblox-sea-hud .helm button[hidden] { display: none; }
 .mooblox-sea-hud .helm button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 @media (pointer: coarse) { .mooblox-sea-hud .helm kbd { display: none; } }
-@media (max-width: 820px) { .mooblox-sea-hud .helm { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 84px); } }
+@media (max-width: 820px) { .mooblox-sea-hud .helm { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 112px); } }
+@media (pointer: coarse) { .mooblox-sea-hud .helm { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 164px); } }
 @media (max-width: 500px) { .mooblox-sea-hud .helm { flex-direction: column; } }
 `;
 

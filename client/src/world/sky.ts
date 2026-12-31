@@ -11,7 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cloudPuffs, overviewPuffs, type CloudPuff } from './sky-data';
+import { cloudPuffs, type CloudPuff } from './sky-data';
 import type { Look, SkyScript } from './look';
 
 type Vec = { x: number; y: number; z: number };
@@ -78,20 +78,15 @@ const EYE_HEIGHTS = [-5, 200] as const;
 
 /**
  * Designed sky: gradient dome with sun disc and halo plus soft cumulus, centred on the camera. One mesh, one draw and one
- * program: `sky` = 0 the camera's cloud ring, 1 dome (colour from `skyColour`), 2 the overview's composed clouds; the draw
- * range holds the ring and dome at eye level, the dome and overview clouds while the map camera frames the archipelago.
+ * program: `sky` = 0 the camera's cloud ring, 1 dome (colour from `skyColour`).
  */
 export class Sky {
   readonly mesh: Mesh;
   private readonly drift = { value: 0 };
-  private readonly map = { value: { x: 0, y: 0, z: 0 } };
-  /** Vertex counts of the ring, dome and overview clouds, in geometry order. */
-  private readonly counts: readonly number[];
 
   constructor(look: Look, seed: number) {
     setSkyScript(look.sky, look.sun.dir);
-    const parts = [cloudGeometry(cloudPuffs(seed), look, EYE_HEIGHTS), domeGeometry(), cloudGeometry(overviewPuffs(seed), look, null)];
-    this.counts = parts.map((g) => g.getAttribute('position').count);
+    const parts = [cloudGeometry(cloudPuffs(seed), look, EYE_HEIGHTS), domeGeometry()];
     const domeCount = parts[1]!.getAttribute('position').count;
     parts[1]!.setAttribute('color', new BufferAttribute(new Float32Array(domeCount * 3), 3));
     for (const [i, g] of parts.entries()) {
@@ -100,19 +95,11 @@ export class Sky {
     }
     const geometry = mergeGeometries(parts, false)!;
     for (const g of parts) g.dispose();
-    this.mesh = new Mesh(geometry, skyMaterial(look.sky.disc, this.drift, this.map));
+    this.mesh = new Mesh(geometry, skyMaterial(look.sky.disc, this.drift));
     this.mesh.name = 'sky';
     // Drawn after every opaque part: depth test rejects the covered pixels before shading.
     this.mesh.renderOrder = 2;
     this.mesh.frustumCulled = false;
-    this.overview(null);
-  }
-
-  /** Shows the overview's clouds round the archipelago (centre, half-extent in m) instead of the ring; null = eye level. */
-  overview(frame: { x: number; z: number; extent: number } | null): void {
-    if (frame) Object.assign(this.map.value, { x: frame.x, y: frame.z, z: frame.extent });
-    const [ring, dome, map] = this.counts as [number, number, number];
-    this.mesh.geometry.setDrawRange(frame ? ring : 0, frame ? dome + map : ring + dome);
   }
 
   /** Turns the cloud layer by the wall clock (drifts on, whatever the frame rate). */
@@ -153,9 +140,9 @@ function domeGeometry(): BufferGeometry {
 }
 
 /** The sky's one material (no fog, no tone mapping): dome = `skyColour` plus a soft sun disc, clouds = their paint. */
-function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }): ShaderMaterial {
+function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uMap: map },
+    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift },
     side: DoubleSide,
     fog: false,
     toneMapped: false,
@@ -164,7 +151,6 @@ function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }
       attribute vec3 color;
       attribute float sky;
       uniform float uDrift;
-      uniform vec3 uMap;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
@@ -182,7 +168,6 @@ function skyMaterial(disc: number, drift: { value: number }, map: { value: Vec }
         if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position, uDrift);
         // Behind everything on the horizon, just before the dome.
         if (sky < 0.5) world = mix(cameraPosition, world, 0.3 + 650.0 / distance(world, cameraPosition));
-        if (sky > 1.5) world = vec3(uMap.x, 0.0, uMap.y) + turn(position, uDrift * 0.3) * uMap.z;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -207,7 +192,7 @@ const SQUASH = 0.8;
  * side, cool blue-grey at the base and underneath (the concepts' soft cumulus). With `eye` (camera heights over the ring's
  * centre) the faces turned away from every such camera are left out: a closed billow always hides them behind its front.
  */
-function cloudGeometry(puffs: readonly CloudPuff[], look: Look, eye: readonly [number, number] | null): BufferGeometry {
+function cloudGeometry(puffs: readonly CloudPuff[], look: Look, eye: readonly [number, number]): BufferGeometry {
   const sun = new Vector3(...look.sun.dir).normalize();
   const lit = new Color(look.sky.cloudLit);
   const warm = new Color(look.sky.cloudWarm);
@@ -242,7 +227,7 @@ function cloudGeometry(puffs: readonly CloudPuff[], look: Look, eye: readonly [n
         col.set([c.r, c.g, c.b], i * 3);
       }
       g.setAttribute('color', new BufferAttribute(col, 3));
-      parts.push(eye ? facing(g, eye) : g);
+      parts.push(facing(g, eye));
     }
   }
   const merged = mergeGeometries(parts, false)!;

@@ -118,7 +118,7 @@ async function rig(name) {
   await ready(page);
   await settle(page, 5000);
   const boot = await page.evaluate(() => ({ mode: window.mooblox.mode, built: window.mooblox.built, islands: window.mooblox.islands.length, sections: window.mooblox.view.world.sections.length }));
-  check('sea world loads', boot.mode === 'walk' && boot.built.bridgeParts === 0 && boot.built.hubPorts === 1 && boot.built.ports === boot.islands, JSON.stringify(boot.built));
+  check('sea world loads', boot.mode === 'walk' && boot.built.hubPorts === 1 && boot.built.ports === boot.islands, JSON.stringify(boot.built));
   await shot(page, '1-start');
 
   if (quick) {

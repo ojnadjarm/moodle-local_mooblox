@@ -13,29 +13,6 @@ export function toWorld(dto: WorldDto): WorldData {
   };
 }
 
-/** Maps domain objects back to the get_world wire shape. */
-export function toDto(world: WorldData): WorldDto {
-  return {
-    courseid: world.courseId,
-    coursename: world.courseName,
-    firstname: world.firstName,
-    sections: world.sections.map((s) => ({
-      id: s.id,
-      number: s.number,
-      name: s.name,
-      available: s.available,
-      availableinfo: s.availableInfo,
-      lock: s.lock,
-      modules: s.activities.map(toModuleDto),
-      ...(s.slots !== undefined ? { slots: s.slots } : {}),
-    })),
-    nextchange: world.nextChange,
-    guide: world.guide
-      ? { source: world.guide.source, next: world.guide.source === 'flow' ? world.guide.next : null, sections: world.guide.source === 'flow' ? [...(world.guide.sections ?? [])] : [] }
-      : null,
-  };
-}
-
 function toGuide(dto: GuideDto | null | undefined): Guide | null {
   if (dto?.source === 'flow') return { source: 'flow', next: dto.next ?? null, sections: dto.sections ?? [] };
   return dto?.source === 'sequence' ? { source: 'sequence' } : null;
@@ -79,22 +56,3 @@ function toMedia(dto: MediaDto | undefined): Media | null {
   return { type: dto.type, mimetype: dto.mimetype, src: dto.src };
 }
 
-function toModuleDto(a: Activity): ModuleDto {
-  return {
-    id: a.id,
-    modname: a.modname,
-    name: a.name,
-    url: a.url,
-    purpose: a.purpose,
-    icon: a.iconUrl,
-    available: a.available,
-    availableinfo: a.availableInfo,
-    lock: a.lock,
-    completion: a.completion.tracking,
-    state: a.completion.state,
-    isautomatic: a.completion.automatic,
-    done: a.completion.done ?? false,
-    dates: a.dates.map((d) => ({ label: d.label, timestamp: d.timestamp })),
-    media: a.media ? { ...a.media } : { type: '', mimetype: '', src: '' },
-  };
-}

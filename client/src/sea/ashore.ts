@@ -1,6 +1,5 @@
-import type { Circle, Plot } from '../world/layout';
+import type { Circle } from '../world/layout';
 import { landReach } from '../world/land-plan';
-import { plotRoute } from '../world/plot-route';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
 import { toPort } from './harbour';
@@ -32,11 +31,6 @@ export function quayLead(h: Harbour, from: GroundPoint): Leg[] {
   const l = toPort(h, from.x, from.z);
   if (!onQuay(h, l.u, l.v) || Math.abs(l.v) < 1.5) return [];
   return [{ ...portPoint(h, Math.min(l.u, STAIR_HEAD), 0), r: 0.6 }, { ...portPoint(h, -LANDING_IN, 0), r: 1.2 }];
-}
-
-/** The walk from a port's landing stage to `plot` on its island; null when none gets there. */
-export function arrivalRoute(grid: WalkGrid, h: Harbour, plot: Plot): Leg[] | null {
-  return plotRoute(grid, h.step, plot, ashoreLead(h));
 }
 
 /** The walk from `from` on an island (or on its port's walks) down to the port's landing stage, ending on the boarding step; null when none gets there. */

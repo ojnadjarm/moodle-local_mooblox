@@ -55,15 +55,14 @@ export class DistrictStreamer {
   /**
    * One frame of streaming around (x, z): frees far units, then builds the nearest unbuilt ones until the slice is spent
    * (a unit waiting on the build worker is left for a later frame).
-   * `all` keeps and builds everything (overview). Returns true when the scene changed.
+   * Returns true when the scene changed.
    */
-  pump(x: number, z: number, all = false): boolean {
-    const keep = all ? Infinity : this.policy.keep;
-    const drop = all ? Infinity : this.policy.drop;
+  pump(x: number, z: number): boolean {
+    const { keep, drop } = this.policy;
     this.changed = false;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i]!;
-      if (u.isBuilt && !all && this.metric(u, i, x, z) > drop) {
+      if (u.isBuilt && this.metric(u, i, x, z) > drop) {
         u.unload();
         this.changed = true;
       }
@@ -73,7 +72,7 @@ export class DistrictStreamer {
     let best = Infinity;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i]!;
-      const d = all ? edge(u, x, z) : this.metric(u, i, x, z);
+      const d = this.metric(u, i, x, z);
       if (u.isBuilt || d > keep) continue;
       pending++;
       if (!u.busy && d < best) {
@@ -89,9 +88,9 @@ export class DistrictStreamer {
       if (u.step()) {
         this.changed = true;
         this.pending--;
-        nearest = this.nearestUnbuilt(x, z, keep, all);
+        nearest = this.nearestUnbuilt(x, z, keep);
       } else if (u.busy) {
-        nearest = this.nearestUnbuilt(x, z, keep, all);
+        nearest = this.nearestUnbuilt(x, z, keep);
       }
       return nearest < 0;
     };
@@ -117,12 +116,12 @@ export class DistrictStreamer {
     return any;
   }
 
-  private nearestUnbuilt(x: number, z: number, keep: number, all: boolean): number {
+  private nearestUnbuilt(x: number, z: number, keep: number): number {
     let nearest = -1;
     let best = Infinity;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i]!;
-      const d = all ? edge(u, x, z) : this.metric(u, i, x, z);
+      const d = this.metric(u, i, x, z);
       if (!u.isBuilt && !u.busy && d <= keep && d < best) {
         best = d;
         nearest = i;

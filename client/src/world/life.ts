@@ -29,7 +29,7 @@ import { focus } from '../player/attention';
 import { hash01 } from '../player/motion';
 import { animalGeometry } from './critter-models';
 import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } from './critter-react';
-import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Sail, type Segment } from './dressing';
+import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { GroundScatter, lawnTest } from './ground-scatter';
@@ -37,7 +37,6 @@ import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { seededRandom } from './random';
-import { sailPose, type SailPose } from './sail-path';
 import { Campfires } from './campfire';
 import { GpuWarmup } from './gpu-warmup';
 import { QUALITY } from '../perf/quality';
@@ -69,7 +68,7 @@ const SIGHTS: Readonly<Record<string, { readonly r: number; readonly up: number 
   'town/fountain-round-detail': { r: 1.6, up: -0.9 },
 };
 
-/** Ambient life: flags, boats, buoys, sailing ships, ducks, cats, dogs, butterflies, smoke, gulls, petals and NPC kids. */
+/** Ambient life: flags, boats, buoys, ducks, cats, dogs, butterflies, smoke, gulls, petals and NPC kids. */
 export async function startLife(view: WorldView, lib: ModelLibrary, avatars: AvatarFactory | null): Promise<void> {
   const movers: Mover[] = [];
   let teardown: (() => void)[] = [];
@@ -87,7 +86,6 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     }
     const buoys = d.life.filter((s) => s.kind === 'buoy');
     if (buoys.length) movers.push(instanced(view, buoyGeometry(), buoys, view.kit.sceneryInstanced, teardown));
-    if (d.sails.length) movers.push(ships(view, lib, d.sails, teardown));
     if (minor) {
       for (const kind of ['duck', 'cat', 'dog'] as const) {
         const list = d.critters.filter((c) => c.kind === kind);
@@ -135,7 +133,7 @@ function trackPlayer(dt: number): void {
 function scatter(view: WorldView, teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
   const { layout, dressing } = view;
-  const open = lawnTest([...layout.hubs, ...layout.zones], layout.zones.flatMap((z) => z.plots), [...dressing.paths, ...dressing.bridges], dressing.occupancy, 8.5);
+  const open = lawnTest([...layout.hubs, ...layout.zones], layout.zones.flatMap((z) => z.plots), dressing.paths, dressing.occupancy, 8.5);
   const p = CAMPUS.palette;
   const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
   view.stage.add(s.mesh);
@@ -220,41 +218,6 @@ function buoyGeometry(): BufferGeometry {
     paintPlace(new BoxGeometry(0.16, 0.16, 0.16), 0xffe08a, 0, 1.45, 0, 0),
   ];
   return sceneryGeometry(mergeGeometries(parts, false)!);
-}
-
-/** Half the length of a 7 m sailing ship, round its waterline centre (m). */
-const SHIP_REACH = 6;
-
-/** Sailing ships looping their circles round the archipelago. */
-function ships(view: WorldView, lib: ModelLibrary, sails: readonly Sail[], teardown: (() => void)[]): Mover {
-  const geometry = singleModel(lib, 'pirate/ship-small', 7);
-  const mesh = new InstancedMesh(geometry, view.kit.sceneryInstanced, sails.length);
-  mesh.name = 'ships';
-  mesh.castShadow = false;
-  mesh.frustumCulled = false;
-  view.stage.add(mesh);
-  teardown.push(() => {
-    mesh.removeFromParent();
-    mesh.dispose();
-    geometry.dispose();
-  });
-  const m = new Object3D();
-  const pose: SailPose = { x: 0, z: 0, yaw: 0 };
-  return (t) => {
-    let n = 0;
-    viewFrustum(view.stage.camera);
-    for (let i = 0; i < sails.length; i++) {
-      const { x, z, yaw } = sailPose(sails[i]!, i, t, pose);
-      // Drawn only past the haze's edge and in view (packed at the front).
-      if (!view.sees(x, z) || !inView(x, 0, z, SHIP_REACH)) continue;
-      m.position.set(x, -3.4 + Math.sin(t * 0.8 + i) * 0.1, z);
-      m.rotation.set(0, yaw, Math.sin(t * 0.7 + i) * 0.05);
-      m.updateMatrix();
-      mesh.setMatrixAt(n++, m.matrix);
-    }
-    mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-  };
 }
 
 /** One instanced mesh per animal kind; each wanders its circle (ducks paddle, pets pause and trot) and reacts to the player (`critter-react.ts`). */

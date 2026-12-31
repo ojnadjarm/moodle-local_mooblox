@@ -20,7 +20,7 @@ try {
     const touch = w <= 768;
     const page = await browser.newPage({ viewport: { width: w, height: HEIGHT[w] ?? 900 }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
     page.on('pageerror', (e) => console.error('pageerror:', e.message));
-    await page.goto(`${server.resolvedUrls.local[0]}rewards.html?goal=6/6${touch ? '&touch' : ''}`);
+    await page.goto(`${server.resolvedUrls.local[0]}index.html?goal=6/6${touch ? '&touch' : ''}`);
     await page.waitForSelector('#mooblox-root[data-ready="1"]', { timeout: 120000 });
     const shown = await page.waitForSelector('.mooblox-collect-toast.is-on', { timeout: 20000 }).then(() => true, () => false);
     await page.waitForTimeout(400);

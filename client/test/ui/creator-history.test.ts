@@ -17,7 +17,7 @@ describe('creator history and tabs', () => {
   });
 
   it('shows every field in exactly one tab', () => {
-    const shown = TABS.flatMap((t) => t.fields);
+    const shown = TABS.flatMap((t) => t.groups).flatMap((g) => (g.colour ? [g.field, g.colour] : [g.field]));
     expect([...shown].sort()).toEqual([...FIELDS].sort());
   });
 });

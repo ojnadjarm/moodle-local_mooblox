@@ -2,10 +2,23 @@ import { Mesh, MeshBasicMaterial, Ray, Raycaster, RingGeometry, Vector2, Vector3
 import type { Collider } from '../player/collider';
 import { WATER_Y } from '../world/dressing';
 import { AIM_AT, AimMark } from '../ui/aim-mark';
-import { eKey } from '../ui/e-key';
-import { PointTags, type Rect } from '../ui/point-tags';
-import { ActivityPrompt } from '../ui/prompt';
-import { nextTarget, type Step } from './next-target';
+import { LeadPin, type Rect } from '../ui/lead-pin';
+
+/** Why the pin stands on a target: the student's own mark leads there, else the guide's next does. */
+export interface Lead {
+  readonly own: boolean;
+  /** Where the boat takes the student for it, when it is not on this island. */
+  readonly sail?: { readonly name: string; run(): void };
+}
+
+/** A sign in the world the pin may not cover: its middle, and metres wide and high. */
+export interface WorldSign {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+  readonly h: number;
+}
 
 /** Something a click or tap goes to and uses. */
 export interface PointTarget {
@@ -16,17 +29,16 @@ export interface PointTarget {
   readonly y: number;
   readonly z: number;
   readonly r: number;
-  /** How much higher (m) a tall body still counts; dots of what stands behind it keep off it. */
+  /** How much higher (m) a tall body still counts. */
   readonly up?: number;
-  /** Height of its dot, and metres within which the dot shows (0: never). */
-  readonly tagY: number;
-  readonly range: number;
-  /** Its name is always written out: a choice to make (the islands from the boat). */
-  readonly named?: boolean;
-  /** Offered on the big button when nothing goes before it, whatever its range; the pin then stands on it. */
-  readonly step?: Step;
-  /** Its own hit test (metres along the ray, or null) in place of the ball round its centre. */
-  hit?(ray: Raycaster): number | null;
+  /** Height the pin stands at, over it; its centre when left out. */
+  readonly pinY?: number;
+  /** Its own name in the world. */
+  readonly sign?: WorldSign;
+  /** The pin stands on it. */
+  readonly lead?: Lead;
+  /** Its own hit test (metres along the ray, or null) in place of the ball round its centre; `solid`: metres to the first solid. */
+  hit?(ray: Raycaster, slack: number, solid: number): number | null;
   run(): void;
 }
 
@@ -36,14 +48,15 @@ export interface PointWorld {
   free(): boolean;
   /** Whether the player gets about by clicks (or taps) at all. */
   points(touch: boolean): boolean;
-  /** Whether the player plays with a finger, and whether they are being walked somewhere. */
+  /** Whether the player plays with a finger. */
   readonly touch: boolean;
   /** Whether the mouse's pointer is held: the mark in the view aims. */
   held(): boolean;
+  /** Whether the player is being walked somewhere. */
   busy(): boolean;
-  /** Signs that say a name already, as spots in the world (metres wide and high). */
-  signs?(): readonly { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number }[];
-  /** Where the player is (dots count their distance from it). */
+  /** Signs that belong to no target. */
+  signs?(): readonly WorldSign[];
+  /** Where the player is (right beside its target the pin goes). */
   at(): { readonly x: number; readonly z: number };
   /** Something solid, or the water, was clicked. */
   land(p: Vector3): boolean;
@@ -57,12 +70,12 @@ const SLACK = { mouse: 0.008, mark: 0.02, touch: 0.03 } as const;
 /** How far (m) a click reaches: solids, and the sea towards the horizon. */
 const FAR = 600;
 const SEA_FAR = 140;
-const TAGS_EVERY = 0.2;
+const READ_EVERY = 0.2;
 
 /** Where a mouse press aimed. */
 interface Aimed {
   readonly ray: Ray;
-  readonly dot: PointTarget | null;
+  readonly pin: PointTarget | null;
   readonly slack: number;
 }
 
@@ -77,16 +90,18 @@ export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' |
   return off <= t.r + along * slack ? along : null;
 }
 
-/** The next step's button counts as this far off (m): anything the player stands at goes first. */
-const STEP_AT = 1e6;
+/** The target the pin stands on: the student's own mark before the guide's next, null with neither; pure. */
+export function leadTarget(targets: readonly PointTarget[]): PointTarget | null {
+  return targets.find((t) => t.lead?.own) ?? targets.find((t) => t.lead) ?? null;
+}
 
-/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; dots show what there is, the pin and the big button what comes next. */
+/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; the pin shows where the mark or the guide leads. */
 export class Pointing {
   private readonly sources = new Set<() => readonly PointTarget[]>();
   private readonly ray = new Raycaster();
   private readonly ndc = new Vector2();
   private readonly spot = new Vector3();
-  private readonly tags: PointTags;
+  private readonly pin: LeadPin;
   private readonly mark: AimMark;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
   private ringAge = Infinity;
@@ -95,9 +110,7 @@ export class Pointing {
   private hover: { x: number; y: number } | null = null;
   private seen: readonly PointTarget[] = [];
   private under: PointTarget | null = null;
-  private readonly prompt: ActivityPrompt;
   private next: PointTarget | null = null;
-  private said = '';
   /** Called after a click did something. */
   onUsed: (() => void) | null = null;
 
@@ -108,11 +121,8 @@ export class Pointing {
     private readonly collider: Collider,
     private readonly world: PointWorld,
   ) {
-    this.tags = new PointTags(host, camera, (t) => this.use(t));
+    this.pin = new LeadPin(host, camera, (t) => this.use(t));
     this.mark = new AimMark(host);
-    this.prompt = new ActivityPrompt(host, () => this.goOn());
-    this.prompt.element.dataset['step'] = '';
-    eKey().add({ distance: () => (this.next ? STEP_AT : null), run: () => this.goOn(), prompt: this.prompt });
     this.ring = new Mesh(new RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
     this.ring.visible = false;
     this.ring.renderOrder = 4;
@@ -126,7 +136,7 @@ export class Pointing {
       if (!d || performance.now() - d.t >= TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP.px) return;
       if (!d.mouse) this.aim(e.clientX, e.clientY);
       else this.ray.ray.copy(d.mouse.ray);
-      this.click(d.mouse ? d.mouse.slack : SLACK.touch, d.mouse?.dot ?? null);
+      this.click(d.mouse ? d.mouse.slack : SLACK.touch, d.mouse?.pin ?? null);
     });
     canvas.addEventListener('pointercancel', () => (down = null));
     canvas.addEventListener('pointermove', (e) => {
@@ -147,14 +157,9 @@ export class Pointing {
     return this.under;
   }
 
-  /** The next step on offer (probes). */
-  get step(): PointTarget | null {
+  /** The target the pin stands on. */
+  get lead(): PointTarget | null {
     return this.next;
-  }
-
-  /** The names of what is dotted (probes). */
-  get shown(): readonly string[] {
-    return this.tags.shown;
   }
 
   /** Adds targets, read again a few times a second; returns their remover. */
@@ -172,25 +177,18 @@ export class Pointing {
     const free = this.world.free();
     const points = this.world.points(this.world.touch);
     this.since += dt;
-    if (this.since >= TAGS_EVERY) {
+    if (this.since >= READ_EVERY) {
       this.since = 0;
       const targets = (this.seen = free ? this.targets() : []);
-      this.offer(this.world.busy() ? null : nextTarget(targets, this.world.at(), this.next?.key ?? null));
-      const tall = targets.filter((t) => t.up);
-      const rules = { next: this.next?.key ?? null, hover: this.under?.key ?? null, nearest: this.world.touch, still: !points, signs: this.signs() };
-      this.tags.pick(targets, this.world.at(), rules, (t, x, y) => {
-        this.aim(x, y);
-        const { origin, direction } = this.ray.ray;
-        const far = Math.hypot(t.x - origin.x, t.z - origin.z);
-        return tall.some((n) => n !== t && (ballHit(origin, direction, n, 0) ?? Infinity) < far - n.r);
-      });
+      this.next = this.world.busy() ? null : leadTarget(targets);
+      this.pin.set(this.next, this.world.at(), !points, this.signs(targets));
     }
-    this.tags.update();
+    this.pin.update();
     this.under = null;
     const held = this.world.held();
     if ((held || this.hover) && free && points) {
-      const dot = held ? this.aimMark() : this.aim(this.hover!.x, this.hover!.y);
-      this.under = dot ?? this.pick(held ? SLACK.mark : SLACK.mouse, this.seen);
+      const pin = held ? this.aimMark() : this.aim(this.hover!.x, this.hover!.y);
+      this.under = pin ?? this.pick(held ? SLACK.mark : SLACK.mouse, this.seen);
     }
     this.mark.show(held && free && points && !this.spying, this.under !== null);
     const cursor = this.under ? 'pointer' : '';
@@ -201,28 +199,10 @@ export class Pointing {
     this.ring.material.opacity = Math.min(1, (0.9 - this.ringAge) * 3);
   }
 
-  /** Does what the big button says. */
-  private goOn(): void {
-    const t = this.next;
-    if (!t || !this.world.free()) return;
-    if (t.step!.run) t.step!.run();
-    else t.run();
-    this.onUsed?.();
-  }
-
-  private offer(t: PointTarget | null): void {
-    this.next = t;
-    const s = t?.step;
-    const said = s ? `${s.verb}|${s.name}` : '';
-    if (said === this.said) return;
-    this.said = said;
-    this.prompt.show(s ? { verb: s.name ? s.verb : '', name: s.name || s.verb, picture: s.picture, locked: null, openable: true } : null);
-  }
-
   /** The signs in view as boxes on the screen. */
-  private signs(): Rect[] {
+  private signs(targets: readonly PointTarget[]): Rect[] {
     const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
-    return (this.world.signs?.() ?? []).flatMap((s) => {
+    return [...(this.world.signs?.() ?? []), ...targets.flatMap((t) => t.sign ?? [])].flatMap((s) => {
       const away = this.spot.set(s.x, s.y, s.z).distanceTo(this.camera.position);
       const p = this.spot.project(this.camera);
       if (p.z >= 1) return [];
@@ -248,28 +228,28 @@ export class Pointing {
     return null;
   }
 
-  /** Aims by the mark; the dot it is on, if any. */
+  /** Aims by the mark; the pin's target when it is on the pin. */
   private aimMark(): PointTarget | null {
     this.ray.setFromCamera(this.ndc.set(AIM_AT.x * 2 - 1, 1 - AIM_AT.y * 2), this.camera);
-    return this.tags.at(AIM_AT.x * this.canvas.clientWidth, AIM_AT.y * this.canvas.clientHeight);
+    return this.pin.at(AIM_AT.x * this.canvas.clientWidth, AIM_AT.y * this.canvas.clientHeight);
   }
 
   /** What a mouse press aims at: the view may turn a little before the button is up. */
   private aimed(e: PointerEvent): Aimed {
     const held = this.world.held();
-    const dot = held ? this.aimMark() : this.aim(e.clientX, e.clientY);
-    return { ray: this.ray.ray.clone(), dot, slack: held ? SLACK.mark : SLACK.mouse };
+    const pin = held ? this.aimMark() : this.aim(e.clientX, e.clientY);
+    return { ray: this.ray.ray.clone(), pin, slack: held ? SLACK.mark : SLACK.mouse };
   }
 
   private get spying(): boolean {
     return this.host.classList.contains('mooblox-spying');
   }
 
-  /** A click or tap along the ray, or on a dot. */
-  private click(slack: number, dot: PointTarget | null): void {
+  /** A click or tap along the ray, or on the pin. */
+  private click(slack: number, pin: PointTarget | null): void {
     if (this.spying && this.world.held()) return this.host.querySelector<HTMLElement>('.mooblox-spy-mark:not([hidden])')?.click();
     if (!this.world.free() || !this.world.points(slack === SLACK.touch)) return;
-    const t = dot ?? this.pick(slack, this.targets());
+    const t = pin ?? this.pick(slack, this.targets());
     if (t) return this.use(t);
     const { origin: o, direction: d } = this.ray.ray;
     const solid = this.solid();
@@ -290,14 +270,19 @@ export class Pointing {
     return this.collider.cast?.(this.ray.ray.origin, this.ray.ray.direction, FAR)?.distance ?? Infinity;
   }
 
-  /** The nearest target on the ray with nothing solid well in front of it. */
+  /** The target under the ray, else the one within `slack` of it. */
   private pick(slack: number, targets: readonly PointTarget[]): PointTarget | null {
-    const { origin, direction } = this.ray.ray;
     const solid = this.solid();
+    return this.nearest(0, targets, solid) ?? this.nearest(slack, targets, solid);
+  }
+
+  /** The nearest target on the ray with nothing solid well in front of it. */
+  private nearest(slack: number, targets: readonly PointTarget[], solid: number): PointTarget | null {
+    const { origin, direction } = this.ray.ray;
     let best: PointTarget | null = null;
     let bestD = Infinity;
     for (const t of targets) {
-      const d = t.hit ? t.hit(this.ray) : ballHit(origin, direction, t, slack);
+      const d = t.hit ? t.hit(this.ray, slack, solid) : ballHit(origin, direction, t, slack);
       if (d === null || d >= bestD || d > solid + t.r) continue;
       best = t;
       bestD = d;

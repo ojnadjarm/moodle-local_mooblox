@@ -6,6 +6,7 @@ usage() {
 usage: sandbox-fixtures [--lock=open|hidden|enrol] [--finish=N] [--reset-path] [--bonus=add|remove] [--cove=hidden|shown]
   Students agent-fx-c0, -c1, -c3, -c10, -c12, -c40, -c100 enrolled in that many of the courses mbx-fx-001..100 (site order),
   and agent-fx-path on the 6-course Path flow path "Mooblox voyage (fixture)" (courses mbx-fx-path-1..6).
+  agent-fx-two is on that path (Voyage 1 done) and on "Star islands (fixture)" (Star island, Voyage 2, Moon island).
   --lock        the path's "Next course" lock: open, hidden (Hidden until the previous course is finished) or enrol
                 (Not enrolled until then); kept as is when not given (a new path starts open)
   --finish=N    agent-fx-path finishes path course N (marks its one page done); Path flow opens the next one

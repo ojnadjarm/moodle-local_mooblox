@@ -24,7 +24,7 @@ export function seaDressing(designed: Dressing, arts: readonly PortArt[], circle
     const d = Math.hypot(h.x - c.x, h.z - c.z) || 1;
     return { x: c.x + ((h.x - c.x) / d) * (c.radius - LANDING_IN), z: c.z + ((h.z - c.z) / d) * (c.radius - LANDING_IN) };
   });
-  return { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), sails: [], landings };
+  return { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), landings };
 }
 
 /** The dressing with no placement or life spot inside any of `clear` (ground another builder fills). */

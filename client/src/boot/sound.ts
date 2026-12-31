@@ -5,6 +5,7 @@ import { Music } from '../audio/music';
 import { encodeSound, parseSound, SOUND_PREFERENCE, type SoundSettings } from '../audio/settings';
 import { musicFor } from '../audio/sounds';
 import { surfaceAt, type Ground } from '../audio/surface';
+import { harbours } from '../sea/ports';
 import { FountainWater, type Fountain } from '../audio/water';
 import type { MoodleGateway } from '../moodle/gateway';
 import type { Player } from '../player/player';
@@ -31,8 +32,6 @@ export interface SoundDeps {
   readonly goal?: () => ClassGoalRuntime | null;
   /** The "You earned <badge>!" moment: its fanfare plays as each card shows. */
   readonly badges?: BadgeMoment | null;
-  /** M mutes (off at sea, where M is the chart). */
-  readonly muteKey?: boolean;
 }
 
 /** The running sound, exposed on `window.mooblox.sound` for the headless checks. */
@@ -80,16 +79,16 @@ function callers(view: WorldView, island: Circle | null): Caller[] {
 
 /** The effect a button click makes: wardrobe items rustle, book tabs turn a page, the rest click. */
 function clickSound(button: Element): 'equip' | 'page' | 'click' {
-  if (button.closest('.mooblox-ward-item')) return 'equip';
+  if (button.closest('.mooblox-tile[data-slot]')) return 'equip';
   if (button.closest('.mooblox-book-tab')) return 'page';
   return 'click';
 }
 
 function ground(view: WorldView): Ground {
   return {
-    bridges: view.dressing.bridges,
     paths: view.dressing.paths,
     plazas: view.layout.hubs.map((h, i) => ({ x: h.x, z: h.z, r: i === 0 ? SPAWN_PLAZA : PLAZA })),
+    ports: harbours(view.layout),
   };
 }
 
@@ -132,7 +131,7 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     saving = window.setTimeout(() => {
       deps.gateway.savePreference(SOUND_PREFERENCE, encodeSound(next)).catch((e: unknown) => console.warn('mooblox: saving the sound choice failed', e));
     }, SAVE_DELAY_MS);
-  }, deps.muteKey ?? true);
+  });
 
   const feet = player.onFeet;
   player.onFeet = (x, y, z, n, strength) => {

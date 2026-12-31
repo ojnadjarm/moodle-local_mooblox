@@ -17,7 +17,7 @@ new work is told in its commit message).
 - `.research/` (untracked): fixture scripts and raw assets.
 
 ## Run and test (from `client/`)
-- `npm ci`, then `npx vite` serves the dev pages without Moodle: `sea.html`, `hub.html`, `index.html` (`?shape=8x12`, `?quality=low`).
+- `npm ci`, then `npx vite` serves the dev pages without Moodle: `sea.html`, `hub.html` and `index.html`, the course as the game opens it (`?shape=8x12`, `?quality=low`).
 - `npm run build` type-checks and writes `dist/`. Commit it with the source.
 - One test: `npx vitest run test/marks/your-mark.test.ts`. What covers a file: `npx vitest related <file> --run`.
 - One browser check against a site: `node tools/sea-live.mjs <outdir> --live <site> --user <u> --password <p> --dist <dir>`; `--dist` tries a
@@ -31,11 +31,12 @@ new work is told in its commit message).
 - **Same course, same world.** Layout is seeded by course id. When the course changes, the sea updates in place: no reload, no flash, music
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
-  The Book and quests suggest only with a guide (Path flow, or the course's own setting); without one the big button offers the nearest thing
-  still to do. A locked target is refused with its reason.
-- **A calm screen: the bag, the settings gear, one big button, the world.** Anything new for the screen goes in the bag (`ui/bag.ts`, Enter),
-  a choice of the player's in the settings (`ui/settings.ts`, Escape; the keys of both in `ui/screen-keys.ts`), or on the big button: an
-  `eKey()` action with a prompt, or a pointing target with a `step`. Character and boat change only at the Tailor and the Boatyard.
+  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way, with the amber pin (`lead` on a pointing
+  target); without either nothing on the screen suggests. A locked target is refused with its reason.
+- **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
+  a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
+  screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in
+  `ui/screen-keys.ts`). Character and boat change only at the Tailor and the Boatyard.
 - **Playable with only a mouse, or only a finger.** A click or tap walks, sails, or goes to a thing and uses it; anything new to use adds
   itself with `pointing.add` (`interaction/pointing.ts`) as well as an E prompt. The mouse turns the
   view as a drag does, no button held: a first key or click holds the pointer (`player/mouse-look.ts`), the mark in the view aims
@@ -49,6 +50,8 @@ new work is told in its commit message).
 - **Leaving a place frees all of it** (`shell/place-scope.ts`, `gpu-release.ts`): a listener or texture that survives keeps the old world alive.
 - **Solid things claim their ground.** Tests catch floating, overlapping and flickering props (`placement`, `coplanar`, `stairs`,
   `sea-placement`, `headroom`); something new in the world should pass them.
+- **A saved kid or boat never gets lost.** Ids and fields are only ever added (`character.json`, `BOAT_PARTS` in `classes/sea.php`), and
+  `DEFAULT_LOOK` / `DEFAULT_BOAT` say what an older save without the field shows: today's look. The kid's `version` stays 2.
 - **A new user preference** goes in `lib.php` with a clean callback, and in the privacy provider.
 - **A new asset or library** gets its row in `client/public/assets/LICENSES.csv` and `thirdpartylibs.xml`. Assets are CC0. The Marketplace
   also wants no inline `<script>`.
@@ -67,5 +70,5 @@ new work is told in its commit message).
 - Bearings: looking along +x, +z is on the right. This once put the courses on the horizon in reverse.
 - `sway` on scenery vertices is a code: 0 to 1.5 wind, below 0 cloth, 2 and up water (`world/water-motion.ts`).
 - Green inside a house model is repainted as roof. Water brighter than `WATER_MAX` blooms into a white blob.
-- Kit models: edit `client/kit-src/`, then `node tools/pack-kit.mjs`. `detail-kit.py` gives different bytes on every run.
+- Kit models: `client/kit-src/` is the raw kit; the shipped `kit.glb` is `round-kit.py`, `detail-kit.py`, then `pack-kit.mjs <dir>` (a bare pack ships it undetailed). `detail-kit.py` gives different bytes on every run.
 - Never symlink `.research` into a worktree, copy it: a merge once replaced the real folder with the link.

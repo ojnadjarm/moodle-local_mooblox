@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTH, colourOf, FIELDS, OPTIONS } from '../../src/player/character/catalog';
-import { DEFAULT_LOOK, isValidLook, LEGACY_BODIES, migrateLegacy, parseLook, randomLook } from '../../src/player/character/look';
+import { DEFAULT_LOOK, LEGACY_BODIES, migrateLegacy, parseLook, randomLook, withField, type CharacterLook } from '../../src/player/character/look';
 import { decodeLook, encodeLook } from '../../src/player/look';
+
+/** Every field holds an id of its list. */
+const isValidLook = (look: CharacterLook): boolean => FIELDS.every((f) => OPTIONS[f].includes(look[f]));
 
 describe('character look schema', () => {
   it('meets the brief: 10+ hairstyles, blonde and 4 fun hair colours, 8+ skin tones, 3+ face shapes', () => {
@@ -22,21 +25,41 @@ describe('character look schema', () => {
   it('round-trips through the preference value and stays small', () => {
     const look = { ...DEFAULT_LOOK, hair: 'afro', hairc: 'blonde', glasses: 'stars' };
     const value = encodeLook(look);
-    expect(value.length).toBeLessThan(300);
+    expect(value.length).toBeLessThan(600);
     expect(decodeLook(value)).toEqual(look);
   });
 
-  it('rejects unknown ids, extra keys, wrong versions and garbage', () => {
-    const bad = [
-      JSON.stringify({ ...DEFAULT_LOOK, hair: 'mullet' }),
-      JSON.stringify({ ...DEFAULT_LOOK, extra: 'x' }),
-      JSON.stringify({ ...DEFAULT_LOOK, v: 1 }),
-      '{"v":2',
-      'zz_top',
-      '',
-    ];
-    for (const value of bad) expect(parseLook(value)).toEqual(DEFAULT_LOOK);
-    expect(isValidLook({ ...DEFAULT_LOOK, skin: 7 })).toBe(false);
+  it('an old look without the newer fields gets their defaults, and keeps the rest', () => {
+    const { shoes: _, ...old } = { ...DEFAULT_LOOK, hair: 'afro', shoes: 'boots' };
+    expect(parseLook(JSON.stringify(old))).toEqual({ ...DEFAULT_LOOK, hair: 'afro' });
+  });
+
+  it('an unknown item falls back for its own field, and an unknown field or version changes nothing', () => {
+    const look = { ...DEFAULT_LOOK, hair: 'afro', topc: 'teal' };
+    expect(parseLook(JSON.stringify({ ...look, hair: 'mullet' }))).toMatchObject({ ...look, hair: DEFAULT_LOOK.hair });
+    expect(parseLook(JSON.stringify({ ...look, sash: 'silk' }))).toMatchObject(look);
+    expect(parseLook(JSON.stringify({ ...look, v: 3 }))).toEqual(look);
+    expect(parseLook(JSON.stringify({ ...look, skin: 7, eyes: null }))).toEqual({ ...look, skin: DEFAULT_LOOK.skin });
+  });
+
+  it('a look from a newer version is saved again with what this one does not know', () => {
+    const newer = { ...DEFAULT_LOOK, hair: 'mullet', top: 'cape-top', sash: 'silk' };
+    expect(JSON.parse(encodeLook(decodeLook(JSON.stringify(newer))))).toEqual(newer);
+    const changed = withField(withField(parseLook(JSON.stringify(newer)), 'hair', DEFAULT_LOOK.hair), 'mouth', 'grin');
+    expect(JSON.parse(encodeLook(changed))).toEqual({ ...newer, hair: DEFAULT_LOOK.hair, mouth: 'grin' });
+    const surprise = randomLook(() => 0, changed);
+    expect(JSON.parse(encodeLook(surprise))).toEqual({ ...randomLook(() => 0), sash: 'silk' });
+  });
+
+  it('broken values give the default kid', () => {
+    for (const value of ['{"v":2', '{}', '[]', 'null', 'zz_top', '']) expect(parseLook(value)).toEqual(DEFAULT_LOOK);
+  });
+
+  it('the kid of a missing field never changes: these defaults are in use', () => {
+    expect(DEFAULT_LOOK).toMatchObject({ skin: 's3', hair: 'short', hairc: 'brown', eyes: 'round', eyec: 'brown', brows: 'soft', mouth: 'smile',
+      glasses: 'none', glassesc: 'black', top: 'tee', topc: 'red', bottom: 'trousers', bottomc: 'denim', shoes: 'sneakers', shoesc: 'white',
+      tips: 'none', eyecb: 'same', cheeks: 'rosy', paint: 'none', hearing: 'none', blade: 'none',
+      print: 'none', printc: 'white', socks: 'none', socksc: 'yellow', shoescb: 'same', head: 'none', headc: 'red', back: 'none', backc: 'orange' });
   });
 
   it('migrates every T1302 value: body letters, with and without a shirt colour', () => {

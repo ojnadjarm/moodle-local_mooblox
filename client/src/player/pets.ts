@@ -117,14 +117,18 @@ export class PetLibrary {
   }
 
   has(id: string): boolean {
-    return id in NODES && !!this.scene.getObjectByName(NODES[id]!);
+    return !!this.source(id);
+  }
+
+  /** The animal of `id` by its name in the file: the file's scene is called animal-cat too, and holds them all. */
+  private source(id: string): Object3D | undefined {
+    return this.scene.children.find((o) => o.userData['name'] === NODES[id]);
   }
 
   /** A fresh pet `id`, merged to one skinned mesh, standing on y = 0 and about knee-high to the kid. */
   create(id: string): PetModel {
-    const name = NODES[id];
-    const source = name ? this.scene.getObjectByName(name) : undefined;
-    if (!name || !source) {
+    const source = this.source(id);
+    if (!source) {
       throw new Error(`mooblox: no pet ${id}`);
     }
     const animal = source.clone(true);

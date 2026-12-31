@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshLambertMaterial } from 'three';
-import type { SeaView } from '../boot/sea';
+import type { SeaView } from '../boot/sea-rig';
 import { Sail } from '../sea/boat-motion';
 import type { Harbour } from '../sea/ports';
 import { WATER_Y } from '../world/dressing';

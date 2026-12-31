@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import type { HomeIsland } from '../boot/sea';
+import type { HomeIsland } from '../boot/sea-rig';
 import { portPoint, type Harbour } from '../sea/ports';
 import { chimney } from '../world/chimney';
 import { paintPlace, playground, WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
@@ -93,12 +93,9 @@ class Town {
       life: this.life,
       paths: this.paths,
       obstacles: this.obstacles,
-      bridges: [],
-      spans: [],
       critters: this.critters,
       hangouts: this.hangouts,
       smoke: this.smoke,
-      sails: [],
       landmarks: [{ theme: 'hub', x: light.x, z: light.z, y: TIERS[1]!.y, reach: LIGHT_FOOT, top: TIERS[1]!.y + LIGHT_TOP }],
       stairs: hill.stairs,
       lawns: TIERS.map((t) => ({ ...this.world(t), r: t.r, h: t.y })),

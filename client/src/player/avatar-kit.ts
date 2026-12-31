@@ -13,7 +13,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Avatar } from './avatar';
-import { ATLAS_SIZE, paintAtlas } from './character/atlas';
+import { ATLAS_H, ATLAS_W, paintAtlas, paintDrawing } from './character/atlas';
 import { composeParts, type Wearable } from './character/compose';
 import { LEGACY_BODIES, type CharacterLook, type LegacyLook } from './character/look';
 import { characterMaterial } from './character/material';
@@ -45,6 +45,8 @@ export class AvatarKit implements AvatarFactory {
     private readonly rig: Object3D,
     readonly clips: readonly AnimationClip[],
     readonly material: MeshLambertMaterial,
+    /** Puts the child's flag drawing on the clothes that show it. */
+    readonly draw: (flag: Uint8Array) => void,
   ) {}
 
   /** Loads the Kenney rig and clips once and paints the face atlas. */
@@ -52,14 +54,19 @@ export class AvatarKit implements AvatarFactory {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const gltf = await loader.loadAsync(`${assetBase}kenney-blocky.glb`);
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = ATLAS_SIZE;
+    canvas.width = ATLAS_W;
+    canvas.height = ATLAS_H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     // A CPU canvas keeps its pixels when the GPU process resets (a GPU canvas comes back blank).
-    paintAtlas(canvas.getContext('2d', { willReadFrequently: true })!);
+    paintAtlas(ctx);
     const atlas = new CanvasTexture(canvas);
     atlas.colorSpace = SRGBColorSpace;
     atlas.minFilter = LinearMipmapLinearFilter;
     const material = characterMaterial(atlas);
-    return new AvatarKit(gltf.scene, [...gltf.animations, jumpClip(), fallClip(), sitClip(), ...actClips()], material);
+    return new AvatarKit(gltf.scene, [...gltf.animations, jumpClip(), fallClip(), sitClip(), ...actClips()], material, (flag) => {
+      paintDrawing(ctx, flag);
+      atlas.needsUpdate = true;
+    });
   }
 
   async create(look: AvatarLook, wearables: readonly Wearable[] = []): Promise<Avatar> {

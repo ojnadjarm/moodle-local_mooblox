@@ -1,4 +1,4 @@
-import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type ShaderMaterial } from 'three';
+import { Box3, Fog, Group, Mesh, Quaternion, Vector3, type Object3D, type Raycaster } from 'three';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { isJump } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -7,7 +7,6 @@ import { MUSIC, type SfxId } from '../audio/sounds';
 import { CompletionTracking, isDone, type Section, type WorldData } from '../domain/types';
 import { FrameGate } from '../perf/frame-gate';
 import { GuidedWalk } from '../player/guided-walk';
-import { AccessFence, closedSections } from '../world/access-fence';
 import { structureKey } from '../world/rebuild';
 import type { Plot } from '../world/layout';
 import { Bag } from '../ui/bag';
@@ -23,7 +22,6 @@ import { AvatarKit, type AvatarFactory } from '../player/avatar-kit';
 import { SEAT } from '../player/clips';
 import { BvhCollider } from '../player/collider';
 import { CompositeCollider, type ColliderPart } from '../player/composite-collider';
-import { Dust } from '../player/dust';
 import { FollowCamera } from '../player/follow-camera';
 import { CombinedInput, GatedInput, KeyboardInput, type InputSource } from '../player/input';
 import { decodeLook } from '../player/look';
@@ -31,26 +29,24 @@ import type { MouseLook } from '../player/mouse-look';
 import { buried, groundAt } from '../player/ground';
 import { Player } from '../player/player';
 import { Rescue } from '../player/rescue';
-import { nextActivity, unfinished } from '../domain/next-step';
+import { nextActivity } from '../domain/next-step';
 import { eKey } from '../ui/e-key';
 import { ActivityPrompt, type PromptPicture } from '../ui/prompt';
 import { TouchControls } from '../ui/touch-controls';
 import { sharedPrep } from '../world/build-worker';
-import { BEASTS, designWorld, WATER_Y, type Dressing, type HomeFixtures, type Redesign } from '../world/dressing';
-import { HomeSigns, type HomeSignText } from '../world/home-sign';
+import { WATER_Y, type Dressing, type Redesign } from '../world/dressing';
+import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
-import { Fireworks } from '../world/fireworks';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
 import { Haze, installHaze, keepClear } from '../world/haze';
-import { IslandBuilder, type HomeLand } from '../world/island-builder';
+import { IslandBuilder } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
 import type { Circle, WorldLayout } from '../world/layout';
 import { startLife } from '../world/life';
-import { CAMPUS, type LookPalette } from '../world/look';
+import { CAMPUS } from '../world/look';
 import { MaterialKit } from '../world/material-kit';
-import type { ModelLibrary } from '../world/model-library';
 import { createProp } from '../world/props/catalog';
 import { PropsLayer } from '../world/props/props-layer';
 import { CanvasSignPainter } from '../world/props/sign-painter';
@@ -59,6 +55,13 @@ import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
 import type { PlayerRig, WorldView } from './app';
 import { bootTier, startMouseLook, walkGridOf, walkToPlot } from './app';
+import type { GateSkip, OwnAim, SeaDeps, SeaRig, SeaView } from './sea-rig';
+import { PortPlan } from '../sea/port-plan';
+import { SailCamera } from '../sea/sail-camera';
+import { SeaEffects } from '../sea/sea-effects';
+import { SeaSky } from '../sea/sea-sky';
+import type { SeaMesh } from '../sea/swell';
+import { BOAT } from '../sea/boat-model';
 import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
@@ -70,13 +73,13 @@ import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
 import { Gulls } from '../sea/gulls';
 import { Lighthouses, type Light } from '../sea/lighthouses';
-import { laneEnds, Pickups, type Find, type Lane } from '../sea/pickups';
+import { laneEnds, Pickups, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { PADLOCK, SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
-import { pickThemes, type ThemeId } from '../world/landmarks/themes';
+import type { ThemeId } from '../world/landmarks/themes';
 import { headlandDiscs, headlandSolids } from '../world/land';
 import { zoneFrame, type Frame } from '../world/land-plan';
 import { setWaterIslands } from '../world/water';
@@ -85,24 +88,23 @@ import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
-import { ARCH, portArt, type PortArt } from '../sea/port-art';
+import { ARCH } from '../sea/port-art';
+import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
-import { Pointing, type PointTarget } from '../interaction/pointing';
-import { RANK, type Step } from '../interaction/next-target';
-import { harbours, keeperPoint, PORT, portPoint, portSites, seaRoute, type Harbour, type Pose } from '../sea/ports';
+import { ballHit, Pointing, type Lead, type PointTarget } from '../interaction/pointing';
+import { keeperPoint, PORT, portPoint, seaRoute, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
 import { MarkTrail, type TrailPoint } from '../sea/mark-trail';
 import { KEEPER_REACH, Teleporter } from '../travel/teleporter';
-import type { AwayHops, AwayLoad } from '../travel/away';
+import type { AwayLoad } from '../travel/away';
 import { htmlToText } from '../ui/style';
 import { DEFAULT_TELEPORT_STRINGS, TeleportMenu } from '../ui/teleport-menu';
 import { WhiteOut } from '../ui/white-out';
 import { SeaMap } from '../sea/sea-map';
-import type { ChartLink } from '../sea/chart-world';
 import { DEFAULT_SEA_STRINGS, findName } from '../sea/find-words';
 import { findArt, JournalView } from '../sea/journal-view';
 import { Logbook } from '../sea/logbook';
@@ -119,180 +121,13 @@ import { Whale } from '../sea/whale';
 import { FlyingFish } from '../sea/flying-fish';
 import { Squall } from '../sea/squall';
 import { Surprises } from '../sea/surprises';
-import { Weather } from '../sea/weather';
-import { Phenomena } from '../sea/phenomena';
-import { DEMO_FLAG, SeaDemo, type DemoPhase } from '../sea/sea-demo';
-import { FarIsles, type FarClear } from '../sea/far-isles';
+import { FarIsles } from '../sea/far-isles';
 import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
-
-/** What the sea needs from its host page. */
-export interface SeaDeps {
-  readonly world: WorldData;
-  readonly models: ModelLibrary;
-  readonly assets: string;
-  /** Stored `local_mooblox_avatar`, `local_mooblox_sound` and boat preferences. */
-  readonly avatar: string;
-  readonly sound: string;
-  readonly boat: string;
-  readonly savePreference: (name: string, value: string) => Promise<void>;
-  /** Forget woken islands, lit lighthouses and treasures (dev). */
-  readonly fresh?: boolean;
-  /** Start in the boat off the home port, heading for island `to`; `autopilot` sails it there, docks and goes ashore (measures, shots). */
-  readonly start?: { readonly to: number; readonly autopilot: boolean };
-  /** Where the sea memory and the logbook live (the course's sea preference); localStorage when left out. */
-  readonly store?: Pick<Storage, 'getItem' | 'setItem'> | null;
-  /** The page's sound engine (the course world's sound); the sea runs its own when left out (dev). */
-  readonly audio?: () => AudioEngine | null;
-  /** Lang strings of the screen. */
-  readonly strings?: Readonly<Record<string, string>>;
-  /** The course gained or lost islands (sections): the sea cannot lay them out live; gets the section of the island the kid is on. */
-  readonly restructured?: (sectionId: number | null) => void;
-  /** Start on this spot of the island of a section (0: the central island), the boat moored at its port (a course built again). */
-  readonly stay?: SeaStay;
-  /** Runs inside the course page beside its HUD (book, rewards, sound, avatar): the sea HUD moves out of their way. */
-  readonly course?: boolean;
-  /** Start on the home port's quay facing the sea, the boat moored below (the hub). */
-  readonly quay?: boolean;
-  /** The home island's name on its arch (the course's name from `homeSigns`, else 'Home', when left out). */
-  readonly homeName?: string;
-  /** The course main island's signs: the course's name over its gateway, its two small shops' names (none: no signs). */
-  readonly homeSigns?: HomeSignText;
-  /** Ground kept free of the designer's dressing round the home port (the hub's own fixtures stand there). */
-  readonly clear?: (home: Harbour) => readonly Circle[];
-  /** The arches the horizon makes way for, read every frame. */
-  readonly farClear?: () => FarClear;
-  /** Holding E (long press) on a port's Dock prompt marks that island (the island's index). */
-  readonly markIsland?: (island: number) => void;
-  /** The student's choice of controls. */
-  readonly controls?: Controls;
-  /** Rocks off the home port the boat sails round (the feet of the hub's course arches); read every frame, so the list may change. */
-  readonly rocks?: (home: Harbour) => readonly Circle[];
-  /** The chart's world level and marking (L7); the course chart alone when left out. */
-  readonly chart?: ChartLink;
-  /** The home island built by its own plan instead of the course designer (the hub; a world of that one island). */
-  readonly home?: HomeIsland;
-  /** Arrived by a keeper's hop: start beside the keeper of this section's island (0: the central island), the boat moored there. */
-  readonly keeper?: number;
-  /** The keeper's hops beyond this sea (the hub, other courses and their islands). */
-  readonly away?: AwayHops;
-}
-
-/** A spot on an island, kept across a rebuild of the course: the island's section (0: the central island), the offset from its centre and the facing. */
-export interface SeaStay {
-  readonly section: number;
-  readonly dx: number;
-  readonly dz: number;
-  readonly yaw: number;
-}
-
-/** A home island of its own: its reach (the sea's circle round it), its ground and its dressing round its port. */
-export interface HomeIsland {
-  readonly radius: number;
-  land(port: Harbour): HomeLand;
-  design(layout: WorldLayout, port: Harbour, palette: LookPalette): Dressing;
-}
-
-/** The sea as the course world: the `WorldView` and player the course modules wire onto, plus the sea's own handle. */
-export interface SeaRig {
-  readonly view: WorldView;
-  readonly player: PlayerRig;
-  readonly sea: SeaView;
-  readonly avatars: AvatarKit;
-  readonly outfitter: Outfitter;
-}
-
-/** The student's mark as the sea reads it each frame. */
-export interface OwnAim {
-  mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number; readonly flag?: { readonly x: number; readonly z: number } } } | null;
-}
-
-/** The running sea, exposed on `window.mooblox` for the headless checks. */
-export interface SeaView {
-  readonly stage: Stage;
-  readonly hallway: HallwayLog;
-  readonly islands: readonly SeaIsland[];
-  readonly boat: { readonly x: number; readonly z: number; readonly yaw: number; readonly speed: number };
-  readonly mode: string;
-  /** A Go there autopilot holds the helm. */
-  readonly autopilot: boolean;
-  /** The island the kid is on or last left (its port is where Go there boards). */
-  readonly current: number;
-  readonly frames: number;
-  readonly pops: number;
-  readonly events: SeaEvents;
-  readonly counts: Readonly<Record<string, number>>;
-  /** One port per island (shots and probes). */
-  readonly ports: readonly Harbour[];
-  /** What the running sea was built with: bridge spans, bridges and bridge-kit or dock parts (all 0), ports and hub ports (1). */
-  readonly built: { readonly spans: number; readonly bridges: number; readonly bridgeParts: number; readonly ports: number; readonly hubPorts: number };
-  /** Whether island `index` is drawn now: false while it is still hidden in the sea haze. */
-  drawn(index: number): boolean;
-  /** Puts the boat at (x, z) heading `yaw`, under way at `speed` m/s (a portal crossing; dev, shots). */
-  place(x: number, z: number, yaw: number, speed?: number): void;
-  /** The student's own mark: its destination, name and, beyond this sea, the spot standing for it. */
-  setAim(aim: OwnAim | null): void;
-  /** Go there to open water: on foot the kid walks to the port and boards, then the autopilot sails to `stop` m short of (x, z); `skip` replaces Skip (offered once ready). */
-  sailTo(x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean;
-  /** Go there to island `index`: the voyage docks at its port and lands the kid (false when already there or not free to sail). */
-  sailToIsland(index: number): boolean;
-  /** Fireworks over (x, z) (an unlock). */
-  celebrate(x: number, z: number): void;
-  /** The student got to their mark: sparkles round them and "You made it!". */
-  arrived(): void;
-  /** Runs the student's own flag up its pole (a pick's reveal). */
-  hoist(): void;
-  /** Holds sky tint `index`, or lets go of it with null. */
-  tint(index: number | null): void;
-  /** The student's own flag and trail in the world (probes). */
-  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean; readonly up: number } | null; readonly trail: boolean };
-  openYard(open: boolean): void;
-  /** The student's bag. */
-  readonly bag: Bag;
-  readonly settings: Settings;
-  openMap(open: boolean): void;
-  openJournal(open: boolean): void;
-  /** Clicks and taps on the world (probes). */
-  readonly pointing: Pointing;
-  /** The course's rewards are on or off: the HUD counter row, or only the finds so far. */
-  setRewards(on: boolean): void;
-  setLook(look: string): void;
-  fish(): void;
-  /** Where the chart's treasures lie (dev and probes). */
-  readonly treasures: readonly { x: number; z: number }[];
-  /** The floating finds (stars, chests, bottles) and whether each is taken (probes). */
-  readonly finds: readonly Find[];
-  /** Runs the named surprise as soon as it fits (dev and probes). */
-  surprise(name: string): void;
-  /** Starts a weather feature off the bow now, or holds a sky tint ('tint-0'..'tint-2') (dev and shots). */
-  weather(kind: string): void;
-  /** Starts a sea phenomenon ahead of the bow now (dev and shots). */
-  phenomenon(kind: PhenomenonKind): boolean;
-  /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
-  readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean; away(row: AwayRow): boolean; built(island: number): boolean };
-  /** The keeper's Next marker: the marked activity, whether its beam stands in the world, and marking by hand (probes). */
-  readonly marker: { readonly activity: number | null; readonly shown: boolean; mark(id: number): boolean };
-  /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
-  readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
-  /** The course main island's name gateway and small shops (their door spots open the customisers), or null. */
-  readonly home: HomeFixtures | null;
-  /** The chart (probes). */
-  readonly chart: SeaMap;
-  /** The far isles, null under `?farisles=0` (probes). */
-  readonly far: FarIsles | null;
-}
 
 /** How much bigger the flag beside an arch stands than one on a quay: it reads at the arch's own scale from the harbour. */
 const ARCH_FLAG_SCALE = 2.6;
 
-/** A Go there to an arch: Skip is offered once `ready`, and runs `run` (the crossing) instead of setting the boat down. */
-export interface GateSkip {
-  ready(): boolean;
-  run(): void;
-}
-
-/** localStorage key of the kid's weather choice (`lots` or `calm`). */
-const WEATHER_PREFERENCE = 'mooblox-sea-weather';
 /** Preference the boat look is stored in. */
 export const BOAT_PREFERENCE = 'local_mooblox_boat';
 /** Closes the boatyard, as Escape does. */
@@ -313,9 +148,6 @@ const START_OUT = 11;
 const QUAY_START = { u: -0.6, v: -2.4 } as const;
 /** Mouse travel (px) a quay start tilts the camera up by: over the keeper's umbrella, low enough that the course arches on the horizon show whole. */
 const QUAY_TILT = 0.07;
-/** Sail camera aim: metres behind the boat and above its waterline. */
-const EYE_BACK = 4;
-const EYE_UP = 1.6;
 const WAKE_SPEED = 26;
 /** Near a dock nothing new starts at sea (the hidden load has the stage). */
 const QUIET = 45;
@@ -325,8 +157,6 @@ const CHEST = 0.9;
 
 /** Pointing: a walk longer than this (m) swings the camera behind the kid; clicks this near (m) a port mean its island; the boat stops this short (m) of a clicked spot and hurries past `boost` m. */
 const POINT = { swing: 9, port: 16, stop: 4, boost: 45 } as const;
-/** Metres within which the boat, the keeper and the islands (afloat) show their dot. */
-const TAG = { boat: 60, keeper: 22, island: 420 } as const;
 
 /** Metres the kid has walked, and out of reach, before the boat and the keeper they came ashore by are offered. */
 const FRESH = 1.5;
@@ -345,9 +175,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const settings = QUALITY[tier];
   installHaze();
   const kit = new MaterialKit(settings.materials);
-  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced]) withWake(m);
+  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.plants]) withWake(m);
   const look = CAMPUS;
-  const stage = new Stage(root, kit, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post, ao: settings.ao }, look);
+  const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
   const policy = SEA_POLICY[tier]!;
   const progress = deps.store === undefined ? storage() : deps.store;
@@ -357,26 +187,33 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const layoutOf = (w: WorldData): WorldLayout => new SeaLayout(new IslandLayout(deps.home ? { ...look.size, hubRadius: deps.home.radius } : look.size)).layout(w);
   let layout: WorldLayout = layoutOf(world);
   const circles: Circle[] = [...layout.hubs, ...layout.zones];
-  const sites = portSites(layout);
-  const ports = harbours(layout, sites);
+  const portPlan = new PortPlan(layout);
+  const { ports } = portPlan;
   const islandBuilder = new IslandBuilder(kit, look, tier === 'low', RIM_DETAIL[tier]);
   const islandGroup = islandBuilder.build(world, layout, deps.home?.land(ports[0]!));
   // The course main island's one name sign is its gateway's (T2812): its port's arch carries no board.
   const gateway = !deps.home && deps.homeSigns !== undefined;
-  const arts: PortArt[] = [];
   // Each island keeps the theme it was first given (a course that changes shape restyles none of the others).
   const themeOf = new Map<number, ThemeId>();
-  const dress = (w: WorldData, l: WorldLayout, part?: Redesign): Dressing => {
-    const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-    const themes = pickThemes(l.zones.map((z) => z.plots.map((p) => purposes.get(p.activityId) ?? ''))).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
+  const themesOf = (w: WorldData, l: WorldLayout): ThemeId[] => {
+    const themes = courseThemes(w, l).map((t, i) => themeOf.get(l.zones[i]!.sectionId) ?? t);
     l.zones.forEach((z, i) => themeOf.set(z.sectionId, themes[i]!));
-    ports.forEach((h, i) => (arts[i] ??= portArt(h, look.palette, !(gateway && i === 0), BEASTS[themes[i - l.hubs.length]!])));
-    const designed = deps.home ? deps.home.design(l, ports[0]!, look.palette) : designWorld(l, w.courseId, look.palette, (id) => purposes.get(id), sites, themes, part);
-    return clearGround(seaDressing(designed, arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
+    return themes;
   };
-  let dressing = dress(world, layout);
+  const dress = (w: WorldData, l: WorldLayout, part?: Redesign): Dressing => {
+    const themes = themesOf(w, l);
+    if (!deps.home) return courseDressing(w, l, circles, portPlan, themes, !gateway, part);
+    const arts = portPlan.arts(look.palette, () => true, () => undefined);
+    return clearGround(seaDressing(deps.home.design(l, ports[0]!, look.palette), arts, circles, ports), deps.clear?.(ports[0]!) ?? []);
+  };
+  const laid = await deps.laid;
+  if (laid) {
+    themesOf(world, layout);
+    portPlan.drawn.push(...laid.arts);
+  }
+  let dressing = laid?.dressing ?? dress(world, layout);
   sharedPrep()?.share(models.ids, models);
-  const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };
+  const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier], plants: { material: kit.plants, low: tier === 'low' } };
   const districtBuild = (d: Dressing['districts'][number]): DistrictBuild<BvhCollider> => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g));
   let builds: DistrictBuild<BvhCollider>[] = dressing.districts.map(districtBuild);
   const scenery = new Group();
@@ -388,7 +225,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   if (homeSigns) scenery.add(homeSigns.mesh);
   islandGroup.add(scenery);
   stage.add(islandGroup);
-  const water = ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial).isShaderMaterial ? ((islandGroup.getObjectByName('water') as Mesh).material as ShaderMaterial) : null;
+  const seaMesh = islandGroup.getObjectByName('water') as SeaMesh;
+  const water = seaMesh.material;
+  const seaDrawn = setWaterIslands(water, islandBuilder.shore, tier === 'low');
   // The kid walks on each island's own land (a course that changes shape swaps one island's); the merged land is not drawn at sea.
   for (const m of islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops')) {
     m.removeFromParent();
@@ -492,6 +331,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand || stayAt ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
+  await seaDrawn;
   while (startUnit.busy) await new Promise((done) => setTimeout(done));
   streamer.finishWanted(spawn.x, spawn.z);
   solids();
@@ -507,20 +347,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const engine = { play: (id: SfxId): void => void (deps.audio ? deps.audio() : own)?.play(id), playAt: (id: SfxId, at: { x: number; y: number; z: number }, r: number): void => void (deps.audio ? deps.audio() : own)?.playAt(id, at, r) };
 
   // Effects shared by the systems.
-  const splashes = new Dust(0xf4fbff, 1.4, 0.15);
-  const sparkles = new Dust(0xffd65a, 2.4, 0.6);
-  stage.add(splashes.mesh);
-  stage.add(sparkles.mesh);
-  const shows: Fireworks[] = [];
-  const fireworks = (x: number, z: number): void => {
-    const f = new Fireworks(tier === 'low' ? 300 : 700, [-1, 0, 1, 0.4, -0.4].map((s, i) => ({ x: x + s * 8, y: 14 + (i % 3) * 2.5, z: z + s * 4 })));
-    stage.add(f.points);
-    shows.push(f);
-  };
+  const effects = new SeaEffects((o) => stage.add(o), tier);
+  const { splashes, sparkles } = effects;
+  const fireworks = (x: number, z: number): void => effects.fireworks(x, z);
 
   // The boat.
   let boatLook: BoatLook = decodeBoat(deps.boat);
   const boat = new Boat(kit, boatLook);
+  avatars.draw(boatLook.flag);
   stage.add(boat.group);
   // Sea lanes: from a plaza's port round to each island it serves (and plaza to plaza): finds and sights lie along them.
   const laneTo = (from: number, to: number): Lane => {
@@ -547,14 +381,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   const boardOf = (i: number): string => (gateway && i === 0 ? '' : nameOf(i));
   const finished = (s: Section | null): boolean => !!s && s.activities.every((a) => a.completion.tracking === CompletionTracking.None || isDone(a.completion));
+  const doneOf = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
   const tracked = (s: Section | null): number => s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None).length ?? 0;
 
   // Course progress seen from the sea: bloom, next step, currents, lighthouses, treasure.
   const seaIslands: SeaIsland[] = circles.map((c, i) => {
     const s = sectionOf(i);
-    const t = tracked(s);
-    const done = s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
-    return { index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: bloomLevel(done, t), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
+    return { index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: bloomLevel(doneOf(s), tracked(s)), awake: i === 0 || (s ? save.has('awake', s.id) : true) };
   });
   const islandOfSection = (id: number): number => seaIslands.findIndex((s) => s.section?.id === id);
   let nextAct = nextActivity(world);
@@ -605,34 +438,23 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   screenKeys(root, bag, gear, corner.busy);
   bag.add('map', words.bag_map, () => openMap(true));
   bag.add('logbook', words.bag_logbook, () => openJournal(true));
-  const hud = new SeaHud(root, bag.status, words.fullsail, deps.course ? null : true);
+  const hud = new SeaHud(root, bag.status, { full: words.fullsail, skip: words.do_skip }, deps.course ? null : true);
   // Full sail: the boat runs faster at the kid's tap (F).
   const fullSail = new FullSail();
   hud.onFullSail = () => fullSail.toggle();
   // Like the boatyard, the chart and the logbook free the cursor while open.
   const chart = new SeaMap(root, (open) => mouse?.panel(open), deps.chart ?? null, deps.strings);
   const logbook = new Logbook(world.courseId, progress, deps.fresh);
-  const store = storage();
-  // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
-  const savedLevel = store?.getItem(WEATHER_PREFERENCE);
-  const calm = savedLevel ? savedLevel === 'calm' : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const weatherWorld = {
+  const sky = new SeaSky(env, stage, root, {
     islands: circles,
-    ports: ports.map((h) => h.mouth) as { x: number; z: number }[],
+    ports: ports.map((h) => h.mouth),
     target: () => (next !== null ? ports[next]!.mouth : null),
-    // The sky may change while a sea moment runs (the storm brings its own sky).
-    busy: () => false,
-  };
-  const weather = new Weather(env, weatherWorld, calm ? 'calm' : 'lots', world.courseId, { sun: stage.sun, hemi: stage.hemi });
-  const phenomena = new Phenomena(env, weather.plan, weatherWorld, weather, { boat: state, spin: (s) => boat.spin(s) }, water, { deep: look.water.deep, foam: look.water.foam, sun: look.sun.dir });
-  const demo = new URLSearchParams(location.search).get(DEMO_FLAG) === '1' ? new SeaDemo(root, phenomena, weather, pacer) : null;
-  const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), {
-    level: () => weather.level,
-    set: (l) => {
-      weather.level = l;
-      store?.setItem(WEATHER_PREFERENCE, l);
-    },
-  });
+  }, { boat: state, spin: (r) => boat.spin(r) }, seaMesh, { seed: world.courseId, store: storage() });
+  const { weather, phenomena, demo } = sky;
+  // Compiled now: the first storm costs no long frame.
+  const bigWaves = phenomena.swell.drawnWith();
+  if (bigWaves) warmup.compile(bigWaves, stage.camera, stage.scene, settings.post);
+  const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), sky.choice);
   let aim: OwnAim | null = null;
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
   let nextPlot = plotOf(nextAct?.id);
@@ -643,8 +465,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     saving = window.setTimeout(() => void deps.savePreference(BOAT_PREFERENCE, encodeBoat(l)).catch(() => undefined), SAVE_DELAY_MS);
   }, (open) => {
     paused.frozen = open;
-    mouse?.panel(open);
+    mouse?.panel(open || gate.isPaused);
+    if (open) return;
+    avatars.draw(boatLook.flag);
+    drawn?.();
+    drawn = null;
   });
+  let drawn: (() => void) | null = null;
   let saving = 0;
   /** The finds and the sights: a first set of each, then one per batch of islands that came into the course. */
   const isTaken = (id: number): boolean => save.has('taken', id);
@@ -666,6 +493,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     boat.folded = h !== null;
   };
   moor(startPort);
+  /** Ties the boat up at `h`'s berth. */
+  const berth = (h: Harbour): void => {
+    moored = h;
+    moor(h);
+    Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
+  };
   // The rainbow keepers: one on every quay, hopping the kid to any island of the course, the boat along.
   const teleporter = await Teleporter.create(avatars, ports, kit.plastic, (k) => {
     k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
@@ -687,8 +520,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const keeperIslands = (): IslandEntry[] =>
     circles.flatMap((_, i) => (ghosts.has(i) || sunk.has(i) ? [] : [i])).map((i) => {
       const s = sectionOf(i);
-      const done = s?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
-      return { island: i, name: nameOf(i), done, total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
+      return { island: i, name: nameOf(i), done: doneOf(s), total: tracked(s), locked: s && !s.available ? s.availableInfo || s.lock : null };
     });
   // The far isles: scenery on the far horizon, the same 16 in every place (`?farisles=0` leaves them out).
   const far = new URLSearchParams(location.search).get('farisles') === '0' ? null : new FarIsles((o) => stage.add(o), deps.farClear ?? (() => ({ arches: [], home: null })));
@@ -787,6 +619,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return action?.hold ?? null;
     },
   });
+  /** Whether there is a voyage to skip now: the white button by the helm, or E. */
+  let skippable = false;
+  hud.onSkip = () => skippable && skipVoyage();
+  eKey().add({ distance: () => (skippable && !paused.frozen ? 0 : null), run: () => skipVoyage() });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !e.repeat) {
       if (chart.open) openMap(false);
@@ -869,14 +705,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return boat.seat.getWorldPosition(seat);
   };
   const behind = camera.behind;
-  // Afloat the camera aims above and behind the boat: further back and higher than on foot, so the sail and sea show.
-  const eyeAt = new Vector3();
-  // Full sail eases the eye back (0..1), so the boat pulls away from the camera.
-  let rush = 0;
-  const sailEye = (): Vector3 => {
-    const back = EYE_BACK + rush * 2.5;
-    return eyeAt.set(state.x - Math.sin(state.yaw) * back, boat.group.position.y + EYE_UP, state.z - Math.cos(state.yaw) * back);
-  };
+  const sailCamera = new SailCamera(camera, state, boat.group);
   // Afloat the kid stays in the scene and takes the seat's world pose each frame (pets, pick-ups and sound read world positions).
   let riding = false;
   const seatTurn = new Quaternion();
@@ -917,8 +746,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
 
   // Go there (and the dev start): the autopilot sails the route to a port, docks and goes ashore, then walks to `goPlot`.
   let voyage: Voyage | null = null;
-  /** What a voyage to open water heads for. */
-  let voyageName = '';
   /** The Skip of a voyage to an arch. */
   const gateSkips = new WeakMap<Voyage, GateSkip>();
   let goPlot: Plot | null = null;
@@ -932,12 +759,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     gated.frozen = true;
     sit();
     camera.yaw = wrap(state.yaw + Math.PI);
-    camera.follow(sailEye(), 0, true);
+    sailCamera.cut();
   }
   booted = true;
 
   const resize = (): void => {
-    stage.resize(pixelRatio(tier, window.devicePixelRatio, 1));
+    stage.resize(pixelRatio(tier, window.devicePixelRatio));
     boat.reach = stage.camera.aspect < 1 ? 0.55 : 1;
   };
   window.addEventListener('resize', resize);
@@ -1016,51 +843,48 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     helm = null;
     return sailToIsland(i, null);
   };
-  /** Everything still open to do, for a course that names no next. */
-  let todo = world.guide ? null : unfinished(world);
   /** The island of the student's own mark in this sea, or null. */
   const markedIsland = (): number | null => ownTrip(aim?.mark()?.dest ?? null, world.courseId, islandOfSection, () => null, () => null)?.island ?? null;
-  const hasWork = (i: number): boolean => todo !== null && !!sectionOf(i)?.activities.some((a) => todo!.has(a.id));
-  /** The nearest other open island with something left to do, for a course that names no next. */
-  const workIsland = (h: Harbour): number | null => {
-    let best: Harbour | null = null;
-    const far = (q: Harbour): number => Math.hypot(q.mouth.x - h.mouth.x, q.mouth.z - h.mouth.z);
-    for (const q of ports) if (q !== h && !sunk.has(q.island) && sectionOf(q.island)?.available && hasWork(q.island) && (!best || far(q) < far(best))) best = q;
-    return best?.island ?? null;
-  };
-  /** The boat's step ashore: to the own mark's island, to the guide's next, to the nearest one with something to do, else simply out to sea. */
-  const boatStep = (h: Harbour): Step => {
+  /** Whether island `i` is where the own mark, else the guide's next, leads. */
+  const leadTo = (i: number): { lead: Lead } | null => (i === markedIsland() ? { lead: { own: true } } : i === next ? { lead: { own: false } } : null);
+  /** The boat's lead ashore: to the own mark's island, else to the guide's next. */
+  const boatLead = (h: Harbour): { lead: Lead } | null => {
     const own = markedIsland();
-    const ahead = own !== null && own !== h.island ? own : next !== null && next !== h.island ? next : null;
-    const to = ahead ?? workIsland(h);
-    if (to === null) return { rank: deps.home ? RANK.last : RANK.idle, verb: words.do_setsail, name: '', picture: 'sail' };
-    return { rank: ahead === null ? RANK.idle : to === own ? RANK.mark : RANK.guide, verb: words.do_sail, name: nameOf(to), picture: 'sail', run: () => void sailIn(to) };
+    const to = own !== null && own !== h.island ? own : next;
+    return to === null || to === h.island ? null : { lead: { own: to === own, sail: { name: nameOf(to), run: () => void sailIn(to) } } };
   };
-  /** An island's step from the boat; the one just left comes after the others. */
-  const islandStep = (i: number): Step | null => {
-    const rank = i === markedIsland() ? RANK.mark : i === next ? RANK.guide : !hasWork(i) ? null : i === port.island ? RANK.idle : RANK.todo;
-    return rank === null ? null : { rank, verb: words.do_sail, name: nameOf(i), picture: 'sail' };
-  };
+  const isleAt = new Vector3();
   pointing.add(() => {
     const out: PointTarget[] = [];
     if (mode === 'walk') {
       const h = ports[sea.current]!;
       const k = teleporter.at(sea.current);
       if (moored === h) {
-        out.push({ key: 'boat', name: boatName, x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6, tagY: WATER_Y + 4.6, range: TAG.boat, step: boatStep(h), run: () => goUse(h.step, 1.2, () => board(h)) });
+        const hull = { x: state.x, y: WATER_Y + 1.6, z: state.z, r: 2.6 };
+        // From the island only the mast stands over the quay.
+        const mast = { ...hull, r: 0.8, up: BOAT.mast - 2 };
+        const hit = ({ ray: { origin, direction } }: Raycaster, slack: number): number | null => ballHit(origin, direction, hull, slack) ?? ballHit(origin, direction, mast, slack);
+        out.push({ key: 'boat', name: boatName, ...hull, hit, pinY: WATER_Y + 4.6, ...boatLead(h), run: () => goUse(h.step, 1.2, () => board(h)) });
         const l = lights[h.island]!;
-        if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: 4, z: l.z, r: 3, tagY: 10, range: TAG.boat, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
+        if (lightReady(l)) out.push({ key: 'light', name: words.do_light, x: l.x, y: -1, z: l.z, r: 2, up: 4, run: () => goUse(h.step, 1.2, () => lightReady(l) && lightUp(l)) });
       }
       if (k) {
         const p = k.avatar.root.position;
-        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, tagY: p.y + 4.6, range: TAG.keeper, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
+        out.push({ key: 'keeper', name: keeperStrings.teleport_title, x: p.x, y: p.y + 1.4, z: p.z, r: 1.3, run: () => goUse(keeperPoint(h).land, KEEPER_REACH.talk - 1.2, openKeeper) });
       }
     } else if (mode === 'sail') {
       for (const h of ports) {
         if (sunk.has(h.island) || (deps.home && h.island === 0 && ports.length === 1 && Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z) < 60)) continue;
-        const closed = shutOf(h.island) !== null;
-        const step = closed ? null : islandStep(h.island);
-        out.push({ key: `island:${h.island}`, name: nameOf(h.island), x: h.x, y: 3, z: h.z, r: 6, tagY: 9, range: closed ? 0 : TAG.island, named: true, ...(step ? { step } : {}), run: () => sailIn(h.island) });
+        // Its body is its ground and its port, and nothing while the haze hides it.
+        const { x, z, radius } = circles[h.island]!;
+        const hidden = Math.hypot(h.x - state.x, h.z - state.z) > (stage.scene.fog as Fog).far;
+        const port = { x: h.x, y: 3, z: h.z, r: 6 };
+        const hit = ({ ray }: Raycaster, slack: number, solid: number): number | null => {
+          if (hidden) return null;
+          const p = solid < Infinity ? ray.at(solid, isleAt) : null;
+          return p && p.y > WATER_Y && Math.hypot(p.x - x, p.z - z) < radius ? solid : ballHit(ray.origin, ray.direction, port, slack);
+        };
+        out.push({ key: `island:${h.island}`, name: nameOf(h.island), ...port, pinY: 9, ...(shutOf(h.island) === null ? leadTo(h.island) : null), hit, run: () => sailIn(h.island) });
       }
     }
     return out;
@@ -1069,8 +893,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The sea as the course world's view: activities, book, rewards and sound wire onto it like onto the bridge world.
   const frameSteps = new Set<(dt: number) => void>();
   const gate = new FrameGate((dt) => frame(dt));
-  const fence = new AccessFence(layout);
-  fence.setClosed(closedSections(world));
   const rebuilt = new Set<(before: WorldLayout, after: WorldLayout) => void>();
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
@@ -1087,7 +909,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     get props() {
       return props;
     },
-    fence,
     kit,
     quality: { tier },
     get dressing() {
@@ -1095,7 +916,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     collider,
     streaming: streamer,
-    far: 'fog',
     hallway,
     get island() {
       return sea.current;
@@ -1109,8 +929,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       rebuilt.add(listener);
       return () => rebuilt.delete(listener);
     },
-    stopOverview: () => undefined,
-    follow: () => undefined,
     sparkle: (x: number, y: number, z: number) => {
       sparkles.kick(x, y, z, 18, 1);
       gate.invalidate();
@@ -1119,7 +937,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const before = world;
       world = w;
       (ctx as { world: WorldData }).world = w;
-      fence.setClosed(closedSections(w));
       // Islands, activities or sections that come or go are built in place (T2807); only a failure there rebuilds the course.
       if (structureKey(w) !== structureKey(before)) {
         try {
@@ -1133,13 +950,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       for (const p of props.update(w)) sparkles.kick(p.root.position.x, p.root.position.y + 1.2, p.root.position.z, 18, 1);
       for (const s of seaIslands) {
         const sec = sectionOf(s.index);
-        const done = sec?.activities.filter((a) => a.completion.tracking !== CompletionTracking.None && isDone(a.completion)).length ?? 0;
-        Object.assign(s, { section: sec, bloom: bloomLevel(done, tracked(sec)) });
+        Object.assign(s, { section: sec, bloom: bloomLevel(doneOf(sec), tracked(sec)) });
       }
       nextAct = nextActivity(w);
       next = nextAct ? Math.max(0, islandOfSection(nextAct.sectionId)) : null;
       nextPlot = plotOf(nextAct?.id);
-      todo = w.guide ? null : unfinished(w);
       nextMarker.sync(w.guide);
       (ctx as { next: number | null }).next = next;
       gate.invalidate();
@@ -1201,19 +1016,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const added = fresh.filter((i) => i >= n0);
     // An island seen now is finished at once (no gap while it builds); the rest stream in.
     const seen = fresh.filter((i) => i < n0 && landParts[i]!.visible);
-    const nextSites = portSites(l);
-    const nextPorts = harbours(l, nextSites);
     for (const i of fresh) {
       ghosts.delete(i);
       sunk.delete(i);
       circles[i] = l.zones[i - hubs]!;
-      sites[i] = nextSites[i]!;
-      const [was, now] = [ports[i], nextPorts[i]!];
-      if (was && was.x === now.x && was.z === now.z && was.yaw === now.yaw && was.radius === now.radius) continue;
-      if (was) Object.assign(was, now);
-      else ports[i] = now;
-      delete arts[i];
     }
+    portPlan.relay(l, fresh);
     layout = l;
     const d = dress(next, l, { zones: new Set(fresh.map((i) => i - hubs)), draws: dressing.draws });
     const near = (x: number, z: number): boolean => fresh.some((i) => Math.hypot(x - circles[i]!.x, z - circles[i]!.z) <= circles[i]!.radius + PORT_ROOM);
@@ -1239,10 +1047,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       swapChild(glow, i, lamps.children[0]!);
     }
     for (const i of seen) units[i]!.finish();
-    if (water) setWaterIslands(water, shores());
+    void setWaterIslands(water, shores(), tier === 'low');
     props.sync(next, l);
     propIsland = propIslands(l);
-    fence.setLayout(l);
     goPlot = goPlot && plotOf(goPlot.activityId);
     // The new islands' port life: keepers, lighthouses, name boards and buoys, reefs; their sea-chart entries come with them.
     if (added.length) {
@@ -1252,7 +1059,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         const s = sectionOf(i);
         seaIslands.push({ index: i, x: c.x, z: c.z, radius: c.radius, section: s, bloom: 0, awake: s ? save.has('awake', s.id) : true });
         lights.push({ island: i, x: ports[i]!.light.x, z: ports[i]!.light.z, sectionId: s?.id ?? null });
-        weatherWorld.ports.push(ports[i]!.mouth);
+        sky.addPort(ports[i]!.mouth);
       }
       const more = new Lighthouses(env, lights.slice(-added.length), isLit, lightReady);
       lighthouseSets.push(more);
@@ -1274,6 +1081,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const at = mode === 'walk' ? player.body.position : state;
     streamer.finishWanted(at.x, at.z);
     solids();
+    trailLaid = '';
     if (fresh.length) for (const listener of rebuilt) listener(before, l);
     gate.invalidate();
   };
@@ -1285,7 +1093,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     builds[i]!.group.visible = false;
     for (const set of lighthouseSets) set.drop(i);
     Object.assign(seaIslands[i]!, { awake: true });
-    if (water) setWaterIslands(water, shores());
+    void setWaterIslands(water, shores(), tier === 'low');
     fixSolids();
     solids();
   };
@@ -1313,7 +1121,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     budget.begin();
     ctx.time += dt;
     kit.time.value = ctx.time;
-    if (water) water.uniforms['uTime']!.value = ctx.time;
+    water.uniforms['uTime']!.value = ctx.time;
     const afloat = mode !== 'walk';
     ctx.afloat = afloat;
     const raw = gated.frozen && mode === 'sail' ? input.read() : null;
@@ -1389,7 +1197,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     fullSail.offer(mode);
     if (mode === 'sail' && voyage && takesHelm(raw)) {
-      // The kid steers: the autopilot lets go where the boat is; the button and chart fall back to the own mark or the Next.
+      // The kid steers: the autopilot lets go where the boat is; the pin and chart fall back to the own mark or the Next.
       voyage = null;
       goPlot = null;
     }
@@ -1450,14 +1258,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           const side = Math.random() < 0.5 ? -1.4 : 1.4;
           splashes.kick(state.x + Math.sin(state.yaw) * 2.4 + Math.cos(state.yaw) * side, WATER_Y, state.z + Math.cos(state.yaw) * 2.4 - Math.sin(state.yaw) * side, fullSail.on ? 2 : 1, fullSail.on ? 0.7 : 0.3);
         }
-        rush += ((fullSail.on ? 1 : 0) - rush) * (1 - Math.exp(-2 * dt));
+        sailCamera.rush(fullSail.on, dt);
       }
     }
     boat.update(state, ctx.time, dt, phenomena.swell, fullSail.pace);
     if (riding) ride();
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
       player.avatar.update(dt);
-      camera.follow(sailEye(), dt, false, { x: Math.sin(state.yaw) * state.speed, z: Math.cos(state.yaw) * state.speed });
+      sailCamera.follow(dt);
     }
     const focus = mode === 'walk' ? player.body.position : state;
     pacer.step(dt, Math.hypot(state.x - was.x, state.z - was.z), afloat);
@@ -1479,7 +1287,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     warmup.step(budget);
     signs.step(budget);
     const eye = stage.camera.position;
-    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, false, settings.sceneryTris);
+    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, settings.districtDistance, settings.sceneryTris);
     if (sea.landmark !== null) builds[sea.landmark]!.group.visible = true;
     for (let i = 0; i < builds.length; i++) {
       const c = circles[i]!;
@@ -1529,19 +1337,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     for (const s of systems) s.update(ctx, dt);
     for (const f of frameSteps) f(dt);
     fishing.update(state, ctx.time, dt);
-    splashes.update(dt);
-    sparkles.update(dt);
-    for (let k = shows.length - 1; k >= 0; k--) {
-      if (!shows[k]!.step(dt)) {
-        shows[k]!.points.removeFromParent();
-        shows[k]!.dispose();
-        shows.splice(k, 1);
-      }
-    }
+    effects.update(dt);
     stepHop(dt);
     teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
-    const gateSkip = voyage ? gateSkips.get(voyage) : undefined;
-    offer(voyage && !gateSkip ? skipOffer(voyage) : voyage && gateSkip?.ready() ? skipping(voyageName, () => gateSkip.run()) : actionNow());
+    skippable = voyage !== null && (gateSkips.get(voyage)?.ready() ?? true);
+    hud.setSkip(skippable);
+    offer(skippable ? null : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     hud.setFullSail(fullSail.offered, fullSail.on);
     aimOwn();
@@ -1644,9 +1445,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const l = lights[h.island]!;
       if (lightReady(l)) return { metres, verb: '', name: words.do_light, run: () => lightUp(l) };
       if (fresh) return null;
-      // The next step sails somewhere already: its own button stays.
-      const step = pointing.step?.step;
-      if (step?.picture === 'sail' && step.name) return null;
+      // With a mark or a guide elsewhere the boat takes the kid there.
+      const to = pointing.lead?.lead?.sail;
+      if (to) return { metres, verb: words.do_sail, name: to.name, picture: 'sail', run: () => to.run() };
       return { metres, verb: '', name: words.do_setsail, picture: 'sail', run: () => board(h) };
     }
     fresh = true;
@@ -1657,8 +1458,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (leaving && dockDistance(leaving, state.x, state.z) > DOCK_REACH.keepM) leaving = null;
     docking = docks.pick(
       sunk.size ? ports.filter((h) => !sunk.has(h.island)) : ports,
-      // The port just left is offered again once out of its reach, or when the boat all but stops by it with nowhere else to go.
-      (h) => slow < DOCK_REACH.slow && (h !== leaving || (slow < DOCK_REACH.stop && !pointing.step)) && dockDistance(h, state.x, state.z) <= 0,
+      // The port just left is offered again once the boat has been out of its reach.
+      (h) => slow < DOCK_REACH.slow && h !== leaving && dockDistance(h, state.x, state.z) <= 0,
       (h) => slow < DOCK_REACH.slow + DOCK_REACH.keepSlow && dockDistance(h, state.x, state.z) <= DOCK_REACH.keepM,
     );
     const h = docking;
@@ -1678,6 +1479,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let ownY = { key: '', y: 0 };
   const trailEvery = 0.4;
   let trailSince = trailEvery;
+  /** What the trail on show was planned from. */
+  let trailLaid = '';
   const groundOr = (x: number, z: number, or: number): number => groundAt(collider, x, z) ?? or;
   /** The way the trail follows: on foot along the walk grid (to the activity, else to the boat), afloat straight over the water. */
   const trailRoute = (): TrailPoint[] | null => {
@@ -1694,7 +1497,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return [{ x: p.x, y: p.y, z: p.z }, ...way.map((w) => ({ x: w.x, y: groundOr(w.x, w.z, p.y), z: w.z }))];
   };
   let aimed: Destination | null = null;
-  /** The own flag stands where the mark is in this sea; the trail is laid again a few times a second. */
+  /** The own flag stands where the mark is in this sea; the trail is planned again, a few times a second at most, once the kid, the goal or the ground changed. */
   const stepOwn = (dt: number): void => {
     aimed = aim?.mark()?.dest ?? null;
     ownSpot = ownFlagSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports);
@@ -1712,9 +1515,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!aimed || !ownGoal) {
       trail.set(null);
       trailSince = trailEvery;
+      trailLaid = '';
     } else if (trailSince >= trailEvery) {
       trailSince = 0;
-      trail.set(trailRoute());
+      const p = mode === 'walk' ? player.body.position : state;
+      const from = [mode, p.x.toFixed(1), p.z.toFixed(1), ownGoal.x, ownGoal.z, sea.current, builds[sea.current]!.isBuilt].join();
+      if (from !== trailLaid) {
+        trailLaid = from;
+        trail.set(trailRoute());
+      }
     }
     trail.update(dt, stage.camera.position);
   };
@@ -1766,6 +1575,20 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     return sailToIsland(island, plot);
   };
+  /** The kid runs to this island's port and hops into the boat there (straight in when no walk gets there), then sails what `plan` lays from the mouth. */
+  const setOut = (to: number | null, plan: (from: Pose) => Voyage): void => {
+    const h = ports[sea.current]!;
+    if (moored !== h) berth(h);
+    const route = departureRoute(walkGridOf(view), h, player.body.position);
+    if (route) {
+      departing = { h, to, plan };
+      guided.start(route);
+      return;
+    }
+    player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
+    board(h);
+    voyage = plan(h.mouth);
+  };
   /** A voyage to island `island`'s port, walking to this island's port first; `plot`: the activity to walk to on landing. */
   const sailToIsland = (island: number, plot: Plot | null): boolean => {
     // Coming in to a port already: straight there.
@@ -1779,62 +1602,35 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = plot;
     if (mode === 'walk') {
-      // The kid runs to this island's port and hops into the boat there (straight in when no walk gets there).
-      const h = ports[sea.current]!;
-      if (moored !== h) {
-        moored = h;
-        moor(h);
-        Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
-      }
-      const route = departureRoute(walkGridOf(view), h, player.body.position);
-      if (route) {
-        departing = { h, to: island, plan: (from) => planVoyage(from, ports[island]!, circles) };
-        guided.start(route);
-        return true;
-      }
-      player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
-      board(h);
+      setOut(island, (from) => planVoyage(from, ports[island]!, circles));
+      return true;
     }
     voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles);
     return true;
   };
   /** Go there to open water `stop` m short of (x, z): on foot the walk to this island's port and the boarding first, as `travel` does. */
-  const sailTo = (x: number, z: number, stop: number, name: string, skip?: GateSkip): boolean => {
+  const sailTo = (x: number, z: number, stop: number, skip?: GateSkip): boolean => {
     if (mode !== 'walk' && mode !== 'sail') return false;
     departing = null;
     fishing.close();
     guided.cancel();
     hop?.cancel();
     goPlot = null;
-    voyageName = name;
     const plan = (from: Pose): Voyage => {
       const v = planVoyageTo(from, { x, z }, stop, circles);
       if (skip) gateSkips.set(v, skip);
       return v;
     };
-    if (mode === 'sail') {
-      voyage = plan({ x: state.x, z: state.z, yaw: state.yaw });
-      return true;
-    }
-    const h = ports[sea.current]!;
-    if (moored !== h) {
-      moored = h;
-      moor(h);
-      Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
-    }
-    const route = departureRoute(walkGridOf(view), h, player.body.position);
-    if (route) {
-      departing = { h, to: null, plan };
-      guided.start(route);
-    } else {
-      player.teleport(h.step.x, h.step.z, wrap(h.yaw + Math.PI));
-      board(h);
-      voyage = plan(h.mouth);
-    }
+    if (mode === 'sail') voyage = plan({ x: state.x, z: state.z, yaw: state.yaw });
+    else setOut(null, plan);
     return true;
   };
-  /** During a voyage E (or the tap) skips it: the kid lands by the activity at once. */
-  const skipOffer = (v: Voyage): Action => skipping(v.to ? nameOf(v.to.island) : voyageName, () => {
+  /** Skips the voyage: across the arch it heads for, or the kid lands by the activity at once. */
+  const skipVoyage = (): void => {
+    const v = voyage;
+    if (!v) return;
+    const gate = gateSkips.get(v);
+    if (gate) return gate.run();
     const plot = goPlot;
     if (v.to) arrive(v.to.island, plot);
     else if (v.end) {
@@ -1846,37 +1642,38 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       first = true;
       root.dataset['arrived'] = '1';
     }
-  });
-  const skipping = (to: string, run: () => void): Action => ({ metres: 0, verb: words.do_sailing.replace('{name}', to), name: words.do_skip, run });
-  /** Lands the kid on `island` at once, by `plot` or else on the landing stage, the boat moored at its port. */
-  const arrive = (island: number, plot: Plot | null): void => {
+  };
+  /** Sets the kid down at (x, y, z) on port `h`'s island, the boat moored there. */
+  const setAshore = (h: Harbour, x: number, y: number, z: number, yaw: number): void => {
     if (riding) stand();
+    fishing.close();
+    guided.cancel();
+    port = h;
+    berth(h);
+    leaving = null;
+    docks.clear();
+    sea.current = h.island;
+    streamer.finishWanted(x, z);
+    solids();
+    spawn.set(x, y, z);
+    player.teleport(x, z, yaw);
+    fresh = true;
+    ashore = null;
+    rescue.reset();
+    first = true;
+    wakeIsland(h.island);
+    root.dataset['arrived'] = '1';
+  };
+  /** Lands the kid on `island` at once, by `plot` or else on the landing stage. */
+  const arrive = (island: number, plot: Plot | null): void => {
     glide = null;
     voyage = null;
     goPlot = null;
     mode = 'walk';
     gated.frozen = false;
-    fishing.close();
-    guided.cancel();
     const h = ports[island]!;
-    moored = h;
-    port = h;
-    moor(h);
-    Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
-    leaving = null;
-    docks.clear();
     const { x, z } = plot ? { x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF } : h.step;
-    streamer.finishWanted(x, z);
-    solids();
-    spawn.set(x, plot ? 2 : PORT.stageY + 0.3, z);
-    player.teleport(x, z, wrap((plot ? plot.facing : h.yaw) + Math.PI));
-    fresh = true;
-    ashore = null;
-    rescue.reset();
-    sea.current = island;
-    first = true;
-    wakeIsland(island);
-    root.dataset['arrived'] = '1';
+    setAshore(h, x, plot ? 2 : PORT.stageY + 0.3, z, wrap((plot ? plot.facing : h.yaw) + Math.PI));
   };
   /** The keeper's menu: the world holds still behind it; a hop row starts the cast. */
   let keeperOpening = false;
@@ -1964,32 +1761,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       hop = null;
     }
   };
-  /** Lands the kid beside island `to`'s keeper, facing inland, the boat moored at its port. */
+  /** Lands the kid beside island `to`'s keeper, facing inland. */
   const landHop = (to: number): void => {
-    const h = ports[to]!;
-    const spot = keeperPoint(h).land;
-    if (riding) stand();
-    fishing.close();
-    guided.cancel();
-    moored = h;
-    port = h;
-    moor(h);
-    Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
-    leaving = null;
-    docks.clear();
-    sea.current = to;
-    streamer.finishWanted(spot.x, spot.z);
-    solids();
-    spawn.set(spot.x, PORT.stageY + 0.3, spot.z);
-    player.teleport(spot.x, spot.z, spot.yaw);
-    fresh = true;
-    ashore = null;
-    rescue.reset();
-    first = true;
+    const spot = keeperPoint(ports[to]!).land;
     teleporter.casting = teleporter.at(to) ?? null;
     logbook.arrive(nameOf(to));
-    wakeIsland(to);
-    root.dataset['arrived'] = '1';
+    setAshore(ports[to]!, spot.x, PORT.stageY + 0.3, spot.z, spot.yaw);
   };
   gate.start();
   requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset['ready'] = '1')));
@@ -2018,9 +1795,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     counts,
     ports,
     built: {
-      spans: dressing.spans.length,
-      bridges: dressing.bridges.length,
-      bridgeParts: dressing.districts.flatMap((d) => d.placements).filter((p) => p.id.includes('bridge') || p.id === 'pirate/structure-platform-dock').length,
       ports: ports.length,
       hubPorts: ports.filter((h) => h.island === 0).length,
     },
@@ -2035,14 +1809,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         sit();
       }
       camera.yaw = yaw + Math.PI;
-      camera.follow(sailEye(), 0, true);
+      sailCamera.cut();
       first = true;
     },
     setAim: (a) => {
       aim = a;
       gate.invalidate();
     },
-    sailTo: (x, z, stop, name, skip) => sailTo(x, z, stop, name, skip),
+    sailTo: (x, z, stop, skip) => sailTo(x, z, stop, skip),
     sailToIsland: (island) => !!ports[island] && (mode !== 'walk' || island !== sea.current) && (departing = null, sailToIsland(island, null)),
     celebrate: (x, z) => {
       fireworks(x, z);
@@ -2059,6 +1833,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false, up: ownFlag.up } : null, trail: trail.shown };
     },
     openYard: (o) => yard.toggle(o),
+    draw: (done) => {
+      yard.toggle(true);
+      drawn = done;
+    },
     bag,
     settings: gear,
     openMap: (o) => openMap(o),

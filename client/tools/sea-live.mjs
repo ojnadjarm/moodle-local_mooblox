@@ -66,10 +66,14 @@ async function castOff(page) {
   const step = await page.evaluate(() => {
     const m = window.mooblox;
     const h = m.ports[0];
-    m.player.teleport(h.step.x - Math.sin(h.yaw) * 1.2, h.step.z - Math.cos(h.yaw) * 1.2, h.yaw);
+    m.player.teleport(h.step.x - Math.sin(h.yaw) * 8, h.step.z - Math.cos(h.yaw) * 8, h.yaw);
     return { x: h.step.x, z: h.step.z };
   });
   await settle(page, 1500);
+  // The boat is offered only to a child who walked up to it.
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => [...document.querySelectorAll('.mooblox-prompt')].some((e) => e.offsetParent), null, { timeout: 8000 }).catch(() => {});
+  await page.keyboard.up('KeyW');
   await press(page, 'KeyE');
   await settle(page, 4500);
   const cast = await page.evaluate(() => ({ mode: window.mooblox.mode, x: window.mooblox.boat.x, z: window.mooblox.boat.z }));
@@ -114,7 +118,7 @@ async function rig(name) {
   await ready(page);
   await settle(page, 5000);
   const boot = await page.evaluate(() => ({ mode: window.mooblox.mode, built: window.mooblox.built, islands: window.mooblox.islands.length, sections: window.mooblox.view.world.sections.length }));
-  check('sea world loads', boot.mode === 'walk' && boot.built.bridgeParts === 0 && boot.built.hubPorts === 1 && boot.built.ports === boot.islands, JSON.stringify(boot.built));
+  check('sea world loads', boot.mode === 'walk' && boot.built.hubPorts === 1 && boot.built.ports === boot.islands, JSON.stringify(boot.built));
   await shot(page, '1-start');
 
   if (quick) {

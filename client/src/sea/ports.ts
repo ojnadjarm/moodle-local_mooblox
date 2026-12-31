@@ -1,5 +1,5 @@
 import { DECK_Y, PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
-import { routeAround } from './currents';
+import { openWay } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 
 /**
@@ -188,7 +188,7 @@ const LEAD = 20;
 export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[]): { x: number; z: number }[] {
   const a2 = { x: a.x + Math.sin(a.yaw) * LEAD, z: a.z + Math.cos(a.yaw) * LEAD };
   const b2 = { x: b.x + Math.sin(b.yaw) * LEAD, z: b.z + Math.cos(b.yaw) * LEAD };
-  return [{ x: a.x, z: a.z }, ...routeAround(a2, b2, islands, []), { x: b.x, z: b.z }];
+  return [{ x: a.x, z: a.z }, ...openWay(a2, b2, islands), { x: b.x, z: b.z }];
 }
 
 /** The rainbow keeper's spot in port space: behind his stand's counter, in sight from the stage; `y` the stand's floor, `land` where a hop sets the kid down (at the counter). */

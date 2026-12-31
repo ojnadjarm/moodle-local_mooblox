@@ -20,12 +20,10 @@ const seaOf = async (dto: typeof fixture) => {
 };
 
 describe('ports replace bridges (FLAWS4 #5, #6)', () => {
-  it('builds no bridge at sea: no spans, no decks, no bridge planks, on a small and a big course', async () => {
+  it('builds no bridge at sea: no decks, no bridge planks, on a small and a big course', async () => {
     for (const dto of [fixture, bigCourse()]) {
       const { world, layout } = await seaOf(dto);
       const d = designWorld(layout, world.courseId, CAMPUS.palette, undefined, portSites(layout));
-      expect(d.spans).toHaveLength(0);
-      expect(d.bridges).toHaveLength(0);
       const ids = d.districts.flatMap((x) => x.placements.map((p) => p.id));
       expect(ids.filter((id) => id.includes('bridge'))).toHaveLength(0);
       expect(ids.filter((id) => id === 'pirate/structure-platform-dock')).toHaveLength(0);

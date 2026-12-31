@@ -1,7 +1,6 @@
 import type { Section, WorldData } from '../domain/types';
 import type { Circle, HubLink, LayoutPolicy, Plot, WorldLayout, Zone } from './layout';
 import { seededRandom } from './random';
-import { HALLWAY } from './hallway';
 import { landPlan, landRadius, zoneFrame } from './land-plan';
 
 const HUB_RADIUS = 22;
@@ -9,8 +8,8 @@ const PLAZA_RADIUS = 13;
 const PLOT_RADIUS = 2.5;
 /** How far inside the rim the kid stands that the props look at. */
 const GREET_IN = 4;
-/** Shortest bridge: the hallway the island across builds and comes out of the haze in (`hallway.ts`). */
-const MIN_BRIDGE = HALLWAY;
+/** Least water (m) between a hub and its section islands. */
+const MIN_BRIDGE = 38;
 /** Water between two islands (both beaches plus the fence shore). */
 const ISLAND_GAP = 9;
 /** Distance a bridge keeps from any other island's edge. */

@@ -42,6 +42,16 @@ async function open() {
   return { page, stop: () => context.close() };
 }
 
+/** Stands the kid at the port of the island activity `cm` is on, so Go there walks instead of sailing. */
+const ashore = async (page, cm) => {
+  await page.evaluate((id) => {
+    const { layout, dressing } = window.mooblox.view;
+    const at = dressing.landings[layout.hubs.length + layout.zones.findIndex((z) => z.plots.some((p) => p.activityId === id))];
+    window.mooblox.player.teleport(at.x, at.z, 0);
+  }, cm);
+  await page.waitForTimeout(500);
+};
+
 /** Player positions sampled every 100 ms for `seconds`: the fastest speed over any half second (m/s), metres moved, the end point. */
 async function track(page, seconds, from = null) {
   return page.evaluate(async ([seconds, from]) => {
@@ -96,11 +106,12 @@ try {
   // 2. Book: Go there on the Next row, then the trip to the next step.
   {
     const { page, stop } = await open();
+    await ashore(page, 41);
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
     await page.keyboard.press('KeyB');
     await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
     const trip = await track(page, 14, from);
-    const prompt = await page.locator('.mooblox-prompt').innerText().catch(() => '');
+    const prompt = await page.locator('.mooblox-prompt:not([hidden])').first().innerText().catch(() => '');
     Object.assign(numbers, { fastestMps: trip.jump, walkMetres: trip.metres, walkPrompt: prompt.replace(/\s+/g, ' ') });
     await page.screenshot({ path: join(out, 'walk-end-1366.png') });
     await stop();
@@ -112,11 +123,12 @@ try {
   // 3. Book: Go there walks too.
   {
     const { page, stop } = await open();
+    await ashore(page, 44);
     await page.keyboard.press('KeyB');
     const from = await page.evaluate(() => ({ x: window.mooblox.player.body.position.x, z: window.mooblox.player.body.position.z }));
     await page.locator('.mooblox-book-row[data-cmid="44"] .mooblox-book-go').click();
     const trip = await track(page, 14, from);
-    const prompt = (await page.locator('.mooblox-prompt').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const prompt = (await page.locator('.mooblox-prompt:not([hidden])').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
     Object.assign(numbers, { bookFastestMps: trip.jump, bookMetres: trip.metres, bookPrompt: prompt });
     await stop();
     if (!pre) check('Book Go there walks (never faster than 14 m/s) to the quiz', trip.jump < 14 && trip.metres > 5 && prompt.includes('Volcano quiz'), `fastest ${trip.jump.toFixed(1)} m/s, ${trip.metres.toFixed(1)} m, ${prompt}`);
@@ -124,6 +136,7 @@ try {
   // 4. A movement key cancels the walk.
   if (!pre) {
     const { page, stop } = await open();
+    await ashore(page, 41);
     await page.keyboard.press('KeyB');
     await page.locator('.mooblox-book-row.next .mooblox-book-go').click();
     await page.waitForTimeout(1500);

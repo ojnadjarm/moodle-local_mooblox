@@ -1,5 +1,6 @@
-import type { BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import type { LookPalette } from '../look';
+import { limb, skin } from '../loft';
 import { sealParts } from '../model-seal';
 import { alternate, bakeAo, bands, bowl, box, cone, disc, dome, gable, gore, hipRoof, lathe, prism, rock } from './shapes';
 
@@ -24,7 +25,6 @@ const WINDOW = 0x3f5d8a;
 const WHITE = 0xfffdf5;
 const GOLD = 0xf6c445;
 const CORAL = 0xf07a5f;
-const RED = 0xe5484d;
 const GLASS = 0xcff0e8;
 const GLASS_B = 0xa6dcd4;
 
@@ -94,16 +94,15 @@ export const library: LandmarkBuilder = (p, accent, shade) => {
   for (const x of [-1.95, 1.95]) parts.push(box(0.5, 1.15, 1.9, p.trimShade, x, 0, 3.15), prism(0.2, 0.25, 0.25, 8, p.trim, x, 1.15, 3.9));
   parts.push(box(6, 3.6, 4, p.wall, 0, 1, -1.6));
   for (const x of [-2.2, -0.75, 0.75, 2.2]) {
-    parts.push(box(0.7, 0.22, 0.7, p.trimShade, x, 1, 1.7), prism(0.27, 0.3, 3.1, 10, p.trim, x, 1.22, 1.7), box(0.72, 0.28, 0.72, p.trimShade, x, 4.3, 1.7));
+    parts.push(box(0.7, 0.22, 0.7, p.trimShade, x, 1, 1.7), prism(0.27, 0.3, 3.1, 8, p.trim, x, 1.22, 1.7, true), box(0.72, 0.28, 0.72, p.trimShade, x, 4.3, 1.7));
   }
   parts.push(...arch(1.2, 2.5, p.woodDark, p.trim, 0, 1, 0.42));
   for (const x of [-1.9, 1.9]) parts.push(...arch(0.8, 1.9, WINDOW, p.trim, x, 1.5, 0.42));
   parts.push(box(6.6, 0.5, 6, p.trim, 0, 4.58, -0.9), box(6.9, 0.18, 6.3, p.trimShade, 0, 5.08, -0.9));
   parts.push(gable(0.7, 6.4, 1.4, accent).rotateY(Math.PI / 2).translate(0, 5.26, 1.6), gable(0.72, 5.4, 1.05, p.trim).rotateY(Math.PI / 2).translate(0, 5.32, 1.62));
-  parts.push(prism(2.3, 2.3, 1.4, 12, p.wall, 0, 5.26, -1.3), prism(2.5, 2.5, 0.25, 12, p.trim, 0, 6.66, -1.3));
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2;
-    for (const g of [disc(0.52, 0.1, 12, p.trim, 0, 5.96, 2.27), disc(0.4, 0.12, 12, WINDOW, 0, 5.96, 2.3), box(0.06, 0.8, 0.14, p.trim, 0, 5.56, 2.31)]) {
+  parts.push(prism(2.3, 2.3, 1.4, 12, p.wall, 0, 5.26, -1.3, true), prism(2.5, 2.5, 0.25, 12, p.trim, 0, 6.66, -1.3));
+  for (const a of [-Math.PI / 2, 0, Math.PI / 2]) {
+    for (const g of [disc(0.52, 0.1, 9, p.trim, 0, 5.96, 2.27), disc(0.4, 0.12, 9, WINDOW, 0, 5.96, 2.3), box(0.06, 0.8, 0.14, p.trim, 0, 5.56, 2.31)]) {
       parts.push(g.translate(0, 0, 0).rotateY(a).translate(0, 0, -1.3));
     }
   }
@@ -140,13 +139,15 @@ export const science: LandmarkBuilder = (p, accent) => {
 
 /** Sports: a mini stadium ring with tiered seats, a curved canopy over the back stand, coral flags and two floodlights (8.5 m). */
 export const stadium: LandmarkBuilder = (p, accent, shade) => {
-  const parts: BufferGeometry[] = [prism(3.9, 4, 0.3, 16, p.trimShade)];
-  parts.push(bands(prism(3.8, 3.9, 2, 16, p.wall, 0, 0.3, 0, true, 4), [[1.3, p.wall], [1.8, accent], [9, p.wall]]));
-  parts.push(lathe([[4.05, 0], [4.12, 0.12], [4.05, 0.26], [3.75, 0.3]], 16, p.trim, 0, 2.2));
+  const parts: BufferGeometry[] = [prism(3.9, 4, 0.3, 16, p.trimShade, 0, 0, 0, true)];
+  parts.push(bands(prism(3.8, 3.9, 2, 16, p.wall, 0, 0.3, 0, true, 3), [[0.95, p.wall], [1.6, accent], [9, p.wall]]));
+  parts.push(lathe([[4.05, 0], [4.08, 0.24], [3.75, 0.3]], 16, p.trim, 0, 2.2));
   parts.push(bowl(3.75, 3.1, 1.4, 16, accent, 0.9), bowl(3.1, 2.6, 0.6, 16, shade, 0.3));
   parts.push(prism(2.6, 2.6, 0.4, 16, 0x6fbf55, 0, 0.1), box(0.08, 0.02, 4.4, WHITE, 0, 0.5));
   for (const z of [-1.9, 1.9]) parts.push(box(1.2, 0.7, 0.1, WHITE, 0, 0.5, z));
-  parts.push(lathe([[4.15, 0], [4.05, 0.55], [3.6, 0.95], [2.85, 1.05], [2.7, 0.95]], 8, shade, 0, 3.7, 0, true, Math.PI - 0.95, 1.9));
+  parts.push(lathe([[4.15, 0], [3.6, 0.95], [2.7, 0.95]], 8, shade, 0, 3.7, 0, true, Math.PI - 0.95, 1.9));
+  // The same canopy from below, as a kid in front of the gate sees it.
+  parts.push(alternate(lathe([[2.7, 0.93], [3.58, 0.92], [4.12, 0]], 8, accent, 0, 3.7, 0, true, Math.PI - 0.95, 1.9), WHITE, gore(3)));
   for (const a of [Math.PI - 0.85, Math.PI, Math.PI + 0.85]) parts.push(box(0.14, 1.6, 0.14, INK, Math.sin(a) * 3.95, 2.4, Math.cos(a) * 3.95));
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2 + 0.26;
@@ -178,28 +179,53 @@ export const theatre: LandmarkBuilder = (p, accent, shade) => {
   return done(parts, [], 9.4, 3.8, { x: 0, y: 7.6, z: 0, h: 1.9 });
 };
 
-/** Harbour: a red-and-white lighthouse with gallery and domed cap beside a round keeper's house, on a rocky point (12 m). */
+const FOAM = 0xf4fbff;
+const SPRAY = 0xa9dfee;
+const SEA = 0x4d9bd0;
+
+/** Harbour: the whale's own spout as a lighthouse, a twist of water with a stair inside, its crown of spray round the lamp; the keeper's round house at its foot (11.6 m). */
 export const lighthouse: LandmarkBuilder = (p, accent) => {
-  const parts: BufferGeometry[] = [rock(2, p.rock, 0.2, 0.4, -0.6), rock(1.5, p.rock, 1.9, 0.3, 0.6), rock(1.1, p.rock, -1.9, 0.2, -1.2)];
-  const tx = 0.6;
+  const tx = 0.7;
   const tz = -0.6;
-  parts.push(prism(1.6, 1.75, 0.6, 10, p.trimShade, tx, 0.5, tz));
-  parts.push(bands(prism(1, 1.4, 7, 10, WHITE, tx, 1.1, tz, false, 4), [[2.85, RED], [4.6, WHITE], [6.35, RED], [20, WHITE]]));
-  parts.push(prism(1.6, 1.4, 0.3, 10, INK, tx, 8.1, tz));
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2;
-    parts.push(box(0.07, 0.55, 0.07, INK, tx + Math.sin(a) * 1.5, 8.4, tz + Math.cos(a) * 1.5));
+  const parts: BufferGeometry[] = [rock(1.5, p.rock, 1.9, 0.3, 0.7), prism(1.75, 1.95, 0.5, 10, p.trimShade, tx, 0.1, tz)];
+  // Four strands wind up together, narrow in the middle, each with a ridge of foam.
+  const rows = 8;
+  const twist = 1.9;
+  const wide = (t: number): number => 0.86 + 0.62 * (1 - t) ** 2 + 0.3 * t ** 4;
+  const rings = Array.from({ length: rows }, (_, i) => {
+    const t = i / (rows - 1);
+    return Array.from({ length: 12 }, (_, k) => {
+      const a = (k / 12) * Math.PI * 2 + t * twist;
+      const r = wide(t) * [1.1, 1.02, 0.88][k % 3]!;
+      return new Vector3(Math.sin(a) * r, t * 7.6, Math.cos(a) * r);
+    });
+  });
+  const strand = (c: Vector3): number => {
+    const k = ((Math.atan2(c.x, c.z) - (c.y / 7.6) * twist) / (Math.PI * 2)) * 4;
+    const f = k - Math.floor(k);
+    return f < 1 / 3 ? FOAM : f < 2 / 3 ? SPRAY : SEA;
+  };
+  parts.push(skin(rings, strand, 'none').translate(tx, 0.6, tz));
+  // The spray leaps out all round and falls: the gallery.
+  for (let k = 0; k < 8; k++) {
+    const [far, up] = k % 2 ? [1.75, 0] : [2.05, 0.12];
+    parts.push(limb([[0, -0.5, 0.75, 0.55, 0.6], [0, 0.38 + up, 1.25, 0.55, 0.6], [0, 0.2 + up, far, 0.4, 0.7], [0, -0.6, far + 0.25, 0.08]], [FOAM, SPRAY, FOAM, SEA][k % 4]!, 4).rotateY((k / 8) * Math.PI * 2).translate(tx, 8.1, tz));
   }
-  parts.push(lathe([[1.55, 0], [1.55, 0.08], [1.48, 0.08], [1.48, 0]], 10, INK, tx, 8.92, tz, false));
-  parts.push(prism(0.9, 0.9, 0.25, 10, RED, tx, 8.4, tz), lathe([[1.2, 0], [1.1, 0.45], [0.75, 0.85], [0.3, 1.05], [0, 1.1]], 10, RED, tx, 9.85, tz));
-  parts.push(prism(0.06, 0.06, 0.5, 6, INK, tx, 10.9, tz), prism(0.17, 0.17, 0.2, 8, GOLD, tx, 11.3, tz));
-  parts.push(...arch(0.8, 1.5, p.woodDark, p.trim, tx, 1.1, tz + 1.36));
-  for (const y of [3.4, 5.4]) parts.push(box(0.4, 0.6, 0.1, WINDOW, tx, y, tz + 1.42 - ((y + 0.3 - 1.1) / 7) * 0.4));
+  parts.push(prism(1.2, 1.0, 0.3, 10, p.trim, tx, 8.45, tz));
+  for (let k = 0; k < 4; k++) parts.push(box(0.09, 1.15, 0.09, INK, 0, 8.75, 0.96).rotateY((k / 4) * Math.PI * 2 + 0.4).translate(tx, 0, tz));
+  parts.push(lathe([[1.35, 0], [1.2, 0.45], [0.8, 0.85], [0.3, 1.05], [0, 1.1]], 10, accent, tx, 9.9, tz));
+  parts.push(prism(0.12, 0.2, 0.5, 6, GOLD, tx, 10.95, tz));
+  // Portholes climb with the stair.
+  for (const [y, a] of [[3.6, -0.75], [5.2, -0.3], [6.7, 0.15]] as const) {
+    const r = wide((y - 0.6) / 7.6) * 1.02;
+    parts.push(disc(0.36, 0.14, 7, GOLD, 0, y, r).rotateY(a).translate(tx, 0, tz), disc(0.24, 0.2, 7, WINDOW, 0, y, r).rotateY(a).translate(tx, 0, tz));
+  }
+  parts.push(...arch(0.8, 1.5, p.woodDark, p.trim, tx + 0.35, 0.6, tz + 1.42));
   const hx = -1.5;
   const hz = 1.1;
-  parts.push(prism(1.55, 1.6, 0.4, 10, p.trimShade, hx, 0.3, hz), prism(1.4, 1.4, 1.7, 10, p.wall, hx, 0.7, hz));
+  parts.push(prism(1.55, 1.6, 0.4, 10, p.trimShade, hx, 0.3, hz), prism(1.4, 1.4, 1.7, 10, p.wall, hx, 0.7, hz, true));
   parts.push(lathe([[1.75, 0], [1.6, 0.35], [1.2, 0.85], [0.6, 1.2], [0, 1.32]], 10, accent, hx, 2.4, hz));
   parts.push(prism(0.22, 0.22, 0.7, 6, p.trimShade, hx + 0.6, 3.2, hz - 0.4));
-  parts.push(...arch(0.7, 1.3, p.woodDark, p.trim, hx, 0.7, hz + 1.38), ...arch(0.5, 0.8, WINDOW, p.trim, 0, 1.2, 0).map((g) => g.rotateY(-Math.PI / 2.4).translate(hx - 1.32, 0, hz + 0.45)));
-  return done(parts, [prism(0.8, 0.8, 1.1, 10, 0xfff1c8, tx, 8.6, tz)], 11.5, 2.8, null);
+  parts.push(...arch(0.7, 1.3, p.woodDark, p.trim, hx, 0.7, hz + 1.38), box(0.5, 0.75, 0.12, WINDOW, 0, 1.25, 1.36).rotateY(-Math.PI / 2.4).translate(hx, 0, hz));
+  return done(parts, [prism(0.84, 0.84, 1.1, 10, 0xfff1c8, tx, 8.77, tz)], 11.5, 2.8, null);
 };

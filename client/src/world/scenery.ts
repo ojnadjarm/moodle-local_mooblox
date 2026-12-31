@@ -5,6 +5,7 @@ import type { District, Dressing } from './dressing';
 import type { ModelLibrary } from './model-library';
 import { sharedPrep, type DistrictPrepper } from './build-worker';
 import type { WeldedMesh } from './chunk-weld';
+import { plantMeshes } from './planting';
 import { prepDistrict, withSway, type PrepInput, type Prepped } from './district-prep';
 
 /** Distance past which a district drops its detail (flowers, bushes, hedges, lamps, small props) per tier. */
@@ -17,10 +18,10 @@ export interface DressingLevel {
   readonly minor: boolean;
   readonly rich: boolean;
   readonly detailShadows?: boolean;
-  /** Keep the detail dressing at all (default true; a far-view capture leaves it out). */
-  readonly detail?: boolean;
   /** Edge distance (metres) within which the minor dressing shows. */
   readonly minorDistance?: number;
+  /** What the section islands' grass and flowers are drawn with; absent: none. */
+  readonly plants?: { readonly material: Material; readonly low: boolean };
 }
 
 /**
@@ -48,8 +49,8 @@ export class DistrictBuild<C = unknown> {
     private readonly material: Material,
     detailDistance: number,
     private readonly level: DressingLevel,
-    /** Turns the solid triangles into a collider; the geometry carries a ready `boundsTree`. Null: no solids (a far-view capture). */
-    private readonly collide: ((solids: BufferGeometry) => C) | null,
+    /** Turns the solid triangles into a collider; the geometry carries a ready `boundsTree`. */
+    private readonly collide: (solids: BufferGeometry) => C,
     private readonly worker: DistrictPrepper | null = sharedPrep(),
   ) {
     const d = district.island;
@@ -104,7 +105,7 @@ export class DistrictBuild<C = unknown> {
   private *slices(): Generator<void, void> {
     const d = this.district;
     const level = this.level;
-    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, minor: level.minor, rich: level.rich, solids: this.collide !== null, detail: level.detail !== false };
+    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadow: level.plants && d.meadow, minor: level.minor, rich: level.rich };
     let prepped: Prepped | null = null;
     if (this.worker && !this.inline) {
       // Placement, merge and the collision BVH run in the build worker; the slices wait for it without blocking a frame.
@@ -131,7 +132,7 @@ export class DistrictBuild<C = unknown> {
       while (!prepped && !failed && !this.inline) yield;
     }
     prepped ??= yield* prepDistrict(input, this.lib);
-    const { meshes: merged, spheres, tree } = prepped as Prepped;
+    const { meshes: merged, spheres, tree, plants } = prepped as Prepped;
     // Meshes come in chunks of at most CHUNK_VERTICES: each is one short GPU upload with its culling sphere from the prep;
     // the group takes them all at once, so `cullDistricts` never sees a half-built district.
     const parts: Mesh[][] = [[], [], []];
@@ -150,6 +151,7 @@ export class DistrictBuild<C = unknown> {
     const near = new Group();
     near.name = 'detail';
     if (parts[1]!.length) near.add(...parts[1]!);
+    if (level.plants) for (const m of plantMeshes(plants, level.plants.material, level.plants.low)) near.add(m);
     const minor = new Group();
     minor.name = 'minor';
     if (parts[2]!.length) minor.add(...parts[2]!);
@@ -160,7 +162,7 @@ export class DistrictBuild<C = unknown> {
       o.matrixAutoUpdate = false;
     });
     this.group.userData['tris'] = merged.map((m) => (m ? m.index.length / 3 : 0));
-    if (tree && this.collide) {
+    if (tree) {
       const t = tree;
       const solids = new BufferGeometry();
       solids.setAttribute('position', new BufferAttribute(t.position, 3));
@@ -194,11 +196,11 @@ export function buildGlow(dressing: Dressing, glow: Material): Group {
 let edges = new Float64Array(64);
 
 /**
- * Shows districts within `distance` of (x, z), their detail and minor dressing within each one's ranges; every district when
- * `all`. Nearest first, a district only shows while the scenery stays within `budget` triangles (its base alone when the
- * detail does not fit): big courses drop their farthest districts instead of the frame rate.
+ * Shows districts within `distance` of (x, z), their detail and minor dressing within each one's ranges.
+ * Nearest first, a district only shows while the scenery stays within `budget` triangles (its base alone when the detail
+ * does not fit): big courses drop their farthest districts instead of the frame rate.
  */
-export function cullDistricts(districts: readonly Object3D[], x: number, z: number, distance: number, all: boolean, budget = Infinity): void {
+export function cullDistricts(districts: readonly Object3D[], x: number, z: number, distance: number, budget: number): void {
   if (edges.length < districts.length) edges = new Float64Array(districts.length * 2);
   for (let i = 0; i < districts.length; i++) {
     const d = districts[i]!;
@@ -220,9 +222,9 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     const near = edge < u.detail;
     const close = edge < u.minor;
     const full = u.tris[0]! + (near ? u.tris[1]! : 0) + (close ? u.tris[2]! : 0);
-    const fits = all || used + full <= budget;
+    const fits = used + full <= budget;
     const baseFits = fits || used + u.tris[0]! <= budget;
-    d.visible = all || (edge < distance && baseFits);
+    d.visible = edge < distance && baseFits;
     d.children[n - 2]!.visible = near && fits;
     d.children[n - 1]!.visible = close && fits;
     if (d.visible) used += fits ? full : u.tris[0]!;
@@ -241,8 +243,6 @@ export function singleModel(lib: ModelLibrary, id: string, height: number): Buff
   g.scale(height / m.height, height / m.height, height / m.height);
   return withSway(g, false, 1);
 }
-
-
 
 function dropArray(this: BufferAttribute): void {
   (this as { array: unknown }).array = null;
@@ -271,14 +271,9 @@ function chunks(m: WeldedMesh | null): BufferGeometry[] {
   return out;
 }
 
-
 function mesh(g: BufferGeometry, material: Material): Mesh {
   const m = new Mesh(g, material);
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-
-
-
-
 

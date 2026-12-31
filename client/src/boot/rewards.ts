@@ -1,6 +1,6 @@
 import { NO_LOOK, type Look, type Rewards } from '../domain/rewards';
 import type { MoodleGateway } from '../moodle/gateway';
-import type { Outfitter } from '../player/attachments';
+import { hatWearable, type Outfitter } from '../player/attachments';
 import { HatLibrary } from '../player/hats';
 import { PetFollower } from '../player/pet';
 import { PetLibrary } from '../player/pets';
@@ -37,8 +37,6 @@ export interface RewardsDeps {
   readonly picker: AvatarPicker;
   /** The course as last read: the HUD's quest is the next step in it, like the Next mark's and the Guide's. */
   readonly course: CourseStore;
-  /** Overrides the learning weeks shown by the leaf (dev page); null hides the leaf. */
-  readonly weeks?: () => number | null;
 }
 
 /** The running rewards UI. */
@@ -95,6 +93,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     (o) => view.stage.add(o),
   );
   let pets: Promise<PetLibrary> | null = null;
+  const petLibrary = (): Promise<PetLibrary> => (pets ??= PetLibrary.load(deps.assets));
   let shownPet = '';
   /** Walks the worn pet in the world (shadow on high and xhigh); on low only the HUD badge shows it. */
   const syncPet = async (): Promise<void> => {
@@ -109,7 +108,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
       return;
     }
     const id = worn.pet;
-    const library = await (pets ??= PetLibrary.load(deps.assets));
+    const library = await petLibrary();
     if (shownPet !== key || !library.has(id)) return;
     pet.wear(library.create(id), tier === 'high' || tier === 'xhigh');
     view.gate.invalidate();
@@ -137,6 +136,8 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
           get worn() {
             return worn;
           },
+          hat: (id) => hatWearable(id, deps.outfitter.hats),
+          pet: async (id) => (await petLibrary()).create(id),
           preview: (draft) => (deps.outfitter.worn = draft),
           keep: (draft) => {
             const before = worn;
@@ -155,7 +156,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     );
   };
   const showHud = (next: Rewards): void => {
-    const shown = hudView(next, deps.weeks ? deps.weeks() : next.weeks.count || null, strings, deps.course.world ?? view.world);
+    const shown = hudView(next, next.weeks.count || null, strings, deps.course.world ?? view.world);
     if (shown && !hud) hud = new HudRewards(view.bag?.status ?? host);
     hud?.show(shown);
   };

@@ -25,8 +25,7 @@ export const CLOUD_PUFFS: readonly Puff[] = [
   [2.1, CREST + 3.0, -0.7, 2.8, 1.15, 0.78, 0.9],
   [-2.6, CREST + 2.6, 0.9, 2.6, 1.15, 0.78, 0.9],
 ];
-/** Gold cups of a finished course, standing on the bank's end puffs either side, under the name; their model is 0.86 wide and 0.805 tall. */
-export const CUPS = 2;
+/** The two gold cups of a finished course, standing on the bank's end puffs either side, under the name; their model is 0.86 wide and 0.805 tall. */
 export const CUP = { scale: 4.8, x: 10.5, y: CREST - 0.2, z: 2.2 } as const;
 const CUP_SIZE = { w: 0.86 * CUP.scale, h: 0.805 * CUP.scale } as const;
 

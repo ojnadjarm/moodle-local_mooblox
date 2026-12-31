@@ -52,8 +52,4 @@ export class PetFollower {
     model.play(this.state.speed > RUN ? 'run' : this.state.speed > WALK ? 'walk' : 'idle');
     model.update(dt);
   }
-
-  dispose(): void {
-    this.wear(null);
-  }
 }

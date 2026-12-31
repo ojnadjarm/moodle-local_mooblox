@@ -8,7 +8,7 @@ import type { Controls } from '../player/controls';
 import type { PlaceScope } from './place-scope';
 import type { CourseEntry } from './place-loader';
 import type { VoyageBeats } from '../travel/voyage-beats';
-import type { SeaStay } from '../boot/sea';
+import type { SeaStay } from '../boot/sea-rig';
 
 /**
  * Where a crossing goes: a course (its entry loading or loaded), or the hub, back from course `from`. `foot`: a keeper's hop,

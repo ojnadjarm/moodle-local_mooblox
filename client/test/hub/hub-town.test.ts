@@ -3,7 +3,7 @@ import { toPort } from '../../src/sea/harbour';
 import { harbours, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
-import { coastOutline, coastRadius, groundY, LIGHTHOUSE, onIsland, TIERS, tierRadius } from '../../src/hub/hub-island-plan';
+import { COAST_SEGMENTS, coastRadius, fromPolar, groundY, LIGHTHOUSE, onIsland, TIERS, tierRadius } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HUB_ISLAND_R, HUB_WORLD } from '../../src/hub/hub-layout';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
@@ -24,10 +24,13 @@ function area(points: readonly { u: number; v: number }[]): number {
   return Math.abs(a) / 2;
 }
 
+/** The coast as points from the harbour axis round to the right. */
+const coast = Array.from({ length: COAST_SEGMENTS }, (_, i) => (i / COAST_SEGMENTS) * 2 * Math.PI).map((a) => fromPolar(a, coastRadius(a)));
+
 describe('the hub island plan', () => {
   it('is 1.5-2.5x the area of a course main island, inside its reach, not round', () => {
     const course = Math.PI * CAMPUS.size.hubRadius ** 2;
-    const ratio = area(coastOutline()) / course;
+    const ratio = area(coast) / course;
     expect(ratio).toBeGreaterThan(1.5);
     expect(ratio).toBeLessThan(2.5);
     const radii = Array.from({ length: 360 }, (_, i) => coastRadius((i * Math.PI) / 180));

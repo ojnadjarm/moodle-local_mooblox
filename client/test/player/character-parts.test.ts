@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ATLAS_SIZE, TILES } from '../../src/player/character/atlas';
+import { ATLAS_H, ATLAS_W, groundOf, TILES } from '../../src/player/character/atlas';
 import { FIELDS, OPTIONS } from '../../src/player/character/catalog';
 import { composeParts } from '../../src/player/character/compose';
 import { glassesParts } from '../../src/player/character/face';
-import { HAIRSTYLES } from '../../src/player/character/hair';
+import { HAIRSTYLES, hairParts } from '../../src/player/character/hair';
 import { DEFAULT_LOOK, type CharacterLook } from '../../src/player/character/look';
 import { buildGeometry } from '../../src/player/character/mesh';
-import { BODY, BONES, triangles, type BoxPart, type Part, type Vec3 } from '../../src/player/character/parts';
+import { BODY, BONES, type BoxPart, type Part, type Vec3 } from '../../src/player/character/parts';
+import { FLAG_H, FLAG_W } from '../../src/sea/boat-look';
 
 type Aabb = { min: Vec3; max: Vec3 };
 const EPS = 1e-6;
@@ -23,6 +24,21 @@ const meshBounds = (v: Float32Array): Aabb => {
   const axis = (k: number) => v.filter((_, i) => i % 3 === k);
   return { min: [0, 1, 2].map((k) => Math.min(...axis(k))) as unknown as Aabb['min'], max: [0, 1, 2].map((k) => Math.max(...axis(k))) as unknown as Aabb['max'] };
 };
+/** Whether a part reaches into a box: solid boxes by their bounds, designed shapes by points spread over their triangles. */
+function enters(p: Part, b: Aabb): boolean {
+  if (p.kind !== 'mesh') return overlaps(bounds(p), b);
+  if (!overlaps(bounds(p), b)) return false;
+  const v = p.positions;
+  for (let t = 0; t < v.length; t += 9) {
+    for (let i = 0; i <= 6; i++) {
+      for (let j = 0; i + j <= 6; j++) {
+        const at = [0, 1, 2].map((k) => (v[t + k]! * i + v[t + 3 + k]! * j + v[t + 6 + k]! * (6 - i - j)) / 6);
+        if (at.every((x, k) => x > b.min[k]! + EPS && x < b.max[k]! - EPS)) return true;
+      }
+    }
+  }
+  return false;
+}
 const HEAD = BODY.head as Aabb;
 const FACE: Aabb = { min: [-0.4, 1.95, 0.39], max: [0.4, 2.415, 0.5] };
 
@@ -31,10 +47,42 @@ function everyOption(): CharacterLook[] {
   return FIELDS.flatMap((f) => OPTIONS[f].map((id) => ({ ...DEFAULT_LOOK, [f]: id })));
 }
 
+const triangles = (part: Part): number =>
+  part.kind === 'box' ? (part.bevel ? 28 : 12) : part.kind === 'spike' ? 6 : part.kind === 'mesh' ? part.positions.length / 9 : 2;
+
+describe('own drawing', () => {
+  const flag = (draw: (x: number, y: number) => number): Uint8Array => Uint8Array.from({ length: FLAG_W * FLAG_H }, (_, i) => draw(i % FLAG_W, Math.floor(i / FLAG_W)));
+
+  it('leaves out the ground round a drawing, not what it encloses', () => {
+    const ring = flag((x, y) => (x >= 3 && x <= 7 && y >= 3 && y <= 7 && !(x === 5 && y === 5) ? 2 : 1));
+    const ground = groundOf(ring);
+    expect(ground.has(0)).toBe(true);
+    expect(ground.has(5 * FLAG_W + 5)).toBe(false);
+    expect(ground.size).toBe(FLAG_W * FLAG_H - 25);
+    ring[3] = 2;
+    expect(groundOf(ring).size).toBe(FLAG_W * FLAG_H - 26);
+  });
+
+  it('keeps a drawing that reaches the edge whole', () => {
+    expect(groundOf(flag((x) => (x < 4 ? 1 : 2))).size).toBe(0);
+  });
+});
+
 describe('character parts', () => {
+  it('wears a print of every kind on every top, and shows one picture on the back only when nothing hangs there', () => {
+    const pictures = (look: Partial<CharacterLook>) => composeParts({ ...DEFAULT_LOOK, ...look }).filter((p) => p.kind === 'quad' && p.tile === 'drawing').length;
+    for (const top of OPTIONS.top) {
+      for (const print of OPTIONS.print.filter((p) => p !== 'none')) {
+        expect(composeParts({ ...DEFAULT_LOOK, top, print }).length, `${top} ${print}`).toBeGreaterThan(composeParts({ ...DEFAULT_LOOK, top }).length);
+      }
+      expect(pictures({ top, print: 'drawing' }), top).toBe(2);
+      expect(pictures({ top, print: 'drawing', back: 'satchel' }), top).toBe(1);
+    }
+  });
+
   it('has a hairstyle for every hair id, each a few hundred triangles at most', () => {
     for (const id of OPTIONS.hair) {
-      const parts = HAIRSTYLES[id]!(0x806040);
+      const parts = HAIRSTYLES[id]!.draw(0x806040, 0);
       expect(parts.reduce((n, p) => n + triangles(p), 0), id).toBeLessThanOrEqual(1000);
     }
   });
@@ -47,21 +95,29 @@ describe('character parts', () => {
 
   it('no hairstyle covers the face, and big hair panels either wrap the head or stay outside it', () => {
     for (const id of OPTIONS.hair) {
-      for (const p of HAIRSTYLES[id]!(0)) {
+      for (const p of HAIRSTYLES[id]!.draw(0, 0)) {
         const b = bounds(p);
-        expect(overlaps(b, FACE), `${id} covers the face`).toBe(false);
+        expect(enters(p, FACE), `${id} covers the face`).toBe(false);
         const small = [0, 1, 2].every((i) => b.max[i]! - b.min[i]! <= 0.3);
         const wraps = b.min[0] <= HEAD.min[0] && b.max[0] >= HEAD.max[0] && b.min[2] <= HEAD.min[2] && b.max[2] >= HEAD.max[2];
-        if (overlaps(b, HEAD)) expect(small || wraps, `${id} panel cuts into the head`).toBe(true);
+        if (p.kind !== 'mesh' && p.bone === 'head' && overlaps(b, HEAD)) expect(small || wraps, `${id} panel cuts into the head`).toBe(true);
       }
     }
   });
 
-  it('glasses never touch any hairstyle', () => {
+  it('every hairstyle shows a second colour, on its tips and on one half', () => {
+    const colours = (id: string, tips: string) => {
+      const c = buildGeometry(hairParts(id, 0xff0000, 0x0000ff, tips, false)).getAttribute('color');
+      return new Set(Array.from({ length: c.count }, (_, i) => c.getX(i) > c.getZ(i)));
+    };
+    for (const id of OPTIONS.hair.filter((h) => h !== 'bald')) for (const tips of ['tips', 'split']) expect(colours(id, tips).size, `${id} ${tips}`).toBe(2);
+  });
+
+  it('glasses never touch any hairstyle; under a headscarf only their arms go', () => {
     for (const g of OPTIONS.glasses) {
       for (const id of OPTIONS.hair) {
         for (const gp of glassesParts(g, 0)) {
-          for (const hp of HAIRSTYLES[id]!(0)) expect(overlaps(bounds(gp), bounds(hp)), `${g} glasses vs ${id}`).toBe(false);
+          for (const hp of HAIRSTYLES[id]!.draw(0, 0)) expect(id !== 'headscarf' && enters(hp, bounds(gp)), `${g} glasses vs ${id}`).toBe(false);
         }
       }
     }
@@ -70,7 +126,7 @@ describe('character parts', () => {
   it('hair stays clear of the torso and arms', () => {
     const body = [BODY.torso, BODY.armLeft, BODY.armRight] as Aabb[];
     for (const id of OPTIONS.hair) {
-      for (const p of HAIRSTYLES[id]!(0)) for (const b of body) expect(overlaps(bounds(p), b), id).toBe(false);
+      for (const p of HAIRSTYLES[id]!.draw(0, 0)) for (const b of body) expect(p.bone === 'head' && enters(p, b), id).toBe(false);
     }
   });
 
@@ -117,9 +173,10 @@ describe('character parts', () => {
     for (const s of OPTIONS.eyes) expect(TILES[`eye-${s}`] && TILES[`hl-${s}`]).toBeTruthy();
     for (const s of OPTIONS.brows) expect(TILES[`brow-${s}`]).toBeTruthy();
     for (const s of OPTIONS.mouth) expect(TILES[`mouth-${s}`]).toBeTruthy();
+    for (const s of OPTIONS.paint.filter((x) => x !== 'none')) expect(TILES[`paint-${s}`]).toBeTruthy();
     for (const s of OPTIONS.glasses.filter((x) => x !== 'none')) expect(TILES[`glasses-${s}`]).toBeTruthy();
     const rects = Object.values(TILES);
-    for (const [x, y, w, h] of rects) expect(x >= 0 && y >= 0 && x + w <= ATLAS_SIZE && y + h <= ATLAS_SIZE).toBe(true);
+    for (const [x, y, w, h] of rects) expect(x >= 0 && y >= 0 && x + w <= ATLAS_W && y + h <= ATLAS_H).toBe(true);
     for (let i = 0; i < rects.length; i++) {
       for (let j = i + 1; j < rects.length; j++) {
         const [a, b] = [rects[i]!, rects[j]!];

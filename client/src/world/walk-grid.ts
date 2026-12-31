@@ -1,4 +1,4 @@
-import { DECK_HALF, type Dressing } from './dressing';
+import type { Dressing } from './dressing';
 import { BRIDGE, landReach } from './land-plan';
 import type { WorldLayout } from './layout';
 
@@ -12,9 +12,9 @@ const FEET = [4, 3] as const;
 const LANE = 0.4;
 
 /** What of a dressing a walk grid reads. */
-type Ground = Pick<Dressing, 'bridges' | 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>;
+type Ground = Pick<Dressing, 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>;
 
-/** Cells the player's centre can stand on (island discs and bridge decks minus solid footprints) and those reached from the start. */
+/** Cells the player's centre can stand on (island discs minus solid footprints) and those reached from the start. */
 export class WalkGrid {
   readonly grid: Uint8Array;
   /** Cells in a stream's water: walkable, but a walk goes round by the bridge when that is near. */
@@ -46,15 +46,6 @@ export class WalkGrid {
       this.paint(c.x - r, c.z - r, c.x + r, c.z + r, (x, z) => {
         const d = Math.hypot(x - c.x, z - c.z);
         return d <= c.radius - PLAYER || (d <= r && d <= landReach(c, x, z) - PLAYER);
-      }, 1);
-    }
-    for (const b of dressing.bridges) {
-      const len = Math.hypot(b.bx - b.ax, b.bz - b.az);
-      const [ux, uz] = [(b.bx - b.ax) / len, (b.bz - b.az) / len];
-      const half = DECK_HALF - PLAYER;
-      this.paint(Math.min(b.ax, b.bx) - 2, Math.min(b.az, b.bz) - 2, Math.max(b.ax, b.bx) + 2, Math.max(b.az, b.bz) + 2, (x, z) => {
-        const t = (x - b.ax) * ux + (z - b.az) * uz;
-        return t >= -1 && t <= len + 1 && Math.abs((x - b.ax) * uz - (z - b.az) * ux) <= half;
       }, 1);
     }
     for (const o of dressing.obstacles) {

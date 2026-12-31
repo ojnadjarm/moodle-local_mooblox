@@ -1,7 +1,6 @@
 // The gameplay showcase's shot list (T1408): `node tools/trailer/capture.mjs <dir> --shots tools/trailer/gameplay.mjs ...`.
 // Kid shots run as mooblox_e2e_kid2, Moodle shots (`moodle-*`, --stills, --size 1920x2160) as mooblox_e2e_teacher.
-// Same shape as shots.mjs; trailer shots are reused by name. `unlock` is the one shot that writes: it ticks a manual completion
-// of the fixture kid and its teardown unticks it.
+// Same shape as shots.mjs; trailer shots are reused by name.
 import { SHOTS as TRAILER } from './shots.mjs';
 
 const ROCKS = 90;
@@ -49,9 +48,6 @@ const openAt = (name, course, cmid, note, { d = 5, walk = 45, e = 80, frames = 3
   setup: atProp(cmid, d),
 });
 
-/** The gate of section `id` seen from the hub side: `[gx, gz, ux, uz]` (u = unit vector gate → hub). */
-const GATE = (id) => `(() => { const p = window.mooblox.view.gates.get(${id}).root.position, l = Math.hypot(p.x, p.z); return [p.x, p.z, -p.x / l, -p.z / l]; })()`;
-
 /** A Moodle page at 1.4x zoom with the course index drawer hidden (no preference written), then `extra`. */
 const moodlePage = (extra) => `() => {
   const css = document.createElement('style');
@@ -63,18 +59,6 @@ const moodlePage = (extra) => `() => {
 
 export const SHOTS = [
   { ...reuse('hub'), frames: 540, note: '1: the warp hub, crane down to the portals' },
-  {
-    name: 'aerial',
-    note: '2-3: high slow orbit over every island and bridge of the course',
-    url: play(ROCKS),
-    until: WORLD_READY,
-    settle: 900,
-    frames: 1500,
-    rig: `(t, m, a) => {
-      const ang = 0.6 + t * 0.03;
-      return { pos: [Math.sin(ang) * 120, 95, Math.cos(ang) * 120], look: [0, 0, 0], fov: 50 };
-    }`,
-  },
   {
     name: 'props',
     note: '4: orbit round the Reading island: book stand, cinema, signs',
@@ -97,60 +81,6 @@ export const SHOTS = [
   openAt('cinema', ROCKS, 919, '6: the YouTube cinema opens', { frames: 270 }),
   openAt('quiz', ROCKS, 922, '6: the quiz arena, E, the quiz opens', { d: 9, walk: 90, e: 120, frames: 300 }),
   openAt('forum', ROCKS, 926, '6: the forum door, E, the forum opens', { frames: 270 }),
-  {
-    name: 'gate',
-    note: '7: the locked gate of Step 2 and its sign, push in',
-    url: play(PLANT),
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 780,
-    setup: `() => {
-      const g = ${GATE(438)};
-      window.mooblox.player.teleport(g[0] + g[2] * 10 - g[3] * 0.8, g[1] + g[3] * 10 + g[2] * 0.8, Math.atan2(-g[2], -g[3]));
-      window.__s = { g };
-    }`,
-    rig: `(t, m, a) => {
-      const [gx, gz, ux, uz] = window.__s.g, k = a.ease(t / 12), d = a.lerp(16, 9, k);
-      return { pos: [gx + ux * d + uz * 3, a.lerp(3.6, 2.8, k), gz + uz * d - ux * 3], look: [gx, 2.4, gz], fov: 46 };
-    }`,
-  },
-  {
-    name: 'unlock',
-    note: '8: E at "Tick when you planted a seed", Mark as done (real), close; cut 205: the Guide hidden (it trails the kid and fades in the sight line), the kid waits on the deck, the gate swings at 560; cut 640: the kid runs through to the island',
-    url: play(PLANT),
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 960,
-    clean: false,
-    writes: ['core_completion_update_activity_completion_status_manually'],
-    keys: [[10, 'down', 'KeyW'], [40, 'up', 'KeyW'], [70, 'down', 'KeyE'], [74, 'up', 'KeyE'], [200, 'down', 'Escape'], [204, 'up', 'Escape'],
-      [640, 'down', 'KeyW'], [640, 'down', 'ShiftLeft']],
-    setup: atProp(965, 4.5),
-    each: `(i) => {
-      const m = window.mooblox, a = window.__trailer, s = window.__s;
-      if (i === 150) document.querySelector('.mooblox-done')?.click();
-      if (i === 205) {
-        const gate = m.view.gates.get(438);
-        s.g = ${GATE(438)};
-        gate.snap(true);
-        gate.set(true, 'Finish Tick when you planted a seed first', 'Open!');
-        a.clean(true);
-        m.player.teleport(s.g[0] + s.g[2] * 7, s.g[1] + s.g[3] * 7, Math.atan2(-s.g[2], -s.g[3]));
-      }
-      if (i === 215) {
-        a.rig(\`(t, m, a) => { const [gx, gz, ux, uz] = window.__s.g; return { pos: [gx + ux * 16 + uz * 2.5, 5, gz + uz * 16 - ux * 2.5], look: [gx, 2.2, gz], fov: 42 }; }\`);
-      }
-      if (i === 560) m.view.gates.get(438).set(false, '', 'Open!');
-      if (i === 640) {
-        a.rig(\`(t, m, a) => { const [gx, gz, ux, uz] = window.__s.g, p = a.me(); return { pos: [p[0] + ux * 5.5 + uz * 1.2, p[1] + 2.6, p[2] + uz * 5.5 - ux * 1.2], look: [p[0] - ux * 4, p[1] + 1.2, p[2] - uz * 4], fov: 50 }; }\`);
-      }
-    }`,
-    teardown: `async () => {
-      const c = JSON.parse(document.querySelector('#mooblox-config').textContent);
-      await fetch(c.wwwroot + '/lib/ajax/service.php?sesskey=' + c.sesskey + '&info=undo', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify([{ index: 0, methodname: 'core_completion_update_activity_completion_status_manually', args: { cmid: 965, completed: false } }]) });
-    }`,
-  },
   {
     name: 'book',
     note: '9: the Book opens (B), Go there to Practice, the kid lands there',

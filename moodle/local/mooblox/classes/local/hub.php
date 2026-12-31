@@ -32,7 +32,7 @@ final class hub {
      * Builds the hub of one user.
      *
      * Courses are the playable ones plus the path courses Moodle does not let the user into yet (locked, with Path flow's
-     * reason); a course under a path's Hidden lock is in neither courses nor paths.
+     * reason); a course waiting under a path's Hidden lock is in neither courses nor paths, one blocked by a teacher is locked.
      *
      * @param int $userid user id
      * @param flow_source|null $flow Path flow reader

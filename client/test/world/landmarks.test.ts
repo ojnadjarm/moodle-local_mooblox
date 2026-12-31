@@ -3,8 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
+import { seaWorld } from '../helpers/sea-world';
 import { library, clockTower, lighthouse, science, stadium, theatre } from '../../src/world/landmarks/landmarks';
 import { pickThemes } from '../../src/world/landmarks/themes';
 import { CAMPUS } from '../../src/world/look';
@@ -40,17 +39,14 @@ describe('landmarks', () => {
 });
 
 describe('placement', () => {
-  const policy = new IslandLayout(CAMPUS.size);
   const shapes: Record<string, WorldData> = { demo: toWorld(fixture), '8x12': shapeWorld(812, parseShape('8x12')), '1x2': shapeWorld(11, parseShape('1x2')) };
   for (const [name, w] of Object.entries(shapes)) {
     it(`${name}: the hub and every district get a landmark, each at least twice a house (8 m) high`, () => {
-      const layout = policy.layout(w);
-      const purposes = new Map(w.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-      const d = designWorld(layout, w.courseId, CAMPUS.palette, (id) => purposes.get(id));
+      const { layout, designed: d } = seaWorld(w);
       expect(d.landmarks.filter((l) => l.theme === 'hub')).toHaveLength(1);
       expect(d.landmarks.filter((l) => l.theme !== 'hub')).toHaveLength(layout.zones.length);
       expect(d.focus).not.toBeNull();
       for (const lm of d.landmarks) expect(lm.top).toBeGreaterThanOrEqual(8);
-    });
+    }, 30_000);
   }
 });

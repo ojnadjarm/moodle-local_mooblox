@@ -27,7 +27,7 @@ class FakeWorker {
     for (const k of order) {
       const m = this.jobs[k]!;
       const i = m.input;
-      const input: PrepInput = { terrain: [], placements: i.placements, blockers: i.blockers.map(unpackGeometry), minor: i.minor, rich: i.rich, solids: i.solids, detail: i.detail };
+      const input: PrepInput = { terrain: [], placements: i.placements, blockers: i.blockers.map(unpackGeometry), minor: i.minor, rich: i.rich };
       this.onmessage?.({ data: { id: m.id, prepped: runPrep(prepDistrict(input, lib)) } });
     }
   }
@@ -38,7 +38,7 @@ class FakeWorker {
 
 const lib: ModelSource = { get: () => ({ geometry: new BoxGeometry(1, 1, 1).toNonIndexed(), width: 1, height: 1 }) };
 const placement = (x: number, solid = true): Placement => ({ id: 'kit/box', x, y: 0, z: 0, yaw: 0, height: 1, solid, detail: false });
-const input = (n: number): PrepInput => ({ terrain: [], placements: Array.from({ length: n }, (_, i) => placement(i * 2)), blockers: [], minor: true, rich: false, solids: true, detail: true });
+const input = (n: number): PrepInput => ({ terrain: [], placements: Array.from({ length: n }, (_, i) => placement(i * 2)), blockers: [], minor: true, rich: false });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -91,16 +91,6 @@ describe('build worker', () => {
     const r = await a;
     expect(Array.from(r.meshes[0]!.position)).toEqual(Array.from(inline.meshes[0]!.position));
     expect(Array.from(r.meshes[0]!.color)).toEqual(Array.from(inline.meshes[0]!.color));
-  });
-
-  it('leaves out the solids, their tree and the detail for a far-view capture', () => {
-    const parts = [placement(0), { ...placement(2), detail: true }];
-    const full = runPrep(prepDistrict({ ...input(0), placements: parts }, lib));
-    expect(full.meshes[1]!.index.length).toBe(36);
-    const r = runPrep(prepDistrict({ ...input(0), placements: parts, solids: false, detail: false }, lib));
-    expect(r.tree).toBeNull();
-    expect(r.meshes[0]!.index.length).toBe(36);
-    expect(r.meshes[1]).toBeNull();
   });
 
   it('rejects waiting jobs and turns itself off when the worker fails', async () => {

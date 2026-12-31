@@ -3,9 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { toWorld } from '../../src/domain/mapper';
 import { GuidedWalk } from '../../src/player/guided-walk';
 import { NO_INPUT, type InputState } from '../../src/player/input';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
-import { CAMPUS } from '../../src/world/look';
+import { seaWorld } from '../helpers/sea-world';
 import { plotRoute, STAND_OFF } from '../../src/world/plot-route';
 import { WalkGrid } from '../../src/world/walk-grid';
 
@@ -60,15 +58,14 @@ describe('GuidedWalk', () => {
 
 describe('plotRoute', () => {
   const world = toWorld(fixture);
-  const layout = new IslandLayout(CAMPUS.size).layout(world);
-  const dressing = designWorld(layout, world.courseId, CAMPUS.palette);
+  const { layout, dressing } = seaWorld(world);
   const grid = new WalkGrid(layout, dressing);
 
-  it('reaches every plot of the demo course from the spawn, ending with a step towards the prop', () => {
-    const plots = layout.zones.flatMap((z) => z.plots);
+  it('reaches every plot of the demo course from the port of its island, ending with a step towards the prop', () => {
+    const plots = layout.zones.flatMap((z, i) => z.plots.map((plot) => ({ plot, from: dressing.landings![layout.hubs.length + i]! })));
     expect(plots.length).toBeGreaterThan(3);
-    for (const plot of plots) {
-      const route = plotRoute(grid, dressing.start, plot)!;
+    for (const { plot, from } of plots) {
+      const route = plotRoute(grid, from, plot)!;
       expect(route, `cm ${plot.activityId}`).not.toBeNull();
       const stand = route.at(-2)!;
       expect(Math.hypot(stand.x - plot.x, stand.z - plot.z)).toBeCloseTo(STAND_OFF, 5);

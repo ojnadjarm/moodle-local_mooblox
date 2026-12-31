@@ -4,13 +4,14 @@ import { decodeLook, encodeLook } from '../player/look';
 import { DEFAULT_AVATAR_PICKER_STRINGS } from '../ui/avatar-picker';
 import { preloadAssets } from '../boot/asset-preload';
 import { BOOT_MODELS } from '../boot/boot-assets';
-import { bootTier, startActivities, startAvatarPicker } from '../boot/app';
+import { startActivities, startAvatarPicker } from '../boot/app';
 import { courseUrl, fallbackStrings, showFallback } from '../ui/world-fallback';
 import { watchContext } from '../world/context-watch';
 import { liveHandle } from '../boot/live-handle';
 import { startRewards } from '../boot/rewards';
 import { startSound, type SoundRuntime } from '../boot/sound';
-import { startSea, type SeaRig, type SeaStay } from '../boot/sea';
+import { startSea } from '../boot/sea';
+import type { SeaRig, SeaStay } from '../boot/sea-rig';
 import type { SeaIsland } from '../sea/sea-life';
 import type { Harbour } from '../sea/ports';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
@@ -22,6 +23,7 @@ import type { HubData } from '../hub/courses';
 import { CourseGate } from '../hub/course-gate';
 import { hubStrings } from '../hub/hub-strings';
 import { awayHops } from '../travel/away';
+import { sharedPrep } from '../world/build-worker';
 import type { Circle } from '../world/layout';
 import { CourseMarking } from '../marks/course-marking';
 import { courseChartLink } from '../sea/chart-link';
@@ -87,7 +89,8 @@ export class CoursePlace implements Place {
     const store = new CourseStore();
     store.set(entry?.world ?? (await gateway.getWorld(courseid)));
     root.dataset['courseid'] = String(courseid);
-    const xhigh = bootTier() === 'xhigh';
+    // The islands are laid out in the build worker while the models load.
+    const laid = sharedPrep()?.layOut(store.world!, false).catch(() => null);
     await preloaded;
     const models = await ctx.models();
     const progress = ctx.progress(courseid, entry?.sea);
@@ -110,6 +113,7 @@ export class CoursePlace implements Place {
     let gateAt = (): { x: number; z: number; yaw: number } | null => null;
     const rig = await startSea(root, {
       world: store.world!,
+      ...(laid ? { laid } : {}),
       models,
       assets,
       avatar: config.avatar,
@@ -146,17 +150,16 @@ export class CoursePlace implements Place {
       stuck: () => (card ??= fallback()),
       restored: reloadOnContextLoss,
     }));
-    if (xhigh) void view.kit.loadDetail(assets);
     const look = decodeLook(config.avatar, avatars.bodies.map((b) => b.id));
     const course = { store, gateway };
     const interaction = startActivities(view, player, createOpenerRegistry(gateway), course, config.strings);
     const strings = config.strings;
     const words = { ...DEFAULT_SCREEN_STRINGS, ...strings };
     const keep = (l: typeof look) => gateway.savePreference(AVATAR_PREFERENCE, encodeLook(l));
-    const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings });
+    const picker = startAvatarPicker(view, player, dressed, look, keep, { ...DEFAULT_AVATAR_PICKER_STRINGS, ...strings }, (done) => sea.draw(done));
     scope.defer(() => picker.preview.dispose());
     // The main island's small shops: the tailor's kiosk opens the look, the boat-repair hut the boatyard (as the hub's shops do).
-    for (const shop of sea.home ? [{ at: sea.home.tailor.door, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
+    for (const shop of sea.home ? [{ at: sea.home.tailor.door, body: sea.home.tailor, name: s.hub_tailor, run: () => picker.open() }, { at: sea.home.yard.door, body: sea.home.yard, name: s.hub_boatyard, run: () => sea.openYard(true) }] : []) {
       const near = (): number | null => {
         const b = player.body.position;
         const d = Math.hypot(b.x - shop.at.x, b.z - shop.at.z);
@@ -167,7 +170,7 @@ export class CoursePlace implements Place {
       prompt.element.dataset['fixture'] = shop.name;
       let shown = false;
       eKey().add({ distance: near, run, prompt });
-      sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.at.x, y: 1.6, z: shop.at.z, r: 2.4, tagY: 4.6, range: 26, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
+      sea.pointing.add(() => (sea.mode === 'walk' && sea.current === 0 ? [{ key: `shop:${shop.name}`, name: shop.name, x: shop.body.x, y: 2, z: shop.body.z, r: 2.3, run: () => void view.goUse?.(shop.at, 1.4, shop.run) }] : []));
       view.onFrame(() => {
         const on = near() !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: shop.name, locked: null, openable: true } : null);
@@ -177,7 +180,7 @@ export class CoursePlace implements Place {
     const counters = (): void => sea.setRewards(!!rewards.store.rewards?.enabled);
     counters();
     rewards.store.subscribe(counters);
-    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges, muteKey: false });
+    sound = startSound(view, player, { assets, stored: config.sound, gateway, strings, store, rewards: rewards.store, collectibles: () => rewards.collectibles, goal: () => rewards.goal, badges: rewards.badges });
     const audio = sound;
     scope.defer(() => {
       audio.music.stop();
@@ -219,7 +222,7 @@ export class CoursePlace implements Place {
     }));
     scope.defer(() => marks.dispose());
     // The way out by boat: a pick of the hub or another course raises its arch off the port; the Lobby in the bag picks the hub.
-    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, words, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
+    const out = new CourseGate({ root, view, sea, course: courseid, marks: marks.marks, hub, strings: s, book: interaction.book, loader, travel: ctx.travel, engine: () => audio.engine, rocks, beats: ctx.beats });
     gateAt = () => out.probe.spot;
     scope.defer(() => out.dispose());
     view.onFrame((dt) => out.step(dt));

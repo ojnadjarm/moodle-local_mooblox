@@ -11,7 +11,6 @@ import {
   type Object3D,
 } from 'three';
 import type { Look } from './look';
-import type { MaterialKit } from './material-kit';
 import { PostChain } from './post';
 import { Sky } from './sky';
 
@@ -19,8 +18,6 @@ export interface StageOptions {
   readonly antialias: boolean;
   readonly shadowMapSize: number;
   readonly post: boolean;
-  /** Ambient occlusion in the post chain and softer sun shadows (xhigh). */
-  readonly ao?: boolean;
 }
 
 const SUN_DISTANCE = 80;
@@ -36,13 +33,11 @@ export class Stage {
   readonly sun: DirectionalLight;
   readonly hemi: HemisphereLight;
   readonly sky: Sky;
-  private post: PostChain | null;
+  private readonly post: PostChain | null;
   private readonly sunDir: { x: number; y: number; z: number };
-  private readonly vignetteStrength: number;
 
   constructor(
     readonly canvasHost: HTMLElement,
-    _kit: MaterialKit,
     options: StageOptions,
     look: Look,
   ) {
@@ -64,19 +59,13 @@ export class Stage {
     this.scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
     this.sky = new Sky(look, SKY_SEED);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.sky.mesh);
-    this.post = options.post ? new PostChain(this.renderer, this.scene, this.camera, look, options.ao === true) : null;
-    this.vignetteStrength = look.post.vignette;
+    this.post = options.post ? new PostChain(this.renderer, this.scene, this.camera, look) : null;
     if (!this.post) vignette(this.renderer.domElement, look.post.vignette);
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(options.shadowMapSize, options.shadowMapSize);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
-    if (options.ao) {
-      this.renderer.shadowMap.type = PCFShadowMap;
-      this.sun.shadow.radius = 3;
-      this.sun.shadow.blurSamples = 16;
-    }
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = SUN_DISTANCE * 2.5;
   }
@@ -109,22 +98,6 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.post?.setSize(w, h, pixelRatio);
-  }
-
-  /** Compiles the scene's programs for drawing straight to the canvas (tone mapping and colour space move into them), so a later `dropPost` links none in its frame. */
-  warmScreen(): void {
-    if (!this.post) return;
-    const target = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(null);
-    void this.renderer.compileAsync(this.scene, this.camera);
-    this.renderer.setRenderTarget(target);
-  }
-
-  /** Renders straight to the canvas from now on (a tier step-down); the grade's vignette moves to a CSS overlay. */
-  dropPost(): void {
-    if (!this.post) return;
-    this.post = null;
-    vignette(this.renderer.domElement, this.vignetteStrength);
   }
 
   render(): void {

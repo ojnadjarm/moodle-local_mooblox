@@ -1,4 +1,4 @@
-import { AnimationMixer, LoopOnce, type AnimationAction, type AnimationClip, type Material, type Mesh, type MeshLambertMaterial, type Object3D } from 'three';
+import { AnimationMixer, LoopOnce, type AnimationAction, type AnimationClip, type Material, type Mesh, type MeshLambertMaterial, type Object3D, type SkinnedMesh } from 'three';
 import { focus, sense } from './attention';
 import { characterMaterial } from './character/material';
 import { CLIP_FOR, type AvatarState } from './clips';
@@ -193,10 +193,13 @@ export class Avatar {
     this.a[A.left] = act.getClip().duration - FADE;
   }
 
-  /** Frees this avatar's geometry; materials are shared by its kit. */
+  /** Frees this avatar's geometry and bone texture; materials are shared by its kit. */
   dispose(): void {
     this.mixer.stopAllAction();
     this.faded?.dispose();
-    this.root.traverse((o) => (o as Mesh).geometry?.dispose());
+    this.root.traverse((o) => {
+      (o as Mesh).geometry?.dispose();
+      (o as SkinnedMesh).skeleton?.dispose();
+    });
   }
 }

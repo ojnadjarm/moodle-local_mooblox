@@ -18,15 +18,18 @@ const CSS = `
 @media (max-width: 500px) { .mooblox-sea-note { gap: 8px; padding: 10px 14px 10px 10px; } .mooblox-sea-note svg { width: 30px; height: 30px; } .mooblox-sea-note b { font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .mooblox-sea-note { transition: none; } }
 .mooblox-sea-hud .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
-.mooblox-sea-hud .full-sail { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
+.mooblox-sea-hud .helm { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 10px; }
+.mooblox-sea-hud .helm button { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px 0 10px; border: 0; border-radius: 999px; background: #fff; color: #1c2b45; font: 800 16px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(28,43,69,.18), 0 6px 16px rgba(28,43,69,.22); touch-action: manipulation; }
-.mooblox-sea-hud .full-sail svg { width: 28px; height: 28px; }
-.mooblox-sea-hud .full-sail kbd { font: inherit; background: rgba(28,43,69,.1); color: inherit; border-radius: 6px; padding: 0 7px; }
+.mooblox-sea-hud .helm svg { width: 28px; height: 28px; }
+.mooblox-sea-hud .helm kbd { font: inherit; background: rgba(28,43,69,.1); color: inherit; border-radius: 6px; padding: 0 7px; }
 .mooblox-sea-hud .full-sail[aria-pressed="true"] { background: #ffb224; }
-.mooblox-sea-hud .full-sail[hidden] { display: none; }
-.mooblox-sea-hud .full-sail:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
-@media (pointer: coarse) { .mooblox-sea-hud .full-sail kbd { display: none; } }
-@media (max-width: 820px) { .mooblox-sea-hud .full-sail { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 84px); } }
+.mooblox-sea-hud .helm button[hidden] { display: none; }
+.mooblox-sea-hud .helm button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+@media (pointer: coarse) { .mooblox-sea-hud .helm kbd { display: none; } }
+@media (max-width: 820px) { .mooblox-sea-hud .helm { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 112px); } }
+@media (pointer: coarse) { .mooblox-sea-hud .helm { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 164px); } }
+@media (max-width: 500px) { .mooblox-sea-hud .helm { flex-direction: column; } }
 `;
 
 const ICONS = { star: 'star', gem: 'gem', chest: 'chest', fish: 'fish', spot: 'dolphin' } as const satisfies Record<string, SeaIcon>;
@@ -41,6 +44,8 @@ const NOTE = { show: 2200, word: 350, most: 10000, gap: 450, queue: 3 } as const
 /** A closed padlock, for a locked island. */
 export const PADLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="#7b8799" stroke-width="2.6"/><path d="M4.5 10.5h15v11h-15z" fill="#ffb224"/><path d="M4.5 17.5h15v4h-15z" fill="#e08c00"/><path d="M11 13.5h2v4h-2z" fill="#1c2b45"/></svg>';
 
+const SKIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>';
+
 /** What a note says: a picture (SVG), a small line and the words under it. */
 export interface SeaNote {
   readonly picture: string;
@@ -48,7 +53,7 @@ export interface SeaNote {
   readonly text: string;
 }
 
-/** What the sea says over the world: notes one at a time, Full sail and the white flash; the finds are counted in the bag. */
+/** What the sea says over the world: notes one at a time, Full sail, Skip and the white flash; the finds are counted in the bag. */
 export class SeaHud {
   readonly element: HTMLElement;
   private readonly counts = new Map<CountId, HTMLElement>();
@@ -57,8 +62,11 @@ export class SeaHud {
   private readonly noteEl: HTMLElement;
   private readonly flashEl: HTMLElement;
   private readonly sailBtn: HTMLButtonElement;
+  private readonly skipBtn: HTMLButtonElement;
   /** What a tap on Full sail does. */
   onFullSail: (() => void) | null = null;
+  /** What a tap on Skip does. */
+  onSkip: (() => void) | null = null;
   private noteTimer = 0;
   private showing: SeaNote | null = null;
   private readonly waiting: SeaNote[] = [];
@@ -67,7 +75,7 @@ export class SeaHud {
   constructor(
     host: HTMLElement,
     status: HTMLElement,
-    fullSail: string,
+    words: { readonly full: string; readonly skip: string },
     private rewards: boolean | null = true,
   ) {
     injectStyle('mooblox-sea-hud-style', CSS);
@@ -90,19 +98,13 @@ export class SeaHud {
     this.noteEl = div('mooblox-sea-note');
     this.noteEl.setAttribute('role', 'status');
     this.flashEl = div('flash');
-    this.sailBtn = document.createElement('button');
-    this.sailBtn.type = 'button';
-    this.sailBtn.className = 'full-sail';
-    this.sailBtn.hidden = true;
+    this.skipBtn = helmButton('skip-trip', SKIP, words.skip, 'E', () => this.onSkip?.());
+    this.sailBtn = helmButton('full-sail', iconSvg('sail'), words.full, FULL_SAIL.key.slice(3), () => this.onFullSail?.());
     this.sailBtn.setAttribute('aria-pressed', 'false');
-    this.sailBtn.innerHTML = `${iconSvg('sail')}<span></span><kbd>${FULL_SAIL.key.slice(3)}</kbd>`;
-    this.sailBtn.querySelector('span')!.textContent = fullSail;
-    this.sailBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.onFullSail?.();
-    });
+    const helm = div('helm');
+    helm.append(this.skipBtn, this.sailBtn);
     status.append(counts);
-    el.append(this.flashEl, this.sailBtn, this.noteEl);
+    el.append(this.flashEl, helm, this.noteEl);
     host.append(el);
     this.render();
   }
@@ -118,6 +120,11 @@ export class SeaHud {
     if (this.sailBtn.hidden === !offered && (this.sailBtn.getAttribute('aria-pressed') === 'true') === on) return;
     this.sailBtn.hidden = !offered;
     this.sailBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  /** Skip shows while there is a trip to skip. */
+  setSkip(offered: boolean): void {
+    if (this.skipBtn.hidden === offered) this.skipBtn.hidden = !offered;
   }
 
   /** The course's rewards turned on or off: the counter row shows or hides. */
@@ -157,6 +164,21 @@ export class SeaHud {
   flash(a: number): void {
     this.flashEl.style.opacity = String(a);
   }
+}
+
+/** A white button by the helm, hidden until offered: a picture, its words and its key. */
+function helmButton(cls: string, picture: string, text: string, key: string, run: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.hidden = true;
+  b.innerHTML = `${picture}<span></span><kbd>${key}</kbd>`;
+  b.querySelector('span')!.textContent = text;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    run();
+  });
+  return b;
 }
 
 function div(cls: string): HTMLElement {

@@ -12,8 +12,6 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
-  Points,
-  PointsMaterial,
   Sphere,
   Vector3,
   type Camera,
@@ -29,15 +27,13 @@ import { focus } from '../player/attention';
 import { hash01 } from '../player/motion';
 import { animalGeometry } from './critter-models';
 import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } from './critter-react';
-import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Sail, type Segment } from './dressing';
+import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { GroundScatter, lawnTest } from './ground-scatter';
 import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
-import { seededRandom } from './random';
-import { sailPose, type SailPose } from './sail-path';
 import { Campfires } from './campfire';
 import { GpuWarmup } from './gpu-warmup';
 import { QUALITY } from '../perf/quality';
@@ -69,7 +65,7 @@ const SIGHTS: Readonly<Record<string, { readonly r: number; readonly up: number 
   'town/fountain-round-detail': { r: 1.6, up: -0.9 },
 };
 
-/** Ambient life: flags, boats, buoys, sailing ships, ducks, cats, dogs, butterflies, smoke, gulls, petals and NPC kids. */
+/** Ambient life: flags, boats, buoys, ducks, cats, dogs, butterflies, smoke, gulls and NPC kids. */
 export async function startLife(view: WorldView, lib: ModelLibrary, avatars: AvatarFactory | null): Promise<void> {
   const movers: Mover[] = [];
   let teardown: (() => void)[] = [];
@@ -87,7 +83,6 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     }
     const buoys = d.life.filter((s) => s.kind === 'buoy');
     if (buoys.length) movers.push(instanced(view, buoyGeometry(), buoys, view.kit.sceneryInstanced, teardown));
-    if (d.sails.length) movers.push(ships(view, lib, d.sails, teardown));
     if (minor) {
       for (const kind of ['duck', 'cat', 'dog'] as const) {
         const list = d.critters.filter((c) => c.kind === kind);
@@ -99,7 +94,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       const camps = d.smoke.filter((s) => s.kind === 'campfire');
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
-    movers.push(birds(view, teardown), petals(view, teardown), scatter(view, teardown));
+    movers.push(birds(view, teardown), scatter(view, teardown));
   };
   build();
   view.onRebuild(build);
@@ -131,11 +126,11 @@ function trackPlayer(dt: number): void {
   PLAYER.z = focus.z;
 }
 
-/** Grass tufts and pebbles on the open lawn ahead of the camera, one draw (low: fewer, nearer). */
+/** Grass tufts and pebbles on the hubs' open lawn ahead of the camera, one draw (low: fewer, nearer). */
 function scatter(view: WorldView, teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
   const { layout, dressing } = view;
-  const open = lawnTest([...layout.hubs, ...layout.zones], layout.zones.flatMap((z) => z.plots), [...dressing.paths, ...dressing.bridges], dressing.occupancy, 8.5);
+  const open = lawnTest(layout.hubs, [], dressing.paths, dressing.occupancy, 8.5);
   const p = CAMPUS.palette;
   const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
   view.stage.add(s.mesh);
@@ -220,41 +215,6 @@ function buoyGeometry(): BufferGeometry {
     paintPlace(new BoxGeometry(0.16, 0.16, 0.16), 0xffe08a, 0, 1.45, 0, 0),
   ];
   return sceneryGeometry(mergeGeometries(parts, false)!);
-}
-
-/** Half the length of a 7 m sailing ship, round its waterline centre (m). */
-const SHIP_REACH = 6;
-
-/** Sailing ships looping their circles round the archipelago. */
-function ships(view: WorldView, lib: ModelLibrary, sails: readonly Sail[], teardown: (() => void)[]): Mover {
-  const geometry = singleModel(lib, 'pirate/ship-small', 7);
-  const mesh = new InstancedMesh(geometry, view.kit.sceneryInstanced, sails.length);
-  mesh.name = 'ships';
-  mesh.castShadow = false;
-  mesh.frustumCulled = false;
-  view.stage.add(mesh);
-  teardown.push(() => {
-    mesh.removeFromParent();
-    mesh.dispose();
-    geometry.dispose();
-  });
-  const m = new Object3D();
-  const pose: SailPose = { x: 0, z: 0, yaw: 0 };
-  return (t) => {
-    let n = 0;
-    viewFrustum(view.stage.camera);
-    for (let i = 0; i < sails.length; i++) {
-      const { x, z, yaw } = sailPose(sails[i]!, i, t, pose);
-      // Drawn only past the haze's edge and in view (packed at the front).
-      if (!view.sees(x, z) || !inView(x, 0, z, SHIP_REACH)) continue;
-      m.position.set(x, -3.4 + Math.sin(t * 0.8 + i) * 0.1, z);
-      m.rotation.set(0, yaw, Math.sin(t * 0.7 + i) * 0.05);
-      m.updateMatrix();
-      mesh.setMatrixAt(n++, m.matrix);
-    }
-    mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-  };
 }
 
 /** One instanced mesh per animal kind; each wanders its circle (ducks paddle, pets pause and trot) and reacts to the player (`critter-react.ts`). */
@@ -491,39 +451,6 @@ function birds(view: WorldView, teardown: (() => void)[]): Mover {
       flock.setMatrixAt(i, m.matrix);
     }
     flock.instanceMatrix.needsUpdate = true;
-  };
-}
-
-/** Pink blossom petals drifting over the hub and the nearest districts. */
-function petals(view: WorldView, teardown: (() => void)[]): Mover {
-  const random = seededRandom(7);
-  const n = 260;
-  const base = new Float32Array(n * 3);
-  const e = Math.min(view.layout.extent, 90);
-  for (let i = 0; i < n; i++) {
-    const a = random() * 2 * Math.PI;
-    const r = Math.sqrt(random()) * e;
-    base.set([Math.cos(a) * r, 0.5 + random() * 4, Math.sin(a) * r], i * 3);
-  }
-  const pos = new Float32Array(base);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3));
-  const petal = new PointsMaterial({ color: 0xffc2d6, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false });
-  // A round petal, not the point's square.
-  petal.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'void main() {\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;');
-  };
-  const pts = new Points(g, petal);
-  pts.frustumCulled = false;
-  view.stage.add(pts);
-  teardown.push(() => pts.removeFromParent());
-  return (t) => {
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = base[i * 3]! + Math.sin(t * 0.5 + i) * 0.8;
-      pos[i * 3 + 1] = base[i * 3 + 1]! + Math.sin(t * 0.8 + i * 1.7) * 0.5;
-      pos[i * 3 + 2] = base[i * 3 + 2]! + Math.cos(t * 0.4 + i) * 0.8;
-    }
-    g.getAttribute('position').needsUpdate = true;
   };
 }
 

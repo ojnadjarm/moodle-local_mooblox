@@ -95,69 +95,6 @@ export const SHOTS = [
     rig: `(t, m, a) => ({ pos: [1.3, 1.5, -10.8], look: [0, 1.3, -16.2], fov: 44 })`,
   },
   {
-    name: 'bridge',
-    note: 'L4: the kid runs a long plank bridge, low tracking shot from the side',
-    url: PLAY,
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 300,
-    keys: [[0, 'down', 'ShiftLeft'], [0, 'down', 'KeyW']],
-    setup: `() => {
-      const b = window.mooblox.view.dressing.bridges[0];
-      const len = Math.hypot(b.bx - b.ax, b.bz - b.az), ux = (b.bx - b.ax) / len, uz = (b.bz - b.az) / len;
-      ${placeKid('b.ax - ux * 2', 'b.az - uz * 2', 'b.bx', 'b.bz')}
-      window.__s = { ux, uz };
-    }`,
-    rig: `(t, m, a) => {
-      const p = a.me(), s = window.__s;
-      const side = [-s.uz, s.ux];
-      return { pos: [p[0] + side[0] * 4.2 - s.ux * 2.5, p[1] + 2.1, p[2] + side[1] * 4.2 - s.uz * 2.5], look: [p[0] + s.ux * 3, p[1] + 1.1, p[2] + s.uz * 3], fov: 48 };
-    }`,
-  },
-  {
-    name: 'hop',
-    note: 'L5: the end of the bridge, a jump onto the next island, wide from over the water',
-    url: PLAY,
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 270,
-    keys: [[10, 'down', 'ShiftLeft'], [10, 'down', 'KeyW'], [80, 'down', 'Space'], [90, 'up', 'Space'], [200, 'up', 'KeyW']],
-    setup: `() => {
-      const b = window.mooblox.view.dressing.bridges[3];
-      const len = Math.hypot(b.bx - b.ax, b.bz - b.az), ux = (b.bx - b.ax) / len, uz = (b.bz - b.az) / len;
-      ${placeKid('b.bx - ux * 12', 'b.bz - uz * 12', 'b.bx', 'b.bz')}
-      window.__s = { ux, uz, cx: b.bx - ux * 4 + uz * 10, cz: b.bz - uz * 4 - ux * 10 };
-    }`,
-    rig: `(t, m, a) => {
-      const p = a.me(), s = window.__s;
-      return { pos: [s.cx, 6.5, s.cz], look: [p[0] + s.ux * 3, p[1] + 1.2, p[2] + s.uz * 3], fov: 44 };
-    }`,
-  },
-  {
-    name: 'gem',
-    note: 'L6: the kid runs through three gems on a bridge, gold sparkles, gem toast (gems placed in the page only)',
-    url: PLAY,
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 240,
-    keep: ['.mooblox-collect-toast'],
-    keys: [[20, 'down', 'KeyW'], [20, 'down', 'ShiftLeft']],
-    setup: `() => {
-      const m = window.mooblox, b = m.view.dressing.bridges[2];
-      const len = Math.hypot(b.bx - b.ax, b.bz - b.az), ux = (b.bx - b.ax) / len, uz = (b.bz - b.az) / len;
-      const r = m.rewards.store.rewards;
-      const gems = r.collectibles.filter((c) => c.kind === 'gem' && c.found).slice(0, 3);
-      m.rewards.store.set({ ...r, collectibles: r.collectibles.map((c) => (gems.includes(c) ? { ...c, found: false } : c)) });
-      m.rewards.collectibles.layer.set(gems.map((c, i) => ({ key: c.key, kind: 'gem', sectionId: c.sectionId, x: b.ax + ux * (9 + i * 5), z: b.az + uz * (9 + i * 5) })));
-      ${placeKid('b.ax + ux * 1', 'b.az + uz * 1', 'b.bx', 'b.bz')}
-      window.__s = { ux, uz };
-    }`,
-    rig: `(t, m, a) => {
-      const s = window.__s, p = a.me();
-      return { pos: [p[0] + s.ux * 6 - s.uz * 1.8, p[1] + 1.5, p[2] + s.uz * 6 + s.ux * 1.8], look: [p[0] + s.ux * 1.5, p[1] + 0.9, p[2] + s.uz * 1.5], fov: 50 };
-    }`,
-  },
-  {
     name: 'trophy',
     note: 'L7: the course trophy hall with six cups, push in',
     url: PLAY,
@@ -230,37 +167,6 @@ export const SHOTS = [
       const s = window.__s, p = a.me();
       const cx = s.dog.x + s.ux * s.d * 0.5, cz = s.dog.z + s.uz * s.d * 0.5;
       return { pos: [cx - s.uz * 5.5, p[1] + 1.6, cz + s.ux * 5.5], look: [cx, p[1] + 0.6, cz], fov: 46 };
-    }`,
-  },
-  {
-    name: 'shortcut',
-    note: 'L11: the kid runs off the island edge into the sea (the game respawns them)',
-    url: PLAY,
-    until: WORLD_READY,
-    settle: SETTLE,
-    frames: 125,
-    keys: [[30, 'down', 'KeyW'], [30, 'down', 'ShiftLeft'], [110, 'down', 'Space'], [118, 'up', 'Space']],
-    setup: `() => {
-      const m = window.mooblox, occ = m.view.dressing.occupancy;
-      let pick = null;
-      for (const b of m.view.dressing.bridges) {
-        const len = Math.hypot(b.bx - b.ax, b.bz - b.az), ux = (b.bx - b.ax) / len, uz = (b.bz - b.az) / len;
-        for (const side of [5, -5, 6.5, -6.5]) {
-          let clear = true;
-          for (let d = -8; d <= 4; d += 0.5) if (occ.hits(b.ax + ux * d - uz * side, b.az + uz * d + ux * side, 0.7)) clear = false;
-          if (clear && !pick) pick = { b, ux, uz, side };
-        }
-      }
-      const { b, ux, uz, side } = pick;
-      const sx = b.ax - uz * side, sz = b.az + ux * side;
-      ${placeKid('sx - ux * 8', 'sz - uz * 8', 'sx + ux * 10', 'sz + uz * 10')}
-      window.__s = { ux, uz, ex: sx, ez: sz, cam: [b.ax + ux * 5 + uz * Math.sign(side) * 0.5, 2.6, b.az + uz * 5 - ux * Math.sign(side) * 0.5] };
-    }`,
-    rig: `(t, m, a) => {
-      const s = window.__s, p = a.me();
-      if (p[1] > -1.5 && Math.hypot(p[0] - s.ex, p[2] - s.ez) < 30) s.last = p;
-      const q = s.last ?? p;
-      return { pos: s.cam, look: [q[0], q[1] + 0.6, q[2]], fov: 50 };
     }`,
   },
   {

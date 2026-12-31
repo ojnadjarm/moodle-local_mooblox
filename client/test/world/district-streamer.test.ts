@@ -40,13 +40,13 @@ const setup = () => {
 describe('DistrictStreamer', () => {
   it('builds only the first playable area up front', () => {
     const { units, streamer } = setup();
-    streamer.buildNear(0, 0, 35);
+    streamer.finishWanted(0, 0, 35);
     expect(units.map((u) => u.isBuilt)).toEqual([true, true, false, false, false]);
   });
 
   it('builds nearest first within the frame slice, never past keep', () => {
     const { units, streamer } = setup();
-    streamer.buildNear(0, 0, 35);
+    streamer.finishWanted(0, 0, 35);
     expect(streamer.pump(0, 0)).toBe(true);
     expect(units.map((u) => u.done)).toEqual([3, 3, 3, 1, 0]);
     expect(streamer.pending).toBe(1);
@@ -62,12 +62,6 @@ describe('DistrictStreamer', () => {
     expect(units[0]!.unloads).toBe(1);
     expect(units[0]!.isBuilt).toBe(false);
     expect(units[4]!.isBuilt).toBe(true);
-  });
-
-  it('overview keeps and builds everything', () => {
-    const { units, streamer } = setup();
-    for (let i = 0; i < 10; i++) streamer.pump(0, 0, true);
-    expect(units.every((u) => u.isBuilt)).toBe(true);
   });
 
   it('skips a unit waiting on the worker and builds the next one', () => {

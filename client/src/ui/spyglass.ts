@@ -10,7 +10,7 @@ const CSS = `
 .mooblox-spy[hidden] { display: none; }
 .mooblox-spy.ashore { background: none; }
 .mooblox-spy.ashore .mooblox-spy-ring, .mooblox-spy.ashore .mooblox-spy-mark { display: none; }
-.mooblox-spying .mooblox-prompt, .mooblox-spying .mooblox-point-tag, .mooblox-spying .mooblox-sea-hud { visibility: hidden; }
+.mooblox-spying .mooblox-prompt, .mooblox-spying .mooblox-lead-pin, .mooblox-spying .mooblox-sea-hud { visibility: hidden; }
 .mooblox-spy-ring { position: absolute; left: 50%; top: 50%; width: min(68vmin, 520px); aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%; box-shadow: inset 0 0 0 6px #b8863b, inset 0 0 0 9px #ffd27a; }
 .mooblox-spy-ring:after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);

@@ -1,4 +1,4 @@
-// Headless checks of the rewards UI on rewards.html: node tools/rewards.mjs <hud|levelup|wardrobe|pet|collect|book|hall|goal|earn> [outdir]
+// Headless checks of the rewards UI on index.html: node tools/rewards.mjs <hud|levelup|wardrobe|pet|collect|book|hall|goal|earn> [outdir]
 import { mkdirSync, readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -15,7 +15,7 @@ const check = (ok, what) => {
 
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();
-const base = `${server.resolvedUrls.local[0]}rewards.html`;
+const base = `${server.resolvedUrls.local[0]}index.html`;
 const chromium = await loadChromium();
 const browser = await chromium.launch({ headless: true, args: ['--mute-audio', '--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 
@@ -24,7 +24,7 @@ async function open(w, h, query = '', extra = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w < 800, ...extra });
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()));
   page.on('pageerror', (e) => console.error('page error:', e.message));
-  await page.goto(`${base}?nokids&${query}`);
+  await page.goto(`${base}?${query}`);
   await page.waitForFunction(() => window.mooblox?.probe?.ready, null, { timeout: 60000 });
   await page.waitForTimeout(500);
   return page;
@@ -41,14 +41,14 @@ const box = (page, sel) => page.evaluate((s) => {
 /** Opens activity `cmid` through the world's interaction, then closes the panel with Esc. */
 async function openAndClose(page, cmid) {
   await page.evaluate((id) => {
-    const a = window.mooblox.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
+    const a = window.mooblox.view.world.sections.flatMap((s) => s.activities).find((x) => x.id === id);
     void window.mooblox.interaction.open(a);
   }, cmid);
-  const panel = page.locator('.mooblox-panel-backdrop');
+  const panel = page.locator('.mooblox-panel-backdrop').filter({ visible: true });
   await panel.waitFor({ state: 'visible', timeout: 5000 });
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
-  await panel.waitFor({ state: 'hidden', timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.mooblox-panel-backdrop')].every((p) => p.hidden), null, { timeout: 5000 });
 }
 
 /** Counts level-up cards shown from now on (a MutationObserver on the page). */
@@ -65,11 +65,11 @@ const EXTRA = { low: { calls: 5, tris: 4000, programs: 2 }, medium: { calls: 7, 
 /** Renders once with `name` hidden and once shown; returns the difference in draws, triangles and programs. */
 const extraOf = (page, name) => page.evaluate((n) => {
   const v = window.mooblox;
-  const r = v.stage.renderer;
-  const g = v.stage.scene.getObjectByName(n);
+  const r = v.view.stage.renderer;
+  const g = v.view.stage.scene.getObjectByName(n);
   const measure = (on) => {
     g.visible = on;
-    v.stage.render();
+    v.view.stage.render();
     return { calls: r.info.render.calls, tris: r.info.render.triangles, programs: r.info.programs.length };
   };
   const off = measure(false);
@@ -82,7 +82,7 @@ const extraOf = (page, name) => page.evaluate((n) => {
 const standBy = (page, key, back) => page.evaluate(([k, b]) => {
   const v = window.mooblox;
   const s = v.rewards.collectibles.spots.find((x) => x.key === k);
-  const z = v.layout.zones.find((x) => x.sectionId === s.sectionId);
+  const z = v.view.layout.zones.find((x) => x.sectionId === s.sectionId);
   const others = v.rewards.collectibles.spots.filter((x) => x.key !== k);
   const d = Math.hypot(z.x - s.x, z.z - s.z);
   const a0 = d > 0.5 ? Math.atan2(z.z - s.z, z.x - s.x) : 0;
@@ -102,7 +102,7 @@ const standBy = (page, key, back) => page.evaluate(([k, b]) => {
 const frameSpot = (page, key, dist) => page.evaluate(([k, dd]) => {
   const v = window.mooblox;
   const s = v.rewards.collectibles.spots.find((x) => x.key === k);
-  const obstacles = v.dressing.obstacles;
+  const obstacles = v.view.dressing.obstacles;
   let best = [0, -1];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * 2 * Math.PI;
@@ -124,23 +124,23 @@ const frameSpot = (page, key, dist) => page.evaluate(([k, dd]) => {
   }
   v.player.teleport(stand[0], stand[1], Math.atan2(s.x - cx, s.z - cz));
   window.__still?.();
-  window.__still = v.onFrame(() => {
-    v.stage.camera.position.set(cx, 2.5, cz);
-    v.stage.camera.lookAt(s.x, 1.1, s.z);
+  window.__still = v.view.onFrame(() => {
+    v.view.stage.camera.position.set(cx, 2.5, cz);
+    v.view.stage.camera.lookAt(s.x, 1.1, s.z);
   });
 }, [key, dist]);
 
 /** Frames the trophy hall from its open side; the player stands beside the camera. */
 const frameHall = (page, back = 4.2, height = 3, aim = 0) => page.evaluate(([back, height, aim]) => {
   const v = window.mooblox;
-  const s = v.dressing.hall;
+  const s = v.view.dressing.hall;
   const [dx, dz] = [Math.sin(s.face), Math.cos(s.face)];
   const [cx, cz] = [s.x + dx * (s.r + back), s.z + dz * (s.r + back)];
   v.player.teleport(s.x + dx * (s.r + 1.4) + dz * 2.6, s.z + dz * (s.r + 1.4) - dx * 2.6, s.face + Math.PI);
   window.__still?.();
-  window.__still = v.onFrame(() => {
-    v.stage.camera.position.set(cx, height, cz);
-    v.stage.camera.lookAt(s.x - dx * s.r * aim, 1.2, s.z - dz * s.r * aim);
+  window.__still = v.view.onFrame(() => {
+    v.view.stage.camera.position.set(cx, height, cz);
+    v.view.stage.camera.lookAt(s.x - dx * s.r * aim, 1.2, s.z - dz * s.r * aim);
   });
   return s;
 }, [back, height, aim]);
@@ -148,25 +148,25 @@ const frameHall = (page, back = 4.2, height = 3, aim = 0) => page.evaluate(([bac
 /** Whether a capsule standing on the back column of the hall is pushed out (the hall is solid). */
 const hallSolid = (page) => page.evaluate(() => {
   const v = window.mooblox;
-  const s = v.dressing.hall;
+  const s = v.view.dressing.hall;
   const ring = s.r - 0.3;
   const a = v.player.avatar.root.position.clone().set(-ring * Math.sin(s.face), 0.6, -ring * Math.cos(s.face));
   a.x += s.x;
   a.z += s.z;
   const b = a.clone();
   b.y += 1;
-  return v.collider.resolve(a, b, 0.4).length() > 0.05;
+  return v.view.collider.resolve(a, b, 0.4).length() > 0.05;
 });
 
 /** Frames the class goal monument from the plaza side. */
 const frameMonument = (page) => page.evaluate(() => {
   const v = window.mooblox;
-  const s = v.dressing.monument;
+  const s = v.view.dressing.monument;
   const [dx, dz] = [Math.sin(s.face), Math.cos(s.face)];
   window.__still?.();
-  window.__still = v.onFrame(() => {
-    v.stage.camera.position.set(s.x + dx * 6 - dz * 1.5, 3.2, s.z + dz * 6 + dx * 1.5);
-    v.stage.camera.lookAt(s.x, 2, s.z);
+  window.__still = v.view.onFrame(() => {
+    v.view.stage.camera.position.set(s.x + dx * 6 - dz * 1.5, 3.2, s.z + dz * 6 + dx * 1.5);
+    v.view.stage.camera.lookAt(s.x, 2, s.z);
   });
   return s;
 });
@@ -221,7 +221,7 @@ const modes = {
     mkdirSync(vdir, { recursive: true });
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, recordVideo: { dir: vdir, size: { width: 1366, height: 768 } } });
     const vp = await ctx.newPage();
-    await vp.goto(`${base}?nokids&earn&trophies=3&quality=high`);
+    await vp.goto(`${base}?earn&trophies=3&quality=high`);
     await vp.waitForFunction(() => window.mooblox?.rewards?.hall?.mesh, null, { timeout: 60000 });
     await frameHall(vp, -1.2, 1.9, 0.6);
     await vp.keyboard.press('Shift');
@@ -247,12 +247,12 @@ const modes = {
     await openAndClose(page, 42);
     await page.waitForFunction(() => window.mooblox.rewards.goal.shows === 1, null, { timeout: 8000 }).catch(() => null);
     await page.waitForTimeout(900);
-    const live = await page.evaluate(() => ({ shows: window.mooblox.rewards.goal.shows, points: !!window.mooblox.stage.scene.getObjectByName('fireworks'),
-      lit: window.mooblox.stage.scene.getObjectByName('monument')?.userData.reached === true, programs: window.mooblox.stage.renderer.info.programs.filter((p) => p.cacheKey.includes('mooblox-fireworks')).length }));
+    const live = await page.evaluate(() => ({ shows: window.mooblox.rewards.goal.shows, points: !!window.mooblox.view.stage.scene.getObjectByName('fireworks'),
+      lit: window.mooblox.view.stage.scene.getObjectByName('monument')?.userData.reached === true, programs: window.mooblox.view.stage.renderer.info.programs.filter((p) => p.cacheKey.includes('mooblox-fireworks')).length }));
     check(live.shows === 1 && live.points && live.lit, `goal reached: monument lit, fireworks once (${live.shows}), ${live.programs} extra program while they fly`);
     await page.screenshot({ path: join(out, 'goal-fireworks-1366.png') });
     await page.waitForTimeout(4500);
-    check(!(await page.evaluate(() => !!window.mooblox.stage.scene.getObjectByName('fireworks'))), 'fireworks removed after the show');
+    check(!(await page.evaluate(() => !!window.mooblox.view.stage.scene.getObjectByName('fireworks'))), 'fireworks removed after the show');
     await openAndClose(page, 43);
     await page.waitForTimeout(2000);
     check((await page.evaluate(() => window.mooblox.rewards.goal.shows)) === 1, 'another completion: no second show');
@@ -266,10 +266,11 @@ const modes = {
       await p.waitForFunction(() => window.mooblox.rewards.goal?.monument && window.mooblox.rewards.hall?.mesh, null, { timeout: 20000 });
       await p.waitForTimeout(2200);
       if (tier === 'low') {
-        const burst = await p.evaluate(() => ({ dom: document.querySelectorAll('.mooblox-burst i').length, points: !!window.mooblox.stage.scene.getObjectByName('fireworks') }));
+        const burst = await p.evaluate(() => ({ dom: document.querySelectorAll('.mooblox-burst i').length, points: !!window.mooblox.view.stage.scene.getObjectByName('fireworks') }));
         check(burst.dom > 0 && !burst.points, `low: page burst (${burst.dom} sparks), no WebGL fireworks`);
         await p.screenshot({ path: join(out, 'goal-burst-low-400.png') });
       }
+      await frameMonument(p);
       await p.waitForTimeout(3500);
       const all = {};
       for (const name of ['collectibles', 'trophy-hall', 'monument']) all[name] = await extraOf(p, name);
@@ -286,7 +287,7 @@ const modes = {
     }
     const off = await open(1366, 768, 'goal=6/6&off');
     await off.waitForTimeout(2500);
-    check(await off.evaluate(() => !window.mooblox.stage.scene.getObjectByName('monument') && !document.querySelector('.mooblox-burst')), 'rewards off: no monument, no fireworks');
+    check(await off.evaluate(() => !window.mooblox.view.stage.scene.getObjectByName('monument') && !document.querySelector('.mooblox-burst')), 'rewards off: no monument, no fireworks');
     await off.close();
   },
   async hall() {
@@ -320,7 +321,7 @@ const modes = {
     }
     const off = await open(1366, 768, 'trophies=3&off');
     await off.waitForTimeout(800);
-    check(await off.evaluate(() => !window.mooblox.stage.scene.getObjectByName('trophy-hall')), 'rewards off: no hall');
+    check(await off.evaluate(() => !window.mooblox.view.stage.scene.getObjectByName('trophy-hall')), 'rewards off: no hall');
     await off.close();
   },
   async book() {
@@ -337,7 +338,7 @@ const modes = {
       await page.keyboard.press('KeyB');
       await page.locator('.mooblox-book-tabs').waitFor({ timeout: 5000 });
       const tabs = await page.evaluate(() => [...document.querySelectorAll('.mooblox-book-tab')].map((t) => t.textContent));
-      check(tabs.join() === 'Course,Quests,Collection,Trophies', `${w}: book tabs ${tabs.join('/')}`);
+      check(tabs.join() === 'Course,Quests,Collection,Trophies,Departures', `${w}: book tabs ${tabs.join('/')}`);
       for (const id of ['quests', 'collection', 'trophies']) {
         await page.click(`.mooblox-book-tab[data-page="${id}"]`);
         await page.waitForTimeout(250);
@@ -367,7 +368,7 @@ const modes = {
     const off = await open(1366, 768, 'off');
     await off.keyboard.press('KeyB');
     await off.waitForSelector('.mooblox-book', { timeout: 5000 });
-    check(await off.evaluate(() => !document.querySelector('.mooblox-book-tabs')), 'rewards off: the book has no tabs');
+    check((await off.evaluate(() => [...document.querySelectorAll('.mooblox-book-tab')].map((t) => t.textContent).join())) === 'Course,Departures', 'rewards off: the book has no rewards tabs');
     await off.close();
   },
   async collect() {
@@ -422,17 +423,19 @@ const modes = {
     }
     const off = await open(1366, 768, 'collect=all&off');
     await off.waitForTimeout(800);
-    check(await off.evaluate(() => !window.mooblox.stage.scene.getObjectByName('collectibles') && !document.querySelector('.mooblox-collect-toast')), 'rewards off: no collectibles, no toast');
+    check(await off.evaluate(() => !window.mooblox.view.stage.scene.getObjectByName('collectibles') && !document.querySelector('.mooblox-collect-toast')), 'rewards off: no collectibles, no toast');
     await off.close();
   },
   async hud() {
     for (const [w, h] of WIDTHS) {
       const page = await open(w, h, 'weeks=3');
+      await page.click('.mooblox-bag-button');
+      await page.waitForTimeout(400);
       const b = await box(page, '.mooblox-hud-rewards');
       const book = await box(page, '.mooblox-bag-button');
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
       const text = await page.evaluate(() => document.querySelector('.mooblox-hud-rewards')?.textContent?.replace(/\s+/g, ' ').trim());
-      check(!!b && b.x >= 12 && b.right <= w - 12 && b.y >= book.bottom, `${w}: HUD inside the screen under Book (${b && Math.round(b.w)}x${b && Math.round(b.h)})`);
+      check(!!b && b.x >= 12 && b.right <= w - 12 && b.y >= book.bottom, `${w}: HUD inside the screen under the bag's button (${b && Math.round(b.w)}x${b && Math.round(b.h)})`);
       check(scroll === w, `${w}: no horizontal scroll (${scroll})`);
       check(/0.*45 \/ 50 XP.*3.*Read every page.*3\/4/.test(text ?? ''), `${w}: shows level 0, 45 / 50 XP, weeks 3, quest 3/4`);
       await page.screenshot({ path: join(out, `hud-${w}.png`) });
@@ -441,14 +444,6 @@ const modes = {
     const off = await open(1366, 768, 'off');
     check((await off.evaluate(() => document.querySelectorAll('.mooblox-hud-rewards').length)) === 0, 'rewards off: no HUD built');
     await off.close();
-  },
-  async hats() {
-    for (const row of ['', '&row=0', '&row=1']) {
-      const page = await open(1366, 768, `scene=hats${row}`);
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: join(out, `hats${row.replace('&row=', '-row')}-1366.png`) });
-      await page.close();
-    }
   },
   async wardrobe() {
     // Top of the player's bind-space mesh: the head ends at 2.7, hair crowns below 2.95, the cap reaches 3.04.
@@ -465,7 +460,7 @@ const modes = {
       const page = await open(w, h);
       await page.evaluate(() => void window.mooblox.picker.open());
       await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
-      await page.waitForSelector('.mooblox-ward-item');
+      await page.waitForSelector('.mooblox-tile');
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
       const tabs = await page.evaluate(() => [...document.querySelectorAll('.mooblox-creator-tab')].map((b) => b.scrollWidth <= b.clientWidth + 1 || `${b.textContent} ${b.scrollWidth}>${b.clientWidth}`));
       if (!tabs.every((t) => t === true)) console.log(tabs);
@@ -478,17 +473,18 @@ const modes = {
     const before = await tris(page);
     await page.evaluate(() => void window.mooblox.picker.open());
     await page.click('.mooblox-creator-tab[data-tab="wardrobe"]');
-    const locked = page.locator('.mooblox-ward-item[data-item="hat-glasses"]');
-    check((await locked.isDisabled()) && (await locked.innerText()).includes('Finish Lava lab to unlock'), `locked item disabled with its sentence ("${(await locked.innerText()).replace(/\s+/g, ' ')}")`);
-    await page.click('.mooblox-ward-item[data-item="hat-cap"]');
-    check((await page.getAttribute('.mooblox-ward-item[data-item="hat-cap"]', 'aria-pressed')) === 'true', 'tap an unlocked hat marks it worn');
-    await page.click('.mooblox-ward-item[data-item="outfit-candy"]');
+    const locked = page.locator('.mooblox-tile[data-item="hat-glasses"]');
+    check((await locked.getAttribute('aria-disabled')) === 'true' && (await locked.innerText()).includes('Finish Lava lab to unlock'), `locked item disabled with its sentence ("${(await locked.innerText()).replace(/\s+/g, ' ')}")`);
+    await page.click('.mooblox-tile[data-item="hat-cap"]');
+    check((await page.getAttribute('.mooblox-tile[data-item="hat-cap"]', 'aria-pressed')) === 'true', 'tap an unlocked hat marks it worn');
+    await page.click('[data-group="outfit"]');
+    await page.click('.mooblox-tile[data-item="outfit-candy"]');
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(out, 'wardrobe-preview-1366.png') });
     await page.click('.mooblox-creator-save');
     await page.waitForTimeout(800);
     const after = await tris(page);
-    const saved = await page.evaluate(async () => (await window.mooblox.gateway.getRewards(window.mooblox.world.courseId)).look);
+    const saved = await page.evaluate(async () => (await window.mooblox.gateway.getRewards(window.mooblox.view.world.courseId)).look);
     check(before < 2.95 && after > 3, `player wears the hat (mesh top ${before} -> ${after} m)`);
     check(saved.hat === 'hat-cap' && saved.outfit === 'outfit-candy', `look saved to Moodle (${JSON.stringify(saved)})`);
     await page.evaluate(() => {

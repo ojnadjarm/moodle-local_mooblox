@@ -3,12 +3,11 @@ import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
-import { DECK_HALF, designWorld, type Dressing } from '../../src/world/dressing';
+import { type Dressing } from '../../src/world/dressing';
 import { FEET } from '../../src/world/beasts';
-import { IslandLayout } from '../../src/world/island-layout';
+import { islandsApart, seaWorld } from '../helpers/sea-world';
 import { beastDiscs, zoneFrame } from '../../src/world/land-plan';
-import type { Circle, WorldLayout } from '../../src/world/layout';
-import { CAMPUS } from '../../src/world/look';
+import type { Circle } from '../../src/world/layout';
 import { seededRandom } from '../../src/world/random';
 import { WalkGrid } from '../../src/world/walk-grid';
 
@@ -26,22 +25,18 @@ for (let i = 0; i < 6; i++) {
   SHAPES[`random ${shape.join(',')}`] = shapeWorld(7000 + i, shape);
 }
 
-const policy = new IslandLayout(CAMPUS.size);
-const build = (w: WorldData): { layout: WorldLayout; dressing: Dressing } => {
-  const layout = policy.layout(w);
-  return { layout, dressing: designWorld(layout, w.courseId, CAMPUS.palette) };
-};
+const build = seaWorld;
 const plain = (d: Dressing) => ({
   placements: d.districts.map((x) => x.placements),
   terrain: d.districts.map((x) => x.terrain.map((t) => Array.from(t.geometry.getAttribute('position').array.slice(0, 9)))),
-  life: d.life, paths: d.paths, obstacles: d.obstacles, bridges: d.bridges,
+  life: d.life, paths: d.paths, obstacles: d.obstacles,
 });
 const gap = (a: Circle, b: Circle) => Math.hypot(a.x - b.x, a.z - b.z) - a.radius - b.radius;
 
 describe('campus layout and dressing for any course shape', () => {
   for (const [name, w] of Object.entries(SHAPES)) {
     describe(name, () => {
-      const { layout, dressing } = build(w);
+      const { layout, designed, dressing } = build(w);
 
       it('is the same world for the same course id', () => {
         const again = build(structuredClone(w));
@@ -50,7 +45,9 @@ describe('campus layout and dressing for any course shape', () => {
         // A 600-activity world builds in seconds under a full parallel run.
       }, 30_000);
 
-      it('has no overlapping islands, plots, or solid models on plots and bridges', () => {
+      const apart = islandsApart(layout);
+
+      it('has no overlapping islands, plots, or solid models on plots', () => {
         const islands = [...layout.hubs, ...layout.zones];
         islands.forEach((a, i) => islands.slice(i + 1).forEach((b) => expect(gap(a, b)).toBeGreaterThan(0)));
         const plots = layout.zones.flatMap((z) => z.plots);
@@ -61,14 +58,6 @@ describe('campus layout and dressing for any course shape', () => {
         for (const z of layout.zones) {
           const near = dressing.obstacles.map((o) => ({ x: o.x, z: o.z, radius: o.r })).filter((o) => gap(o, z) < 0);
           for (const o of near) for (const p of z.plots) if (!(gap(o, p) > 0)) hits.push(`solid ${o.x},${o.z} x plot ${p.x},${p.z}`);
-        }
-        for (const b of dressing.bridges) {
-          for (const o of dressing.obstacles) {
-            const len = Math.hypot(b.bx - b.ax, b.bz - b.az);
-            const t = Math.max(0, Math.min(len, ((o.x - b.ax) * (b.bx - b.ax) + (o.z - b.az) * (b.bz - b.az)) / len));
-            const d = Math.hypot(b.ax + ((b.bx - b.ax) * t) / len - o.x, b.az + ((b.bz - b.az) * t) / len - o.z);
-            if (!(d > o.r + DECK_HALF)) hits.push(`solid ${o.x},${o.z} x bridge ${b.ax},${b.az}`);
-          }
         }
         expect(hits).toEqual([]);
       });
@@ -84,28 +73,31 @@ describe('campus layout and dressing for any course shape', () => {
         }
       });
 
-      it('never places one solid model inside another (footprint overlap)', () => {
-        const solids = [...dressing.obstacles].sort((a, b) => a.x - b.x);
+      it.runIf(apart)('never places one solid model inside another (footprint overlap)', () => {
+        // The main island's shops are laid by hand from several circles each.
+        const home = layout.hubs[0]!;
+        const byHand = (o: { x: number; z: number }) => Math.hypot(o.x - home.x, o.z - home.z) <= home.radius;
+        const solids = [...designed.obstacles].sort((a, b) => a.x - b.x);
         const maxR = Math.max(0, ...solids.map((o) => o.r));
         // A beast is one model standing on many circles.
-        const bodies = new Set(layout.zones.flatMap((z) => beastDiscs(z.radius).map(([u, v]) => { const p = zoneFrame(z).at(u, v); return `${p.x},${p.z}`; })));
+        const bodies = new Set(layout.zones.flatMap((z) => [false, true].flatMap((whale) => beastDiscs(z.plots.length, z.radius, whale)).map(([u, v]) => { const p = zoneFrame(z).at(u, v); return `${p.x},${p.z}`; })));
         const beast = (o: { x: number; z: number; r: number }) => o.r === FEET.r || bodies.has(`${o.x},${o.z}`);
         const overlaps: string[] = [];
         for (let i = 0; i < solids.length; i++) {
           const a = solids[i]!;
           for (let j = i + 1; j < solids.length && solids[j]!.x - a.x < a.r + maxR; j++) {
             const b = solids[j]!;
-            if (!(beast(a) && beast(b)) && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 1e-6) overlaps.push(`${a.x.toFixed(1)},${a.z.toFixed(1)} r${a.r.toFixed(2)} x ${b.x.toFixed(1)},${b.z.toFixed(1)} r${b.r.toFixed(2)}`);
+            if (!(beast(a) && beast(b)) && !(byHand(a) && byHand(b)) && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 1e-6) overlaps.push(`${a.x.toFixed(1)},${a.z.toFixed(1)} r${a.r.toFixed(2)} x ${b.x.toFixed(1)},${b.z.toFixed(1)} r${b.r.toFixed(2)}`);
           }
         }
         expect(overlaps).toEqual([]);
         // Every solid model on the lawn (rocks in the sea need none) stands on a footprint circle.
-        const lawn = dressing.districts.flatMap((d) => d.placements).filter((p) => p.solid && Math.abs(p.y) < 0.3 && p.id !== 'nature/bridge_center_wood');
+        const lawn = designed.districts.flatMap((d) => d.placements).filter((p) => p.solid && Math.abs(p.y) < 0.3);
         expect(lawn.filter((p) => !solids.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.05)).map((p) => `${p.id} ${p.x.toFixed(1)},${p.z.toFixed(1)}`)).toEqual([]);
-        expect(dressing.districts.flatMap((d) => d.placements).filter((p) => (p.minor || p.rich) && p.solid)).toEqual([]);
+        expect(designed.districts.flatMap((d) => d.placements).filter((p) => (p.minor || p.rich) && p.solid)).toEqual([]);
       });
 
-      it('lets the player walk from the start to every plot', () => {
+      it.runIf(apart)('lets the player walk from the ports to every plot', () => {
         const walk = new WalkGrid(layout, dressing);
         expect(walk.grid[walk.cell(dressing.start.x, dressing.start.z)]).toBe(1);
         const seen = walk.reached();

@@ -30,8 +30,17 @@ class sea {
     /** @var string Prefix of the per-course sea progress preference (the course id follows). */
     const PROGRESS = 'local_mooblox_sea_';
 
-    /** @var string Boat value: hull, sail and trim colours, sail pattern, 16 x 12 flag pixels in base 8. */
-    const BOAT_FORMAT = '/^h[0-9a-f]{6}\.s[0-9a-f]{6}\.t[0-9a-f]{6}\.p[0-2]\.f[0-7]{192}$/';
+    /** @var string[] Boat parts by letter: hull, sail and trim colours, sail pattern, 16 x 12 flag pixels in base 8. */
+    const BOAT_PARTS = [
+        'h' => '/^[0-9a-f]{6}$/D',
+        's' => '/^[0-9a-f]{6}$/D',
+        't' => '/^[0-9a-f]{6}$/D',
+        'p' => '/^[0-2]$/D',
+        'f' => '/^[0-7]{192}$/D',
+    ];
+
+    /** @var int Largest boat value accepted (bytes). */
+    const BOAT_MAX = 1000;
 
     /** @var string Keys of the progress object: the sea memory and the logbook of one course. */
     const PROGRESS_KEY = '/^mooblox-sea(-log)?-\d+$/';
@@ -40,14 +49,24 @@ class sea {
     const PROGRESS_MAX = 65536;
 
     /**
-     * Cleans a boat value: valid as is, anything else ''.
+     * Cleans a boat value: its known, valid parts joined by dots, '' when none is.
      *
      * @param mixed $value the submitted value
      * @param string $name the preference name
      * @return string
      */
     public static function clean_boat($value, string $name = ''): string {
-        return is_string($value) && preg_match(self::BOAT_FORMAT, $value) ? $value : '';
+        if (!is_string($value) || strlen($value) > self::BOAT_MAX) {
+            return '';
+        }
+        $clean = [];
+        foreach (explode('.', $value) as $part) {
+            $letter = substr($part, 0, 1);
+            if (isset(self::BOAT_PARTS[$letter]) && preg_match(self::BOAT_PARTS[$letter], substr($part, 1))) {
+                $clean[$letter] = $part;
+            }
+        }
+        return implode('.', array_filter(array_replace(array_fill_keys(array_keys(self::BOAT_PARTS), ''), $clean)));
     }
 
     /**

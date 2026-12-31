@@ -19,15 +19,16 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldData } from '../domain/types';
 import type { Look, LookPalette } from './look';
+import { paint } from './landmarks/shapes';
 import type { Circle, WorldLayout, Zone } from './layout';
-import { paint, type MaterialKit } from './material-kit';
+import type { MaterialKit } from './material-kit';
 import { Palette, PurposeColor } from './palette';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
 import { headlandDiscs } from './land';
 import { zoneFrame } from './land-plan';
-import { bakedWaterGeometry, WATER_ORDER, waterMaterial } from './water';
+import { lowWaterGeometry, lowWaterMaterial, WATER_ORDER, waterMaterial } from './water';
 
 /** World units per stud on baseplate tops. */
 export const STUD = 0.5;
@@ -53,6 +54,8 @@ export class IslandBuilder {
   private landOwner: number[] = [];
   private topsOwner: number[] = [];
   private owner = 0;
+  /** The discs the sea's shore follows, once built. */
+  shore: readonly Circle[] = [];
   /** Atlas layer the next added part is tagged with. */
   private surface: SurfaceId = Surface.plain;
   private readonly p: LookPalette;
@@ -60,7 +63,7 @@ export class IslandBuilder {
   constructor(
     private readonly kit: MaterialKit,
     private readonly look: Look,
-    /** Low tier: baked vertex-colour water instead of the per-pixel shader, coarser island rims. */
+    /** Low tier: water coloured per corner instead of per pixel, coarser island rims. */
     private readonly low = false,
     /** Rim segments per metre of island radius (medium uses fewer than high). */
     private readonly rimDetail = low ? 1.5 : 4,
@@ -91,7 +94,7 @@ export class IslandBuilder {
     });
     this.owner = 0;
     if (!home) this.plaza();
-    layout.zones.forEach((zone, i) => this.zone(world.courseId, zone, i, layout.hubs.length + i, purposes));
+    layout.zones.forEach((zone, i) => this.zone(zone, layout.hubs.length + i, purposes));
     this.cloudBank(world.courseId, layout.extent);
 
     const group = new Group();
@@ -101,11 +104,11 @@ export class IslandBuilder {
     group.add(this.mesh('land', this.land, this.kit.plastic, false));
     // An island with no plots (the hub) has no studded tops.
     if (this.tops.length) group.add(this.mesh('tops', this.tops, this.kit.studs, true));
-    const circles = home ? [...home.shore, ...layout.hubs.slice(1), ...layout.zones] : [...layout.hubs, ...layout.zones];
-    circles.push(...layout.zones.flatMap((z) => headlandDiscs(zoneFrame(z))));
+    const headlands = layout.zones.flatMap((z) => headlandDiscs(zoneFrame(z)));
+    this.shore = [...(home ? [...home.shore, ...layout.hubs.slice(1)] : layout.hubs), ...layout.zones, ...headlands];
     const water = this.low
-      ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
-      : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);
+      ? this.mesh('water', [lowWaterGeometry(WATER_Y)], lowWaterMaterial(this.look), false)
+      : this.mesh('water', [this.water()], waterMaterial(this.look), false);
     water.receiveShadow = false;
     water.renderOrder = WATER_ORDER;
     group.add(water);
@@ -120,17 +123,16 @@ export class IslandBuilder {
     this.landOwner = [];
     this.topsOwner = [];
     const purposes = new Map(world.sections.flatMap((s) => s.activities).map((a) => [a.id, a.purpose]));
-    for (const i of indices) this.zone(world.courseId, layout.zones[i - layout.hubs.length]!, i - layout.hubs.length, i, purposes);
+    for (const i of indices) this.zone(layout.zones[i - layout.hubs.length]!, i, purposes);
     const out = new Map(indices.map((i) => [i, this.part(i)]));
     for (const g of [...this.land, ...this.tops]) g.dispose();
     return out;
   }
 
-  /** Zone `k` (island `owner`): its ground, decals and the plot pads with their purpose-coloured studded tops. */
-  private zone(courseId: number, zone: Zone, k: number, owner: number, purposes: ReadonlyMap<number, string>): void {
+  /** A zone (island `owner`): its ground and the plot pads with their purpose-coloured studded tops. */
+  private zone(zone: Zone, owner: number, purposes: ReadonlyMap<number, string>): void {
     this.owner = owner;
     this.lawn(zone, Math.max(this.low ? 24 : 32, Math.round(zone.radius * this.rimDetail)));
-    this.decals(zone, courseId * 31 + 1000 + k, zone.plots.map((p) => ({ x: p.x, z: p.z, r: PAD })));
     for (const p of zone.plots) {
       const color = PurposeColor[purposes.get(p.activityId) ?? 'other'] ?? Palette.pink;
       this.surface = Surface.paving;

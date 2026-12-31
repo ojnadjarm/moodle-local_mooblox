@@ -2,11 +2,17 @@ import { NO_LOOK, type Look } from '../domain/rewards';
 import type { Avatar } from './avatar';
 import type { AvatarBody, AvatarFactory, AvatarLook } from './avatar-kit';
 import type { Wearable } from './character/compose';
-import type { CharacterLook } from './character/look';
+import { DEFAULT_LOOK, type CharacterLook } from './character/look';
 import type { HatLibrary } from './hats';
 import { toCharacter } from './look';
 
 type Clothes = Pick<CharacterLook, 'top' | 'topc' | 'bottom' | 'bottomc' | 'shoes' | 'shoesc'>;
+
+/** What an outfit goes without: it shows as it was made. */
+const PLAIN = { print: 'none', printc: DEFAULT_LOOK.printc, socks: 'none', socksc: DEFAULT_LOOK.socksc, shoescb: 'same' } as const;
+
+/** The fields an outfit covers. */
+const CLOTHES: ReadonlySet<string> = new Set(['top', 'topc', 'bottom', 'bottomc', 'shoes', 'shoesc', ...Object.keys(PLAIN)]);
 
 /** Each outfit item as a set of clothes (style and colour from the character catalogue). */
 export const OUTFITS: Readonly<Record<string, Clothes>> = {
@@ -24,10 +30,17 @@ export const OUTFITS: Readonly<Record<string, Clothes>> = {
 /** Catalog items worn over the face instead of on top of the head. */
 const FACE_ITEMS = new Set(['hat-glasses', 'hat-sunglasses']);
 
+/** `worn` without what would hide a pick in `field`: an outfit over clothes, a hat over what is on the head. */
+export function uncover(worn: Look, field: string): Look {
+  if (worn.outfit && CLOTHES.has(field)) return { ...worn, outfit: null };
+  if (worn.hat && !FACE_ITEMS.has(worn.hat) && (field === 'head' || field === 'headc')) return { ...worn, hat: null };
+  return worn;
+}
+
 /** `look` in the clothes of `outfit` (unchanged without one). */
 export function withOutfit(look: AvatarLook, outfit: string | null): AvatarLook {
   const clothes = outfit ? OUTFITS[outfit] : undefined;
-  return clothes ? { ...toCharacter(look), ...clothes } : look;
+  return clothes ? { ...toCharacter(look), ...PLAIN, ...clothes } : look;
 }
 
 /** The wearable of hat item `id` from `hats`: head-top hats hide the hair crown; glasses take the face slot. */

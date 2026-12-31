@@ -42,25 +42,6 @@ export function chartType(w: number, h: number): ChartType {
   };
 }
 
-/** WCAG contrast ratio of two `#rrggbb` colours. */
-export function contrast(a: string, b: string): number {
-  const lum = (hex: string): number => {
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-  };
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x! + 0.05) / (y! + 0.05);
-}
-
-/** Every text the chart draws: its colour, what it sits on and which size it uses. */
-export const TEXT_PAIRS: readonly { readonly what: string; readonly fg: string; readonly bg: string; readonly size: Exclude<keyof ChartType, 'unit'> }[] = [
-  { what: 'island name', fg: INK.ink, bg: INK.halo, size: 'name' },
-  { what: 'sleeping island name', fg: INK.inkSoft, bg: INK.halo, size: 'name' },
-  { what: 'next port pill', fg: '#ffffff', bg: INK.next, size: 'next' },
-  { what: 'title ribbon', fg: '#ffffff', bg: INK.red, size: 'title' },
-  { what: 'legend', fg: INK.ink, bg: INK.paper, size: 'legend' },
-];
-
 /** The grey a sleeping island shows in the world (island-wake: luminance × 0.8 + 0.12). */
 export function asleep(hex: string): string {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -96,18 +77,20 @@ export interface Label {
   draw(x: number, y: number): void;
 }
 
-/** An island's name and chart-piece pips in chart lettering; the next port gets the HUD's orange pill (device px). */
+/** An island's name and chart-piece pips in chart lettering; the next port gets the HUD's orange pill (device px). Past `most` px the name is cut short. */
 export function islandLabel(
   ctx: CanvasRenderingContext2D,
   isl: { readonly name: string; readonly awake: boolean; readonly found: number; readonly total: number },
   next: boolean,
   t: ChartType,
   dpr: number,
+  most = Infinity,
 ): Label {
   const u = t.unit * dpr;
   const size = (next ? t.next : t.name) * dpr;
   ctx.font = font(size);
-  const tw = ctx.measureText(isl.name).width;
+  const name = short(ctx, isl.name, most);
+  const tw = ctx.measureText(name).width;
   const n = Math.min(isl.total, 8);
   const pip = t.pip * dpr;
   const pipsW = n ? n * pip * 1.45 + pip * 0.5 : 0;
@@ -140,9 +123,9 @@ export function islandLabel(
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(0, 30, 60, 0.35)';
-        ctx.fillText(isl.name, left + icon + 4 * u, lineY + 1.2 * u);
+        ctx.fillText(name, left + icon + 4 * u, lineY + 1.2 * u);
         ctx.fillStyle = '#fff';
-        ctx.fillText(isl.name, left + icon + 4 * u, lineY);
+        ctx.fillText(name, left + icon + 4 * u, lineY);
         if (n) pips(ctx, x + w / 2, y + h - pipsH / 2 - 3 * u, n, isl.found, pip, true);
       },
     };
@@ -163,10 +146,10 @@ export function islandLabel(
       ctx.strokeStyle = INK.halo;
       ctx.lineWidth = halo * 1.4;
       ctx.globalAlpha = 0.94;
-      ctx.strokeText(isl.name, cx, ty);
+      ctx.strokeText(name, cx, ty);
       ctx.globalAlpha = 1;
       ctx.fillStyle = isl.awake ? INK.ink : INK.inkSoft;
-      ctx.fillText(isl.name, cx, ty);
+      ctx.fillText(name, cx, ty);
       if (n) {
         const py = y + h - pipsH / 2 - halo / 2;
         roundRect(ctx, cx - pipsW / 2, py - pipsH / 2, pipsW, pipsH, pipsH / 2);
@@ -176,6 +159,14 @@ export function islandLabel(
       }
     },
   };
+}
+
+/** `text` in the font set, cut to `most` px with an ellipsis. */
+function short(ctx: CanvasRenderingContext2D, text: string, most: number): string {
+  if (ctx.measureText(text).width <= most) return text;
+  let n = text.length - 1;
+  while (n > 1 && ctx.measureText(`${text.slice(0, n).trimEnd()}…`).width > most) n--;
+  return `${text.slice(0, n).trimEnd()}…`;
 }
 
 /** A row of `n` chart-piece diamonds centred at (x, y), the first `found` filled. */

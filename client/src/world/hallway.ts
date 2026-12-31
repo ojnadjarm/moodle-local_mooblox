@@ -1,9 +1,5 @@
-import { Physics } from '../player/controller';
-
 /** Fog factor (0 clear, 1 fully hazed) from which an island's real content may switch on unseen. */
 export const POP_FOG = 0.8;
-/** Seconds of building the low tier may still need when the kid reaches a bridge, on top of the worst measured build. */
-export const HALLWAY_MARGIN_S = 1;
 
 /** One island-change event: a build that finished, a safety-net build inline, or real content switching on. */
 export interface HallwayEvent {
@@ -20,7 +16,7 @@ export interface HallwayEvent {
 /**
  * The island changes of one session: how long each neighbour island took to build in the background, which ones the safety
  * net had to finish inline (a long frame), and how deep in the haze each island's real content switched on (under POP_FOG it
- * is a visible pop). Read by the dev probe, `tools/crossing.mjs` and the perf gate.
+ * is a visible pop). Read by the browser tools.
  */
 export class HallwayLog {
   readonly events: HallwayEvent[] = [];
@@ -70,27 +66,5 @@ export class HallwayLog {
   }
 }
 
-/** Bridge length (m) that gives the low tier `buildS` seconds plus the margin to build the island across at run speed. */
-export function hallwayLength(buildS: number, runSpeed: number, margin = HALLWAY_MARGIN_S): number {
-  return Math.ceil(runSpeed * (buildS + margin));
-}
-
-/** Worst background build (s) of one island on the low tier (Iris Xe, DPR 1, 4x CPU), measured with tools/crossing.mjs (T1394: 8x12, 1.82 s). */
-export const LOW_BUILD_S = 1.9;
-/** Haze band (m past the bubble edge) when far islands show as impostors or silhouettes: clear up to `near`, hazed at `far`. */
+/** Haze band (m past the bubble edge): clear up to `near`, hazed at `far`. */
 export const HAZE_BAND = { near: 10, far: 48 } as const;
-
-/** Bridge length (m) that puts the island across at fog `fog` while the kid still stands on the near rim (bubble on that island). */
-export function hiddenLength(band: { readonly near: number; readonly far: number }, fog = POP_FOG): number {
-  let lo = 0;
-  let hi = 1;
-  for (let k = 0; k < 40; k++) {
-    const x = (lo + hi) / 2;
-    if (x * x * (3 - 2 * x) < fog) lo = x;
-    else hi = x;
-  }
-  return band.near + hi * (band.far - band.near);
-}
-
-/** Every bridge is at least this long (m): the island across builds during the walk and switches on deep in the haze. */
-export const HALLWAY = Math.max(hallwayLength(LOW_BUILD_S, Physics.run), Math.ceil(hiddenLength(HAZE_BAND)));

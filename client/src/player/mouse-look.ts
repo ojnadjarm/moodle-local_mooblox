@@ -21,6 +21,8 @@ export class MouseLook {
   onHeld: ((held: boolean) => void) | null = null;
   private open = false;
   private asked = false;
+  /** A mouse button is down: a pointer taken now would take the click with it. */
+  private pressed = false;
   /** When a key or click last asked for the hold. */
   private since = 0;
   private letGo = false;
@@ -49,7 +51,12 @@ export class MouseLook {
       }
       if (!this.open && (dx || dy)) camera.turn(dx, dy);
     });
-    win.addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && this.want(), true);
+    const press = (e: PointerEvent): void => {
+      if (e.pointerType !== 'mouse') return;
+      this.pressed = e.type === 'pointerdown';
+      this.want();
+    };
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) win.addEventListener(type, press, true);
     win.addEventListener('contextmenu', (e) => !this.open && e.preventDefault());
     win.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) this.want();
@@ -71,7 +78,7 @@ export class MouseLook {
 
   /** One frame. */
   step(): void {
-    if (!wants || this.held || this.open || this.asked) return;
+    if (!wants || this.held || this.open || this.asked || this.pressed) return;
     this.asked = true;
     // Older browsers answer with an event only.
     (this.canvas.requestPointerLock() as Promise<void> | undefined)?.catch(() => this.refused());

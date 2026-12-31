@@ -1,7 +1,8 @@
 import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
+import type { WorldSign } from '../interaction/pointing';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
-import { NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
+import { NAME, NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
 import { archGeometry, cloudBankGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
@@ -73,7 +74,7 @@ export class RainbowArches {
   private readonly up = new Vector3(0, 1, 0);
   private boat: { x: number; z: number } | null = null;
   private dirty = true;
-  private marked: [number | null, number | null] = [null, null];
+  private marked: [number | null, readonly number[]] = [null, []];
 
   constructor(
     private readonly slots: readonly Slot[],
@@ -173,6 +174,11 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     return this.spots.get(course) ?? null;
   }
 
+  /** Where the name (and its pill) of the arch at `a` stands. */
+  sign(a: ArchSpot): WorldSign {
+    return { x: a.x + Math.sin(a.yaw) * NAME.z, y: WATER_Y + NAME.y, z: a.z + Math.cos(a.yaw) * NAME.z, w: NAME.w, h: NAME.h };
+  }
+
   /** How far up `course`'s arch is (0-1), its name cell and its crossing pulse (checks). */
   state(course: number): { rise: number; cell: number; pulse: number } | null {
     const l = this.live.find((x) => x.spot.course === course);
@@ -197,7 +203,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
    * courses does it move them), their rise and shimmer, the portal lit for the boat at `boat` (null on foot) and its
    * crossing check. Returns true while anything moved.
    */
-  update(dt: number, picked: number | null, next: number | null, boat: { x: number; z: number } | null, keep: number | null = null): boolean {
+  update(dt: number, picked: number | null, next: readonly number[], boat: { x: number; z: number } | null, keep: number | null = null): boolean {
     this.time.value += dt;
     const want = new Set(archCourses(this.slots, picked, next));
     if (keep !== null && this.spots.has(keep)) want.add(keep);
@@ -335,12 +341,12 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
     this.cellUv.needsUpdate = true;
   }
 
-  /** The shimmer: 1 on the picked arch, 2 (orange) on the Next one; each arch's crossing pulse, and the lit portal's sheen. */
-  private mark(picked: number | null, next: number | null): void {
+  /** The shimmer: 1 on the picked arch, 2 (orange) on each path's Next one; each arch's crossing pulse, and the lit portal's sheen. */
+  private mark(picked: number | null, next: readonly number[]): void {
     const portal = this.portal.course;
     this.live.forEach((l, k) => {
       const c = l.spot.course;
-      this.fx.setXY(k, c === picked ? 1 : c === next ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0));
+      this.fx.setXY(k, c === picked ? 1 : next.includes(c) ? 2 : 0, Math.max(l.pulse, c === portal ? this.portal.glow * PORTAL_SHEEN : 0));
     });
     this.fx.needsUpdate = true;
   }

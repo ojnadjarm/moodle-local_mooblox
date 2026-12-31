@@ -21,11 +21,10 @@ mkdirSync(out, { recursive: true });
 const server = await createServer({ root: new URL('..', import.meta.url).pathname, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const load = (p) => server.ssrLoadModule(p);
 const { bakeKit } = await load('/tools/kit-bake.ts');
-const { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies } = await load('/src/world/surface-audit.ts');
+const { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies } = await load('/tools/kit-audit.ts');
 const { prepDistrict, runPrep } = await load('/src/world/district-prep.ts');
 const { Surface } = await load('/src/world/surfaces.ts');
-const { designWorld } = await load('/src/world/dressing.ts');
-const { IslandLayout } = await load('/src/world/island-layout.ts');
+const { seaWorld } = await load('/test/helpers/sea-world.ts');
 const { CAMPUS } = await load('/src/world/look.ts');
 const { parseShape, shapeWorld } = await load('/src/domain/course-shape.ts');
 const { toWorld } = await load('/src/domain/mapper.ts');
@@ -35,14 +34,13 @@ const NAMES = Object.fromEntries(Object.entries(Surface).map(([k, v]) => [v, k])
 const kit = await bakeKit(new URL('../public/assets/kit.glb', import.meta.url).pathname);
 const lib = { get: (id) => kit.get(id).model };
 const families = new Map([...kit].map(([id, k]) => [id, triangleFamilies(id, k.model, k.materials)]));
-const policy = new IslandLayout(CAMPUS.size);
 const worlds = { demo: toWorld(fixture), '8x12': shapeWorld(812, parseShape('8x12')), '20x30': shapeWorld(2030, parseShape('20x30')) };
 const placed = new Map();
 for (const s of shapes) {
   const w = worlds[s];
-  for (const p of placementVariants(designWorld(policy.layout(w), w.courseId, CAMPUS.palette).districts.flatMap((d) => d.placements))) {
+  for (const p of placementVariants(seaWorld(w).dressing.districts.flatMap((d) => d.placements))) {
     const list = placed.get(p.id) ?? [];
-    if (!list.some((q) => q.tint === p.tint && q.roof === p.roof && q.bands?.hi === p.bands?.hi && q.bands?.lo === p.bands?.lo)) list.push(p);
+    if (!list.some((q) => q.tint === p.tint && q.roof === p.roof)) list.push(p);
     placed.set(p.id, list);
   }
 }
@@ -54,7 +52,7 @@ for (const [id, k] of kit) {
   const fam = families.get(id);
   const looks = [{ look: 'kit', parts: auditMesh(fam, modelMesh(k.model)) }];
   for (const p of placed.get(id) ?? []) {
-    const look = `tint ${p.tint?.toString(16) ?? '-'} roof ${p.roof?.toString(16) ?? '-'}${p.bands ? ` bands ${p.bands.hi.toString(16)}/${p.bands.lo.toString(16)}` : ''}`;
+    const look = `tint ${p.tint?.toString(16) ?? '-'} roof ${p.roof?.toString(16) ?? '-'}`;
     if (!p.rich) looks.push({ look: `${look} play`, parts: auditPlacement(p, lib, fam, false) });
     looks.push({ look: `${look} xhigh`, parts: auditPlacement(p, lib, fam, true) });
   }

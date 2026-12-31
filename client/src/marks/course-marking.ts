@@ -3,7 +3,7 @@ import { legFor, MarkStore, type Destination, type Leg, type Where } from '../do
 import type { Activity, WorldData } from '../domain/types';
 import type { HubData } from '../hub/courses';
 import type { SeaIsland } from '../sea/sea-life';
-import type { OwnAim } from '../boot/sea';
+import type { OwnAim } from '../boot/sea-rig';
 import type { BookController } from '../ui/book-controller';
 import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';
@@ -49,7 +49,7 @@ const TAB_HELD = {
   set: (v: string | null): void => (v === null ? sessionStorage.removeItem('mooblox-mark-here') : sessionStorage.setItem('mooblox-mark-here', v)),
 };
 
-/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the pin and the big button lead to it, arriving clears it. */
+/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the pin leads to it, arriving clears it. */
 export class CourseMarking {
   readonly marks: Marks;
   readonly spyglass: Spyglass;

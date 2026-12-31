@@ -40,7 +40,7 @@ const CSS = `
 .mooblox-logbook .sticker b { font-weight: 900; }
 .mooblox-logbook .sticker .times { position: absolute; top: -6px; right: -4px; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 999px;
   background: #2fbf4a; color: #fff; border: 2px solid #fff; font: 900 12px/18px ${UI_FONT}; }
-.mooblox-logbook .close { position: absolute; right: -10px; top: -10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
+.mooblox-logbook .mooblox-logbook-close { position: absolute; right: -10px; top: -10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
   background: #b3261e; color: #fff; font: 900 18px ${UI_FONT}; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.25); z-index: 1; }
 .mooblox-logbook button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
 .mooblox-logbook .foot { display: flex; justify-content: flex-end; margin: 10px 0 0; }
@@ -119,7 +119,7 @@ export class JournalView {
     });
     const close = document.createElement('button');
     close.type = 'button';
-    close.className = 'close';
+    close.className = 'mooblox-logbook-close';
     close.textContent = '✕';
     close.setAttribute('aria-label', 'Close the logbook');
     close.addEventListener('click', (e) => {

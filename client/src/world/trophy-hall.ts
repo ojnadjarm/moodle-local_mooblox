@@ -67,7 +67,6 @@ export interface AtlasCell {
 /** The hall in world space: one geometry, vertex colours times the atlas (architecture samples a white texel). */
 export interface HallGeometry {
   readonly geometry: BufferGeometry;
-  readonly slots: readonly PedestalSlot[];
 }
 
 const at = (g: BufferGeometry, x: number, y: number, z: number, yaw = 0): BufferGeometry => g.applyMatrix4(new Matrix4().makeRotationY(yaw).setPosition(x, y, z));
@@ -183,5 +182,5 @@ export function hallGeometry(site: HallSite, items: readonly HallItem[], cells: 
   for (const g of solid) if (!g.getAttribute('shine')) fill(g, 'shine', [0]);
   const lit = faces.map((g) => fill(fill(g.toNonIndexed(), 'color', [1, 1, 1]), 'shine', [0]));
   const place = new Matrix4().makeRotationY(site.face).setPosition(site.x, 0, site.z);
-  return { geometry: mergeGeometries([...solid, ...lit])!.applyMatrix4(place), slots };
+  return { geometry: mergeGeometries([...solid, ...lit])!.applyMatrix4(place) };
 }

@@ -1,5 +1,4 @@
 import {
-  BufferAttribute,
   Color,
   DataTexture,
   LinearFilter,
@@ -10,19 +9,18 @@ import {
   NoColorSpace,
   RGBAFormat,
   RepeatWrapping,
-  TextureLoader,
-  type BufferGeometry,
   type DataArrayTexture,
   type Material,
   type Texture,
 } from 'three';
-import { CLIMATE, GUST_GLSL, POOLS } from './climate';
+import { plantMaterial } from './planting';
 import { surfaceAtlas } from './surface-atlas';
 import { ATLAS_LAYERS, GRAIN, LAWN_TONE, Surface } from './surfaces';
 import { BROOK_FRAGMENT, BROOK_VERTEX, WATER_CODE, WATER_FRAGMENT, WATER_PARS, WATER_VERTEX } from './water-motion';
+import { GUST_GLSL, WIND } from './wind';
 
-/** Rendering tier the kit builds its materials for; `rich` adds world-space detail textures (xhigh). */
-export type MaterialTier = 'standard' | 'low' | 'rich';
+/** Rendering tier the kit builds its materials for. */
+export type MaterialTier = 'standard' | 'low';
 
 /** Flyweight: the few shared materials of the whole world; parts carry colour as vertex colours. */
 export class MaterialKit {
@@ -38,10 +36,10 @@ export class MaterialKit {
   readonly scenery: Material;
   /** The scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
   readonly sceneryInstanced: Material;
+  /** Grass and flowers of the section islands (`planting.ts`): the same wind, and they bow where the kid walks. */
+  readonly plants: Material;
   /** Seconds the sway runs on; the frame loop advances it. */
   readonly time = { value: 0 };
-  /** Packed greyscale detail atlases (rich tier); grey until `loadDetail` swaps the real ones in. */
-  private readonly detail = { a: { value: flatDetail() as Texture }, b: { value: flatDetail() as Texture } };
   /** The painted surface atlas every tier's plastic and scenery sample (`surface-atlas.ts`). */
   private readonly atlas: { value: DataArrayTexture | null };
 
@@ -51,30 +49,13 @@ export class MaterialKit {
     withAtlas(this.plastic, this.atlas, 'mooblox-plastic');
     this.studs = plasticMaterial(tier, studNormalMap());
     withAtlas(this.studs, this.atlas, 'mooblox-plastic');
-    if (tier === 'rich') withDetail(this.studs as MeshStandardMaterial, this.detail, 'mooblox-studs-rich', false);
     this.glow = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(tier === 'low' ? 1 : 2.5) });
     this.glowInstanced = this.glow.clone();
     this.scenery = swayMaterial(tier, this.time);
     withAtlas(this.scenery, this.atlas, 'mooblox-sway');
-    if (tier === 'rich') withDetail(this.scenery as MeshStandardMaterial, this.detail, 'mooblox-sway-rich', true);
     this.sceneryInstanced = swayMaterial(tier, this.time);
     withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway');
-    if (tier === 'rich') withDetail(this.sceneryInstanced as MeshStandardMaterial, this.detail, 'mooblox-sway-rich', true);
-  }
-
-  /** Loads the detail atlases (`<base>detail/detail-a.png`, `-b.png`) for the rich tier; a no-op on other tiers. */
-  async loadDetail(base: string): Promise<void> {
-    if (this.tier !== 'rich') return;
-    const loader = new TextureLoader();
-    const [a, b] = await Promise.all(['a', 'b'].map((k) => loader.loadAsync(`${base}detail/detail-${k}.png`)));
-    for (const [slot, t] of [[this.detail.a, a!], [this.detail.b, b!]] as const) {
-      t.wrapS = t.wrapT = RepeatWrapping;
-      t.colorSpace = NoColorSpace;
-      t.anisotropy = 8;
-      t.premultiplyAlpha = false;
-      slot.value.dispose();
-      slot.value = t;
-    }
+    this.plants = plantMaterial(this.time, tier === 'low');
   }
 
   /** A material for one painted texture (signs), lit like the plastic. */
@@ -91,13 +72,6 @@ export class MaterialKit {
       return new MeshLambertMaterial({ map, vertexColors: true });
     }
     return new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6, metalness: 0 });
-  }
-
-  dispose(): void {
-    for (const m of [this.plastic, this.studs, this.glow, this.glowInstanced, this.scenery, this.sceneryInstanced]) {
-      m.dispose();
-    }
-    this.atlas.value?.dispose();
   }
 }
 
@@ -122,16 +96,15 @@ function swayMaterial(tier: MaterialTier, time: { value: number }): Material {
   const m = tier === 'low' ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
   const water = tier !== 'low';
   m.onBeforeCompile = (shader) => {
-    shader.uniforms['uTime'] = time;
-    Object.assign(shader.uniforms, CLIMATE);
+    Object.assign(shader.uniforms, { uTime: time, uWind: WIND });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;' + GUST_GLSL)
+      .replace('#include <common>', `#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;\n${GUST_GLSL}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 ${CLOTH_GLSL}`)
       .replace('#include <normal_vertex>', '#include <normal_vertex>\nobjectNormal = clothN;')
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + '\nfloat gw = gustAt(wp.xz);\ntransformed.xz += uWind.xy * gw * sw * (0.45 + 0.12 * sin(uTime * 7.0 + wp.x + wp.z));\ntransformed.y -= gw * sw * 0.08;' + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
+        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\nif (sw > 0.0) {\n  float gust = gustAt(wp.xz) * sw;\n  transformed.xz += uWind.xy * gust * 0.45;\n  transformed.y -= gust * 0.08;\n}\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float uTime;\nvarying vec2 vWater;\n${WATER_PARS}`)
@@ -139,20 +112,6 @@ ${CLOTH_GLSL}`)
   };
   m.customProgramCacheKey = () => (water ? 'mooblox-sway-water' : 'mooblox-sway');
   return m;
-}
-
-/** Paints every vertex of a geometry one palette colour (sRGB hex). */
-export function paint(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const c = new Color(hex);
-  const count = geometry.getAttribute('position').count;
-  const existing = geometry.getAttribute('color');
-  const attr = existing?.count === count && existing instanceof BufferAttribute ? existing : new BufferAttribute(new Float32Array(count * 3), 3);
-  for (let i = 0; i < count; i++) {
-    attr.setXYZ(i, c.r, c.g, c.b);
-  }
-  attr.needsUpdate = true;
-  geometry.setAttribute('color', attr);
-  return geometry;
 }
 
 function plasticMaterial(tier: MaterialTier, normalMap: DataTexture | null): Material {
@@ -193,79 +152,6 @@ function studNormalMap(size = 32): DataTexture {
   return t;
 }
 
-function flatDetail(): DataTexture {
-  const t = new DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, RGBAFormat);
-  t.needsUpdate = true;
-  return t;
-}
-
-/**
- * Rich tier: world-space detail textures by surface (dominant-axis planar mapping), albedo and roughness variation and
- * a bump from the detail's screen-space slope. `fromAttribute` reads the `surface` attribute; otherwise green parts
- * count as grass. Channels: a = grass, foliage, wood, rock; b = roof, plaster, brick, ground (surfaces 1 to 8).
- */
-function withDetail(m: MeshStandardMaterial, detail: { a: { value: Texture }; b: { value: Texture } }, key: string, fromAttribute: boolean): void {
-  const before = m.onBeforeCompile.bind(m);
-  m.onBeforeCompile = (shader, renderer) => {
-    before(shader, renderer);
-    shader.uniforms['uDetailA'] = detail.a;
-    shader.uniforms['uDetailB'] = detail.b;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${fromAttribute ? 'attribute float surface;' : ''}\nflat varying float vSurface;\nvarying vec3 vDetailPos;\nvarying vec3 vDetailNormal;`)
-      .replace(
-        '#include <worldpos_vertex>',
-        `#include <worldpos_vertex>\nvDetailPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvDetailNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurface = ${fromAttribute ? `mod(surface, ${GRAIN}.0)` : '-1.0'};`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform sampler2D uDetailA;
-uniform sampler2D uDetailB;
-flat varying float vSurface;
-varying vec3 vDetailPos;
-varying vec3 vDetailNormal;
-const float SCALE[10] = float[10](0.0, 0.32, 0.9, 0.85, 0.45, 0.7, 0.55, 0.6, 0.4, 0.0);
-const float STRENGTH[10] = float[10](0.0, 0.55, 0.6, 0.6, 0.65, 0.7, 0.35, 0.6, 0.5, 0.0);
-const float BUMP[10] = float[10](0.0, 1.2, 1.4, 1.6, 2.2, 2.4, 0.8, 2.0, 1.2, 0.0);
-const float ROUGH[10] = float[10](0.62, 0.85, 0.72, 0.7, 0.88, 0.55, 0.9, 0.86, 0.95, 0.38);
-vec3 mbPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
-  vec3 sx = normalize(dFdx(surfPos));
-  vec3 sy = normalize(dFdy(surfPos));
-  vec3 r1 = cross(sy, surfNorm);
-  vec3 r2 = cross(surfNorm, sx);
-  float det = dot(sx, r1) * faceDir;
-  vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
-  return normalize(abs(det) * surfNorm - grad);
-}`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-int mbS = int(vSurface + 0.5);
-if (vSurface < -0.5) mbS = (vColor.g > vColor.r * 1.08 && vColor.g > vColor.b) ? 1 : 0;
-if (mbS == 14) mbS = 3; else if (mbS == 15) mbS = 2;
-vec3 mbN = abs(vDetailNormal);
-vec2 mbUv = mbN.y >= max(mbN.x, mbN.z) ? vDetailPos.xz : (mbN.x >= mbN.z ? vDetailPos.zy : vDetailPos.xy);
-mbUv *= SCALE[mbS];
-vec4 mbA = texture2D(uDetailA, mbUv);
-vec4 mbB = texture2D(uDetailB, mbUv);
-float mbD = 0.5;
-if (mbS == 1) mbD = mbA.r; else if (mbS == 2) mbD = mbA.g; else if (mbS == 3) mbD = mbA.b; else if (mbS == 4) mbD = mbA.a;
-else if (mbS == 5) mbD = mbB.r; else if (mbS == 6) mbD = mbB.g; else if (mbS == 7) mbD = mbB.b; else if (mbS == 8) mbD = mbB.a;
-float mbFade = 1.0 - smoothstep(40.0, 140.0, length(vViewPosition));
-float mbK = STRENGTH[mbS] * mbFade;
-diffuseColor.rgb *= 1.0 + (mbD - 0.5) * 1.3 * mbK;`,
-      )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(ROUGH[mbS] + (0.5 - mbD) * 0.25 * mbK, 0.05, 1.0);')
-      .replace(
-        '#include <normal_fragment_maps>',
-        '#include <normal_fragment_maps>\nnormal = mbPerturb(-vViewPosition, normal, vec2(dFdx(mbD), dFdy(mbD)) * BUMP[mbS] * mbFade, faceDirection);',
-      );
-  };
-  m.customProgramCacheKey = () => key;
-}
-
 const glslFloats = (k: 'metres' | 'strength'): string =>
   ATLAS_LAYERS.map((l) => (k === 'metres' ? 1 / l.metres : l.strength).toFixed(4)).join(', ');
 
@@ -281,8 +167,6 @@ function withAtlas(m: Material, atlas: { value: DataArrayTexture | null }, key: 
   m.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uAtlas'] = atlas;
-    Object.assign(shader.uniforms, CLIMATE);
-    const leafy = key === 'mooblox-sway';
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -293,10 +177,6 @@ varying vec2 vAtlasUv;
 varying float vAtlasK;
 varying float vAtlasFade;
 varying vec2 vLawnUv;
-uniform vec3 uLeafA, uLeafB, uLawn, uSeason;
-varying vec3 vPool;
-uniform float uSnow;
-varying float vSnow;
 const float ATLAS_SCALE[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('metres')});
 const float ATLAS_STRENGTH[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('strength')});
 float atlasLayer(vec3 lin, float ny) { // twin: colourLayer (surfaces.ts)
@@ -332,16 +212,6 @@ vAtlasUv = (atlasN.y >= max(atlasN.x, atlasN.z) ? atlasTop : (atlasN.x >= atlasN
 vAtlasK = ATLAS_STRENGTH[atlasI];
 vec3 atlasW = (modelMatrix * vec4(position, 1.0)).xyz;
 vLawnUv = mat2(0.8, 0.6, -0.6, 0.8) * atlasW.xz * ${(1 / LAWN_TONE.metres).toFixed(5)};
-${leafy ? `if ((abs(atlasS - 2.0) < 0.5 || abs(atlasS - 15.0) < 0.5) && atlasW.y > 0.35) {
-  float pick = fract(sin(dot(floor(atlasW.xz / 4.5), vec2(12.98, 78.23))) * 437.5);
-  vec3 leaf = mix(uLeafA, uLeafB, clamp(pick * 0.9 + 0.12 * (atlasW.y - 3.0) * 0.5, 0.0, 1.0));
-  vColor.xyz = mix(vColor.xyz, leaf * (0.45 + 1.6 * dot(vColor.xyz, vec3(0.3, 0.6, 0.1))), uSeason.x);
-}` : ''}
-if (abs(vAtlasLayer - 1.0) < 0.5 || abs(vAtlasLayer - 12.0) < 0.5) vColor.xyz = mix(vColor.xyz, uLawn * (0.3 + 1.5 * vColor.g), uSeason.y);
-float walk = abs(vAtlasLayer - 8.0) < 0.5 || abs(vAtlasLayer - 11.0) < 0.5 || abs(vAtlasLayer - 16.0) < 0.5 || abs(vAtlasLayer - 7.0) < 0.5 ? 0.48 : 1.0;
-vSnow = uSnow * walk * smoothstep(0.4, 0.8, normalize(objectNormal).y) * smoothstep(-0.9, -0.1, atlasW.y);
-${leafy ? `if (sway > ${WATER_CODE.toFixed(2)}) vSnow = 0.0;` : ''}
-vPool = atlasW;
 vColor.xyz *= 1.0 + 0.07 * sin(atlasW.x * 0.13 + atlasW.z * 0.07) * cos(atlasW.z * 0.11 - atlasW.x * 0.05);`,
       )
       .replace(
@@ -355,11 +225,6 @@ vAtlasK *= vAtlasFade;`,
         '#include <common>',
         `#include <common>
 uniform highp sampler2DArray uAtlas;
-uniform vec4 uWind;
-uniform vec3 uSeason, uPoolTint;
-uniform vec4 uPools[${POOLS}];
-varying vec3 vPool;
-varying float vSnow;
 flat varying float vAtlasLayer;
 varying vec2 vAtlasUv;
 varying float vAtlasK;
@@ -377,20 +242,8 @@ if (abs(vAtlasLayer - ${Surface.grass}.0) < 0.5 || abs(vAtlasLayer - ${Surface.m
   atlasK *= mix(${LAWN_TONE.blades.map((v) => v.toFixed(2)).join(', ')}, lawn.y + 0.5);
 }
 diffuseColor.rgb *= 1.0 + (atlasT.r - 0.5) * 2.0 * atlasK;
-diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);
-if (vSnow > 0.0) {
-  float drift = texture(uAtlas, vec3(vLawnUv * 2.6, ${Surface.grass}.0)).g - 0.5;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.87, 1.0) * (1.0 + drift * 0.35), smoothstep(0.3, 0.62, vSnow + drift * 0.7));
-}
-float pool = 0.0;
-for (int i = 0; i < ${POOLS}; i++) { vec4 q = uPools[i]; if (q.w > 0.0) pool += q.w * (1.0 - smoothstep(0.0, 1.0, length(vec3(vPool.x - q.x, (vPool.y - 1.0) * 0.6, vPool.z - q.y)) / q.z)); }
-vec3 lantern = diffuseColor.rgb * uPoolTint * min(pool, 1.6);
-if (uSeason.z > 0.0) {
-  float cloud = texture(uAtlas, vec3(vLawnUv * 0.42 - uWind.xy * uWind.w * 0.012, ${Surface.grass}.0)).g;
-  diffuseColor.rgb *= 1.0 - uSeason.z * smoothstep(0.42, 0.6, cloud);
-}`,
-      )
-      .replace('#include <opaque_fragment>', 'outgoingLight += lantern;\n#include <opaque_fragment>');
+diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);`,
+      );
   };
   const prior = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key === 'mooblox-sway' ? prior() : key}-atlas`;

@@ -96,13 +96,17 @@ saturated things in a view; everything else sits a step calmer.
 2. **The sea pales with distance** (round 14, the concepts' aerial perspective): cerulean near the islands, lightening to a
    pale sky-blue band at the horizon (dome below the horizon, water by camera distance 60-700 m), one bright line where it
    meets the sky; the cream lives only in the sky. Never a saturated pure-blue sea.
+   **The waves are drawn** (`world/water.ts`): white brush strokes, thick in the middle and thin at the ends, lying across the
+   wind and rolling with it, a lighter teal behind each front, lace where it broke. They come in sets with plain water between,
+   turn to follow the shore and run out as foam on the beach. No facets, no hooks, no see-through shallows; strokes fade out
+   before they get too small to draw, so the far sea is still. A storm's big wave is one more drawn crest.
 3. **Clouds are always in view**: a ring just above an eye-level horizon (4-15 degrees) plus a few higher, drifting slowly.
    Sky and clouds are one mesh, one draw, one program on every tier. Clouds are soft (round 17, the concepts' cumulus):
    billows wider than tall (about 2.5:1), bright where they face up and high in the cloud, cool blue-grey at the flat base;
    never thin faceted slabs. The overview frames three of them over the far sea at the top of the map, seen from above.
 4. **Warm key, cool-violet bounce**: sun `#FFE6BF` from about 38 degrees, hemisphere sky `#DCE8F8` over a violet bounce
    `#8A7290`, so faces turned from the sun stay warm-violet, never grey. Neutral tone mapping keeps the palette's hue.
-5. **Life in every view**: gulls wheel over the player's island, water twinkles on the sun side, flags and trees sway.
+5. **Life in every view**: gulls wheel over the player's island, waves roll with the wind, flags and trees sway.
 
 ## 5. Shape language and landmarks
 
@@ -141,7 +145,7 @@ Districts get a theme (from the section's dominant activity purpose, else in ord
 | Science | Big faceted glass greenhouse dome with white ribs, round-nosed rocket by its gantry | lime / white | telescope, planters, weather mast |
 | Sports | Mini stadium ring, curved canopy over the back stand, arched gate, coral flags | coral | goal, bleachers, track loop |
 | Arts | Big striped theatre tent with a bulging roof, scalloped valance and arched entrance | sunflower | stage, easels, bunting |
-| Harbour / nature | Lighthouse with gallery and domed cap beside a round keeper's house, on a rocky point | red-white | boats, nets, reeds, beach umbrellas |
+| Harbour / nature | The whale's spout as a lighthouse: twisted strands of water, portholes climbing with the stair, a crown of spray round the lamp, a round keeper's house | water blue, red cap | boats, nets, reeds, beach umbrellas |
 
 Landmarks are bespoke models (Blender or composed kit pieces with their own faceted parts), never a recoloured house.
 
@@ -151,22 +155,39 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   planter + lamp + bush clump); beach set
   (2 umbrellas + towels + lifebuoy); garden bed (raised planter + flowers in 2 colours + low hedge).
 - **Flowers only in beds or along edges**, in 2-3 colours per bed, never sprinkled across lawns.
-- **Lamps in pairs** along avenues, at bridge heads and at plaza entries.
+- **Lamps in pairs** along the main island's avenues, at bridge heads and at plaza entries.
 - **Walks have wayside stops** (district and hub concepts, round 16; `world/path-stops.ts`): beside every walk, wherever no
   stall, sign or fountain stands within 11 m, a stop faces the walk: a signpost with a flower box and bush, a bench by a notice
   post, or a market stall with barrel, crate and banner. Each holds one sight walkers visit; each island gets one lawn nook
   fewer per stop, so the dressing moves to the walks instead of growing.
 - **A section island is one landscape** (`world/land-plan.ts`, `land.ts`): two low headlands and a sea arch around open lawn, a
   coast of cut rock bands over a beach, a stream from the hill to a waterfall by the quay, one small stone bridge where the
-  avenue crosses it, the activities on crescents behind. Trees only round the rim, one pet.
+  avenue crosses it, the activities on crescents behind. Few things, uncrowded, each rich in well-made detail:
+  1. Few things, each richly made. Calm comes from order and free space, not from bare surfaces.
+  2. Detail shows how a thing is made: stone joints, bark ridges, seams, rope, pegs, sawn ends, moss where it is wet.
+  3. Everything on the ground has a place and a reason: grass and flowers along the walks, at the water, round trunks and
+     activities; stones at the stream; a few swathes of high grass that show the wind (`planting.ts`). Nothing is strewn evenly.
+  4. Between them lies mown lawn that keeps its grass texture.
+  5. Signs come first: nothing taller than a sign's lower edge in front of it, and no lamp, reed or animal in the line from
+     the bridge to a sign.
+  6. The strongest colours belong to the activities. Flowers beside one take its colour.
+  7. Every walk ends at something, with a slab to each activity.
+  8. Lamps only where they guide: on the bridge.
+  9. One hero per view, its landmark clear of its head.
+  10. One tree species per island, in groves of three sizes, with a bush and ferns at their feet (`tree.ts`).
+  11. An island at play height stays under 133,000 triangles on a computer and 87,000 on a phone.
+- **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
-  and the landmark standing there, its head seen through the port's gate. Its head also sits on the pier's posts.
+  and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
+  head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark or, from the bridge, before its face). Its head also sits on the pier's posts.
 - **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
   the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours.
 - **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the
   way in, its purpose colour on it and its name on a leaning plaque. It moves a little only while a kid stands at it; finishing
-  changes it for good (the paper plane flies off, the last jigsaw piece drops in). About 1,300 triangles on average. A plugin
-  without a model gets the coin with its own icon.
+  changes it for good (the paper plane flies off, the last jigsaw piece drops in). A plugin without a model gets the coin with
+  its own icon. Made like the tent and the campfire: real parts with a thickness, joints that hold (`craft.ts`), nothing without
+  a use. At most 4.2 m high, so the stone beast's face shows over it. About 1,100 triangles on average; nails, stitches and rope
+  are only drawn within 18 m. Whatever burns or shines wears `PropColour.lamp`.
 - **The horizon is scenery** (`sea/far-shapes.ts`): sights, pale ridges and balloons that never come nearer, in front of the clouds
   and never behind a rainbow arch.
 - **The spawn plaza is framed, not open lawn** (hub concept): a ring of raised planters just outside the paving (terracotta
@@ -184,7 +205,7 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   the same cut-stone columns (1.1-1.8 m wide, upper block at most 70% of the height, strata stepping out 0.08-0.2 m) under
   an overhanging grass lip, grass tongues over the lip, small lavender rocks at the foot, open only where the stair comes
   down. Each island aims for 2 terraces (3 on big islands) counting its landmark terrace; raised lawns are 0.9-1.4 m high.
-- **Shore**: coves with sand, foam rings around rocks and islands, a turquoise-to-cobalt gradient, a dock per island at most,
+- **Shore**: coves with sand, drawn surf rolling in to the beach, a turquoise-to-cobalt gradient, a dock per island at most,
   reeds and lilies only in sheltered coves.
 - **Life** sits where the story is: kids at hangouts and on paths, gulls over docks, ducks in coves, butterflies over beds.
 - **Charming details that tell a story**: one per district (a rocket ready to launch, a giant book open on the lawn, a
@@ -219,12 +240,12 @@ above are what make it premium, and they cost almost nothing to render.
 3. **Lighting is baked in.** Lit/shade per face and AO are written by the generator; real-time light is one hemisphere plus one
    sun. Shadow maps are a tier extra.
 4. **No post-processing in the look.** The image is finished before any post pass; bloom, GTAO and DoF are never needed.
-5. **Sky and water are cheap shaders**: a gradient sky, flat-shaded water with a vertex-colour depth gradient and foam ring
-   meshes; no reflection or refraction passes.
-6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80, a rock 12-40, a flower bed one
+5. **Sky and water are cheap shaders**: a gradient sky, one sea mesh whose waves are drawn in its shader from small maps
+   made in the build worker (low tier: coloured per corner, strokes from a texture); no reflection or refraction passes.
+6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80 (a section island's 300-900), a rock 12-40, a flower bed one
    instanced mesh. Merge static scenery per district, instance repeats; distance drops minor dressing, never landmarks.
 7. **Measure every round** on the low tier with all 4 course shapes; draw-call and triangle budgets live in the repo
-   (`client/tools/perf.mjs`).
+   (`client/tools/sea-perf.mjs`).
 
 ## 9. Reference board
 

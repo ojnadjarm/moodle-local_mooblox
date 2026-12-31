@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ballHit } from '../../src/interaction/pointing';
+import { ballHit, leadTarget, type PointTarget } from '../../src/interaction/pointing';
 
 describe('ballHit', () => {
   const o = new Vector3(0, 0, 0);
@@ -24,5 +24,15 @@ describe('ballHit', () => {
 
   it('never hits behind the camera', () => {
     expect(ballHit(o, d, { x: 0, y: 0, z: -5, r: 1 }, 0)).toBeNull();
+  });
+});
+
+describe('leadTarget', () => {
+  const target = (key: string, own?: boolean): PointTarget => ({ key, name: key, x: 0, y: 0, z: 0, r: 1, run: () => undefined, ...(own === undefined ? {} : { lead: { own } }) });
+
+  it('the own mark goes before the guide, and nothing is pinned with neither', () => {
+    expect(leadTarget([target('plain'), target('guide', false), target('mark', true)])?.key).toBe('mark');
+    expect(leadTarget([target('plain'), target('guide', false)])?.key).toBe('guide');
+    expect(leadTarget([target('plain')])).toBeNull();
   });
 });

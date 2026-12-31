@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { COSMETICS } from '../../src/rewards/catalog';
-import { OUTFITS, hatWearable, withOutfit } from '../../src/player/attachments';
+import { OUTFITS, hatWearable, uncover, withOutfit } from '../../src/player/attachments';
 import { OPTIONS } from '../../src/player/character/catalog';
 import { DEFAULT_LOOK } from '../../src/player/character/look';
 import { composeParts } from '../../src/player/character/compose';
@@ -33,7 +33,23 @@ describe('hats.glb', () => {
   });
 });
 
+describe('uncover', () => {
+  const worn = { hat: 'hat-crown', outfit: 'outfit-lava', pet: 'pet-cat' };
+
+  it('takes off the outfit for a pick in the clothes, and the hat for one on the head', () => {
+    for (const field of ['top', 'topc', 'print', 'socks', 'shoescb', 'bottomc']) expect(uncover(worn, field), field).toEqual({ ...worn, outfit: null });
+    expect(uncover(worn, 'head')).toEqual({ ...worn, hat: null });
+    for (const field of ['hair', 'eyes', 'back', 'glasses']) expect(uncover(worn, field), field).toBe(worn);
+    expect(uncover({ ...worn, hat: 'hat-glasses' }, 'head').hat).toBe('hat-glasses');
+  });
+});
+
 describe('outfits', () => {
+  it('show as they were made, without the prints and socks picked under them', () => {
+    const plain = withOutfit(DEFAULT_LOOK, 'outfit-lava');
+    expect(withOutfit({ ...DEFAULT_LOOK, print: 'n7', printc: 'pink', socks: 'striped', shoescb: 'blue' }, 'outfit-lava')).toEqual(plain);
+  });
+
   it('dress every outfit item in allowed clothes', () => {
     expect(Object.keys(OUTFITS)).toEqual(ids('outfit'));
     for (const clothes of Object.values(OUTFITS)) {

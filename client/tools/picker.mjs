@@ -29,16 +29,30 @@ try {
   await page.evaluate(() => (window.moobloxFirst = window.mooblox.player.avatar));
   await page.evaluate(() => void window.mooblox.picker.open());
   await creator.waitFor({ state: 'visible' });
-  check('world paused behind the creator', await page.evaluate(() => window.mooblox.gate.isPaused));
+  check('world paused behind the creator', await page.evaluate(() => window.mooblox.view.gate.isPaused));
   await page.waitForFunction(() => window.mooblox.picker.preview.frames > 10, null, { timeout: 10000 });
   check('preview draws one call per character', await page.evaluate(() => window.mooblox.picker.preview.calls) === 1);
+  /** Whether every tile of the group shown has a picture, and no two the same. */
+  const pictures = () => page.waitForFunction(() => {
+    const drawn = [...document.querySelectorAll('.mooblox-tile canvas')].map((c) => c.toDataURL());
+    const blank = Object.assign(document.createElement('canvas'), { width: 192, height: 192 }).toDataURL();
+    return drawn.length > 0 && !drawn.includes(blank) && new Set(drawn).size === drawn.length;
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  check('every hairstyle has its own picture', await pictures());
+  await page.locator('[data-option="buzz"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  check('arrows and Enter pick a tile', await page.evaluate(() => window.mooblox.picker.current.hair === 'pixie'));
   await pick(page, 'hair', 'afro');
   await pick(page, 'hairc', 'blonde');
   await page.locator('[data-tab="face"]').click();
   await pick(page, 'eyec', 'green');
+  await page.locator('[data-group="glasses"]').click();
   await pick(page, 'glasses', 'round');
   await page.locator('[data-tab="clothes"]').click();
   await pick(page, 'top', 'hoodie');
+  check('every top has its own picture', await pictures());
   check('pressed state follows the pick', await page.evaluate(() => document.querySelector('[data-field="top"][data-option="hoodie"]').getAttribute('aria-pressed') === 'true'));
   const before = await page.evaluate(() => JSON.stringify(window.mooblox.picker.current));
   await page.locator('.mooblox-creator-random').click();
@@ -86,17 +100,17 @@ try {
   const look = JSON.parse(saved ?? '{}');
   check('Save stores compact v2 JSON', look.v === 2 && look.hair === 'afro' && look.hairc === 'blonde' && look.glasses === 'round' && look.top === 'hoodie', saved);
   await page.waitForFunction(() => window.mooblox.player.avatar !== window.moobloxFirst, null, { timeout: 10000 });
-  check('Save swaps the player model and resumes the world', await page.evaluate(() => !window.mooblox.gate.isPaused && window.moobloxFirst.root.parent === null));
+  check('Save swaps the player model and resumes the world', await page.evaluate(() => !window.mooblox.view.gate.isPaused && window.moobloxFirst.root.parent === null));
   await page.evaluate(() => void window.mooblox.picker.open());
   await pick(page, 'skin', 's9').catch(() => {});
   await page.locator('[data-tab="skin"]').click();
   await pick(page, 'skin', 's9');
   await page.keyboard.press('Escape');
   check('Esc cancels without saving', await page.evaluate(() => window.mooblox.gateway.preferences.get('local_mooblox_avatar')) === saved);
-  await page.goto(`${base}?nokids&avatar=${encodeURIComponent(saved)}`);
+  await page.goto(`${base}?avatar=${encodeURIComponent(saved)}`);
   await page.waitForFunction(() => window.mooblox?.picker, null, { timeout: 60000 });
   check('reload with the saved value gives the same look', await page.evaluate(() => JSON.stringify(window.mooblox.picker.current)) === saved);
-  numbers.worldDrawCallsWithPlayer = await page.evaluate(() => window.mooblox.stage?.renderer?.info.render.calls ?? null);
+  numbers.worldDrawCallsWithPlayer = await page.evaluate(() => window.mooblox.view.stage?.renderer?.info.render.calls ?? null);
 } finally {
   await browser.close();
   await server.close();

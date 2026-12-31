@@ -3,17 +3,14 @@ import fixture from '../fixtures/get_world_demo.json';
 import { goToPlot, type WorldView } from '../../src/boot/app';
 import { toWorld } from '../../src/domain/mapper';
 import type { Player } from '../../src/player/player';
-import { AccessFence } from '../../src/world/access-fence';
 import { IslandLayout } from '../../src/world/island-layout';
 
 function setup(closed: number[], lockedCm: number[] = []) {
   const base = toWorld(fixture);
-  const world = { ...base, sections: base.sections.map((s) => ({ ...s, activities: s.activities.map((a) => ({ ...a, available: !lockedCm.includes(a.id) })) })) };
+  const world = { ...base, sections: base.sections.map((s) => ({ ...s, available: !closed.includes(s.id), activities: s.activities.map((a) => ({ ...a, available: !lockedCm.includes(a.id) })) })) };
   const layout = new IslandLayout().layout(world);
-  const fence = new AccessFence(layout);
-  fence.setClosed(new Set(closed));
   const teleport = vi.fn();
-  const view = { world, layout, fence } as unknown as WorldView;
+  const view = { world, layout } as unknown as WorldView;
   return { go: (id: number) => goToPlot(view, { teleport } as unknown as Player, id), teleport };
 }
 

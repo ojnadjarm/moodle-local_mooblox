@@ -43,11 +43,6 @@ export function rows(m: MenuInput): Row[] {
   return [...(mark ? [row('mark', mark)] : []), ...(next ? [row('next', next, m.nextActivity!)] : []), ...m.islands.map((e) => row('island', e))];
 }
 
-/** Whether a tap on `r` hops: not where the kid stands and not locked. */
-export function hops(r: Row): boolean {
-  return !r.here && r.locked === null;
-}
-
 /** What a tap on `r` does: hop there; on the Next row, also mark the activity ('show' when it is on this island); null when locked or here. */
 export function act(r: Row): 'hop' | 'show' | null {
   if (r.locked !== null) return null;

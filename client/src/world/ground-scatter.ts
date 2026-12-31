@@ -4,15 +4,6 @@ import type { Segment } from './dressing';
 import type { GroundQuery } from './occupancy';
 import type { Circle } from './layout';
 
-/** One grass tuft or pebble on open lawn. */
-export interface GroundSpot {
-  readonly x: number;
-  readonly z: number;
-  readonly yaw: number;
-  readonly scale: number;
-  readonly pebble: boolean;
-}
-
 const CELL = 1.6;
 const ATTRIBUTES = ['position', 'normal', 'color', 'sway'] as const;
 
@@ -51,13 +42,6 @@ export function forEachSpot(
     }
   }
   return count;
-}
-
-/** The spots `forEachSpot` visits, as data. */
-export function groundSpots(cx: number, cz: number, radius: number, cap: number, open: (x: number, z: number) => boolean): GroundSpot[] {
-  const out: GroundSpot[] = [];
-  forEachSpot(cx, cz, radius, cap, open, (x, z, yaw, scale, pebble) => out.push({ x, z, yaw, scale, pebble }));
-  return out;
 }
 
 /** A lawn test narrowed to one area first (`focus`), so a refill only checks the islands, plots and walks near it. */

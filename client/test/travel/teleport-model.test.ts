@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { awayHops } from '../../src/travel/away';
-import { awayRows, act, hops, menuTabs, rows, type IslandEntry } from '../../src/travel/teleport-model';
+import { awayRows, act, menuTabs, rows, type IslandEntry } from '../../src/travel/teleport-model';
 import { chipLabel, DEFAULT_TELEPORT_STRINGS } from '../../src/ui/teleport-menu';
 
 const islands: IslandEntry[] = [
@@ -26,9 +26,7 @@ describe('keeper menu rows', () => {
   it('keeps a locked island, greyed with Moodle\'s reason, and refuses the hop', () => {
     const locked = rows(base).find((x) => x.island === 3)!;
     expect(locked.locked).toContain('Red team');
-    expect(hops(locked)).toBe(false);
-    expect(hops(rows(base).find((x) => x.island === 0)!)).toBe(false);
-    expect(hops(rows(base).find((x) => x.island === 1)!)).toBe(true);
+    expect(act(locked)).toBeNull();
   });
 
   it('has no Next row without a guide', () => {

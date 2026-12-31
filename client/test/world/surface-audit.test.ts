@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
-import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
+import { seaWorld } from '../helpers/sea-world';
 import { familyOf } from '../../src/world/kit-materials';
-import { CAMPUS } from '../../src/world/look';
-import { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies, type AuditPart } from '../../src/world/surface-audit';
+import { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies, type AuditPart } from '../../tools/kit-audit';
 import { Surface } from '../../src/world/surfaces';
 import { bakeKit } from '../../tools/kit-bake';
 
@@ -42,10 +40,9 @@ describe('kit surface audit: every part draws with an atlas layer of its materia
     expect([...kit].flatMap(([id, k]) => wrong(id, auditMesh(families.get(id)!, modelMesh(k.model))))).toEqual([]);
   });
 
-  const policy = new IslandLayout(CAMPUS.size);
   for (const [name, w] of [['demo', toWorld(fixture)], ['8x12', shapeWorld(812, parseShape('8x12'))], ['20x30', shapeWorld(2030, parseShape('20x30'))]] as const) {
     it(`placed on the ${name} course, every tier`, () => {
-      const placements = designWorld(policy.layout(w), w.courseId, CAMPUS.palette).districts.flatMap((d) => d.placements);
+      const placements = seaWorld(w).dressing.districts.flatMap((d) => d.placements);
       const out: string[] = [];
       for (const p of placementVariants(placements)) {
         for (const rich of [false, true]) out.push(...wrong(p.id, auditPlacement(p, lib, families.get(p.id)!, rich)));

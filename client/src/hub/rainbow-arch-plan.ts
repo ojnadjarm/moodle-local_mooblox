@@ -28,11 +28,11 @@ export interface ArchSpot {
   readonly yaw: number;
 }
 
-/** The courses whose arch stands: all up to 10; over 10 the picked one, else the Next one, else none. */
-export function archCourses(slots: readonly Slot[], picked: number | null, next: number | null): number[] {
+/** The courses whose arch stands: all up to 10; over 10 the picked one, else each path's Next one, else none. */
+export function archCourses(slots: readonly Slot[], picked: number | null, next: readonly number[]): number[] {
   if (slots.length <= ALL_ARCHES) return slots.map((s) => s.course);
-  const one = [picked, next].find((c) => c !== null && slots.some((s) => s.course === c));
-  return one === undefined || one === null ? [] : [one];
+  const stands = (c: number | null): c is number => slots.some((s) => s.course === c);
+  return stands(picked) ? [picked] : next.filter(stands);
 }
 
 /** The arch on `slot`, turned to face `mouth`. */

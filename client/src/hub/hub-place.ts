@@ -10,6 +10,7 @@ import { startAvatarPicker } from '../boot/app';
 import { startSea } from '../boot/sea';
 import { MARK_PREFERENCE, MarkStore } from '../domain/destination';
 import { HubBook } from '../book/hub-book';
+import type { PointTarget } from '../interaction/pointing';
 import type { Marks } from '../marks/marks';
 import { courseTarget, reachable } from '../marks/mark-target';
 import { hubChartLink } from '../sea/chart-link';
@@ -66,8 +67,6 @@ const BOARD_FRONT = 2.8;
 const GO_STOP = 30;
 /** How fast (1/s) the camera eases into and out of looking up at an arch ahead. */
 const LOOK_RATE = 1.4;
-/** Metres within which an arch shows its tag. */
-const TAG_RANGE = 500;
 /** How far (m) the boat sails from the arch it came back through before that arch may sink (over 10 courses). */
 const KEEP_R = 110;
 /** Metres past an arch a voyage under it heads for. */
@@ -232,10 +231,10 @@ export class HubPlace implements Place {
     };
     // A click walks to the front of the board, never round its back.
     const front = { x: spots.board.x + Math.sin(spots.board.yaw) * BOARD_FRONT, z: spots.board.z + Math.cos(spots.board.yaw) * BOARD_FRONT };
-    const fixtures: { spot: Spot; walk?: { x: number; z: number }; name: string; label: string; run: () => void }[] = [
-      { spot: spots.board, walk: front, name: s.hub_board, label: s.hub_open, run: openBoard },
-      { spot: spots.tailor, name: s.hub_tailor, label: s.hub_open, run: () => !busy() && picker.open() },
-      { spot: spots.boatyard, name: s.hub_boatyard, label: s.hub_open, run: () => !busy() && sea.openYard(true) },
+    const fixtures: { spot: Spot; body: Pick<PointTarget, 'x' | 'y' | 'z' | 'r' | 'up'>; walk?: { x: number; z: number }; name: string; label: string; run: () => void }[] = [
+      { spot: spots.board, body: { ...spots.board, y: 1.8, r: 2.4 }, walk: front, name: s.hub_board, label: s.hub_open, run: openBoard },
+      { spot: spots.tailor, body: { ...spots.shops.tailor, y: 3, r: 3.6, up: 2.5 }, name: s.hub_tailor, label: s.hub_open, run: () => !busy() && picker.open() },
+      { spot: spots.boatyard, body: { ...spots.shops.boatyard, y: 2.8, r: 3.4 }, name: s.hub_boatyard, label: s.hub_open, run: () => !busy() && sea.openYard(true) },
     ];
     const near = (f: (typeof fixtures)[number]): number | null => {
       const b = player.body.position;
@@ -247,7 +246,7 @@ export class HubPlace implements Place {
       prompt.element.dataset['fixture'] = f.name;
       let shown = false;
       eKey().add({ distance: () => near(f), run: f.run, prompt });
-      sea.pointing.add(() => (sea.mode === 'walk' ? [{ key: `fixture:${f.name}`, name: f.name, x: f.spot.x, y: 1.8, z: f.spot.z, r: 2.4, tagY: 5, range: 24, run: () => void view.goUse?.(f.walk ?? f.spot, REACH - 0.6, f.run) }] : []));
+      sea.pointing.add(() => (sea.mode === 'walk' ? [{ key: `fixture:${f.name}`, name: f.name, ...f.body, run: () => void view.goUse?.(f.walk ?? f.spot, REACH - 0.6, f.run) }] : []));
       view.onFrame(() => {
         const on = near(f) !== null;
         if (on !== shown) prompt.show((shown = on) ? { name: f.name, locked: null, openable: true } : null);
@@ -420,7 +419,7 @@ function startHorizon(
     arches.portal.set(back, ARRIVE.glow);
   }
 
-  // A click or tap on an arch (its clouds, its name or its tag) marks its course and sails there, the boat boarded first from the shore.
+  // A click or tap on an arch (its clouds, its name or its pin) marks its course and sails there, the boat boarded first from the shore.
   const sailUnder = (course: number): void => {
     const a = arches.spot(course);
     if (!open(course)) return ways.refuse(course);
@@ -433,8 +432,7 @@ function startHorizon(
     arches.standing.map((a) => ({
       key: `course:${a.course}`,
       name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
-      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7,
-      range: open(a.course) ? TAG_RANGE : 0,
+      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, pinY: ARCH.r * 0.7, sign: arches.sign(a),
       ...(a.course === (picked() ?? only) && open(a.course) ? { lead: { own: picked() !== null, sail: { name: rowOf.get(a.course)?.name ?? '', run: () => sailUnder(a.course) } } } : {}),
       hit: (ray) => {
         const h = arches.hit(ray);

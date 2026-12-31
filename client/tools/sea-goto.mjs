@@ -95,13 +95,13 @@ function flagName() {
   return { skip: seen('.mooblox-sea-hud .skip-trip'), button: seen('.mooblox-prompt-go'), pin: pin?.lead.sail?.name ?? pin?.name ?? '' };
 }
 
-/** In-page: a written name against every HUD box it must not sit under; '' when clear. */
+/** In-page: the pin against every HUD box it must not sit under; '' when clear. */
 function tagClash() {
-  for (const tag of document.querySelectorAll('.mooblox-point-tag.named:not([hidden]) span')) {
+  for (const tag of document.querySelectorAll('.mooblox-lead-pin:not([hidden])')) {
     const t = tag.getBoundingClientRect();
     for (const el of document.querySelectorAll('.mooblox-corner-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .helm button')) {
       const r = el.getBoundingClientRect();
-      if (r.width && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.textContent} under ${el.className}`;
+      if (r.width && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.ariaLabel} under ${el.className}`;
     }
   }
   return '';

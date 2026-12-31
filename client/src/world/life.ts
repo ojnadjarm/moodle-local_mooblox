@@ -12,8 +12,6 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
-  Points,
-  PointsMaterial,
   Sphere,
   Vector3,
   type Camera,
@@ -36,7 +34,6 @@ import { GroundScatter, lawnTest } from './ground-scatter';
 import { CAMPUS } from './look';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
-import { seededRandom } from './random';
 import { Campfires } from './campfire';
 import { GpuWarmup } from './gpu-warmup';
 import { QUALITY } from '../perf/quality';
@@ -68,7 +65,7 @@ const SIGHTS: Readonly<Record<string, { readonly r: number; readonly up: number 
   'town/fountain-round-detail': { r: 1.6, up: -0.9 },
 };
 
-/** Ambient life: flags, boats, buoys, ducks, cats, dogs, butterflies, smoke, gulls, petals and NPC kids. */
+/** Ambient life: flags, boats, buoys, ducks, cats, dogs, butterflies, smoke, gulls and NPC kids. */
 export async function startLife(view: WorldView, lib: ModelLibrary, avatars: AvatarFactory | null): Promise<void> {
   const movers: Mover[] = [];
   let teardown: (() => void)[] = [];
@@ -97,7 +94,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       const camps = d.smoke.filter((s) => s.kind === 'campfire');
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
-    movers.push(birds(view, teardown), petals(view, teardown), scatter(view, teardown));
+    movers.push(birds(view, teardown), scatter(view, teardown));
   };
   build();
   view.onRebuild(build);
@@ -454,39 +451,6 @@ function birds(view: WorldView, teardown: (() => void)[]): Mover {
       flock.setMatrixAt(i, m.matrix);
     }
     flock.instanceMatrix.needsUpdate = true;
-  };
-}
-
-/** Pink blossom petals drifting over the hub and the nearest districts. */
-function petals(view: WorldView, teardown: (() => void)[]): Mover {
-  const random = seededRandom(7);
-  const n = 260;
-  const base = new Float32Array(n * 3);
-  const e = Math.min(view.layout.extent, 90);
-  for (let i = 0; i < n; i++) {
-    const a = random() * 2 * Math.PI;
-    const r = Math.sqrt(random()) * e;
-    base.set([Math.cos(a) * r, 0.5 + random() * 4, Math.sin(a) * r], i * 3);
-  }
-  const pos = new Float32Array(base);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3));
-  const petal = new PointsMaterial({ color: 0xffc2d6, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false });
-  // A round petal, not the point's square.
-  petal.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'void main() {\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;');
-  };
-  const pts = new Points(g, petal);
-  pts.frustumCulled = false;
-  view.stage.add(pts);
-  teardown.push(() => pts.removeFromParent());
-  return (t) => {
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = base[i * 3]! + Math.sin(t * 0.5 + i) * 0.8;
-      pos[i * 3 + 1] = base[i * 3 + 1]! + Math.sin(t * 0.8 + i * 1.7) * 0.5;
-      pos[i * 3 + 2] = base[i * 3 + 2]! + Math.cos(t * 0.4 + i) * 0.8;
-    }
-    g.getAttribute('position').needsUpdate = true;
   };
 }
 

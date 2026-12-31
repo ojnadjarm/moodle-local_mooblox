@@ -16,6 +16,7 @@ import {
   type Material,
   type Texture,
 } from 'three';
+import { CLIMATE, GUST_GLSL, POOLS } from './climate';
 import { surfaceAtlas } from './surface-atlas';
 import { ATLAS_LAYERS, GRAIN, LAWN_TONE, Surface } from './surfaces';
 import { BROOK_FRAGMENT, BROOK_VERTEX, WATER_CODE, WATER_FRAGMENT, WATER_PARS, WATER_VERTEX } from './water-motion';
@@ -122,14 +123,15 @@ function swayMaterial(tier: MaterialTier, time: { value: number }): Material {
   const water = tier !== 'low';
   m.onBeforeCompile = (shader) => {
     shader.uniforms['uTime'] = time;
+    Object.assign(shader.uniforms, CLIMATE);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;')
+      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;' + GUST_GLSL)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 ${CLOTH_GLSL}`)
       .replace('#include <normal_vertex>', '#include <normal_vertex>\nobjectNormal = clothN;')
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
+        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + '\nfloat gw = gustAt(wp.xz);\ntransformed.xz += uWind.xy * gw * sw * (0.45 + 0.12 * sin(uTime * 7.0 + wp.x + wp.z));\ntransformed.y -= gw * sw * 0.08;' + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float uTime;\nvarying vec2 vWater;\n${WATER_PARS}`)
@@ -279,6 +281,8 @@ function withAtlas(m: Material, atlas: { value: DataArrayTexture | null }, key: 
   m.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uAtlas'] = atlas;
+    Object.assign(shader.uniforms, CLIMATE);
+    const leafy = key === 'mooblox-sway';
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -289,6 +293,9 @@ varying vec2 vAtlasUv;
 varying float vAtlasK;
 varying float vAtlasFade;
 varying vec2 vLawnUv;
+uniform vec3 uLeafA, uLeafB, uLawn, uPoolTint, uSeason;
+uniform vec4 uPools[${POOLS}];
+varying vec3 vPool;
 const float ATLAS_SCALE[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('metres')});
 const float ATLAS_STRENGTH[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('strength')});
 float atlasLayer(vec3 lin, float ny) { // twin: colourLayer (surfaces.ts)
@@ -324,6 +331,15 @@ vAtlasUv = (atlasN.y >= max(atlasN.x, atlasN.z) ? atlasTop : (atlasN.x >= atlasN
 vAtlasK = ATLAS_STRENGTH[atlasI];
 vec3 atlasW = (modelMatrix * vec4(position, 1.0)).xyz;
 vLawnUv = mat2(0.8, 0.6, -0.6, 0.8) * atlasW.xz * ${(1 / LAWN_TONE.metres).toFixed(5)};
+${leafy ? `if ((abs(atlasS - 2.0) < 0.5 || abs(atlasS - 15.0) < 0.5) && atlasW.y > 0.35) {
+  float pick = fract(sin(dot(floor(atlasW.xz / 4.5), vec2(12.98, 78.23))) * 437.5);
+  vec3 leaf = mix(uLeafA, uLeafB, clamp(pick * 0.9 + 0.12 * (atlasW.y - 3.0) * 0.5, 0.0, 1.0));
+  vColor.xyz = mix(vColor.xyz, leaf * (0.45 + 1.6 * dot(vColor.xyz, vec3(0.3, 0.6, 0.1))), uSeason.x);
+}` : ''}
+if (abs(vAtlasLayer - 1.0) < 0.5 || abs(vAtlasLayer - 12.0) < 0.5) vColor.xyz = mix(vColor.xyz, uLawn * (0.3 + 1.5 * vColor.g), uSeason.y);
+float pool = 0.0;
+for (int i = 0; i < ${POOLS}; i++) { vec4 q = uPools[i]; if (q.w > 0.0) pool += q.w * (1.0 - smoothstep(0.0, 1.0, length(vec3(atlasW.x - q.x, (atlasW.y - 1.0) * 0.6, atlasW.z - q.y)) / q.z)); }
+vPool = uPoolTint * min(pool, 1.6);
 vColor.xyz *= 1.0 + 0.07 * sin(atlasW.x * 0.13 + atlasW.z * 0.07) * cos(atlasW.z * 0.11 - atlasW.x * 0.05);`,
       )
       .replace(
@@ -337,6 +353,9 @@ vAtlasK *= vAtlasFade;`,
         '#include <common>',
         `#include <common>
 uniform highp sampler2DArray uAtlas;
+uniform vec4 uWind;
+uniform vec3 uSeason;
+varying vec3 vPool;
 flat varying float vAtlasLayer;
 varying vec2 vAtlasUv;
 varying float vAtlasK;
@@ -354,8 +373,14 @@ if (abs(vAtlasLayer - ${Surface.grass}.0) < 0.5 || abs(vAtlasLayer - ${Surface.m
   atlasK *= mix(${LAWN_TONE.blades.map((v) => v.toFixed(2)).join(', ')}, lawn.y + 0.5);
 }
 diffuseColor.rgb *= 1.0 + (atlasT.r - 0.5) * 2.0 * atlasK;
-diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);`,
-      );
+diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);
+vec3 lantern = diffuseColor.rgb * vPool;
+if (uSeason.z > 0.0) {
+  float cloud = texture(uAtlas, vec3(vLawnUv * 0.42 - uWind.xy * uWind.w * 0.012, ${Surface.grass}.0)).g;
+  diffuseColor.rgb *= 1.0 - uSeason.z * smoothstep(0.42, 0.6, cloud);
+}`,
+      )
+      .replace('#include <opaque_fragment>', 'outgoingLight += lantern;\n#include <opaque_fragment>');
   };
   const prior = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key === 'mooblox-sway' ? prior() : key}-atlas`;

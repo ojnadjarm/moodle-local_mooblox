@@ -21,8 +21,12 @@ const ROUND = { times: 1.5, more: 8 } as const;
 const TURN = 1.2;
 const TIGHT = 0.5;
 
-/** Walkable cells at least CLEAR cells from any unwalkable one (a margin round solids, rims and deck edges), and all of those by a stream's bridge. */
+const cleared = new WeakMap<WalkGrid, Uint8Array>();
+
+/** Walkable cells at least CLEAR cells from any unwalkable one (a margin round solids, rims and deck edges), and all of those by a stream's bridge; worked out once per grid. */
 function clearCells(grid: WalkGrid): Uint8Array {
+  const known = cleared.get(grid);
+  if (known) return known;
   const { w, h } = grid;
   const out = new Uint8Array(w * h);
   for (let j = CLEAR; j < h - CLEAR; j++) {
@@ -33,11 +37,12 @@ function clearCells(grid: WalkGrid): Uint8Array {
       out[j * w + i] = ok;
     }
   }
+  cleared.set(grid, out);
   return out;
 }
 
-/** 8-way search over `cells` from `start`, a cell in the water counting as `wade`: the previous cell of each reached cell (-1 at the start, -2 unreached). */
-function search({ w, wet }: WalkGrid, cells: Uint8Array, start: number, wade = 1): Int32Array {
+/** 8-way search over `cells` from `start`, a cell in the water counting as `wade`: the previous cell of each reached cell (-1 at the start, -2 unreached). Stops once `end` is reached. */
+function search({ w, wet }: WalkGrid, cells: Uint8Array, start: number, wade = 1, end = -1): Int32Array {
   const prev = new Int32Array(cells.length).fill(-2);
   const cost = new Int32Array(cells.length);
   // Each queue stays in order of cost on its own; the cheaper head goes first.
@@ -46,7 +51,7 @@ function search({ w, wet }: WalkGrid, cells: Uint8Array, start: number, wade = 1
   let [head, tail, waded] = [0, 0, 0];
   prev[start] = -1;
   queue[tail++] = start;
-  while (head < tail || waded < wading.length) {
+  while ((prev[end] ?? -2) === -2 && (head < tail || waded < wading.length)) {
     const c = head < tail && !(waded < wading.length && cost[wading[waded]!]! < cost[queue[head]!]!) ? queue[head++]! : wading[waded++]!;
     const x = c % w;
     for (let dz = -1; dz <= 1; dz++) {
@@ -135,10 +140,10 @@ export function walkPath(grid: WalkGrid, from: GroundPoint, goals: readonly Grou
     const end = grid.cell(goal.x, goal.z);
     const way = (wade: number): { legs: Turn[]; metres: number; wet: boolean } => {
       let cells = clear;
-      let prev = cells[start] ? search(grid, cells, start, wade) : null;
+      let prev = cells[start] ? search(grid, cells, start, wade, end) : null;
       if (!prev || prev[end] === -2) {
         cells = grid.grid;
-        prev = search(grid, cells, start, wade);
+        prev = search(grid, cells, start, wade, end);
       }
       if (prev[end] === -2) throw new Error(`no walk to ${goal.x.toFixed(1)}, ${goal.z.toFixed(1)}`);
       const chain: GroundPoint[] = [];

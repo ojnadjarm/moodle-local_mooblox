@@ -118,22 +118,23 @@ function rowsBehind(plan: LandPlan, count: number, radius: number): LandPlan {
       for (let t = s > 0 ? 0 : -0.25 / r; Math.abs(t) < WIDE && free(r, t); t += (s * 0.25) / r) side.push(t);
       return side;
     });
-    if (!ts.length) break;
+    // The bearings still open on this row; `low` is the least room to a prop already placed, seen from the gate.
+    let open = ts.map((t) => {
+      const at = rowPoint(plan, r, t);
+      return { t, at, seen: look(at), low: 0 };
+    }).filter(({ at }) => !keep.some(([u, v, d]) => Math.hypot(at[0] - u, at[1] - v) < d + 2.9));
+    const pass = (c: (typeof open)[number], seen: (typeof open)[number]['seen']): void => {
+      c.low = Math.min(c.low, Math.abs(seen.at - c.seen.at) - seen.half - c.seen.half);
+    };
+    for (const c of open) for (const { seen } of all) pass(c, seen);
     const mine: number[] = [];
-    while (all.length < count) {
-      const score = (t: number): number => {
-        const at = rowPoint(plan, r, t);
-        if (mine.some((m) => Math.abs(m - t) * r < PITCH) || keep.some(([u, v, d]) => Math.hypot(at[0] - u, at[1] - v) < d + 2.9)) return -Infinity;
-        const c = look(at);
-        return Math.min(0, ...all.map(({ seen }) => Math.abs(seen.at - c.at) - seen.half - c.half)) - Math.abs(t) * 0.02;
-      };
-      const scores = ts.map(score);
-      const top = Math.max(...scores);
-      if (top === -Infinity) break;
-      const best = ts[scores.indexOf(top)]!;
-      const at = rowPoint(plan, r, best);
-      mine.push(best);
-      all.push({ row, t: best, at, seen: look(at) });
+    while (all.length < count && open.length) {
+      const room = (c: (typeof open)[number]): number => c.low - Math.abs(c.t) * 0.02;
+      const best = open.reduce((a, b) => (room(b) > room(a) ? b : a));
+      mine.push(best.t);
+      all.push({ row, t: best.t, at: best.at, seen: best.seen });
+      open = open.filter((c) => Math.abs(best.t - c.t) * r >= PITCH);
+      for (const c of open) pass(c, best.seen);
     }
     if (!mine.length) break;
     rows.push({ r, from: Math.min(0, ...mine), to: Math.max(0, ...mine) });

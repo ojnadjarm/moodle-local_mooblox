@@ -16,12 +16,17 @@ export function facet(g: BufferGeometry, colour: number, x = 0, y = 0, z = 0): B
   return flat;
 }
 
-function paint(g: BufferGeometry, colour: number): void {
-  const c = new Color(colour);
-  const n = g.getAttribute('position').count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+/** Paints every vertex one colour. */
+export function paint(g: BufferGeometry, colour: number | Color): BufferGeometry {
+  const { r, g: green, b } = new Color(colour);
+  const col = new Float32Array(g.getAttribute('position').count * 3);
+  for (let i = 0; i < col.length; i += 3) {
+    col[i] = r;
+    col[i + 1] = green;
+    col[i + 2] = b;
+  }
   g.setAttribute('color', new BufferAttribute(col, 3));
+  return g;
 }
 
 /**

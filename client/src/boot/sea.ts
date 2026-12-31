@@ -346,7 +346,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const kit = new MaterialKit(settings.materials);
   for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced]) withWake(m);
   const look = CAMPUS;
-  const stage = new Stage(root, kit, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post, ao: settings.ao }, look);
+  const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
   const policy = SEA_POLICY[tier]!;
   const progress = deps.store === undefined ? storage() : deps.store;

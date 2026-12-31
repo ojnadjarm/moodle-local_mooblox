@@ -11,41 +11,11 @@
   "r": 0.298,
   "tris": 264
  },
- "nature/canoe": {
-  "h": 0.183,
-  "w": 1.15,
-  "r": 0.575,
-  "tris": 200
- },
- "nature/cliff_large_rock": {
-  "h": 1,
-  "w": 1,
-  "r": 0.707,
-  "tris": 32
- },
- "nature/cliff_large_stone": {
-  "h": 1,
-  "w": 1,
-  "r": 0.707,
-  "tris": 32
- },
- "nature/cliff_steps_rock": {
-  "h": 1,
-  "w": 1.05,
-  "r": 0.743,
-  "tris": 219
- },
  "nature/crop_carrot": {
   "h": 0.619,
   "w": 0.343,
   "r": 0.172,
   "tris": 148
- },
- "nature/crop_melon": {
-  "h": 0.348,
-  "w": 0.418,
-  "r": 0.209,
-  "tris": 236
  },
  "nature/crop_pumpkin": {
   "h": 0.334,
@@ -64,24 +34,6 @@
   "w": 1,
   "r": 0.573,
   "tris": 44
- },
- "nature/crops_leafsStageB": {
-  "h": 0.677,
-  "w": 0.389,
-  "r": 0.197,
-  "tris": 84
- },
- "nature/crops_wheatStageB": {
-  "h": 0.535,
-  "w": 0.54,
-  "r": 0.313,
-  "tris": 360
- },
- "nature/fence_planks": {
-  "h": 0.345,
-  "w": 1,
-  "r": 0.726,
-  "tris": 96
  },
  "nature/fence_simple": {
   "h": 0.345,
@@ -137,12 +89,6 @@
   "r": 0.13,
   "tris": 154
  },
- "nature/flower_yellowC": {
-  "h": 0.133,
-  "w": 0.181,
-  "r": 0.105,
-  "tris": 78
- },
  "nature/grass_large": {
   "h": 0.254,
   "w": 0.409,
@@ -178,30 +124,6 @@
   "w": 0.71,
   "r": 0.369,
   "tris": 200
- },
- "nature/log_stack": {
-  "h": 0.346,
-  "w": 0.71,
-  "r": 0.407,
-  "tris": 184
- },
- "nature/mushroom_redGroup": {
-  "h": 0.25,
-  "w": 0.27,
-  "r": 0.169,
-  "tris": 144
- },
- "nature/mushroom_tanGroup": {
-  "h": 0.25,
-  "w": 0.27,
-  "r": 0.169,
-  "tris": 144
- },
- "nature/path_stone": {
-  "h": 0.05,
-  "w": 1,
-  "r": 0.551,
-  "tris": 136
  },
  "nature/plant_bushDetailed": {
   "h": 0.36,
@@ -293,18 +215,6 @@
   "r": 0.217,
   "tris": 38
  },
- "nature/stone_tallA": {
-  "h": 0.996,
-  "w": 0.983,
-  "r": 0.522,
-  "tris": 136
- },
- "nature/stump_round": {
-  "h": 0.206,
-  "w": 0.371,
-  "r": 0.185,
-  "tris": 56
- },
  "nature/tent_smallOpen": {
   "h": 0.561,
   "w": 0.666,
@@ -353,12 +263,6 @@
   "r": 0.668,
   "tris": 148
  },
- "pirate/boat-row-large": {
-  "h": 0.848,
-  "w": 2.852,
-  "r": 1.503,
-  "tris": 174
- },
  "pirate/boat-row-small": {
   "h": 0.848,
   "w": 2.749,
@@ -371,12 +275,6 @@
   "r": 0.848,
   "tris": 76
  },
- "pirate/flag-high": {
-  "h": 3.597,
-  "w": 1.337,
-  "r": 1.137,
-  "tris": 144
- },
  "pirate/flag-pennant": {
   "h": 2.097,
   "w": 1.762,
@@ -388,18 +286,6 @@
   "w": 1.237,
   "r": 0.656,
   "tris": 144
- },
- "pirate/patch-grass": {
-  "h": 0.25,
-  "w": 5.273,
-  "r": 2.905,
-  "tris": 84
- },
- "pirate/rocks-a": {
-  "h": 2.898,
-  "w": 5.113,
-  "r": 2.853,
-  "tris": 264
  },
  "pirate/rocks-b": {
   "h": 3.654,
@@ -419,12 +305,6 @@
   "r": 4.605,
   "tris": 1370
  },
- "pirate/structure-platform-dock-small": {
-  "h": 1.312,
-  "w": 2.512,
-  "r": 1.57,
-  "tris": 312
- },
  "pirate/structure-platform-dock": {
   "h": 1.312,
   "w": 2.513,
@@ -437,12 +317,6 @@
   "r": 0.809,
   "tris": 1174
  },
- "suburb/building-type-c": {
-  "h": 1.034,
-  "w": 1.286,
-  "r": 0.804,
-  "tris": 1196
- },
  "suburb/building-type-e": {
   "h": 1.138,
   "w": 1.3,
@@ -454,30 +328,6 @@
   "w": 1.3,
   "r": 0.776,
   "tris": 770
- },
- "suburb/building-type-k": {
-  "h": 1.15,
-  "w": 1.02,
-  "r": 0.667,
-  "tris": 1024
- },
- "suburb/building-type-t": {
-  "h": 1.156,
-  "w": 1.406,
-  "r": 0.924,
-  "tris": 2062
- },
- "suburb/fence-low": {
-  "h": 0.17,
-  "w": 1.275,
-  "r": 0.768,
-  "tris": 180
- },
- "suburb/path-stones-short": {
-  "h": 0.01,
-  "w": 0.2,
-  "r": 0.122,
-  "tris": 24
  },
  "suburb/planter": {
   "h": 0.177,
@@ -515,12 +365,6 @@
   "r": 0.767,
   "tris": 608
  },
- "town/fence": {
-  "h": 0.38,
-  "w": 1,
-  "r": 0.707,
-  "tris": 84
- },
  "town/fountain-round-detail": {
   "h": 0.48,
   "w": 2,
@@ -532,18 +376,6 @@
   "w": 2,
   "r": 1,
   "tris": 1002
- },
- "town/hedge-large": {
-  "h": 0.6,
-  "w": 1,
-  "r": 0.707,
-  "tris": 90
- },
- "town/hedge": {
-  "h": 0.25,
-  "w": 1,
-  "r": 0.707,
-  "tris": 54
  },
  "town/lantern": {
   "h": 1.556,

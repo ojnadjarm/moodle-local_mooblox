@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collectibleGeometry, collectibleTriangles } from '../../src/world/collectible-models';
+import { collectibleGeometry } from '../../src/world/collectible-models';
+import type { CollectibleKind } from '../../src/domain/rewards';
 import { COLLECTIBLE_TIERS } from '../../src/world/collectibles';
 
 describe('collectible models', () => {
@@ -16,7 +17,8 @@ describe('collectible models', () => {
   });
 
   it('keep the low tier inside 4k extra triangles with every gem shown', () => {
-    const t = collectibleTriangles();
+    const tris = (kind: CollectibleKind) => collectibleGeometry(kind).getAttribute('position').count / 3;
+    const t = { gem: tris('gem'), crystal: tris('crystal'), star: tris('star') };
     expect(t.gem * COLLECTIBLE_TIERS.low.max).toBeLessThanOrEqual(4000);
     expect(t.gem * COLLECTIBLE_TIERS.medium.max).toBeLessThanOrEqual(8000);
     expect(t.crystal).toBeLessThanOrEqual(120);

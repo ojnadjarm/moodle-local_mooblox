@@ -4,11 +4,8 @@ import type { LookPalette } from './look';
 /** Chimney spot per kit house in the model's own units: centre (x, z) on a roof slope, the roof height there and the stack top. */
 const SPOTS: Readonly<Record<string, { readonly x: number; readonly z: number; readonly roof: number; readonly top: number }>> = {
   'suburb/building-type-a': { x: -0.4, z: 0.2, roof: 0.52, top: 0.84 },
-  'suburb/building-type-c': { x: 0.45, z: 0.2, roof: 0.76, top: 1.02 },
   'suburb/building-type-e': { x: 0.35, z: 0.2, roof: 1.03, top: 1.3 },
   'suburb/building-type-h': { x: 0.4, z: 0.15, roof: 0.63, top: 0.9 },
-  'suburb/building-type-k': { x: 0.25, z: 0.2, roof: 0.9, top: 1.2 },
-  'suburb/building-type-t': { x: 0.4, z: 0.25, roof: 1.0, top: 1.3 },
 };
 /** Stack width (m) and how deep (m) it sinks into the roof so no gap shows on the slope. */
 const WIDTH = 0.55;
@@ -28,11 +25,6 @@ export interface Chimney {
   readonly y: number;
   readonly parts: readonly ChimneyPart[];
   readonly smoke: { readonly x: number; readonly y: number; readonly z: number };
-}
-
-/** True when the kit model has a chimney spot. */
-export function hasChimney(id: string): boolean {
-  return id in SPOTS;
 }
 
 /**

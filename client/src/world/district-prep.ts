@@ -179,7 +179,6 @@ function placeModel(p: Placement, lib: ModelSource): BufferGeometry {
   if (p.tint !== undefined) tint(g, p.tint);
   if (p.roof !== undefined) repaintRoof(g, p.roof);
   g.applyMatrix4(new Matrix4().compose(new Vector3(p.x, p.y, p.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), p.yaw), new Vector3(s, s, s)));
-  if (p.bands) repaintBands(g, p.bands);
   const out = withSway(g, p.sway === true, p.height, p.y);
   if (/fountain/.test(p.id)) aimRipples(out, p.x, p.z, 1);
   else if (/banner/.test(p.id)) hangingCloth(out);
@@ -198,20 +197,6 @@ function repaintRoof(g: BufferGeometry, hex: number): void {
       const l = gr / 0.55;
       col.setXYZ(i, c.r * l, c.g * l, c.b * l);
     }
-  }
-}
-
-const bandColour = new Color();
-
-/** Two horizontal colour bands split at world y, keeping each vertex's shading (its brightness against the model's). */
-function repaintBands(g: BufferGeometry, b: NonNullable<Placement['bands']>): void {
-  const pos = g.getAttribute('position');
-  const col = g.getAttribute('color');
-  if (!col) return;
-  for (let i = 0; i < col.count; i++) {
-    const lum = Math.min(1.15, Math.max(0.7, (col.getX(i) + col.getY(i) + col.getZ(i)) / 3 / 0.62));
-    bandColour.set(pos.getY(i) > b.split ? b.hi : b.lo);
-    col.setXYZ(i, bandColour.r * lum, bandColour.g * lum, bandColour.b * lum);
   }
 }
 

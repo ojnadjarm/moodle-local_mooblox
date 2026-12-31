@@ -25,7 +25,7 @@ import { BOOT_MODELS } from './boot-assets';
 import { liveHandle } from './live-handle';
 import { startSound } from './sound';
 import { conceptShot } from './dev-shots';
-import { bootTier, startActivities, startAvatarPicker, startPlayer, startWorld, type WorldView } from './app';
+import { startActivities, startAvatarPicker, startPlayer, startWorld, type WorldView } from './app';
 
 const ASSETS = '/assets/';
 const FIXTURE_HOST = 'https://moodle.example';
@@ -51,11 +51,9 @@ async function boot(): Promise<void> {
   const store = new CourseStore();
   const shape = params.get('shape');
   store.set(shape ? shapeWorld(Number(params.get('course') ?? 7), parseShape(shape)) : await gateway.getWorld(fixture.courseid));
-  const xhigh = bootTier() === 'xhigh';
   await preloaded;
   const models = await ModelLibrary.load(ASSETS, modelIds());
   const view = startWorld(root, store.world!, models);
-  if (xhigh) void view.kit.loadDetail(ASSETS);
   const avatars = await AvatarKit.load(ASSETS);
   await startLife(view, models, view.quality.tier === 'low' || params.has('nokids') ? null : avatars);
   const probe: Record<string, unknown> = {};

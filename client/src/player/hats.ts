@@ -22,10 +22,6 @@ export class HatLibrary {
   part(id: string): MeshPart | null {
     return this.parts.get(id) ?? null;
   }
-
-  get ids(): string[] {
-    return [...this.parts.keys()];
-  }
 }
 
 /** Unrolls an indexed glTF geometry (origin = top of the head) into bind-space triangles on the head bone. */

@@ -195,7 +195,7 @@ export function startWorld(root: HTMLElement, world: WorldData, models: ModelLib
   withFade(fake, true);
   withIslandHaze(fake);
   const look = CAMPUS;
-  const stage = new Stage(root, kit, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post, ao: settings.ao }, look);
+  const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   const signs = new CanvasSignPainter(() => gate.invalidate(), true);
   const policy = new IslandLayout(look.size);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier] };

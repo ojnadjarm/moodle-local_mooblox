@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.82 (a course a teacher closed shows as blocked)';
-$plugin->version = 2026123111;
+$plugin->release = '0.3.83 (new clothes, bags and your own drawing on a shirt)';
+$plugin->version = 2026123112;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

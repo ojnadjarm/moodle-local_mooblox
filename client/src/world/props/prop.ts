@@ -16,6 +16,8 @@ export interface Prop {
   readonly root: Object3D;
   /** The near-only parts (name sign, completion flag, padlock), hidden at a distance. */
   readonly detail: Object3D;
+  /** Seams, nails, writing: too small to see from further than a few steps. */
+  readonly fine?: Object3D;
   /** The name sign's texture, painted while the player is near. */
   readonly sign?: Texture;
   readonly state: PropState;

@@ -151,14 +151,28 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   planter + lamp + bush clump); beach set
   (2 umbrellas + towels + lifebuoy); garden bed (raised planter + flowers in 2 colours + low hedge).
 - **Flowers only in beds or along edges**, in 2-3 colours per bed, never sprinkled across lawns.
-- **Lamps in pairs** along avenues, at bridge heads and at plaza entries.
+- **Lamps in pairs** along the main island's avenues, at bridge heads and at plaza entries.
 - **Walks have wayside stops** (district and hub concepts, round 16; `world/path-stops.ts`): beside every walk, wherever no
   stall, sign or fountain stands within 11 m, a stop faces the walk: a signpost with a flower box and bush, a bench by a notice
   post, or a market stall with barrel, crate and banner. Each holds one sight walkers visit; each island gets one lawn nook
   fewer per stop, so the dressing moves to the walks instead of growing.
 - **A section island is one landscape** (`world/land-plan.ts`, `land.ts`): two low headlands and a sea arch around open lawn, a
   coast of cut rock bands over a beach, a stream from the hill to a waterfall by the quay, one small stone bridge where the
-  avenue crosses it, the activities on crescents behind. Trees only round the rim, one pet.
+  avenue crosses it, the activities on crescents behind. Few things, uncrowded, each rich in well-made detail:
+  1. Few things, each richly made. Calm comes from order and free space, not from bare surfaces.
+  2. Detail shows how a thing is made: stone joints, bark ridges, seams, rope, pegs, sawn ends, moss where it is wet.
+  3. Everything on the ground has a place and a reason: grass and flowers along the walks, at the water, round trunks and
+     activities; stones at the stream; a few swathes of high grass that show the wind (`planting.ts`). Nothing is strewn evenly.
+  4. Between them lies mown lawn that keeps its grass texture.
+  5. Signs come first: nothing taller than a sign's lower edge in front of it, and no lamp, reed or animal in the line from
+     the bridge to a sign.
+  6. The strongest colours belong to the activities. Flowers beside one take its colour.
+  7. Every walk ends at something, with a slab to each activity.
+  8. Lamps only where they guide: on the bridge.
+  9. One hero per view, its landmark clear of its head.
+  10. One tree species per island, in groves of three sizes, with a bush and ferns at their feet (`tree.ts`).
+  11. An island at play height stays under 133,000 triangles on a computer and 87,000 on a phone.
+- **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
   and the landmark standing there, its head seen through the port's gate. Its head also sits on the pier's posts.
 - **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
@@ -221,7 +235,7 @@ above are what make it premium, and they cost almost nothing to render.
 4. **No post-processing in the look.** The image is finished before any post pass; bloom, GTAO and DoF are never needed.
 5. **Sky and water are cheap shaders**: a gradient sky, flat-shaded water with a vertex-colour depth gradient and foam ring
    meshes; no reflection or refraction passes.
-6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80, a rock 12-40, a flower bed one
+6. **Polygons go to silhouettes.** Landmarks may spend 1-3k triangles each; a tree 30-80 (a section island's 300-900), a rock 12-40, a flower bed one
    instanced mesh. Merge static scenery per district, instance repeats; distance drops minor dressing, never landmarks.
 7. **Measure every round** on the low tier with all 4 course shapes; draw-call and triangle budgets live in the repo
    (`client/tools/sea-perf.mjs`).

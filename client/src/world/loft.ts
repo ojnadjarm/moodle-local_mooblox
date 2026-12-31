@@ -50,8 +50,8 @@ export function block(w: number, h: number, d: number, paint: Paint, x: number, 
   return skin([s(taper, y - h / 2), s(1, y + h / 2)], paint);
 }
 
-/** Closed skin over rings of equal length, every face turned outwards and painted on its own. */
-export function skin(rings: readonly (readonly Vector3[])[], paint: Paint): BufferGeometry {
+/** Skin over rings of equal length, every face turned outwards and painted on its own; `ends`: which end rings are closed. */
+export function skin(rings: readonly (readonly Vector3[])[], paint: Paint, ends: 'both' | 'last' | 'none' = 'both'): BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const all = new Vector3();
@@ -82,7 +82,7 @@ export function skin(rings: readonly (readonly Vector3[])[], paint: Paint): Buff
       tri(a, b, d, mid), tri(a, d, f, mid);
     }
   }
-  for (const i of [0, rings.length - 1]) for (let j = 1; j + 1 < m; j++) tri(rings[i]![0]!, rings[i]![j]!, rings[i]![j + 1]!, rings.length > 1 ? mids[i ? i - 1 : 1]! : all);
+  for (const i of { both: [0, rings.length - 1], last: [rings.length - 1], none: [] }[ends]) for (let j = 1; j + 1 < m; j++) tri(rings[i]![0]!, rings[i]![j]!, rings[i]![j + 1]!, rings.length > 1 ? mids[i ? i - 1 : 1]! : all);
   return painted(pos, col);
 }
 

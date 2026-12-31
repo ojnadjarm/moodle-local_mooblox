@@ -4,6 +4,7 @@ import type { Placement } from './dressing';
 import type { BakedModel } from './model-library';
 import type { ModelSource, PrepInput, Prepped } from './district-prep';
 import { packGeometry, type PackedGeometry } from './geometry-pack';
+import type { Meadow } from './planting';
 
 /** Prepares district dressing (placement, colours, merge, collision BVH) somewhere other than the main thread. */
 export interface DistrictPrepper {
@@ -43,6 +44,7 @@ export interface PackedInput {
   readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean }[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly PackedGeometry[];
+  readonly meadow?: Meadow | undefined;
   readonly minor: boolean;
   readonly rich: boolean;
 }
@@ -117,7 +119,7 @@ export class WorkerPrep implements DistrictPrepper {
       }
     }
     if (!this.ok) return Promise.reject(new Error('mooblox: build worker failed'));
-    const packed: PackedInput = { ...part, minor: input.minor, rich: input.rich };
+    const packed: PackedInput = { ...part, meadow: input.meadow, minor: input.minor, rich: input.rich };
     return this.ask({ kind: 'prep', id, input: packed }).then((r) => (r as { prepped: Prepped }).prepped);
   }
 

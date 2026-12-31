@@ -54,6 +54,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
         terrain: i.terrain.map((t) => ({ geometry: unpackGeometry(t.geometry), solid: t.solid, detail: t.detail })),
         placements: i.placements,
         blockers: i.blockers.map(unpackGeometry),
+        meadow: i.meadow,
         minor: i.minor,
         rich: i.rich,
       },

@@ -13,9 +13,11 @@ import {
   type Material,
   type Texture,
 } from 'three';
+import { plantMaterial } from './planting';
 import { surfaceAtlas } from './surface-atlas';
 import { ATLAS_LAYERS, GRAIN, LAWN_TONE, Surface } from './surfaces';
 import { BROOK_FRAGMENT, BROOK_VERTEX, WATER_CODE, WATER_FRAGMENT, WATER_PARS, WATER_VERTEX } from './water-motion';
+import { GUST_GLSL, WIND } from './wind';
 
 /** Rendering tier the kit builds its materials for. */
 export type MaterialTier = 'standard' | 'low';
@@ -34,6 +36,8 @@ export class MaterialKit {
   readonly scenery: Material;
   /** The scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
   readonly sceneryInstanced: Material;
+  /** Grass and flowers of the section islands (`planting.ts`): the same wind, and they bow where the kid walks. */
+  readonly plants: Material;
   /** Seconds the sway runs on; the frame loop advances it. */
   readonly time = { value: 0 };
   /** The painted surface atlas every tier's plastic and scenery sample (`surface-atlas.ts`). */
@@ -51,6 +55,7 @@ export class MaterialKit {
     withAtlas(this.scenery, this.atlas, 'mooblox-sway');
     this.sceneryInstanced = swayMaterial(tier, this.time);
     withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway');
+    this.plants = plantMaterial(this.time, tier === 'low');
   }
 
   /** A material for one painted texture (signs), lit like the plastic. */
@@ -91,15 +96,15 @@ function swayMaterial(tier: MaterialTier, time: { value: number }): Material {
   const m = tier === 'low' ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
   const water = tier !== 'low';
   m.onBeforeCompile = (shader) => {
-    shader.uniforms['uTime'] = time;
+    Object.assign(shader.uniforms, { uTime: time, uWind: WIND });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;')
+      .replace('#include <common>', `#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;\n${GUST_GLSL}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 ${CLOTH_GLSL}`)
       .replace('#include <normal_vertex>', '#include <normal_vertex>\nobjectNormal = clothN;')
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
+        `#include <begin_vertex>\nvec4 wp = modelMatrix * vec4(position, 1.0);\nfloat sw = sway < ${WATER_CODE.toFixed(2)} ? max(sway, 0.0) : 0.0;\nfloat ph = uTime * 1.7 + wp.x * 0.35 + wp.z * 0.27;\ntransformed.x += sin(ph) * sw * 0.12;\ntransformed.z += cos(ph * 0.8) * sw * 0.08 + clothZ;\nif (sw > 0.0) {\n  float gust = gustAt(wp.xz) * sw;\n  transformed.xz += uWind.xy * gust * 0.45;\n  transformed.y -= gust * 0.08;\n}\ntransformed.y += cloth * 0.02 * sin(clothP * 0.5 + 0.8);` + `\n${water ? WATER_VERTEX : BROOK_VERTEX}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float uTime;\nvarying vec2 vWater;\n${WATER_PARS}`)

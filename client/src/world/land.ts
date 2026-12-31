@@ -1,13 +1,13 @@
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
 import { WATER_Y } from './dressing';
 import { facet, rock } from './landmarks/shapes';
 import { beachAt, BRIDGE, headland, HEADLANDS, HILL, seaArch, seaArchFeet, type Frame, type Stream } from './land-plan';
 import { lawnColour } from './lawn-colour';
 import type { Circle } from './layout';
-import { limb, painted, skin, tag, type Paint } from './loft';
+import { join, limb, painted, plate, skin, tag, type Paint } from './loft';
 import type { LookPalette } from './look';
 import { seededRandom } from './random';
-import { Surface } from './surfaces';
+import { Surface, type SurfaceId } from './surfaces';
 import { brookCode, codeEach, LIP, SPRAY } from './water-motion';
 
 /** The stream's water at the banks and in the middle (the sea's shallow and deeper blue), and its foam. */
@@ -164,13 +164,18 @@ export function streamParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   const out: BufferGeometry[] = [];
   // Bank stones, never a row: pairs and singles, their feet in the water, which trails foam behind them.
   for (let i = 2; i < n - 1; i++) {
-    if (rand() < 0.45) continue;
-    const k = rand() < 0.5 ? -1 : 1;
+    // Stones lie where water leaves them: on the inside of a bend, at the pond's mouth, by the bridge's feet.
+    const near = Math.abs(Math.hypot(s.line[i]![0] - s.bridge, s.line[i]![1]) - 3.4) < 0.8 || Math.hypot(s.line[i]![0] - s.pond.u, s.line[i]![1] - s.pond.v) < 1.6;
+    if (!near && i % 5 > 1) continue;
+    const k = near ? (i % 2 ? -1 : 1) : Math.floor(i / 5) % 2 ? -1 : 1;
     const c = cuts[i]!;
     const r = 0.22 + rand() * 0.24;
     if (Math.abs(s.line[i]![0] - s.bridge) < 2.6 && Math.abs(s.line[i]![1]) < 2.4) continue;
-    const q = c.at(k * (1 - 0.1 / c.w), 0.08);
-    out.push(tag(rock(r, rand() < 0.5 ? p.rock : p.stoneDark, q.x, q.y, q.z, 0.65), Surface.rock));
+    for (const [o, z, m] of [[0, 0, 1], [0.3, 0.42, 0.62], [0.34, -0.36, 0.45]] as const) {
+      const w = c.at(k * (1 + (o - 0.1) / c.w), 0.07);
+      const along = cuts[i + 1]!.at(0, 0).sub(cuts[i - 1]!.at(0, 0)).normalize();
+      out.push(tag(mossy(rock(r * m, rand() < 0.5 ? p.rock : p.stoneDark, w.x + along.x * z, w.y, w.z + along.z * z, 0.7)), Surface.rock));
+    }
     const flow = cuts[i + 1]!.at(0, 0).sub(cuts[i - 1]!.at(0, 0)).normalize();
     froth(c.along, c.at(k * (1 - 0.2 / c.w), 0.09), k, round(8).map((a) => {
       const down = Math.cos(a) * r * (Math.cos(a) > 0 ? 3 : 1.6);
@@ -190,6 +195,13 @@ export function streamParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry
   return [codeEach(skinned, (i) => code[i]!), ...out];
 }
 
+/** Moss on whatever of a stone faces up. */
+function mossy(g: BufferGeometry): BufferGeometry {
+  const [nrm, col, moss] = [g.getAttribute('normal'), g.getAttribute('color'), new Color(MOSS)];
+  for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) > 0.75) col.setXYZ(i, moss.r, moss.g, moss.b);
+  return g;
+}
+
 interface Point {
   readonly at: Vector3;
   readonly colour: Color;
@@ -198,33 +210,143 @@ interface Point {
 /** One bank at a cut: its edge on the lawn, its crest, the water's edge. */
 type Bank = readonly [Point, Point, Point];
 
-/** A small humpback stone bridge over the stream, along the entry walk. */
-export function bridgeParts(f: Frame, s: Stream, p: LookPalette): BufferGeometry[] {
-  const out: BufferGeometry[] = [];
-  const ub = s.bridge;
+/** Lantern flames on the bridge's posts, up from the ground (m). */
+export const BRIDGE_LIGHT = 1.62;
+const MOSS = 0x7fa652;
+
+const RISE = 0.75;
+/** Height of the bridge's deck `t` metres from its middle. */
+const deckTop = (t: number): number => 0.1 + RISE * (1 - (t / BRIDGE.half) ** 2);
+
+/** What the kid walks on and against at the bridge: a plain deck between two walls. */
+export function bridgeSolids(f: Frame, s: Stream): BufferGeometry[] {
   const { half, wide } = BRIDGE;
-  const rise = 0.75;
-  const top = (t: number): number => 0.1 + rise * (1 - (t / half) ** 2);
-  const place = (g: BufferGeometry): void => void out.push(g.rotateY(f.yaw).translate(...f.at(ub, 0).toArray()));
+  const n = 9;
+  const at = (k: number): number => -half + (2 * half * k) / n;
+  const ring = (x0: number, x1: number, low: number, high: number) => (t: number): Vector3[] => [[x0, high], [x1, high], [x1, low], [x0, low]].map(([x, y]) => new Vector3(x!, Math.max(0, deckTop(t) + y!), t));
+  return Array.from({ length: n }, (_, k) => k).flatMap((k) => {
+    const h = 0.52 + (k === 0 || k === n - 1 ? 0.22 : 0);
+    return [ring(-wide, wide, -0.2, 0), ring(-wide - 0.2, -wide + 0.18, -1, h), ring(wide - 0.18, wide + 0.2, -1, h)].map((r) => skin([r(at(k)), r(at(k + 1))], 0).rotateY(f.yaw).translate(...f.at(s.bridge, 0).toArray()));
+  });
+}
+
+/** A small humpback bridge over the stream, laid stone by stone: wedges round the arch, courses to the deck, a parapet of uprights under cap stones, a lantern post at each corner; `fine`: what is only seen up close. */
+export function bridgeParts(f: Frame, s: Stream, p: LookPalette): { readonly body: BufferGeometry[]; readonly fine: BufferGeometry[] } {
+  const [body, fine]: [BufferGeometry[], BufferGeometry[]] = [[], []];
+  const { half, wide } = BRIDGE;
+  const rand = seededRandom(Math.round(f.c.x * 13 + f.c.z * 7));
+  const top = deckTop;
+  const put = (out: BufferGeometry[]) => (g: BufferGeometry, surface: SurfaceId = Surface.rock): void => void out.push(tag(g, surface).rotateY(f.yaw).translate(...f.at(s.bridge, 0).toArray()));
+  const [place, lay] = [put(body), put(fine)];
+  const tones = [p.stone, 0xe2cfae, p.stoneDark, 0xc8b394, 0xeadcc2];
+  const tone = (): number => tones[Math.floor(rand() * tones.length)]!;
+  const tmp = new Color();
+  const wet = (hex: number, y: number): number => (y < 0.3 ? tmp.set(hex).lerp(DAMP, 0.75 - y).getHex() : hex);
+  const joint = 0.022;
+
   const n = 9;
   for (let k = 0; k < n; k++) {
     const [a, b] = [-half + (2 * half * k) / n, -half + (2 * half * (k + 1)) / n];
-    const tone: Paint = (_, m) => (m.y > 0.5 ? (k % 2 ? 0xf0dfc0 : p.trim) : p.trimShade);
-    place(tag(skin([k ? a : a + 0.01, k === n - 1 ? b - 0.01 : b].map((t) => [[-wide, top(t)], [wide, top(t)], [wide, top(t) - 0.2], [-wide, top(t) - 0.2]].map(([x, y]) => new Vector3(x!, Math.max(0, y!), t))), tone), Surface.paving));
-    for (const x of [-1, 1]) {
-      const h = 0.52 + (k === 0 || k === n - 1 ? 0.22 : 0);
-      place(tag(skin([a + 0.02, b - 0.06].map((t) => [[x * wide - 0.18, top(t) + h], [x * wide + 0.18, top(t) + h], [x * wide + 0.22, top(t) - 0.12], [x * wide - 0.22, top(t) - 0.12]].map(([q, y]) => new Vector3(q!, y!, t))), k % 2 ? p.stone : p.stoneDark), Surface.rock));
+    const deck: Paint = (_, m) => (m.y > 0.5 ? (k % 2 ? 0xf0dfc0 : p.trim) : p.trimShade);
+    place(skin([k ? a : a + 0.01, k === n - 1 ? b - 0.01 : b].map((t) => [[-wide, top(t)], [wide, top(t)], [wide, top(t) - 0.2], [-wide, top(t) - 0.2]].map(([x, y]) => new Vector3(x!, Math.max(0, y!), t))), deck), Surface.paving);
+  }
+
+  const [archW, archH, ring] = [1.35, 0.52, 0.3];
+  const over = (t: number): number => (Math.abs(t) < archW + ring ? (archH + ring) * Math.sqrt(1 - (t / (archW + ring)) ** 2) : 0);
+  /** One stone of a wall face: its corners [along, up], from the wall's middle out to `proud`, the outer edge cut back. */
+  const stone = (x: number, c: readonly (readonly [number, number])[], proud: number, colour: number): void => {
+    const [mt, my] = [c.reduce((q, e) => q + e[0], 0) / c.length, c.reduce((q, e) => q + e[1], 0) / c.length];
+    const at = (o: number, cut: number): Vector3[] => c.map(([t, y]) => new Vector3(x * (wide + o), y + Math.sign(my - y) * cut, t + Math.sign(mt - t) * cut));
+    lay(skin([at(0.1, joint), at(proud, joint + 0.03)], wet(colour, my), 'last'));
+  };
+  for (const x of [-1, 1]) {
+    // The dark joints the stones stand in.
+    const back = new Shape();
+    back.moveTo(-half, 0);
+    for (let k = 0; k <= 8; k++) back.lineTo(-half + (2 * half * k) / 8, top(-half + (2 * half * k) / 8) - 0.04);
+    back.lineTo(half, 0);
+    back.lineTo(archW, 0);
+    back.absellipse(0, 0, archW, archH, 0, Math.PI, false);
+    back.closePath();
+    place(facet(new ExtrudeGeometry(back, { depth: 0.24, bevelEnabled: false, curveSegments: 6 }).rotateY(-Math.PI / 2).translate(x * wide + 0.12, 0, 0), 0x9c876c));
+    const wedges = 9;
+    for (let k = 0; k < wedges; k++) {
+      const [a, b] = [(k / wedges) * Math.PI, ((k + 1) / wedges) * Math.PI];
+      const key = k === (wedges - 1) / 2;
+      const o = key ? ring + 0.1 : ring;
+      stone(x, [[Math.cos(a) * archW, Math.sin(a) * archH], [Math.cos(a) * (archW + o), Math.sin(a) * (archH + o)], [Math.cos(b) * (archW + o), Math.sin(b) * (archH + o)], [Math.cos(b) * archW, Math.sin(b) * archH]], key ? 0.24 : 0.2, key ? p.trim : k % 2 ? p.stoneDark : p.stone);
+    }
+    for (let row = 0; row < 4; row++) {
+      const [y0, y1] = [row * 0.21, (row + 1) * 0.21];
+      for (let t = -half + (row % 2 ? 0.02 : 0.3); t < half - 0.1;) {
+        const len = 0.42 + rand() * 0.22;
+        const [a, b] = [t, Math.min(half - 0.02, t + len)];
+        t = b;
+        const low = [a, b].map((q) => Math.max(y0, over(q) + (Math.abs(q) < archW + ring ? 0.02 : 0)));
+        const high = [a, b].map((q) => Math.min(y1, top(q) - 0.05));
+        if (high[0]! - low[0]! < 0.05 || high[1]! - low[1]! < 0.05) continue;
+        stone(x, [[a, low[0]!], [b, low[1]!], [b, high[1]!], [a, high[0]!]], 0.13 + rand() * 0.03, tone());
+      }
+    }
+    // The parapet: uprights shoulder to shoulder, each under its own cap stone.
+    const m = 10;
+    const [from, to] = [-half + 0.27, half - 0.27];
+    for (let k = 0; k < m; k++) {
+      const [a, b] = [from + ((to - from) * k) / m + joint / 2, from + ((to - from) * (k + 1)) / m - joint / 2];
+      const colour = tone();
+      const sect = (o: number, cut: number): Vector3[] => [[a + cut, top(a) - 0.1], [b - cut, top(b) - 0.1], [b - cut, top(b) + 0.4], [a + cut, top(a) + 0.4]].map(([t, y]) => new Vector3(x * wide + o, y!, t!));
+      place(skin([sect(-0.17, 0.02), sect(0.17, 0.02)], colour));
+      const mossy = rand() < 0.35;
+      const cap = (t: number): Vector3[] => [[-0.23, 0.39], [-0.23, 0.49], [-0.15, 0.56], [0.15, 0.56], [0.23, 0.49], [0.23, 0.39]].map(([o, y]) => new Vector3(x * wide + o!, top(t) + y!, t));
+      place(skin([cap(a - 0.005), cap(b + 0.005)], (_, v) => (mossy && v.y > 0.4 && v.x * x > -0.2 ? MOSS : v.y > 0.4 ? p.trim : p.trimShade), 'none'));
+    }
+    for (const z of [-half, half]) {
+      const square = (r: number, y: number): Vector3[] => [[r, r], [-r, r], [-r, -r], [r, -r]].map(([q, w]) => new Vector3(x * wide + q!, y, z + w!));
+      [[0, 0.32, 0.3], [0.31, 0.27, 0.36], [0.68, 0.27, 0.34], [1.03, 0.34, 0.12]].forEach(([y, r, h], i) => place(skin([square(r! - 0.03, y!), square(r!, y! + 0.04), square(r!, y! + h! - 0.04), square(r! - 0.03, y! + h! - 0.01)], i === 3 ? p.trim : wet([p.stoneDark, p.stone, 0xe2cfae][i]!, y!))));
+      lantern(lay, x * wide, 1.15, z);
     }
   }
-  const cheek = new Shape();
-  cheek.moveTo(-half, 0);
-  for (let k = 0; k <= 8; k++) cheek.lineTo(-half + (2 * half * k) / 8, top(-half + (2 * half * k) / 8) - 0.05);
-  cheek.lineTo(half, 0);
-  cheek.lineTo(1.35, 0);
-  cheek.absellipse(0, 0, 1.35, 0.52, 0, Math.PI, false);
-  cheek.closePath();
-  for (const x of [-1, 1]) place(tag(facet(new ExtrudeGeometry(cheek, { depth: 0.2, bevelEnabled: false, curveSegments: 6 }).rotateY(-Math.PI / 2).translate(x * wide + 0.1, 0, 0), p.stoneDark), Surface.rock));
-  return out;
+  return { body, fine };
+}
+const DAMP = new Color(0x6f8a55);
+
+/** An iron lantern on a post: a foot, four bars round the flame, a little pitched roof with its ring. */
+function lantern(place: (g: BufferGeometry, s?: SurfaceId) => void, x: number, y: number, z: number): void {
+  const IRON = 0x3b4152;
+  const hex = (r: number, h: number): Vector3[] => Array.from({ length: 6 }, (_, i) => new Vector3(x + Math.cos((i * Math.PI) / 3) * r, y + h, z + Math.sin((i * Math.PI) / 3) * r));
+  place(skin([hex(0.2, 0), hex(0.2, 0.05), hex(0.15, 0.1)], IRON), Surface.metal);
+  for (let i = 0; i < 6; i += 2) place(facet(new BoxGeometry(0.035, 0.56, 0.035), IRON, x + Math.cos((i * Math.PI) / 3) * 0.17, y + 0.36, z + Math.sin((i * Math.PI) / 3) * 0.17), Surface.metal);
+  place(skin([hex(0.27, 0.6), hex(0.26, 0.65), hex(0.1, 0.84), hex(0.05, 0.92)], (_, n) => (n.y > 0.2 ? 0x2fa39a : 0x1f7a78)), Surface.metal);
+  place(facet(new OctahedronGeometry(0.07), 0xf6c445, x, y + 0.97, z), Surface.metal);
+}
+
+/** Who lives on the pond has its place: short reeds in a stand between two signs, lily pads out of the current. */
+export function pondLife(f: Frame, s: Stream): BufferGeometry {
+  const rand = seededRandom(Math.round(f.c.x * 3 + f.c.z * 11));
+  const parts: BufferGeometry[] = [];
+  const { u, v, r } = s.pond;
+  for (let i = 0; i < 11; i++) {
+    const a = 1.35 + (i / 10) * 1.05 + (rand() - 0.5) * 0.2;
+    const d = r * (0.66 + rand() * 0.2);
+    const q = f.at(u + Math.cos(a) * d, v + Math.sin(a) * d);
+    const h = 0.6 + rand() * 0.55;
+    const [lx, lz] = [(rand() - 0.5) * 0.3, (rand() - 0.5) * 0.3];
+    parts.push(limb([[q.x, -0.05, q.z, 0.035], [q.x + lx * 0.6, h * 0.7, q.z + lz * 0.6, 0.026], [q.x + lx, h, q.z + lz, 0.012]], 0x6fae58, 3));
+    if (i % 3) parts.push(limb([[q.x + lx * 0.7, h * 0.76, q.z + lz * 0.7, 0.06], [q.x + lx, h, q.z + lz, 0.06]], 0x8a5636, 5));
+    const b = rand() * 6;
+    parts.push(plate([[q.x, 0, q.z], [q.x + Math.cos(b) * 0.09, 0, q.z + Math.sin(b) * 0.09], [q.x + Math.cos(b + 0.5) * 0.42, h * 0.8, q.z + Math.sin(b + 0.5) * 0.42]], 0.02, i % 2 ? 0x86c35c : 0x5da552));
+  }
+  for (const [a, d, k] of [[-0.6, 0.55, 0.34], [-0.1, 0.62, 0.26], [-0.95, 0.44, 0.22]] as const) {
+    const q = f.at(u + Math.cos(a) * d * r, v + Math.sin(a) * d * r);
+    const cut = rand() * 6;
+    const pad = Array.from({ length: 8 }, (_, i) => [q.x + Math.cos(cut + 0.35 + (i / 7) * 5.6) * k, 0.085, q.z + Math.sin(cut + 0.35 + (i / 7) * 5.6) * k] as const);
+    parts.push(plate([[q.x, 0.085, q.z], ...pad], 0.03, (_, m) => (m.y > 0.5 ? 0x74b85a : 0x4b8f55)));
+    if (k > 0.3) for (let i = 0; i < 6; i++) {
+      const b = (i / 6) * Math.PI * 2;
+      parts.push(plate([[q.x, 0.11, q.z], [q.x + Math.cos(b - 0.35) * 0.12, 0.16, q.z + Math.sin(b - 0.35) * 0.12], [q.x + Math.cos(b) * 0.2, 0.24, q.z + Math.sin(b) * 0.2], [q.x + Math.cos(b + 0.35) * 0.12, 0.16, q.z + Math.sin(b + 0.35) * 0.12]], 0.02, i % 2 ? 0xffd3e2 : 0xfff3f6));
+    }
+  }
+  return join(parts);
 }
 
 /** A sea arch off the headland with a turf cap, and rocks in twos and threes at the headlands' feet. */

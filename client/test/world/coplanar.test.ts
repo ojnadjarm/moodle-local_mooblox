@@ -23,6 +23,7 @@ import { sealedModel } from '../../src/world/model-seal';
 import { logoSignParts, type LogoSignDesign } from '../../src/hub/logo-sign';
 import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
 import { archParts, hutParts, kioskParts } from '../../src/world/home-shops';
+import { grove, SPECIES } from '../../src/world/tree';
 import { bakeKit } from '../../tools/kit-bake';
 
 /** Same-facing faces closer than this (m) along their normal z-fight from mid range (24-bit depth, near 0.1 m). */
@@ -229,7 +230,8 @@ function auditOf(world: WorldData, layout: WorldLayout, dressing: Dressing, land
     for (let i = before; i < all.length; i++) (all[i] as { part: number }).part = part++;
   });
   for (const d of dressing.districts) {
-    for (const t of d.terrain) faces(t.geometry, part++, all);
+    // Trees have their own check, as models do.
+    for (const t of d.terrain) if (!t.geometry.getAttribute('sway')) faces(t.geometry, part++, all);
   }
   return fights(all);
 }
@@ -298,6 +300,16 @@ describe('coplanar props', () => {
     }
     expect(bad).toEqual([]);
   }, 120_000);
+});
+
+describe('coplanar groves', () => {
+  it.each(Object.values(SPECIES))('%s: no two same-facing faces share a plane', (species) => {
+    const bad = [1, 2, 3, 4].flatMap((seed) => {
+      const { solid, loose } = grove(species, seed);
+      return [propFights(solid, 1), propFights(loose, 1)];
+    });
+    expect(bad).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
 });
 
 describe('coplanar hub logo sign', () => {

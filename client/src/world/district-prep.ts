@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type InterleavedBufferAttribute } from 'three';
 import type { Placement, TerrainPart } from './dressing';
 import type { BakedModel } from './model-library';
+import { plantZone, type Meadow, type PlantCell } from './planting';
 import { hangingCloth } from './flag-cloth';
 import { bakeAo } from './landmarks/shapes';
 import { aimRipples } from './water-motion';
@@ -19,6 +20,7 @@ export interface PrepInput {
   readonly terrain: readonly TerrainPart[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly BufferGeometry[];
+  readonly meadow?: Meadow | undefined;
   /** Keep the minor dressing (all tiers but low). */
   readonly minor: boolean;
   /** Keep the rich dressing and tag surfaces (xhigh). */
@@ -31,6 +33,7 @@ export interface Prepped {
   /** Per mesh: x, y, z, radius of each CHUNK_VERTICES chunk. */
   readonly spheres: readonly Float32Array[];
   readonly tree: SolidsTree | null;
+  readonly plants: readonly PlantCell[];
 }
 
 /** Vertices per district mesh chunk: about 1 MB of vertex data, one short upload. */
@@ -67,7 +70,9 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   const spheres = merged.map(chunkSpheres);
   const welded: (WeldedMesh | null)[] = [];
   for (const m of merged) welded.push(m ? yield* weldChunks(m, CHUNK_VERTICES) : null);
-  return { meshes: welded, spheres, tree: position ? solidsTree(position) : null };
+  if (input.meadow) yield;
+  const plants = input.meadow ? plantZone(input.meadow) : [];
+  return { meshes: welded, spheres, tree: position ? solidsTree(position) : null, plants };
 }
 
 /** The bounding sphere (centre of the box, farthest vertex) of each CHUNK_VERTICES chunk of a merged mesh. */
@@ -106,7 +111,7 @@ export function runPrep(work: Generator<void, Prepped>): Prepped {
 /** Every buffer of a prep result, for a zero-copy transfer. */
 export function preppedTransferables(p: Prepped): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>(p.tree ? transferables(p.tree) : []);
-  for (const a of p.spheres) out.add(a.buffer as ArrayBuffer);
+  for (const a of [...p.spheres, ...p.plants.flatMap((c) => [c.grass, c.flowers])]) out.add(a.buffer as ArrayBuffer);
   for (const m of p.meshes) {
     if (!m) continue;
     for (const a of [m.position, m.normal, m.color, m.sway, m.surface, m.index, m.chunks]) if (a) out.add(a.buffer as ArrayBuffer);

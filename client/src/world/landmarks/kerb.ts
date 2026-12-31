@@ -49,8 +49,9 @@ export function kerbRun(len: number, colour: number, seed: number): BufferGeomet
   return bakeAo(g, 0, h, 0.3);
 }
 
-/** Longest straight piece of a curved kerb (metres): turns stay under 3 degrees on the smallest plot ring. */
+/** Longest straight piece of a curved kerb: metres on a small ring, and the turn (rad, under 3 degrees) on a wide one. */
 const ARC_STEP = 0.3;
+const ARC_TURN = 0.05;
 
 /**
  * Kerb blocks as `kerbRun` swept round a circle of radius `r` about the origin from angle `a0` to `a1` (x = r cos a, z = r sin a,
@@ -60,7 +61,7 @@ export function kerbArc(r: number, a0: number, a1: number, colour: number, seed:
   const { w, h, chamfer: c, block } = KERB;
   const closed = a1 - a0 >= 2 * Math.PI - 1e-9;
   const n = Math.max(1, Math.round((r * (a1 - a0)) / block));
-  const sub = Math.max(1, Math.ceil((r * (a1 - a0)) / n / ARC_STEP));
+  const sub = Math.max(1, Math.ceil((r * (a1 - a0)) / n / Math.max(ARC_STEP, r * ARC_TURN)));
   const p: [number, number][] = [[-w / 2, 0], [-w / 2, h - c], [-w / 2 + c, h], [w / 2 - c, h], [w / 2, h - c], [w / 2, 0]];
   const pos: number[] = [];
   const col: number[] = [];

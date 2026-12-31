@@ -7,8 +7,10 @@ import { paint } from './landmarks/shapes';
 import { chimney } from './chimney';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
-import { arcBand, bridgeParts, coast, seaRocks, streamParts } from './land';
-import { BEAST_TURN, beastAt, beastDiscs, beastScale, BRIDGE, headland, landPlan, landReach, ROW_WALK, rowPoint, seaArchFeet, streamOf, WALK_HALF, zoneFrame, type LandPlan, type Stream } from './land-plan';
+import { grove, SPECIES } from './tree';
+import type { Meadow } from './planting';
+import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, pondLife, seaRocks, streamParts } from './land';
+import { BEAST_TURN, beastAt, beastDiscs, beastScale, BRIDGE, headland, landPlan, landReach, ROW_WALK, rowPoint, seaArchFeet, streamOf, WALK_HALF, zoneFrame, type LandPlan, type Stream, type UV } from './land-plan';
 import { join } from './loft';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
 import { outlinePrism, shelfArcs, shelfCentre, shelfOutline, shelfSamples, shelfSite, onShelf, type Shelf } from './shelf';
@@ -18,6 +20,7 @@ import type { Circle, WorldLayout, Zone } from './layout';
 import type { LookPalette } from './look';
 import FOOTPRINTS from './model-footprints.json';
 import { Occupancy, type GroundQuery } from './occupancy';
+import { PurposeColor } from './palette';
 import { SegmentIndex } from './segment-index';
 import { fadeBlob, lawnColour, softBlob } from './lawn-colour';
 import { randomFrom, seededRandom } from './random';
@@ -65,7 +68,6 @@ const PIER_SIDE = 0.2;
 const STAIR_TURNS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, Math.PI];
 /** Thickness of a raised lawn's grass lip over its cliff. */
 const TERRACE_LIP = 0.16;
-const LAMP_STEP = 9;
 /** Wayside stops keep at most this far (m) between sights along a walk, so strollers can link them (24 m reach). */
 const WAYSIDE_SPACING = 11;
 const HUB_AREA = 22 * 22;
@@ -179,8 +181,10 @@ export interface District {
   readonly placements: Placement[];
   readonly terrain: TerrainPart[];
   readonly glow: BufferGeometry[];
-  /** Collision-only walls round low basins the capsule would otherwise step over (fountains). */
+  /** Collision-only shapes: walls round low basins the capsule would otherwise step over (fountains), plain ones for a bridge of many stones and for trunks. */
   readonly blockers: BufferGeometry[];
+  /** What a section island's planting grows from. */
+  meadow?: Meadow;
 }
 
 /** Everything the designer decides for a course; pure data, the same for the same layout and seed. */
@@ -344,6 +348,9 @@ export function designWorld(layout: WorldLayout, seed: number, palette: LookPale
   return new Designer(layout, seed, palette, purposeOf, ports, themes).build(part);
 }
 
+/** Width (m) of the slab from a walk to an activity, and half its pad. */
+const DOOR = 1.9;
+const PAD_HALF = 1.8;
 const WORLD_SEED = 0x2545f491;
 /** Draws put aside for each zone that came after the first design. */
 const ZONE_DRAWS = 100_000;
@@ -407,7 +414,7 @@ class Designer {
     private readonly layout: WorldLayout,
     private readonly seed: number,
     private readonly p: LookPalette,
-    purposeOf: ((activityId: number) => string | undefined) | undefined,
+    private readonly purposeOf: ((activityId: number) => string | undefined) | undefined,
     private readonly ports: readonly PortSite[],
     /** Each zone's theme where it is already set (a running sea keeps its islands' looks). */
     themes?: readonly (ThemeId | undefined)[],
@@ -460,8 +467,9 @@ class Designer {
       this.theme = this.themes[i]!;
       this.paintPaths(z);
       this.district.terrain.push({ geometry: join(coast(zoneFrame(z), this.p)), solid: true, detail: false });
+      const others = this.obstacles.length;
       this.zone(z);
-      this.calm(z);
+      this.calm(z, others);
       this.shore(z);
     });
     if (!part) this.sea(districts);
@@ -523,19 +531,34 @@ class Designer {
       if (last) cap(plan.off - r, 0, row.to > row.from ? 1.2 : 1.9, 0.0745);
       else crossings.push([meet(r + off) - KERB.w / 2, meet(r - off) + KERB.w / 2]);
       if (row.to === row.from) return;
-      const [a0, a1] = [row.from ? row.from - 0.7 / r : 0, row.to ? row.to + 0.7 / r : 0];
+      const [a0, a1] = [row.from, row.to];
       this.terrain(arcBand(r - WALK_HALF, r + WALK_HALF, 0.064, mid + a0, mid + a1), colour, c.x, 0, c.z, 0, false, false);
-      for (const t of [a0, a1]) if (t) cap(...rowPoint(plan, row.r, t, ROW_WALK), 1.45, 0.069);
+      for (const [t, o] of [[a0, a1], [a1, a0]] as const) if (t) this.landing(f, plan, row.r, t, mid, o);
       for (const [rr, open] of [[r - off, true], [r + off, !last]] as const) {
         // Kerbs stop at the avenue's inner kerb faces.
         const gap = open ? Math.asin((WALK_HALF - 0.08) / rr) : 0;
-        for (const [from, to] of gap ? [[a0, -gap], [gap, a1]] as const : [[a0, a1]] as const) {
-          if (to - from < 0.3 / rr) continue;
+        const end = 1.55 / rr;
+        const [k0, k1] = [a0 ? a0 + end : 0, a1 ? a1 - end : 0];
+        const runs: (readonly [number, number])[] = gap ? [[k0, -gap], [gap, k1]] : [[k0, k1]];
+        // The kerb opens at every activity, where a slab leads from the walk to its pad.
+        const doors = rr > r ? plan.spots.filter(([u, v]) => Math.abs(Math.hypot(plan.off - u, v) - row.r) < 0.5).map(([u, v]) => Math.atan2(v, plan.off - u)) : [];
+        const w = (DOOR / 2 + 0.12) / rr;
+        for (const d of doors) runs.splice(0, runs.length, ...runs.flatMap(([p, q]) => (d + w <= p || d - w >= q ? [[p, q] as const] : [[p, d - w] as const, [d + w, q] as const])));
+        for (const [from, to] of runs) {
+          if (to - from < 0.9 / rr) continue;
           this.district.terrain.push({ geometry: kerbArc(rr, mid + from, mid + to, this.p.trim, Math.round(rr * 100 + from * 10)).translate(c.x, 0, c.z), solid: false, detail: true });
           this.kerbPieces.push({ kind: 'arc', x: c.x, z: c.z, r: rr, a0: mid + from, a1: mid + to });
         }
       }
     });
+    for (const [u, v] of plan.spots) {
+      const t = Math.atan2(v, plan.off - u);
+      const len = ROW_WALK - WALK_HALF - PAD_HALF + 0.1;
+      const e = f.at(...rowPoint(plan, Math.hypot(plan.off - u, v), t, PAD_HALF + len / 2));
+      // Slab and kerbs keep 5 mm off the walk's own heights, which they run into.
+      this.terrain(dropUndersides(new BoxGeometry(DOOR, 0.058, len)), colour, e.x, 0.029, e.z, Math.atan2(c.x - e.x, c.z - e.z), false, false);
+      this.kerbs(e.x, e.z, Math.atan2(c.x - e.x, c.z - e.z), len - 0.1, DOOR / 2 - 0.1, 0.01);
+    }
     const [bridge, ...bands] = crossings;
     const strip = (from: number, to: number, cuts: readonly (readonly [number, number])[], lay: (u: number, len: number) => void): void => {
       let u = from;
@@ -556,6 +579,34 @@ class Designer {
       const m = f.at(u, 0);
       this.kerbs(m.x, m.z, f.yaw, len - 0.1, WALK_HALF, 0.02);
     });
+  }
+
+  /** The round end of a walk, kerbed all round but where the walk comes in; `other`: the walk's other end. */
+  private landing(f: ReturnType<typeof zoneFrame>, plan: LandPlan, r: number, t: number, mid: number, other: number): void {
+    const e = f.at(...rowPoint(plan, r, t, ROW_WALK));
+    const R = 1.75;
+    this.terrain(dropUndersides(new CylinderGeometry(R, R, 0.069, 28)), this.p.path[0] ?? 0xc9765a, e.x, 0.0345, e.z, 0, false, false);
+    // The way back along the walk, as an angle in the world.
+    const back = mid + t - (Math.sign(t) * Math.PI) / 2;
+    const open = Math.asin(WALK_HALF / R);
+    // On the side of the prop the ring opens to its slab.
+    const prop = mid + t;
+    const ring = R + KERB.w / 2 - 0.08;
+    const w = (DOOR / 2 + 0.3) / ring;
+    const wrapTo = (a: number, from: number): number => from + ((((a - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+    // On a short walk the ring also stops short of the other end's ring, and of the avenue between them.
+    const o = f.at(...rowPoint(plan, r, other, ROW_WALK));
+    const apart = Math.hypot(o.x - e.x, o.z - e.z);
+    const clear = (gap: number): number => (other && apart < 2 * (ring + gap) ? Math.acos((apart / 2 - gap) / ring) : 0);
+    const [before, after] = t < 0 ? [WALK_HALF + KERB.w, KERB.w / 2] : [KERB.w / 2, WALK_HALF + KERB.w];
+    const to = wrapTo(Math.atan2(o.z - e.z, o.x - e.x), back - Math.PI) - back;
+    const start = back + Math.max(open, to + clear(before));
+    const door = wrapTo(prop, start);
+    for (const [a, b] of [[start, door - w], [door + w, back - Math.max(open, clear(after) - to) + 2 * Math.PI]] as const) {
+      if ((b - a) * ring < 0.9) continue;
+      this.district.terrain.push({ geometry: kerbArc(ring, a, b, this.p.trim, 1).translate(e.x, t < 0 ? 0.005 : 0.015, e.z), solid: false, detail: true });
+      this.kerbPieces.push({ kind: 'arc', x: e.x, z: e.z, r: ring, a0: a, a1: b });
+    }
   }
 
   private plan(z: Zone): LandPlan {
@@ -806,8 +857,10 @@ class Designer {
       const q = f.at(u, v);
       this.reserve(q.x, q.z, w + 0.5);
     }
-    this.district.terrain.push(...streamParts(f, st, this.p).map((geometry) => ({ geometry, solid: false, detail: false })));
-    this.district.terrain.push(...bridgeParts(f, st, this.p).map((geometry) => ({ geometry, solid: true, detail: false })));
+    this.district.terrain.push(...streamParts(f, st, this.p).map((geometry, i) => ({ geometry, solid: false, detail: i > 0 })));
+    const { body, fine } = bridgeParts(f, st, this.p);
+    for (const [parts, detail] of [[body, false], [fine, true]] as const) this.district.terrain.push({ geometry: join(parts), solid: false, detail });
+    this.district.blockers.push(...bridgeSolids(f, st));
     for (let u = st.bridge - BRIDGE.half; u <= st.bridge + BRIDGE.half; u += 0.4) {
       for (const v of [-BRIDGE.wide, BRIDGE.wide]) {
         const q = f.at(u, v);
@@ -815,11 +868,16 @@ class Designer {
         this.obstacles.push({ x: q.x, z: q.z, r: 0.2 });
       }
     }
+    for (const u of [-1, 1]) for (const v of [-1, 1]) {
+      const q = f.at(st.bridge + u * BRIDGE.half, v * BRIDGE.wide);
+      this.district.glow.push(paintPlace(new CylinderGeometry(0.13, 0.11, 0.32, 6), 0xffd890, q.x, BRIDGE_LIGHT, q.z, f.yaw));
+    }
+    this.district.terrain.push({ geometry: pondLife(f, st), solid: false, detail: true });
     const [a, b] = [f.at(st.bridge - BRIDGE.half, 0), f.at(st.bridge + BRIDGE.half, 0)];
     this.streams.push({ water: st.line.map(([u, v, r]) => ({ x: f.at(u, v).x, z: f.at(u, v).z, r })), bridge: { ax: a.x, az: a.z, bx: b.x, bz: b.z } });
     const pond = f.at(st.pond.u, st.pond.v);
     this.critters.push({ kind: 'duck', x: pond.x, y: 0.05, z: pond.z, r: 1.15 });
-    for (const [kind, u, v, r] of [['cat', st.pond.u + 1.4, st.pond.v - 3.4, 0.5], ['dog', z.radius - 3.6, 3, 0.6]] as const) {
+    for (const [kind, u, v, r] of [['cat', st.pond.u + 3.6, st.pond.v - 0.6, 0.5], ['dog', z.radius - 3.6, 3, 0.6]] as const) {
       const q = f.at(u, v);
       this.critters.push({ kind, x: q.x, y: 0, z: q.z, r });
       this.reserve(q.x, q.z, 1.4);
@@ -849,7 +907,6 @@ class Designer {
       const q = zoneFrame(z).at(...rowPoint(this.plan(z), this.plan(z).rows[0]!.r, 0));
       this.model('town/fountain-round-detail', q.x, 0, q.z, 0, 1.3, { solid: true });
     }
-    this.lampsAlongPaths(z);
   }
 
   /**
@@ -1087,23 +1144,6 @@ class Designer {
     this.toes = toes;
   }
 
-  private lampsAlongPaths(z: Zone): void {
-    for (const s of this.paths) {
-      if (Math.hypot(s.bx - z.x, s.bz - z.z) > z.radius) continue;
-      const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
-      if (len < LAMP_STEP) continue;
-      const nx = (s.bz - s.az) / len;
-      const nz = -(s.bx - s.ax) / len;
-      for (let t = 2.5; t < len - 1; t += LAMP_STEP * 2) {
-        for (const side of [-1.7, 1.7]) {
-          const x = s.ax + ((s.bx - s.ax) * t) / len + nx * side;
-          const zz = s.az + ((s.bz - s.az) * t) / len + nz * side;
-          if (!this.onPlot(x, zz, 0.8) && !this.near(x, zz, 0.4)) this.lamp(x, zz, 2.6);
-        }
-      }
-    }
-  }
-
   private lamp(x: number, z: number, h: number): void {
     if (!this.model('town/lantern', x, 0, z, 0, h, { solid: true, detail: true, margin: 0.5 })) return;
     this.district.glow.push(paintPlace(new CylinderGeometry(0.17, 0.17, 0.27, 8), 0xffd890, x, h * 0.875, z, 0));
@@ -1129,12 +1169,46 @@ class Designer {
     }).length;
   }
 
-  /** A section island between its activities: open lawn, trees only round the rim and out of the view from the gate to a prop, one group of rocks. */
-  private calm(z: Zone): void {
-    const gate = zoneFrame(z).at(z.radius, 0);
-    const open = (x: number, zz: number, r: number): boolean => z.plots.every((p) => segmentDistance(x, zz, { ax: gate.x, az: gate.z, bx: p.x, bz: p.z }) > r);
-    this.clusters(z, z.radius * 0.66, 'treeClump', Math.max(2, Math.round(z.radius / 5)), open);
-    this.clusters(z, z.radius * 0.66, 'rockGroup', 1, open);
+  /** A section island between its activities: open lawn, groves only round the rim and out of the view from the bridge to an activity, and what its planting grows from. */
+  private calm(z: Zone, others: number): void {
+    const stones = this.obstacles.slice(others);
+    const trunks: { x: number; z: number }[] = [];
+    const eyes = [-5, 0, 5].map((v) => zoneFrame(z).at(z.radius, v));
+    const open = (x: number, zz: number, r: number): boolean => eyes.every((e) => z.plots.every((p) => segmentDistance(x, zz, { ax: e.x, az: e.z, bx: p.x, bz: p.z }) > r));
+    const outer = z.radius - 2.4;
+    const inner = z.radius * 0.66;
+    const count = Math.max(2, Math.round(z.radius / 6.6));
+    for (let i = 0, placed = 0; i < count * 40 && placed < count; i++) {
+      const a = this.random() * 2 * Math.PI;
+      const r = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
+      const [x, zz] = [z.x + Math.cos(a) * r, z.z + Math.sin(a) * r];
+      if (!this.free(x, zz, 6, 0.2) || !open(x, zz, 4)) continue;
+      const g = grove(SPECIES[this.theme.id as ThemeId], Math.round(x * 97 + zz * 7919) >>> 0);
+      this.district.terrain.push({ geometry: g.solid.translate(x, 0, zz), solid: false, detail: false }, { geometry: g.loose.translate(x, 0, zz), solid: false, detail: true });
+      for (const [tx, tz] of g.trunks) {
+        const t = { x: x + tx, z: zz + tz };
+        trunks.push(t);
+        this.obstacles.push({ ...t, r: 0.45 });
+        this.district.blockers.push(new CylinderGeometry(TRUNK, TRUNK, 4, 6, 1, true).translate(t.x, 2, t.z));
+      }
+      this.reserve(x, zz, 3);
+      placed++;
+    }
+    const f = zoneFrame(z);
+    const plan = this.plan(z);
+    const st = this.stream(z);
+    const flat = ([u, v]: UV): { x: number; z: number } => (({ x, z: y }) => ({ x, z: y }))(f.at(u, v));
+    const line = (a: UV, b: UV): Segment => (([p, q]) => ({ ax: p!.x, az: p!.z, bx: q!.x, bz: q!.z }))([a, b].map(flat));
+    this.district.meadow = {
+      x: z.x, z: z.z, radius: z.radius, angle: z.angle, trunks, stones,
+      plots: z.plots.map((p) => ({ x: p.x, z: p.z, colour: PurposeColor[this.purposeOf?.(p.activityId) ?? 'other'] ?? PurposeColor['other']! })),
+      walks: this.paths.filter((s) => Math.hypot(s.ax - z.x, s.az - z.z) < z.radius + 4),
+      slabs: plan.spots.map(([u, v]) => line([u, v], rowPoint(plan, Math.hypot(plan.off - u, v), Math.atan2(v, plan.off - u), ROW_WALK))),
+      ends: plan.rows.flatMap((r) => [r.from, r.to].filter(Boolean).map((t) => flat(rowPoint(plan, r.r, t, ROW_WALK)))),
+      water: st.line.map(([u, v, r]) => ({ ...flat([u, v]), r })),
+      bridge: line([st.bridge - BRIDGE.half, 0], [st.bridge + BRIDGE.half, 0]),
+      gate: flat([z.radius, 0]),
+    };
   }
 
   /** Curated clusters over an island (art bible section 6): raised lawns, tree clumps, beds, rock groups, nooks (one fewer per wayside stop); calm lawn between. */
@@ -1151,7 +1225,7 @@ class Designer {
   }
 
   /** Up to `count` clusters of one recipe on free lawn, each facing the island centre. */
-  private clusters(c: Circle, inner: number, kind: RecipeKind, count: number, open?: (x: number, z: number, r: number) => boolean): void {
+  private clusters(c: Circle, inner: number, kind: RecipeKind, count: number): void {
     const outer = c.radius - 2.4;
     for (let i = 0, placed = 0; i < count * 15 && placed < count; i++) {
       const rec = recipe(kind, this.random);
@@ -1159,7 +1233,7 @@ class Designer {
       const r = Math.sqrt(inner * inner + this.random() * (outer * outer - inner * inner));
       const x = c.x + Math.cos(a) * r;
       const z = c.z + Math.sin(a) * r;
-      if (!this.free(x, z, 2 * rec.radius - 2, 0.2) || open?.(x, z, rec.radius) === false) continue;
+      if (!this.free(x, z, 2 * rec.radius - 2, 0.2)) continue;
       this.stamp(rec, x, 0, z, Math.atan2(c.x - x, c.z - z), true);
       placed++;
     }

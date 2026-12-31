@@ -5,6 +5,7 @@ import type { District, Dressing } from './dressing';
 import type { ModelLibrary } from './model-library';
 import { sharedPrep, type DistrictPrepper } from './build-worker';
 import type { WeldedMesh } from './chunk-weld';
+import { plantMeshes } from './planting';
 import { prepDistrict, withSway, type PrepInput, type Prepped } from './district-prep';
 
 /** Distance past which a district drops its detail (flowers, bushes, hedges, lamps, small props) per tier. */
@@ -19,6 +20,8 @@ export interface DressingLevel {
   readonly detailShadows?: boolean;
   /** Edge distance (metres) within which the minor dressing shows. */
   readonly minorDistance?: number;
+  /** What the section islands' grass and flowers are drawn with; absent: none. */
+  readonly plants?: { readonly material: Material; readonly low: boolean };
 }
 
 /**
@@ -102,7 +105,7 @@ export class DistrictBuild<C = unknown> {
   private *slices(): Generator<void, void> {
     const d = this.district;
     const level = this.level;
-    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, minor: level.minor, rich: level.rich };
+    const input: PrepInput = { terrain: d.terrain, placements: d.placements, blockers: d.blockers, meadow: level.plants && d.meadow, minor: level.minor, rich: level.rich };
     let prepped: Prepped | null = null;
     if (this.worker && !this.inline) {
       // Placement, merge and the collision BVH run in the build worker; the slices wait for it without blocking a frame.
@@ -129,7 +132,7 @@ export class DistrictBuild<C = unknown> {
       while (!prepped && !failed && !this.inline) yield;
     }
     prepped ??= yield* prepDistrict(input, this.lib);
-    const { meshes: merged, spheres, tree } = prepped as Prepped;
+    const { meshes: merged, spheres, tree, plants } = prepped as Prepped;
     // Meshes come in chunks of at most CHUNK_VERTICES: each is one short GPU upload with its culling sphere from the prep;
     // the group takes them all at once, so `cullDistricts` never sees a half-built district.
     const parts: Mesh[][] = [[], [], []];
@@ -148,6 +151,7 @@ export class DistrictBuild<C = unknown> {
     const near = new Group();
     near.name = 'detail';
     if (parts[1]!.length) near.add(...parts[1]!);
+    if (level.plants) for (const m of plantMeshes(plants, level.plants.material, level.plants.low)) near.add(m);
     const minor = new Group();
     minor.name = 'minor';
     if (parts[2]!.length) minor.add(...parts[2]!);

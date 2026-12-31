@@ -129,11 +129,11 @@ function trackPlayer(dt: number): void {
   PLAYER.z = focus.z;
 }
 
-/** Grass tufts and pebbles on the open lawn ahead of the camera, one draw (low: fewer, nearer). */
+/** Grass tufts and pebbles on the hubs' open lawn ahead of the camera, one draw (low: fewer, nearer). */
 function scatter(view: WorldView, teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
   const { layout, dressing } = view;
-  const open = lawnTest([...layout.hubs, ...layout.zones], layout.zones.flatMap((z) => z.plots), dressing.paths, dressing.occupancy, 8.5);
+  const open = lawnTest(layout.hubs, [], dressing.paths, dressing.occupancy, 8.5);
   const p = CAMPUS.palette;
   const s = new GroundScatter(view.kit.scenery, { grass: p.grass, stone: p.rock }, low ? 9 : 18, low ? 80 : 360, open);
   view.stage.add(s.mesh);

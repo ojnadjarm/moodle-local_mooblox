@@ -1249,6 +1249,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const at = mode === 'walk' ? player.body.position : state;
     streamer.finishWanted(at.x, at.z);
     solids();
+    trailLaid = '';
     if (fresh.length) for (const listener of rebuilt) listener(before, l);
     gate.invalidate();
   };
@@ -1654,6 +1655,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let ownY = { key: '', y: 0 };
   const trailEvery = 0.4;
   let trailSince = trailEvery;
+  /** What the trail on show was planned from. */
+  let trailLaid = '';
   const groundOr = (x: number, z: number, or: number): number => groundAt(collider, x, z) ?? or;
   /** The way the trail follows: on foot along the walk grid (to the activity, else to the boat), afloat straight over the water. */
   const trailRoute = (): TrailPoint[] | null => {
@@ -1670,7 +1673,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return [{ x: p.x, y: p.y, z: p.z }, ...way.map((w) => ({ x: w.x, y: groundOr(w.x, w.z, p.y), z: w.z }))];
   };
   let aimed: Destination | null = null;
-  /** The own flag stands where the mark is in this sea; the trail is laid again a few times a second. */
+  /** The own flag stands where the mark is in this sea; the trail is planned again, a few times a second at most, once the kid, the goal or the ground changed. */
   const stepOwn = (dt: number): void => {
     aimed = aim?.mark()?.dest ?? null;
     ownSpot = ownFlagSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports);
@@ -1688,9 +1691,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!aimed || !ownGoal) {
       trail.set(null);
       trailSince = trailEvery;
+      trailLaid = '';
     } else if (trailSince >= trailEvery) {
       trailSince = 0;
-      trail.set(trailRoute());
+      const p = mode === 'walk' ? player.body.position : state;
+      const from = [mode, p.x.toFixed(1), p.z.toFixed(1), ownGoal.x, ownGoal.z, sea.current, builds[sea.current]!.isBuilt].join();
+      if (from !== trailLaid) {
+        trailLaid = from;
+        trail.set(trailRoute());
+      }
     }
     trail.update(dt, stage.camera.position);
   };

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.111 (new boats at the Boatyard: an outrigger and a paddle boat, a plain front, checks or your own drawing on the sail, lanterns, bunting and a bed for the pet)';
-$plugin->version = 2026123142;
+$plugin->release = '0.3.112 (the Draw your own button at the Boatyard is white on blue)';
+$plugin->version = 2026123143;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

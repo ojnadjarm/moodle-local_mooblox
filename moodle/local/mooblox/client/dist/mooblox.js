@@ -5247,6 +5247,7 @@ diffuseColor.a *= vFade * smoothstep(0.05, 0.75, abs(dot(normal, normalize(vView
 .mooblox-yard .groups button[aria-pressed="true"] { background: #e3effb; color: #1566b0; box-shadow: none; }
 .mooblox-yard .mooblox-tiles { flex: 1; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .mooblox-yard .mooblox-swatches { flex: none; }
+.mooblox-yard .mooblox-tiles-action { color: #fff; }
 .mooblox-yard .tabs { display: flex; flex: none; gap: 8px; padding: 4px; }
 .mooblox-yard .tab { flex: 1 1 auto; min-width: max-content; min-height: 52px; padding: 0 8px; border-radius: 16px; border: 0; background: #eef4fb; font: 900 clamp(15px, 1.4vw, 20px) ${c}; }
 .mooblox-yard .tab[aria-selected="true"] { background: #1e88e5; color: #fff; }

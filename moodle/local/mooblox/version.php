@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.98 (no white dots and no names in the air, a click goes to the thing itself)';
-$plugin->version = 2026123127;
+$plugin->release = '0.3.99 (islands on the course map never lie on each other)';
+$plugin->version = 2026123128;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

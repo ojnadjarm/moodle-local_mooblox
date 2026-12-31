@@ -145,7 +145,7 @@ Districts get a theme (from the section's dominant activity purpose, else in ord
 | Science | Big faceted glass greenhouse dome with white ribs, round-nosed rocket by its gantry | lime / white | telescope, planters, weather mast |
 | Sports | Mini stadium ring, curved canopy over the back stand, arched gate, coral flags | coral | goal, bleachers, track loop |
 | Arts | Big striped theatre tent with a bulging roof, scalloped valance and arched entrance | sunflower | stage, easels, bunting |
-| Harbour / nature | Lighthouse with gallery and domed cap beside a round keeper's house, on a rocky point | red-white | boats, nets, reeds, beach umbrellas |
+| Harbour / nature | The whale's spout as a lighthouse: twisted strands of water, portholes climbing with the stair, a crown of spray round the lamp, a round keeper's house | water blue, red cap | boats, nets, reeds, beach umbrellas |
 
 Landmarks are bespoke models (Blender or composed kit pieces with their own faceted parts), never a recoloured house.
 
@@ -178,7 +178,8 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   11. An island at play height stays under 133,000 triangles on a computer and 87,000 on a phone.
 - **One wind** (`world/wind.ts`) moves trees, grass and flowers; weather drives it from there.
 - **The hill is a stone beast asleep** (`world/beasts.ts`): fox, bear, owl, dragon or whale by the island's theme, grass on its back
-  and the landmark standing there, its head seen through the port's gate. Its head also sits on the pier's posts.
+  and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
+  head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark). Its head also sits on the pier's posts.
 - **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
   the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours.
 - **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the

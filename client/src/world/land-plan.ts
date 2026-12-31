@@ -102,8 +102,8 @@ export const landPlan: (count: number, radius: number) => LandPlan = once((count
 function rowsBehind(plan: LandPlan, count: number, radius: number): LandPlan {
   const gate: UV = [radius - GATE_IN, 0];
   const look = ([u, v]: UV) => ({ at: Math.atan2(v, gate[0] - u), half: SEEN / Math.hypot(gate[0] - u, v) });
-  const beast = beastDiscs(radius);
-  const keep = [...beast, ...streamLine(plan, radius).map(([u, v, w]): readonly [number, number, number] => [u, v, w - 0.4])];
+  const beast = beastDiscs(count, radius);
+  const keep = [...beast, ...streamOf(plan, count, radius).line.map(([u, v, w]): readonly [number, number, number] => [u, v, w - 0.4])];
   const rows = [...plan.rows];
   const all: { row: number; t: number; at: UV; seen: ReturnType<typeof look> }[] = plan.spots.map((at, i) => ({ row: 0, t: i, at, seen: look(at) }));
   const free = (r: number, t: number): boolean => {
@@ -144,21 +144,35 @@ function rowsBehind(plan: LandPlan, count: number, radius: number): LandPlan {
 
 /** Bearing of the sleeping beast's hill: behind the props, left of the gate as you sail in. */
 export const HILL = -2.38;
-/** How far the beast's face is turned from the port (rad). */
-export const BEAST_TURN = 0.36;
-/** The beast's size on an island of `radius`, and the spot it lies on. */
+/** How far the beast's body is turned from the port (rad): it lies across, so what stands on its back is clear of its head. */
+export const BEAST_TURN = -0.85;
+/** How far its face is turned from the port (rad): back over its shoulder, to whoever comes over the bridge. */
+export const BEAST_LOOK = 0.36;
+/** Along the beast's own body, where the middle of what stands on its back is (m, unscaled). */
+const BACK = -4.9;
+/** The beast's size on an island of `radius`. */
 export const beastScale = (radius: number): number => Math.min(1.25, Math.max(0.8, (1.25 * radius) / 26.5));
-export function beastAt(radius: number): UV {
-  const r = radius - 3.3 * beastScale(radius);
-  return [Math.cos(HILL) * r, Math.sin(HILL) * r];
-}
-/** Ground the beast lies on, as [u, v, r]: rump, chest, and a curled tail on either side. */
-export function beastDiscs(radius: number): (readonly [number, number, number])[] {
+/** The spot the beast lies on: by the rim, slid along its own length until its landmark shows between two of the `count` activities from the port. */
+const beastAt: (count: number, radius: number) => UV = once((count, radius) => {
+  const r = radius - 0.9 * beastScale(radius);
+  const at = (slide: number): UV => [Math.cos(HILL) * r + Math.cos(BEAST_TURN) * slide, Math.sin(HILL) * r + Math.sin(BEAST_TURN) * slide];
+  if (!count || count > FIRST_ROW) return at(0);
+  const bearing = ([u, v]: UV): number => Math.atan2(v, radius - 3 - u);
+  const props = landPlan(count, radius).spots.map(bearing);
+  const room = (slide: number): number => Math.min(0.09, ...props.map((p) => Math.abs(p - bearing(at(slide + BACK * beastScale(radius))))));
+  const slides = Array.from({ length: 41 }, (_, i) => Math.ceil(i / 2) * (i % 2 ? -0.2 : 0.2));
+  return at(slides.reduce((a, b) => (room(b) > room(a) + 1e-9 ? b : a)));
+});
+/** The spot (x, z) of the beast's own frame on an island of `count` activities: +z to its chest, +x to its near side. */
+export function beastSpot(count: number, radius: number, x: number, z: number): UV {
   const s = beastScale(radius);
-  const [u, v] = beastAt(radius);
+  const [u, v] = beastAt(count, radius);
   const [c, n] = [Math.cos(BEAST_TURN), Math.sin(BEAST_TURN)];
-  return ([[0, -6, 6], [0, 1, 6], [-6.5, -4, 4], [6.5, -4, 4]] as const).map(([x, z, r]) => [u + (z * c - x * n) * s, v + (z * n + x * c) * s, r * s]);
+  return [u + (z * c - x * n) * s, v + (z * n + x * c) * s];
 }
+/** Ground the beast lies on, as [u, v, r]: rump and chest with what it curls in front, and its tail end. */
+export const beastDiscs = (count: number, radius: number): (readonly [number, number, number])[] =>
+  ([[1.2, -5.8, 6.6], [1.6, 1.8, 6.6], [1.5, -12, 3]] as const).map(([x, z, r]) => [...beastSpot(count, radius, x, z), r * beastScale(radius)]);
 
 /** Bearings of the two headlands that hold the island's bays (right, left). */
 export const HEADLANDS = [1.42, -1.62] as const;
@@ -199,11 +213,11 @@ export interface Stream {
   readonly pond: { readonly u: number; readonly v: number; readonly r: number };
 }
 
-/** From the spring between the beast's paws, through a gap in the first row, under the avenue and over the rim beside the port. */
-export function streamOf(p: LandPlan, radius: number): Stream {
+/** From the spring under the beast's chin, through a gap in the first row, under the avenue and over the rim beside the port. */
+export function streamOf(p: LandPlan, count: number, radius: number): Stream {
   const s = beastScale(radius);
-  const [bu, bv] = beastAt(radius);
-  const spring: UV = [bu + Math.cos(BEAST_TURN) * 7 * s, bv + Math.sin(BEAST_TURN) * 7 * s];
+  const [bu, bv] = beastSpot(count, radius, 0, 0);
+  const spring: UV = [bu + Math.cos(BEAST_LOOK) * 4.6 * s, bv + Math.sin(BEAST_LOOK) * 4.6 * s];
   const r = p.rows[0]!.r;
   const g = rowPoint(p, r, p.gap);
   const w = rowPoint(p, r, p.gap, ROW_WALK);
@@ -214,7 +228,6 @@ export function streamOf(p: LandPlan, radius: number): Stream {
   const line = smooth([[spring[0], spring[1], 1.2], [(spring[0] + g[0]) / 2 - 0.5, (spring[1] + g[1]) / 2, 0.9], [g[0], g[1], 0.75], [w[0], w[1], 0.75], [pond.u, pond.v, 1.5], [bridge - 1.7, -2.7, 1.0], [bridge, 0, 0.95], [bridge + 1.4, 3, 1.0], [(bridge + 1.4 + eu) / 2 + 0.6, 7.6, 1.1], [eu, end, 1.35]], 1.5);
   return { line, bridge, pond };
 }
-const streamLine = (p: LandPlan, radius: number): readonly StreamPoint[] => streamOf(p, radius).line;
 /** The avenue's bridge over the stream: half its length and its half width to the parapets' middles (m). */
 export const BRIDGE = { half: 3.1, wide: 1.55 } as const;
 /** Where the stream leaves the land, metres to the right of the port's axis. */

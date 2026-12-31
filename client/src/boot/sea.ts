@@ -102,6 +102,7 @@ import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/te
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
 import { MarkTrail, type TrailPoint } from '../sea/mark-trail';
+import { Way, wayKind } from '../rough/way';
 import { Teleporter } from '../travel/teleporter';
 import type { AwayLoad } from '../travel/away';
 import { htmlToText } from '../ui/style';
@@ -179,6 +180,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   installHaze();
   const kit = new MaterialKit(settings.materials);
   for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
+  // Rough (T3317): `?way=a|b` paints the way into the ground and the sea in place of today's trail.
+  const kind = wayKind();
+  const way = kind && new Way(kind);
+  if (way) for (const m of [kit.plastic, kit.scenery, kit.sceneryInstanced, kit.plants]) way.onGround(m);
   const look = CAMPUS;
   const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
@@ -230,6 +235,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   stage.add(islandGroup);
   const seaMesh = islandGroup.getObjectByName('water') as SeaMesh;
   const water = seaMesh.material;
+  way?.onSea(water);
   const seaDrawn = setWaterIslands(water, islandBuilder.shore, tier === 'low');
   // The kid walks on each island's own land (a course that changes shape swaps one island's); the merged land is not drawn at sea.
   for (const m of islandGroup.children.filter((o) => o.name === 'land' || o.name === 'tops')) {
@@ -1521,6 +1527,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** The way the trail follows: on foot along the walk grid (to the activity, else to the boat), afloat straight over the water. */
   const trailRoute = (): TrailPoint[] | null => {
     if (!ownGoal) return null;
+    if (mode === 'sail' && way && ownSpot) {
+      const h = ports[ownSpot.island]!;
+      const { route } = planVoyage({ x: state.x, z: state.z, yaw: state.yaw }, h, circles, ports);
+      // The first turn on the open sea is the helmsman's, not the way's.
+      return [{ x: state.x, z: state.z }, ...route.slice(route.length > 3 ? 1 : 0), portPoint(h, PORT.tip - 2, 0)].map((p) => ({ x: p.x, y: 0, z: p.z }));
+    }
     if (mode === 'sail') return [{ x: state.x, y: WATER_Y + 0.3, z: state.z }, { x: ownGoal.x, y: WATER_Y + 0.3, z: ownGoal.z }];
     if (mode !== 'walk') return null;
     const p = player.body.position;
@@ -1529,8 +1541,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (plot) legs = plotRoute(walkGridOf(view), p, plot, quayLead(ports[sea.current]!, p));
     else if (moored && (!ownSpot || ownSpot.island !== sea.current)) legs = departureRoute(walkGridOf(view), moored, p);
     else return null;
-    const way = legs ?? [ownGoal];
-    return [{ x: p.x, y: p.y, z: p.z }, ...way.map((w) => ({ x: w.x, y: groundOr(w.x, w.z, p.y), z: w.z }))];
+    const steps = legs ?? [ownGoal];
+    if (way) return [p, ...(plot ? steps.slice(0, -1) : steps)].map((w) => ({ x: w.x, y: p.y, z: w.z }));
+    return [{ x: p.x, y: p.y, z: p.z }, ...steps.map((w) => ({ x: w.x, y: groundOr(w.x, w.z, p.y), z: w.z }))];
   };
   let aimed: Destination | null = null;
   /** The own flag stands where the mark is in this sea; the trail is planned again, a few times a second at most, once the kid, the goal or the ground changed. */
@@ -1546,6 +1559,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     trailSince += dt;
     if (!aimed || !ownGoal) {
       trail.set(null);
+      way?.lay(null, null, false, groundOr);
       trailSince = trailEvery;
       trailLaid = '';
     } else if (trailSince >= trailEvery) {
@@ -1554,10 +1568,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const from = [mode, p.x.toFixed(1), p.z.toFixed(1), ownGoal.x, ownGoal.z, sea.current, builds[sea.current]!.isBuilt].join();
       if (from !== trailLaid) {
         trailLaid = from;
-        trail.set(trailRoute());
+        if (!way) trail.set(trailRoute());
+        else if (way.wants(p, ownGoal, mode === 'sail')) {
+          way.lay(trailRoute(), ownGoal, mode === 'sail', (x, z, near) => (mode === 'sail' ? near : groundAt(collider, x, z, near + 1.6) ?? near));
+        }
       }
     }
     trail.update(dt, stage.camera.position);
+    way?.update(dt, mode === 'walk' ? player.body.position : state);
   };
   /** The beam over the marked activity; arriving clears it with a burst of sparkles. */
   const stepMarker = (dt: number): void => {
@@ -1884,7 +1902,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     tint: (index) => weather.hold(index),
     get own() {
-      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, trail: trail.shown };
+      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, trail: way?.shown ?? trail.shown, way, walk: () => guided.start((trailRoute() ?? []).slice(1).map((p) => ({ ...p, r: 0.8 }))) };
     },
     openYard: (o) => yard.toggle(o),
     draw: (done) => {

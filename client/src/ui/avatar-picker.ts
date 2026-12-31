@@ -74,7 +74,7 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_title: 'Make your character',
   creator_hair: 'Hair',
   creator_face: 'Face',
-  creator_skin: 'Skin',
+  creator_skin: 'Body',
   creator_clothes: 'Clothes',
   creator_random: 'Surprise me',
   creator_undo: 'Undo',
@@ -82,12 +82,22 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_cancel: 'Cancel',
   creator_field_hair: 'Hairstyle',
   creator_field_hairc: 'Hair colour',
+  creator_field_tips: 'Second colour',
+  creator_field_tipsc: 'Colour of tips, bands and beads',
   creator_field_eyes: 'Eyes',
   creator_field_eyec: 'Eye colour',
+  creator_field_eyecb: 'Other eye',
   creator_field_brows: 'Eyebrows',
   creator_field_mouth: 'Mouth',
+  creator_field_cheeks: 'Cheeks',
+  creator_field_paint: 'Face paint',
+  creator_field_paintc: 'Paint colour',
   creator_field_glasses: 'Glasses',
   creator_field_glassesc: 'Glasses colour',
+  creator_field_hearing: 'Hearing aids',
+  creator_field_hearingc: 'Hearing aid colour',
+  creator_field_blade: 'Running blade',
+  creator_field_bladec: 'Running blade colour',
   creator_field_skin: 'Skin tone',
   creator_field_top: 'Top',
   creator_field_topc: 'Top colour',
@@ -260,7 +270,10 @@ export class AvatarPicker {
   /** Fills the panel with one of the tab's `groups`, under the names of all when there are more. */
   private showGroup(groups: readonly TileGroup[], id: string): void {
     this.groupOf.set(this.tab, id);
-    this.sheet = new TileSheet(groups.find((g) => g.id === id)!, this.preview.portraits, () => this.show(this.current));
+    this.sheet = new TileSheet(groups.find((g) => g.id === id)!, this.preview.portraits, () => {
+      this.show(this.current);
+      this.turn();
+    });
     const names = document.createElement('div');
     names.className = 'mooblox-creator-groups';
     for (const g of groups) {
@@ -274,7 +287,15 @@ export class AvatarPicker {
     }
     this.options.replaceChildren(...(groups.length > 1 ? [names] : []), ...this.sheet.elements);
     this.mark();
+    names.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     this.sheet.reveal();
+    this.turn();
+  }
+
+  /** Turns the kid so that the part on the panel is seen. */
+  private turn(): void {
+    const view = this.sheet?.view(this.current);
+    if (view) this.preview.turnTo(view.yaw);
   }
 
   /** The tiles of one field, each a picture of this kid with that option, and its colours. */
@@ -289,7 +310,10 @@ export class AvatarPicker {
     return {
       id: field,
       label: label(field),
-      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), portrait: (look) => ({ view: typeof view === 'function' ? view(id) : view, look: withField(look, field, id) }) })),
+      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), portrait: (kid) => {
+        const look = withField(kid, field, id);
+        return { view: typeof view === 'function' ? view(look) : view, look };
+      } })),
       ...(colour && { colours: { label: label(colour), swatches: OPTIONS[colour].map((id) => ({ ...choice(colour, id), colour: colourOf(colour, id)! })) } }),
     };
   }

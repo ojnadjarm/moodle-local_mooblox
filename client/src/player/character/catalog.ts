@@ -29,26 +29,33 @@ export const SKIN: Readonly<Record<string, number>> = {
 
 export const HAIR_COLOUR: Readonly<Record<string, number>> = {
   blonde: 0xf2cc5c,
+  honey: 0xb9803f,
   platinum: 0xf3ecd6,
+  silver: 0xc9c6da,
   brown: 0x7a4a26,
   black: 0x35292a,
   auburn: 0x8f3a1c,
   red: 0xd2541f,
   pink: 0xff7eb6,
   blue: 0x3d8bff,
+  turquoise: 0x2cc4bd,
   purple: 0x9b5de5,
   green: 0x3fc380,
 };
 
 export const EYE_COLOUR: Readonly<Record<string, number>> = {
   brown: 0x6b3e1e,
+  dark: 0x3b2318,
   hazel: 0x9a7b3a,
   green: 0x3f9b4a,
   blue: 0x3b82d6,
+  ice: 0xa6def5,
+  turquoise: 0x1fb8ae,
   grey: 0x8a96a3,
   amber: 0xd6922a,
   violet: 0x8a4fd8,
   pink: 0xf25c9b,
+  red: 0xd9363a,
 };
 
 /** Clothes in the art bible's palette: its accents and purpose colours, cream for white, lavender for grey, ink lifted a step for black. */
@@ -71,7 +78,7 @@ export const CLOTH: Readonly<Record<string, number>> = {
 
 /** Display colour of a colour id in `field`, or null for a style field. */
 export function colourOf(field: Field, id: string): number | null {
-  const table = field === 'skin' ? SKIN : field === 'hairc' ? HAIR_COLOUR : field === 'eyec' ? EYE_COLOUR : field.endsWith('c') ? CLOTH : null;
+  const table = field === 'skin' ? SKIN : field === 'hairc' || field === 'tipsc' ? HAIR_COLOUR : field === 'eyec' ? EYE_COLOUR : field.endsWith('c') ? CLOTH : null;
   return table ? (table[id] ?? null) : null;
 }
 
@@ -87,5 +94,26 @@ const LABELS: Readonly<Record<string, string>> = {
   stars: 'Star glasses',
   round: 'Round',
   none: 'None',
-  ponytail: 'Ponytail',
+  hero: 'Hero spikes',
+  hightop: 'High top',
+  topknot: 'Top knot',
+  mop: 'Big curls',
+  boxbraids: 'Long braids with beads',
+  highbraids: 'High braids',
+  hime: 'Long with a fringe',
+  waves: 'Long waves',
+  sidebraid: 'Side braid',
+  crownbraid: 'Braid crown',
+  bald: 'No hair',
+  split: 'Half and half',
+  lash: 'Lashes',
+  gap: 'Gap tooth',
+  tongue: 'Tongue out',
+  bars: 'Stripes',
+  band: 'Stripe over the nose',
+  cateye: 'Cat-eye',
+  sport: 'Sports goggles',
+  aid: 'Hearing aids',
+  implant: 'Cochlear implants',
+  same: 'Same as the other eye',
 };

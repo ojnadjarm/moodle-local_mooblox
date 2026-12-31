@@ -1,4 +1,5 @@
 import { BODY, block, box, mirrored, shade, type Part } from './parts';
+import { bladeParts, SOCKET_TOP } from './aids';
 import { CLOTH } from './catalog';
 
 const HAND_TOP = 0.96;
@@ -46,9 +47,8 @@ export function upperBody(top: string, topColour: number, skin: number): Part[] 
   return [block('head', h.min[0], h.max[0], h.min[1], h.max[1], h.min[2], h.max[2], skin, BEVEL.head), ...torso, ...arms];
 }
 
-/** Legs, shoes and the skirt. */
-export function lowerBody(bottom: string, bottomColour: number, shoes: string, shoeColour: number, skin: number): Part[] {
-  const shoeTop = SHOE_TOP[shoes] ?? 0.16;
+/** Legs, shoes and the skirt; a running blade takes the place of a lower leg and its shoe. */
+export function lowerBody(bottom: string, bottomColour: number, shoes: string, shoeColour: number, skin: number, blade = 'none', bladeColour = 0): Part[] {
   const sole = shoeColour === CLOTH['white'] ? CLOTH['grey']! : CLOTH['white']!;
   const legs = mirrored((s) => {
     const l = s > 0 ? BODY.legLeft : BODY.legRight;
@@ -56,17 +56,20 @@ export function lowerBody(bottom: string, bottomColour: number, shoes: string, s
     const x0 = l.min[0] - 0.015;
     const x1 = l.max[0] + 0.015;
     const out: Part[] = [];
-    if (shoes === 'sandals') {
+    const running = blade === 'both' || blade === (s > 0 ? 'left' : 'right');
+    const shoeTop = running ? SOCKET_TOP : (SHOE_TOP[shoes] ?? 0.16);
+    if (running) out.push(...bladeParts(s, bladeColour));
+    else if (shoes === 'sandals') {
       out.push(box(bone, x0, x1, 0, shoeTop, -0.215, 0.24, shoeColour));
       out.push(box(bone, l.min[0] - 0.005, l.max[0] + 0.005, shoeTop, 0.13, 0.04, 0.21, shoeColour));
     } else {
       out.push(block(bone, x0, x1, 0, 0.04, -0.215, 0.25, sole, BEVEL.shoe));
       out.push(block(bone, x0, x1, 0.04, shoeTop, -0.215, 0.25, shoeColour, BEVEL.shoe));
     }
-    const hem = bottom === 'trousers' ? shoeTop : bottom === 'shorts' ? SHORTS_HEM : 1.0;
+    const hem = bottom === 'trousers' ? shoeTop : bottom === 'shorts' ? Math.max(SHORTS_HEM, shoeTop) : 1.0;
     if (hem > shoeTop) out.push(block(bone, l.min[0], l.max[0], shoeTop, hem, l.min[2], l.max[2], skin, BEVEL.leg));
     if (hem < 1.0) out.push(block(bone, l.min[0], l.max[0], hem, 1.0, l.min[2], l.max[2], bottomColour, BEVEL.leg));
-    if (bottom === 'shorts') out.push(block(bone, l.min[0] - PROUD, l.max[0] + PROUD, hem, hem + 0.05, l.min[2] - PROUD, l.max[2] + PROUD, shade(bottomColour, 0.82), BEVEL.leg + PROUD));
+    if (bottom === 'shorts' || (running && bottom === 'trousers')) out.push(block(bone, l.min[0] - PROUD, l.max[0] + PROUD, hem, hem + 0.05, l.min[2] - PROUD, l.max[2] + PROUD, shade(bottomColour, 0.82), BEVEL.leg + PROUD));
     return out;
   });
   if (bottom === 'skirt') {

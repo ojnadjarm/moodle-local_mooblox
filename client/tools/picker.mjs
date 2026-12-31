@@ -43,7 +43,7 @@ try {
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
-  check('arrows and Enter pick a tile', await page.evaluate(() => window.mooblox.picker.current.hair === 'spiky'));
+  check('arrows and Enter pick a tile', await page.evaluate(() => window.mooblox.picker.current.hair === 'pixie'));
   await pick(page, 'hair', 'afro');
   await pick(page, 'hairc', 'blonde');
   await page.locator('[data-tab="face"]').click();

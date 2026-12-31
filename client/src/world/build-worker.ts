@@ -51,7 +51,7 @@ export const PART_PLACEMENTS = 200;
 
 /** A prep input with its geometries packed. */
 export interface PackedInput {
-  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean; readonly shadeless?: boolean | undefined; readonly rim?: Rim | undefined; readonly lod?: 'near' | 'far' | undefined }[];
+  readonly terrain: readonly { readonly geometry: PackedGeometry; readonly solid: boolean; readonly detail: boolean; readonly shadeless?: boolean | undefined; readonly rim?: Rim | undefined; readonly lod?: 'near' | 'far' | undefined; readonly place?: string | undefined }[];
   readonly placements: readonly Placement[];
   readonly blockers: readonly PackedGeometry[];
   readonly meadows?: readonly Meadow[] | undefined;
@@ -108,7 +108,7 @@ export class WorkerPrep implements DistrictPrepper {
     };
     for (const t of input.terrain) {
       const geometry = packGeometry(t.geometry);
-      part.terrain.push({ geometry, solid: t.solid, detail: t.detail, shadeless: t.shadeless, rim: t.rim, lod: t.lod });
+      part.terrain.push({ geometry, solid: t.solid, detail: t.detail, shadeless: t.shadeless, rim: t.rim, lod: t.lod, place: t.place });
       bytes += packedBytes(geometry);
       if (full()) {
         flush();

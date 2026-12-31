@@ -202,6 +202,11 @@ export class Player {
     this.camera.follow(this.body.position, 0, true);
   }
 
+  /** Turns the player on the spot to `facing`; the camera stays. */
+  turn(facing: number): void {
+    this.facing = facing;
+  }
+
   /** Moves the player and its camera by (dx, dz), keeping height, heading and speed. */
   shift(dx: number, dz: number): void {
     if (dx === 0 && dz === 0) {

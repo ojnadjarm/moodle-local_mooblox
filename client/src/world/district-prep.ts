@@ -66,10 +66,10 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   const places = new Map<string, number>();
   const solid = new SolidsMerge();
   let rims = 0;
-  const add = (g: BufferGeometry, mesh: number, isSolid: boolean) => {
+  const add = (g: BufferGeometry, mesh: number, isSolid: boolean, place?: string) => {
     const p = partArrays(g);
     const kind = mesh === 0 ? baseMesh(p.position, input.apart === true) : mesh;
-    for (const [key, some] of mesh === 5 ? [[`rim${rims++}`, p] as const] : input.wide ? byPlace(p) : [['', p] as const]) {
+    for (const [key, some] of mesh === 5 ? [[`rim${rims++}`, p] as const] : input.wide ? (place ? [[place, p] as const] : byPlace(p)) : [['', p] as const]) {
       if (!places.has(key)) {
         places.set(key, places.size);
         if (places.size > 1) meshes.push(...Array.from({ length: each }, () => new MeshMerge()));
@@ -79,7 +79,7 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
     if (isSolid) solid.add(p.position);
   };
   for (const t of input.terrain) {
-    add(tag(withSway(t.geometry, false, 1), ''), t.rim ? 5 : t.lod === 'far' ? 6 : t.lod === 'near' ? 4 : t.detail ? 1 : t.shadeless ? 3 : 0, t.solid);
+    add(tag(withSway(t.geometry, false, 1), ''), t.rim ? 5 : t.lod === 'far' ? 6 : t.lod === 'near' ? 4 : t.detail ? 1 : t.shadeless ? 3 : 0, t.solid, t.place);
     yield;
   }
   for (const p of input.placements) {

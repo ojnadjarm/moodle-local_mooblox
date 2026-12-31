@@ -40,6 +40,18 @@ const SAY: Record<FishingPhase, string> = {
 
 const UP = new Vector3(0, 1, 0);
 
+/** Where a kid fishes on foot: the feet, and the yaw the line goes out. */
+export interface Stand {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
+/** Hands, rod tip and bobber: metres ahead and to the side, and the height, off the boat's middle and off a kid's feet. */
+const BY_BOAT = { hands: [BOAT.benchZ + 0.35, -0.35, WATER_Y + 1.6], tip: [BOAT.benchZ + 0.8, -2, WATER_Y + 3], bob: [BOAT.benchZ + 1, -5.5], home: [BOAT.benchZ, 0] } as const;
+const ON_FOOT = { hands: [0.12, 0.62, 1.02], tip: [2.6, 0.2, 2.9], bob: [6.5, 0.2], home: [0.6, 0] } as const;
+
 /** Fishing on screen: the panel (strike, hold to reel, bars), the rod line and bobber, and the catch leaping into the boat. */
 export class FishingView {
   readonly element: HTMLElement;
@@ -59,6 +71,7 @@ export class FishingView {
   private at = { x: 0, z: 0 };
   private shown = -1;
   private last: FishingPhase = 'idle';
+  private stand: Stand | null = null;
 
   constructor(
     host: HTMLElement,
@@ -129,10 +142,16 @@ export class FishingView {
     return !this.element.hidden;
   }
 
-  /** Starts fishing off the boat's side. */
-  start(): void {
+  /** Starts fishing off the boat's side, or on foot from `stand`. */
+  start(stand: Stand | null = null): void {
+    this.stand = stand;
     this.element.hidden = false;
     this.game.cast();
+  }
+
+  /** Whether a kid on foot still stands where the line went out; always from the boat. */
+  near(p: { readonly x: number; readonly z: number }): boolean {
+    return !this.stand || Math.hypot(p.x - this.stand.x, p.z - this.stand.z) < 0.4;
   }
 
   close(): void {
@@ -153,7 +172,7 @@ export class FishingView {
     if (!this.element.hidden) {
       const was = this.game.phase;
       const p = this.game.step(dt, this.hold);
-      if (was === 'cast' && p !== 'cast') this.at = besideBoat(b, BOAT.benchZ + 1, -5.5);
+      if (was === 'cast' && p !== 'cast') this.at = this.spot(b, 'bob');
       if (p === 'caught' && this.last !== 'caught' && this.game.catch) {
         this.onCatch(this.game.catch.name, this.game.catch.size);
         this.leap(this.game.catch.id);
@@ -164,7 +183,7 @@ export class FishingView {
     if (this.shown >= 0) {
       this.shown += dt;
       const u = this.shown / 1.4;
-      const tip = besideBoat(b, BOAT.benchZ, 0);
+      const tip = this.spot(b, 'home');
       this.caught.position.set(this.at.x + (tip.x - this.at.x) * u, WATER_Y + 0.2 + Math.sin(Math.min(1, u) * Math.PI) * 3.2, this.at.z + (tip.z - this.at.z) * u);
       this.caught.rotation.set(0, t * 6, Math.sin(t * 20) * 0.3);
       if (u >= 1) {
@@ -172,6 +191,11 @@ export class FishingView {
         this.caught.visible = false;
       }
     }
+  }
+
+  private spot(b: Readonly<BoatState>, of: keyof typeof BY_BOAT): { x: number; z: number } {
+    const [ahead, side] = (this.stand ? ON_FOOT : BY_BOAT)[of];
+    return besideBoat(this.stand ?? b, ahead, side);
   }
 
   private render(p: FishingPhase, b: Readonly<BoatState>, t: number): void {
@@ -189,11 +213,12 @@ export class FishingView {
     if (!fishing) return;
     const dip = p === 'bite' ? -0.25 + Math.sin(t * 25) * 0.1 : p === 'reel' && g.tugging ? -0.2 : Math.sin(t * 2.4) * 0.05;
     const reelIn = p === 'reel' ? g.progress : 0;
-    const tip = besideBoat(b, BOAT.benchZ + 0.8, -2);
-    const tipY = WATER_Y + 3 + b.hop + (p === 'reel' && g.tugging ? -0.25 : 0);
+    const [on, feet] = this.stand ? [ON_FOOT, this.stand.y] : [BY_BOAT, b.hop];
+    const tip = this.spot(b, 'tip');
+    const tipY = feet + on.tip[2] + (p === 'reel' && g.tugging ? -0.25 : 0);
     // The rod from the kid's hands to the tip, bending down a little on a tug.
-    const hands = besideBoat(b, BOAT.benchZ + 0.35, -0.35);
-    const handsY = WATER_Y + 1.6 + b.hop;
+    const hands = this.spot(b, 'hands');
+    const handsY = feet + on.hands[2];
     this.rodDir.set(tip.x - hands.x, tipY - handsY, tip.z - hands.z);
     const length = this.rodDir.length();
     this.rod.position.set(hands.x, handsY, hands.z);

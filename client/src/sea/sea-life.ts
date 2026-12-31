@@ -141,7 +141,7 @@ export class Herd {
 }
 
 /** A spot `ahead` m in front of the boat, `side` m to its right. */
-export function besideBoat(b: Readonly<BoatState>, ahead: number, side: number): { x: number; z: number } {
+export function besideBoat(b: Readonly<Pick<BoatState, 'x' | 'z' | 'yaw'>>, ahead: number, side: number): { x: number; z: number } {
   const s = Math.sin(b.yaw);
   const c = Math.cos(b.yaw);
   return { x: b.x + s * ahead - c * side, z: b.z + c * ahead + s * side };

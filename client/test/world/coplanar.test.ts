@@ -24,6 +24,8 @@ import { MaterialKit } from '../../src/world/material-kit';
 import { sealedModel } from '../../src/world/model-seal';
 import { logoSignParts, type LogoSignDesign } from '../../src/hub/logo-sign';
 import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
+import { theatreParts } from '../../src/hub/hub-theatre';
+import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
 import { archParts, hutParts, kioskParts } from '../../src/world/home-shops';
 import { grove, SPECIES } from '../../src/world/tree';
@@ -349,6 +351,9 @@ describe('coplanar shops (T2812)', () => {
     ['hub Story House', storyHouse(CAMPUS.palette)],
     ['hub Weather House', weatherHouse(CAMPUS.palette)],
     ['hub Kettle', kettle(CAMPUS.palette)],
+    ['hub wharf', wharfParts(CAMPUS.palette)],
+    ['hub angler hut', anglerHut(CAMPUS.palette)],
+    ['hub theatre', theatreParts(CAMPUS.palette)],
     ['course hut', hutParts(CAMPUS.palette)],
     ['course kiosk', kioskParts(CAMPUS.palette)],
     ['course gateway', archParts(CAMPUS.palette)],

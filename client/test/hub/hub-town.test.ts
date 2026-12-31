@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { toPort } from '../../src/sea/harbour';
-import { harbours, portPoint, portSites } from '../../src/sea/ports';
+import { harbours, portPoint, portSites, WHARF } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
-import { BLOSSOM, CAMP, coastIn, DOOR_HALF, DOOR_WALKS, groundY, GROVES, HEADS, hubShape, lawnIn, LIGHTHOUSE, onIsland, OUTLINE, PLACES, PLAZA, STREETS, STREET_HALF, TIERS, WALK, WALKS, type UV } from '../../src/hub/hub-island-plan';
+import { BLOSSOM, CAMP, coastIn, DOOR_HALF, DOOR_WALKS, groundY, GROVES, HEADS, hubShape, lawnIn, LIGHTHOUSE, onIsland, OUTLINE, PLACES, PLAZA, STAGE, STREETS, STREET_HALF, TIERS, WALK, WALKS, type UV } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HUB_WORLD } from '../../src/hub/hub-layout';
 import { withHome } from '../../src/world/coast';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -120,6 +120,13 @@ describe('the land beyond the town', () => {
     }
     for (const h of HEADS) expect(reach({ u: h.u - 1.5, v: h.v + 1 })).toBe(true);
     expect(reach({ u: CAMP.fire.u - 2.8, v: CAMP.fire.v })).toBe(true);
+  });
+
+  it('leaves the wharf free to its end, the front of its hut, the stage and the way up between the seats', () => {
+    for (let u = WHARF.from + 1; u < WHARF.to - 1; u += 1) expect(reach({ u, v: WHARF.v }), `wharf ${u}`).toBe(true);
+    for (const q of [{ u: WHARF.hut.u - 2, v: WHARF.v - 1.6 }, { u: WHARF.hut.u + 4, v: WHARF.v - 5 }]) expect(reach(q), `hut ${q.u},${q.v}`).toBe(true);
+    for (let v = STAGE.v + 1; v < STAGE.v + 12; v += 0.5) expect(reach({ u: STAGE.u, v }), `theatre ${v}`).toBe(true);
+    for (const s of town.fishing!) expect(grid.reachable(s.x, s.z)).toBe(true);
   });
 
   it('keeps the places of what comes next clear, level and reachable', () => {

@@ -1,4 +1,5 @@
 import { onLanding, onQuay, PORT, type Harbour } from '../sea/ports';
+import { onDeck, type Deck } from '../world/dressing';
 import type { Surface } from './sounds';
 
 interface Segment {
@@ -13,6 +14,8 @@ export interface Ground {
   readonly paths: readonly Segment[];
   /** Paved plaza circles (the spawn plaza and the further plazas). */
   readonly plazas: readonly { readonly x: number; readonly z: number; readonly r: number }[];
+  /** Wooden floors past the ground. */
+  readonly decks?: readonly Deck[] | undefined;
   readonly ports: readonly Pick<Harbour, 'x' | 'z' | 'yaw' | 'radius' | 'big' | 'kind'>[];
 }
 
@@ -35,6 +38,7 @@ function dist2(s: Segment, x: number, z: number): number {
 
 /** The ground under (x, z): walks, plazas, quays, their stairs and the rainbow's landing stone, stages and piers wood, the rest lawn. */
 export function surfaceAt(g: Ground, x: number, z: number): Surface {
+  if (onDeck(g.decks, x, z)) return 'wood';
   for (const p of g.plazas) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.r * p.r) return 'stone';
   for (const s of g.paths) if (dist2(s, x, z) <= WALK * WALK) return 'stone';
   for (const h of g.ports) {

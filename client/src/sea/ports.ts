@@ -101,6 +101,10 @@ export function onLanding(h: Pick<Harbour, 'kind'>, u: number, v: number): 'land
 
 /** Hull clearance past a solid's own reach (the boat's half beam and a little). */
 const HULL = 1.3;
+/** How far the bow reaches past that clearance. */
+const BOW = 2.3;
+/** Metres of that left out on the landing's side. */
+const NARROW = 1.2;
 /** Least water kept between a port's approach and any other island's rim. */
 const APPROACH_CLEAR = 14;
 /** Turns (rad) tried from the main island's wanted bearing until its approach is open water. */
@@ -150,11 +154,17 @@ export function portPoint(h: Pick<Harbour, 'x' | 'z' | 'yaw'>, u: number, v: num
 /** The Lobby's lagoon (port space): how far out it reaches, how wide it is to each side, and the head of the arm on its right. */
 export const LAGOON = { u: PORT.mouth, v: 37, head: { u: 47.5, v: 26, r: 8 } } as const;
 
+/** The Lobby's wharf left of the lagoon (port space): its middle line, half width and deck height, where its ramp ends, its wider end, and the fish hut's middle on a deck of its own. */
+export const WHARF = { v: -26, half: 1.7, from: -8.6, ramp: -2.6, to: 28.4, y: -0.9, end: { from: 22.8, half: 2.7 }, hut: { u: 4, v: -32.2, half: 4.9, back: -34 } } as const;
+
 /** Whether (x, z) is on the water inside port `h`'s wall or in the gap between its towers, or in the Lobby's lagoon. */
 export function inBasin(h: Harbour, x: number, z: number): boolean {
   const [dx, dz] = [x - h.x, z - h.z];
   const u = dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw);
   const v = Math.abs(dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw));
+  // Behind the wharf there is no way to the berth.
+  const right = dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw);
+  if (h.kind === 'lobby' && u < WHARF.to + 4 && right < WHARF.v + WHARF.half) return false;
   if (h.kind === 'lobby') return u > 0 && u < LAGOON.u && v < (u < LAGOON.head.u ? LAGOON.v : LAGOON.head.v - LAGOON.head.r);
   if (u < 0 || u > WALL.u + WALL.r) return false;
   const [a, b] = [Math.max(28, Math.min(WALL.u, u)), WALL.u];
@@ -238,7 +248,14 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       ring(STUMP.u, STUMP.v, STUMP.r);
       // No boat squeezes in behind the landing.
       ring(landing.u, -19, 1.5);
-    } else ring(LAGOON.head.u, LAGOON.head.v, LAGOON.head.r);
+    } else {
+      ring(LAGOON.head.u, LAGOON.head.v, LAGOON.head.r);
+      // Room for the bow too: a boat meets the wharf head on, not alongside. Less of it to the landing's side, where the way out passes.
+      const aside = WHARF.v - NARROW / 2;
+      for (let u = -6; u < WHARF.end.from; u += 1.6) ring(u, aside, WHARF.half + BOW - NARROW / 2);
+      ring(WHARF.to - WHARF.end.half, aside, WHARF.end.half + 0.55 + BOW - NARROW / 2);
+      for (const [v, r] of [[-31, 4.9], [-35.5, 3.4], [-39, 1.6]] as const) ring(WHARF.hut.u, v, r + BOW);
+    }
     const light = kind === 'lobby' ? { ...LIGHT, y: LIGHT_FOOT + LIGHTHOUSE.lampY } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
     return {
       island: p.island,

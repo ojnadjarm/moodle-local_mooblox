@@ -91,6 +91,7 @@ function ground(view: WorldView): Ground {
   return {
     paths: view.dressing.paths,
     plazas: view.layout.hubs.map((h, i) => ({ x: h.x, z: h.z, r: i === 0 ? SPAWN_PLAZA : PLAZA })),
+    decks: view.dressing.decks,
     ports: harbours(view.layout),
   };
 }

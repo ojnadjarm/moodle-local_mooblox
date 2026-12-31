@@ -144,6 +144,8 @@ const HOP_S = 0.7;
 /** The way down a rainbow: the share of it spent sitting, and how far (rad) the view starts to its side. */
 const RIDE_SIT = 0.84;
 const RIDE_SIDE = 1;
+/** Metres from a fishing place on foot the button shows. */
+const FISH_STAND = 2.2;
 /** Metres past an island's rim its port and reefs reach (dressing laid there belongs to the island). */
 const PORT_ROOM = 40;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
@@ -1376,6 +1378,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     // Sea systems, effects, prompts, HUD.
     for (const s of systems) s.update(ctx, dt);
     for (const f of frameSteps) f(dt);
+    if (mode === 'walk' && fishing.open && !fishing.near(player.body.position)) fishing.close();
     fishing.update(state, ctx.time, dt);
     effects.update(dt);
     stepHop(dt);
@@ -1441,7 +1444,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     rescueAt += dt;
     if (rescueAt < RESCUE_EVERY) return;
     const b = player.body.position;
-    const spot = rescue.step(rescueAt, { x: b.x, y: b.y, z: b.z, onGround: player.body.onGround, buried: buried(collider, b.x, b.y + CHEST, b.z), inBounds: onLand(circles, ports, b.x, b.z) });
+    const spot = rescue.step(rescueAt, { x: b.x, y: b.y, z: b.z, onGround: player.body.onGround, buried: buried(collider, b.x, b.y + CHEST, b.z), inBounds: onLand(circles, ports, b.x, b.z, dressing.decks) });
     rescueAt = 0;
     if (!spot) return;
     const to = spot === 'lost' ? portPoint(ports[sea.current]!, -LANDING_IN, 0) : spot;
@@ -1469,6 +1472,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const boarding = new Offer<Harbour>();
   let docking: Harbour | null = null;
   let leaving: Harbour | null = null;
+  /** Fishes on foot where the kid stands, turned the way the line goes out. */
+  const fishFrom = (s: { readonly yaw: number }): void => {
+    const { x, y, z } = player.body.position;
+    player.turn(s.yaw);
+    // Seen from the side, along the wharf: the kid, the rod and the float.
+    camera.yaw = wrap(s.yaw + Math.PI - 1.35);
+    fishing.start({ x, y, z, yaw: s.yaw });
+  };
   /** What E does right now, if anything. */
   const actionNow = (): Action | null => {
     if (mode === 'walk') {
@@ -1480,6 +1491,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const keeper = teleporter.near(p.x, p.z);
       if (!h && !keeper && ashore && Math.hypot(p.x - ashore.x, p.z - ashore.z) > FRESH) fresh = false;
       if (!fresh && keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { metres: keeper.metres, verb: keeperStrings.teleport_hop, name: keeperStrings.teleport_title, run: () => openKeeper() };
+      const place = h || fishing.open ? undefined : dressing.fishing?.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < FISH_STAND);
+      if (place) return { metres: 0, verb: '', name: words.do_fish, run: () => fishFrom(place) };
       if (!h) return null;
       const metres = boardDistance(h, p.x, p.z);
       const g = guards[h.island]!;

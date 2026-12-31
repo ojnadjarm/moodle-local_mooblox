@@ -166,6 +166,8 @@ export interface TerrainPart {
   readonly rim?: Rim;
   /** On a wide island: `near`, drawn only where the small parts are; `far`, what stands there instead farther off, and throws the shadow at any distance. */
   readonly lod?: 'near' | 'far' | undefined;
+  /** On a wide island: the building it belongs to, one mesh wherever it stands. */
+  readonly place?: string | undefined;
 }
 
 /** The way a run of cliff faces over the ground, and how far its faces turn from that (rad). */
@@ -196,6 +198,18 @@ export interface District {
   readonly wide?: boolean;
 }
 
+/** A floor round a line, `half` m to each side and past its ends. */
+export type Deck = Segment & { readonly half: number };
+
+/** Whether (x, z) is on one of `decks`, or within `past` metres of it. */
+export function onDeck(decks: readonly Deck[] | undefined, x: number, z: number, past = 0): boolean {
+  return !!decks?.some((d) => {
+    const [dx, dz] = [d.bx - d.ax, d.bz - d.az];
+    const t = Math.min(1, Math.max(0, ((x - d.ax) * dx + (z - d.az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) <= d.half + past;
+  });
+}
+
 /** Everything the designer decides for a course; pure data, the same for the same layout and seed. */
 export interface Dressing {
   readonly districts: readonly District[];
@@ -210,6 +224,10 @@ export interface Dressing {
   readonly works?: readonly WorksSpot[];
   /** The tree that lets go of petals, where there is one. */
   readonly petals?: PetalTree;
+  /** Floors to walk on past the ground (a wharf, a stage): a middle line and half a width. */
+  readonly decks?: readonly Deck[];
+  /** Where a kid can fish on foot, and the yaw the line goes out. */
+  readonly fishing?: readonly { readonly x: number; readonly z: number; readonly yaw: number }[];
   /** Every placed hero landmark: its district theme, ground spot and top height. */
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */

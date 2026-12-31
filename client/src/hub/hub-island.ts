@@ -1,9 +1,9 @@
 import { BoxGeometry, type BufferGeometry } from 'three';
 import type { HomeIsland } from '../boot/sea-rig';
 import { toPort } from '../sea/harbour';
-import { LIGHT, portPoint, type Harbour } from '../sea/ports';
-import { kerbLine, kerbRing, lightPost, plantGrove, plantTrees, POST_R, swingBed } from '../world/fittings';
-import { WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
+import { LIGHT, portPoint, WHARF, type Harbour } from '../sea/ports';
+import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, plantTrees, POST_R, swingBed } from '../world/fittings';
+import { WATER_Y, type Critter, type Deck, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';
 import type { WorksSpot } from '../world/clockwork';
 import type { WorldLayout } from '../world/layout';
 import type { LookPalette } from '../world/look';
@@ -20,7 +20,9 @@ import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
 import { kettle, SPOUT, storyHouse, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
-import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, LIGHTHOUSE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
+import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, LIGHTHOUSE, PARK, PLACES, PLAZA, PROMENADE, STAGE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
+import { rowR, THEATRE, theatreParts } from './hub-theatre';
+import { anglerHut, MOUTH_GUARD, wharfParts } from './hub-wharf';
 import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, LOGO_SCALE, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
@@ -31,9 +33,8 @@ const LIGHT_FOOT = 3.3;
 const LIGHT_TOP = 18.9;
 /** The walks' lamps: the walk and the corner of it each stands by. */
 const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 6], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
-/** Benches beyond the town, and what each looks at: the lagoon from its arm and from the arm's head, the sea from the back and from behind the hill, the maze's green. */
+/** Benches beyond the town, and what each looks at: the lagoon from the arm's head, the sea from the back and from behind the hill, the maze's green. */
 const VIEWS: readonly (readonly [UV, UV])[] = [
-  [{ u: 9.5, v: 44.2 }, { u: 10, v: 0 }],
   [{ u: 44.6, v: 22.8 }, { u: 0, v: 0 }],
   [{ u: -41, v: 34.2 }, { u: -50, v: 80 }],
   [{ u: -72.6, v: -1 }, { u: -120, v: -1 }],
@@ -65,6 +66,8 @@ class Town {
   private readonly smoke: SmokeSource[] = [];
   private readonly works: WorksSpot[] = [];
   private readonly life: LifeSpot[] = [];
+  private readonly decks: Deck[] = [];
+  private readonly stands: { x: number; z: number; yaw: number }[] = [];
   private readonly paths: Segment[] = [];
   private readonly random = seededRandom(0x40b15e);
   private readonly world: (q: UV) => { x: number; z: number };
@@ -87,6 +90,8 @@ class Town {
     this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: hill.glow, blockers: [], wide: true };
     this.fixtures();
     this.houses();
+    this.wharf();
+    this.theatre();
     this.trees();
     this.kerbs();
     this.lamps();
@@ -112,6 +117,8 @@ class Town {
       hangouts: this.hangouts,
       smoke: this.smoke,
       works: this.works,
+      decks: this.decks,
+      fishing: this.stands,
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [{ theme: 'hub', x: light.x, z: light.z, y: TIERS[1]!.y, reach: LIGHT_FOOT, top: TIERS[1]!.y + LIGHT_TOP }],
       stairs: hill.stairs,
@@ -161,6 +168,73 @@ class Town {
       if (!this.model('town/stall-stool', q, STOOL, 0, { detail: true })) continue;
       this.hangouts.push({ kind: 'sit', ...this.world(q), face: this.port.yaw + HOUSES.kettle.turn + Math.PI, seat: STOOL });
     }
+  }
+
+  /** Pieces built in a frame of their own, stood at `spot` on height `y` with their front to its `turn`. */
+  private stand(spot: UV & { readonly turn: number }, parts: readonly BufferGeometry[], y = 0): BufferGeometry[] {
+    const w = this.world(spot);
+    return parts.map((g) => g.rotateY(this.port.yaw + spot.turn).translate(w.x, y, w.z));
+  }
+
+  private raise(place: string, solid: readonly BufferGeometry[], trim: readonly BufferGeometry[]): void {
+    for (const geometry of solid) this.terrain.push({ geometry, solid: true, detail: false, place });
+    for (const geometry of trim) this.terrain.push({ geometry, solid: false, detail: false, place });
+  }
+
+  /** A floor between two points of the port's frame, half its width. */
+  private deck(a: UV, b: UV, half: number): void {
+    const [p, q] = [this.world(a), this.world(b)];
+    this.decks.push({ ax: p.x, az: p.z, bx: q.x, bz: q.z, half });
+  }
+
+  /** The fishing wharf and its angler hut over the lagoon's left side, and the two places to fish from: under the lure and at the end. */
+  private wharf(): void {
+    const { v, half, from, to, end, hut, y } = WHARF;
+    const here = { u: 0, v: 0, turn: 0 };
+    const pier = wharfParts(this.p);
+    this.raise('wharf', this.stand(here, pier.solid), this.stand(here, pier.trim));
+    this.district.blockers.push(...this.stand(here, pier.guards));
+    const spot = { u: hut.u, v: hut.v, turn: Math.PI / 2 };
+    const fish = anglerHut(this.p);
+    this.raise('wharf', this.stand(spot, fish.solid, y), [...this.stand(spot, fish.trim, y), ...this.stand(spot, fish.lure, y)]);
+    this.district.blockers.push(...this.stand(spot, [new BoxGeometry(...MOUTH_GUARD.size).translate(...MOUTH_GUARD.at)], y));
+    const lamp = this.world({ u: to - 0.2, v: v + end.half - 0.14 });
+    const before = this.terrain.length;
+    hangLantern(this.district, lamp.x, y + 1.24, lamp.z);
+    this.terrain.push(...this.terrain.splice(before).map((t) => ({ ...t, place: 'wharf' })));
+    this.deck({ u: from + 0.6, v }, { u: end.from, v }, half - 0.15);
+    this.deck({ u: end.from + end.half - 0.3, v }, { u: to - end.half, v }, end.half - 0.1);
+    this.deck({ u: hut.u - 2.4, v: v - 2.1 }, { u: hut.u + 2.8, v: v - 2.1 }, 2);
+    this.deck({ u: hut.u + 4, v: v - 2.6 }, { u: hut.u + 4, v: v - 6.6 }, 0.95);
+    for (const [q, r] of [[{ u: hut.u, v: hut.v + 0.3 }, 2.9], [{ u: hut.u, v: hut.v - 2.8 }, 2.6], [{ u: 25.4, v: v - 2.2 }, 0.7], [{ u: 27.3, v: v - 1.8 }, 0.5], [{ u: 24.1, v: v + 1.8 }, 0.45]] as const) this.obstacles.push({ ...this.world(q), r });
+    for (const [q, turn] of [[{ u: hut.u, v: v + 0.6 }, Math.PI / 2], [{ u: to - 1.1, v: v + 0.4 }, 0]] as const) this.stands.push({ ...this.world(q), yaw: this.port.yaw + turn });
+  }
+
+  /** The sea theatre: its ground taken, the seats and the shell walked round, the stage walked on. */
+  private theatre(): void {
+    const { solid, trim, banners, shell, lining } = theatreParts(this.p);
+    this.raise('theatre', this.stand(STAGE, solid), [...this.stand(STAGE, trim), ...this.stand(STAGE, [...banners, lining])]);
+    this.terrain.push({ geometry: this.stand(STAGE, [shell])[0]!, solid: true, detail: false, shadeless: true, place: 'theatre' });
+    const round = (a: number, d: number, r: number): void => {
+      const w = this.world(at(STAGE, STAGE.turn + a, d));
+      this.occ.add(w.x, w.z, r);
+      this.obstacles.push({ ...w, r });
+    };
+    this.deck(STAGE, STAGE, THEATRE.r);
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < THEATRE.rows; k++) {
+        const [r, a0] = [rowR(k), Math.asin((THEATRE.aisle + 0.6) / rowR(k))];
+        const n = Math.ceil(((THEATRE.end - a0) * r) / 0.9);
+        for (let i = 0; i <= n; i++) round(s * (a0 + ((THEATRE.end - 0.06 - a0) * i) / n), r, 0.6);
+      }
+      // The stage's rim but for its steps, and the shell.
+      for (let a = 0.44; a < 2.1; a += 0.2) round(s * a, THEATRE.r + 0.35, 0.2);
+      for (const [x, z] of [[1.4, -2.2], [2.9, -1.7], [4.2, -0.7]] as const) round(Math.atan2(s * x, z), Math.hypot(x, z), 0.8);
+      round(s * 0.145, rowR(2) + 1.1, 0.15);
+    }
+    for (const d of [2, 3.6]) round(Math.PI, d, 1);
+    // Nothing else is put on the stage and before it.
+    this.take(STAGE, THEATRE.r + 1.6, false);
   }
 
   /** A pair of lanterns where a walk begins: the plaza's way in from the quay, the beach lane, the market street, and each stair's head; one at each turn of the walks beyond the town. */
@@ -337,12 +411,13 @@ class Town {
       walks: [
         ...STREETS.map(([a, b]) => ({ ...line(a, b), half: STREET_HALF })),
         ...DOOR_WALKS.map(([a, b]) => ({ ...line(a, b), half: DOOR_HALF })),
+        { ...line(STAGE, at(STAGE, STAGE.turn, rowR(2) + 1.4)), half: 0.9 },
         ...WALKS.flatMap((w) => w.slice(1).map((q, i) => ({ ...line(w[i]!, q), half: WALK.half + WALK.trim }))),
         ...front.slice(1).map((q, i) => ({ ...line(front[i]!, q), half: mid })),
         { ...line({ u: (APRON.u0 + APRON.u1) / 2, v: -APRON.half }, { u: (APRON.u0 + APRON.u1) / 2, v: APRON.half }), half: (APRON.u1 - APRON.u0) / 2 },
       ],
       slabs: Object.values(HOUSES).map((h) => line(h, at(h, h.turn, h.door + 0.6))),
-      stones: [...this.stones(0), { ...flat(PLAZA), r: PLAZA.r + KERB.w }, ...HEADS.map((d) => ({ ...flat(d), r: d.r })), { ...flat(TIERS[0]!), r: TIERS[0]!.r + 0.1 }],
+      stones: [...this.stones(0), { ...flat(STAGE), r: THEATRE.r + 1.6 }, { ...flat(PLAZA), r: PLAZA.r + KERB.w }, ...HEADS.map((d) => ({ ...flat(d), r: d.r })), { ...flat(TIERS[0]!), r: TIERS[0]!.r + 0.1 }],
     };
   }
 

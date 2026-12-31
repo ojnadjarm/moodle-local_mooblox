@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.110 (the Story House, the Weather House and the Kettle stand in the harbour town)';
-$plugin->version = 2026123141;
+$plugin->release = '0.3.114 (the fishing wharf with its angler fish and the sea theatre under its shell stand in the hub)';
+$plugin->version = 2027010101;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

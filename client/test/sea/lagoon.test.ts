@@ -3,10 +3,11 @@ import { plan } from '../../src/hub/horizon-plan';
 import { hubIsland } from '../../src/hub/hub-island';
 import { coastIn, shoreDiscs } from '../../src/hub/hub-island-plan';
 import { HUB_WORLD } from '../../src/hub/hub-layout';
+import { BOAT } from '../../src/sea/boat-model';
 import { boatAt, Sail, sail } from '../../src/sea/boat-motion';
 import { dockDistance } from '../../src/sea/dock-reach';
-import { castOffGlide, dockRun, glideAt, type Glide } from '../../src/sea/harbour';
-import { harbours, LAGOON, portPoint, portSites } from '../../src/sea/ports';
+import { castOffGlide, dockRun, glideAt, toPort, type Glide } from '../../src/sea/harbour';
+import { harbours, LAGOON, portPoint, portSites, WHARF } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { planVoyageTo, steerVoyage } from '../../src/sea/voyage';
 import { withHome } from '../../src/world/coast';
@@ -52,6 +53,17 @@ describe('the lagoon of the hub', () => {
       expect(least(g), `${s.u},${s.v} turn ${turn}`).toBeGreaterThan(-1.3);
       const end = glideAt(g, g.duration);
       expect(Math.hypot(end.x - port.berth.x, end.z - port.berth.z)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('keeps the whole boat off the wharf head on, and offers no dock behind it', () => {
+    for (const [u, v, turn] of [[12, -50, Math.PI / 2], [50, WHARF.v, Math.PI], [4, -60, Math.PI / 2]] as const) {
+      const b = boatAt(portPoint(port, u, v).x, portPoint(port, u, v).z, port.yaw + turn);
+      const [x, z] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+      for (let t = 0; t < 12; t += 1 / 30) sail(b, x, z, true, false, 1 / 30, solids, { hopped: false, landed: 0, bumped: false });
+      const bow = toPort(port, b.x + x * BOAT.bow, b.z + z * BOAT.bow);
+      expect(bow.u > WHARF.to || bow.v < WHARF.v - WHARF.half, `from ${u},${v}: bow at ${bow.u},${bow.v}`).toBe(true);
+      if (turn < 2) expect(dockDistance(port, b.x, b.z)).toBeGreaterThan(0);
     }
   });
 

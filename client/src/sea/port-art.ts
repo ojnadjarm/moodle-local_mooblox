@@ -40,6 +40,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   const placements: Placement[] = [];
   const glow: BufferGeometry[] = [];
   const life: LifeSpot[] = [];
+  const blockers: BufferGeometry[] = [];
   const rand = seededRandom(Math.round(h.x * 31 + h.z * 17) ^ 0x9a7b);
   const at = (u: number, v: number) => portPoint(h, u, v);
   const part = (g: BufferGeometry, colour: number, u: number, y: number, v: number, solid: boolean, yaw = 0): void => {
@@ -88,6 +89,9 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   part(new BoxGeometry(post * 2 + 0.9, 0.28, 0.4), p.woodDark, gate, top + beam, 0, false);
   if (board) {
     const b = ARCH.board;
+    // The view from behind a kid on the plaza stops before the board, not in it.
+    const mid = at(gate, 0);
+    blockers.push(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.6).rotateY(h.yaw).translate(mid.x, top + b.y, mid.z));
     part(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.1), p.woodDark, gate, top + b.y, 0, false);
     for (const side of [-1, 1]) part(new BoxGeometry(0.05, beam - b.y - b.h / 2, 0.05), ROPE, gate, top + (beam + b.y + b.h / 2) / 2, side * (b.w / 2 - 0.3), false);
   }
@@ -121,7 +125,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   }
 
   const centre = at(h.reach / 2, -2);
-  return { district: { island: { x: centre.x, z: centre.z, radius: h.reach / 2 + 10 }, placements, terrain, glow, blockers: [] }, life };
+  return { district: { island: { x: centre.x, z: centre.z, radius: h.reach / 2 + 10 }, placements, terrain, glow, blockers }, life };
 }
 
 /** The landing's mooring bollards: metres either side of the slip. */

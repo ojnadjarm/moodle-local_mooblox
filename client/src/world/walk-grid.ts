@@ -1,5 +1,5 @@
 import { inFrom, type Island } from './coast';
-import type { Dressing } from './dressing';
+import { onDeck, type Dressing } from './dressing';
 import { BRIDGE, landReach } from './land-plan';
 import type { WorldLayout } from './layout';
 
@@ -13,7 +13,7 @@ const FEET = [4, 3] as const;
 const LANE = 0.4;
 
 /** What of a dressing a walk grid reads. */
-type Ground = Pick<Dressing, 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams'>>;
+type Ground = Pick<Dressing, 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams' | 'decks'>>;
 
 /** Cells the player's centre can stand on (island discs minus solid footprints) and those reached from the start. */
 export class WalkGrid {
@@ -49,6 +49,10 @@ export class WalkGrid {
         const d = Math.hypot(x - c.x, z - c.z);
         return d <= c.radius - PLAYER || (d <= r && d <= landReach(c, x, z) - PLAYER);
       }, 1);
+    }
+    for (const d of dressing.decks ?? []) {
+      const r = d.half;
+      this.paint(Math.min(d.ax, d.bx) - r, Math.min(d.az, d.bz) - r, Math.max(d.ax, d.bx) + r, Math.max(d.az, d.bz) + r, (x, z) => onDeck([d], x, z, -PLAYER), 1);
     }
     for (const o of dressing.obstacles) {
       const r = o.r + PLAYER;

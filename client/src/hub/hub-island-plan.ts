@@ -234,9 +234,11 @@ export const WALKS: readonly (readonly UV[])[] = [
 /** The walks' round paved ends: the harbour light on the arm's head, and the waterfront's left end. */
 export const HEADS: readonly Disc[] = [{ u: 47.5, v: 24.5, r: 4.2 }, { u: -9.8, v: -24, r: 2.6 }];
 
+/** The middle of the sea theatre's stage, its front to the walk on the lagoon's arm. */
+export const STAGE = { u: 16, v: 35.2, turn: Math.PI / 2 } as const;
+
 /** Ground kept clear and level for what the harbour town gets next. */
 export const PLACES = {
-  theatre: { u: 15.5, v: 41.9, r: 3.7 },
   maze: { u: -44, v: -36.5, r: 7.6 },
   dragon: { u: -16, v: -34.6, r: 3.6 },
 } as const satisfies Record<string, Disc>;

@@ -1,5 +1,6 @@
 import { inFrom, type Island } from '../world/coast';
 import { landReach } from '../world/land-plan';
+import { onDeck, type Deck } from '../world/dressing';
 import type { WalkGrid } from '../world/walk-grid';
 import { walkPath, type GroundPoint } from '../world/walk-tour';
 import { toPort } from './harbour';
@@ -133,8 +134,12 @@ const RIM = 2;
 /** The same where an island has a coast of its own: its beach runs further out. */
 const BEACH = 6;
 
+/** Metres past a deck's rounded ends its corners reach. */
+const DECK_EDGE = 1.3;
+
 /** Whether (x, z) is over an island (its beach included) or a port's walks (quay, stair, stage, piers, the rainbow's landing). */
-export function onLand(circles: readonly Island[], ports: readonly Harbour[], x: number, z: number): boolean {
+export function onLand(circles: readonly Island[], ports: readonly Harbour[], x: number, z: number, decks?: readonly Deck[]): boolean {
+  if (onDeck(decks, x, z, DECK_EDGE)) return true;
   if (circles.some((c) => (c.coast ? inFrom(c, x, z) > -BEACH : Math.hypot(x - c.x, z - c.z) < landReach(c, x, z) + RIM))) return true;
   return ports.some((h) => {
     const l = toPort(h, x, z);

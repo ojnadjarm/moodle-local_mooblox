@@ -357,16 +357,20 @@ export function paintDrawing(ctx: CanvasRenderingContext2D, drawn: Uint8Array): 
   });
 }
 
-/** The pixels of the one colour that runs all along the edge of a drawing; none when several colours reach the edge. */
+/** How much of the edge one colour takes to be the ground of a drawing: a stray dot there changes nothing. */
+const GROUND = 0.8;
+
+/** The pixels of the colour that runs along the edge of a drawing; none when several colours share the edge. */
 export function groundOf(flag: Uint8Array): ReadonlySet<number> {
   const onEdge = (i: number): boolean => i < FLAG_W || i >= FLAG_W * (FLAG_H - 1) || i % FLAG_W === 0 || i % FLAG_W === FLAG_W - 1;
   const edge = [...flag.keys()].filter(onEdge);
-  if (edge.some((i) => flag[i] !== flag[0])) return new Set();
-  const ground = new Set(edge);
+  const colour = FLAG_COLOURS.findIndex((_, c) => edge.filter((i) => flag[i] === c).length >= edge.length * GROUND);
+  if (colour < 0) return new Set();
+  const ground = new Set(edge.filter((i) => flag[i] === colour));
   for (const i of ground) {
     const [x, y] = [i % FLAG_W, Math.floor(i / FLAG_W)];
     for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
-      if (nx >= 0 && ny >= 0 && nx < FLAG_W && ny < FLAG_H && flag[ny * FLAG_W + nx] === flag[0]) ground.add(ny * FLAG_W + nx);
+      if (nx >= 0 && ny >= 0 && nx < FLAG_W && ny < FLAG_H && flag[ny * FLAG_W + nx] === colour) ground.add(ny * FLAG_W + nx);
     }
   }
   return ground;

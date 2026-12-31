@@ -59,6 +59,8 @@ describe('own drawing', () => {
     expect(ground.has(0)).toBe(true);
     expect(ground.has(5 * FLAG_W + 5)).toBe(false);
     expect(ground.size).toBe(FLAG_W * FLAG_H - 25);
+    ring[3] = 2;
+    expect(groundOf(ring).size).toBe(FLAG_W * FLAG_H - 26);
   });
 
   it('keeps a drawing that reaches the edge whole', () => {

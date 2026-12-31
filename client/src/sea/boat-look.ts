@@ -17,6 +17,8 @@ export interface BoatLook {
   readonly pattern: SailPattern;
   /** FLAG_W x FLAG_H colour indices, row by row from the top. */
   readonly flag: Uint8Array;
+  /** Stored parts this version cannot read, by letter: saved again as they came. */
+  readonly kept?: Readonly<Record<string, string>>;
 }
 
 const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half'];
@@ -59,12 +61,23 @@ export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes'
 
 /** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>`. */
 export function encodeBoat(b: BoatLook): string {
-  return `h${hex(b.hull)}.s${hex(b.sail)}.t${hex(b.trim)}.p${PATTERNS.indexOf(b.pattern)}.f${Array.from(b.flag, (c) => c.toString(8)).join('')}`;
+  const parts = partsOf(b);
+  if (b.kept) {
+    const fallback = partsOf(DEFAULT_BOAT);
+    // A kept part gives way once the child picks something else than the fallback shown for it.
+    for (const [key, raw] of Object.entries(b.kept)) if (parts[key] === fallback[key]) parts[key] = raw;
+  }
+  return Object.entries(parts).map(([key, value]) => key + value).join('.');
+}
+
+/** The stored value of each part, by its letter. */
+function partsOf(b: BoatLook): Record<string, string> {
+  return { h: hex(b.hull), s: hex(b.sail), t: hex(b.trim), p: String(PATTERNS.indexOf(b.pattern)), f: Array.from(b.flag, (c) => c.toString(8)).join('') };
 }
 
 /** Reads a stored boat; anything missing or off-palette falls back to the default part. */
 export function decodeBoat(text: string | null | undefined): BoatLook {
-  const parts = new Map((text ?? '').split('.').map((p) => [p[0], p.slice(1)] as const));
+  const parts = new Map((text ?? '').split('.').filter(Boolean).map((p) => [p[0]!, p.slice(1)] as const));
   const colour = (key: string, list: readonly number[], fallback: number): number => {
     const v = parseInt(parts.get(key) ?? '', 16);
     return list.includes(v) ? v : fallback;
@@ -72,13 +85,16 @@ export function decodeBoat(text: string | null | undefined): BoatLook {
   const pattern = PATTERNS[Number(parts.get('p'))] ?? DEFAULT_BOAT.pattern;
   const raw = parts.get('f') ?? '';
   const flag = raw.length === FLAG_W * FLAG_H && /^[0-7]+$/.test(raw) ? Uint8Array.from(raw, (c) => Number(c)) : DEFAULT_BOAT.flag.slice();
-  return {
+  const look: BoatLook = {
     hull: colour('h', HULLS, DEFAULT_BOAT.hull),
     sail: colour('s', SAILS, DEFAULT_BOAT.sail),
     trim: colour('t', TRIMS, DEFAULT_BOAT.trim),
     pattern,
     flag,
   };
+  const read = partsOf(look);
+  const kept = [...parts].filter(([key, raw]) => read[key] !== raw);
+  return kept.length ? { ...look, kept: Object.fromEntries(kept) } : look;
 }
 
 /** Flood fill from (x, y) with colour c (the drawer's bucket); returns the pixels changed. */

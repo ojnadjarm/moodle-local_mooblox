@@ -50,6 +50,8 @@ new work is told in its commit message).
 - **Leaving a place frees all of it** (`shell/place-scope.ts`, `gpu-release.ts`): a listener or texture that survives keeps the old world alive.
 - **Solid things claim their ground.** Tests catch floating, overlapping and flickering props (`placement`, `coplanar`, `stairs`,
   `sea-placement`, `headroom`); something new in the world should pass them.
+- **A saved kid or boat never gets lost.** Ids and fields are only ever added (`character.json`, `BOAT_PARTS` in `classes/sea.php`), and
+  `DEFAULT_LOOK` / `DEFAULT_BOAT` say what an older save without the field shows: today's look. The kid's `version` stays 2.
 - **A new user preference** goes in `lib.php` with a clean callback, and in the privacy provider.
 - **A new asset or library** gets its row in `client/public/assets/LICENSES.csv` and `thirdpartylibs.xml`. Assets are CC0. The Marketplace
   also wants no inline `<script>`.

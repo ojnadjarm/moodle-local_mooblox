@@ -1,22 +1,7 @@
 import shared from '../../../../moodle/local/mooblox/character.json';
 
 /** The fields of a character look, as stored in the preference. */
-export type Field =
-  | 'skin'
-  | 'hair'
-  | 'hairc'
-  | 'eyes'
-  | 'eyec'
-  | 'brows'
-  | 'mouth'
-  | 'glasses'
-  | 'glassesc'
-  | 'top'
-  | 'topc'
-  | 'bottom'
-  | 'bottomc'
-  | 'shoes'
-  | 'shoesc';
+export type Field = keyof typeof shared.fields;
 
 /** Look schema version; the server allow-lists the same ids (`character.json`, shared with PHP). */
 export const LOOK_VERSION: number = shared.version;
@@ -92,6 +77,7 @@ export function colourOf(field: Field, id: string): number | null {
 
 /** English label of an option id. */
 export function labelOf(id: string): string {
+  if (id in SKIN) return `Skin ${id.slice(1)}`;
   return LABELS[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 

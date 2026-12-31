@@ -49,14 +49,14 @@ final class character_test extends \advanced_testcase {
     }
 
     /**
-     * A valid look comes back byte for byte; T1302 values stay; anything else becomes ''.
+     * A look keeps every field the server knows, byte for byte; an unknown field or item only loses itself.
      *
      * @param string $value submitted value
-     * @param bool $kept whether the value survives as is
+     * @param string $expected stored value
      */
     #[DataProvider('values')]
-    public function test_clean(string $value, bool $kept): void {
-        $this->assertSame($kept ? $value : '', character::clean($value));
+    public function test_clean(string $value, string $expected): void {
+        $this->assertSame($expected, character::clean($value));
     }
 
     /**
@@ -66,19 +66,32 @@ final class character_test extends \advanced_testcase {
      */
     public static function values(): array {
         $look = self::look();
+        $without = fn(string $field) => json_encode(array_diff_key($look, [$field => 1]));
+        $more = [];
+        for ($i = 10; $i < 60; $i++) {
+            $more["newfield$i"] = "newestitem$i";
+        }
         return [
-            'valid look' => [json_encode($look), true],
-            'legacy body' => ['f', true],
-            'legacy body and colour' => ['c_green', true],
-            'unknown hairstyle' => [json_encode(['hair' => 'mullet'] + $look), false],
-            'unknown colour' => [json_encode(['topc' => '#ff0000'] + $look), false],
-            'extra key' => [json_encode($look + ['pet' => 'cat']), false],
-            'missing key' => [json_encode(array_diff_key($look, ['shoes' => 1])), false],
-            'wrong version' => [json_encode(['v' => 1] + $look), false],
-            'number id' => [json_encode(['skin' => 3] + $look), false],
-            'script' => ['<script>alert(1)</script>', false],
-            'broken json' => ['{"v":2,', false],
-            'legacy unknown colour' => ['c_gold', false],
+            'valid look' => [json_encode($look), json_encode($look)],
+            'legacy body' => ['f', 'f'],
+            'legacy body and colour' => ['c_green', 'c_green'],
+            'unknown hairstyle' => [json_encode(['hair' => 'mullet'] + $look), $without('hair')],
+            'unknown colour' => [json_encode(['topc' => '#ff0000'] + $look), $without('topc')],
+            'number id' => [json_encode(['skin' => 3] + $look), $without('skin')],
+            'nested id' => [json_encode(['skin' => ['s3']] + $look), $without('skin')],
+            'missing key' => [$without('shoes'), $without('shoes')],
+            'extra key' => [json_encode($look + ['pet' => 'cat']), json_encode($look)],
+            'longest look to come' => [json_encode($look + $more), json_encode($look)],
+            'newer version' => [json_encode(['v' => 3] + $look), json_encode($look)],
+            'other field order' => [json_encode(array_reverse($look)), json_encode($look)],
+            'nothing known' => ['{"v":2,"pet":"cat","hair":"mullet"}', ''],
+            'empty object' => ['{}', ''],
+            'list' => ['["s3"]', ''],
+            'text' => ['"s3"', ''],
+            'script' => ['<script>alert(1)</script>', ''],
+            'broken json' => ['{"v":2,', ''],
+            'too long' => [json_encode($look + ['pet' => str_repeat('x', character::MAX)]), ''],
+            'legacy unknown colour' => ['c_gold', ''],
         ];
     }
 
@@ -89,7 +102,7 @@ final class character_test extends \advanced_testcase {
         $this->resetAfterTest();
         $value = json_encode(self::look());
         $this->assertSame($value, \core_user::clean_preference($value, 'local_mooblox_avatar'));
-        $this->assertSame('', \core_user::clean_preference(json_encode(['hair' => 'x'] + self::look()), 'local_mooblox_avatar'));
+        $this->assertSame('', \core_user::clean_preference('{"hair":"x"}', 'local_mooblox_avatar'));
     }
 
     /**
@@ -102,5 +115,16 @@ final class character_test extends \advanced_testcase {
             $this->assertNotEmpty($catalogue['lists'][$list]);
         }
         $this->assertContains('blonde', $catalogue['lists']['hairc']);
+    }
+
+    /**
+     * Children have these ids saved: a list may grow, no id may leave it.
+     */
+    public function test_no_id_was_removed(): void {
+        $saved = json_decode(file_get_contents(__DIR__ . '/fixtures/look_ids.json'), true);
+        $catalogue = character::catalogue();
+        foreach ($saved['fields'] as $field => $list) {
+            $this->assertSame([], array_diff($saved['lists'][$list], $catalogue['lists'][$catalogue['fields'][$field]]), $field);
+        }
     }
 }

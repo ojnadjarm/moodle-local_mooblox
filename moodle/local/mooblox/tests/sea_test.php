@@ -40,13 +40,23 @@ final class sea_test extends \advanced_testcase {
     const BOAT = 'h1e88e5.sfff8ee.tf8f8f8.p1.f';
 
     /**
-     * A valid boat is kept as is; a short flag or a foreign value becomes ''.
+     * A boat keeps every part the server knows; an unknown or broken part only loses itself.
      */
     public function test_clean_boat(): void {
-        $boat = self::BOAT . str_repeat('07', 96);
+        $flag = str_repeat('07', 96);
+        $boat = self::BOAT . $flag;
         $this->assertSame($boat, sea::clean_boat($boat));
-        $this->assertSame('', sea::clean_boat(self::BOAT . '0'));
-        $this->assertSame('', sea::clean_boat($boat . '<b>'));
+        $this->assertSame($boat, sea::clean_boat($boat . '.bnarwhal.nfox'));
+        $this->assertSame($boat, sea::clean_boat('f' . $flag . '.' . substr(self::BOAT, 0, -2)));
+        $this->assertSame($boat, sea::clean_boat($boat . '.b' . str_repeat('x', 300)));
+        $this->assertSame('h1e88e5.p1', sea::clean_boat('h1e88e5.p1'));
+        $this->assertSame('h1e88e5.p1', sea::clean_boat('h1e88e5.sred.t12345.p9.p1.f012'));
+        $this->assertSame(substr(self::BOAT, 0, -2), sea::clean_boat(self::BOAT . '0'));
+        $this->assertSame(substr(self::BOAT, 0, -2), sea::clean_boat($boat . '<b>'));
+        $this->assertSame(substr(self::BOAT, 0, -2), sea::clean_boat($boat . "\n"));
+        $this->assertSame('', sea::clean_boat('bnarwhal.nfox'));
+        $this->assertSame('', sea::clean_boat(''));
+        $this->assertSame('', sea::clean_boat($boat . '.b' . str_repeat('x', sea::BOAT_MAX)));
         $this->assertSame('', sea::clean_boat(['x']));
     }
 

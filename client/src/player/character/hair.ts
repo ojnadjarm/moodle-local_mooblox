@@ -94,3 +94,8 @@ export const HAIRSTYLES: Readonly<Record<string, Style>> = {
     box('head', -0.08, 0.08, 2.3, TOP + 0.02, -0.5, -0.4, c),
   ],
 };
+
+/** Whether a style hangs below the head at the back, where only a look from behind shows it. */
+export function hangs(id: string): boolean {
+  return HAIRSTYLES[id]!(0).some((p) => (p.kind === 'box' || p.kind === 'spike') && p.min[1] < 1.85);
+}

@@ -4,9 +4,12 @@ import type { AvatarFactory } from '../../player/avatar-kit';
 import type { CharacterLook } from '../../player/character/look';
 import { CAMPUS } from '../../world/look';
 import { releaseGpu } from '../../shell/gpu-release';
+import { Portraits } from './portraits';
 
 const SPIN = 0.6;
 const MAX_DPR = 1.5;
+/** Height of the stage under the Surprise me and Undo buttons (px): the kid stands above it. */
+const TOOLS_PX = 60;
 
 /** Turntable preview of one character in its own small renderer; drag to turn, idles otherwise. */
 export class CreatorPreview {
@@ -24,6 +27,8 @@ export class CreatorPreview {
   private compiled: Avatar | null = null;
   /** Callers of `rendererReady` waiting for the renderer the next frame makes. */
   private waiting: ((r: WebGLRenderer | null) => void)[] = [];
+  /** The pictures of the option tiles, painted by this renderer. */
+  readonly portraits: Portraits;
   /** Frames drawn since `start()`. */
   frames = 0;
 
@@ -31,6 +36,7 @@ export class CreatorPreview {
     readonly host: HTMLElement,
     private readonly factory: AvatarFactory,
   ) {
+    this.portraits = new Portraits(factory);
     this.scene.add(new HemisphereLight(CAMPUS.hemi.sky, CAMPUS.hemi.ground, CAMPUS.hemi.intensity));
     const sun = new DirectionalLight(CAMPUS.sun.color, CAMPUS.sun.intensity);
     sun.position.set(...CAMPUS.sun.dir);
@@ -90,6 +96,7 @@ export class CreatorPreview {
       if (!this.resize) this.observe();
       if (!this.drag) this.yaw += SPIN * dt;
       if (this.avatar && this.avatar === this.compiled) {
+        this.portraits.paint(this.renderer, this.scene);
         this.avatar.root.rotation.y = this.yaw;
         this.avatar.update(dt);
         this.renderer.render(this.scene, this.camera);
@@ -141,6 +148,7 @@ export class CreatorPreview {
     this.avatar?.root.removeFromParent();
     this.avatar?.dispose();
     this.avatar = null;
+    this.portraits.dispose();
     const r = this.renderer;
     this.renderer = null;
     if (!r) return;
@@ -161,7 +169,9 @@ export class CreatorPreview {
     this.renderer?.setSize(w, h);
     this.camera.aspect = w / h;
     const tall = h / w;
-    this.camera.position.set(0, 1.75, tall > 1.1 ? 7.4 * Math.min(tall, 1.6) : 7.6);
+    const back = h / Math.max(h / 2, h - TOOLS_PX);
+    this.camera.position.set(0, 1.75, (tall > 1.1 ? 7.4 * Math.min(tall, 1.6) : 7.6) * back);
+    this.camera.setViewOffset(w, h, 0, TOOLS_PX / 3, w, h);
     this.camera.lookAt(0, 1.45, 0);
     this.camera.updateProjectionMatrix();
   }

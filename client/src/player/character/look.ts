@@ -1,7 +1,7 @@
 import { CLOTH, FIELDS, LOOK_VERSION, OPTIONS, type Field } from './catalog';
 
-/** A built character: one allow-listed id per field. */
-export type CharacterLook = { readonly v: number } & { readonly [F in Field]: string };
+/** A built character: one allow-listed id per field; `kept` holds the fields and ids of a newer version, saved again as they came. */
+export type CharacterLook = { readonly v: number; readonly kept?: Readonly<Record<string, string>> } & { readonly [F in Field]: string };
 
 /** The T1302 look: a Kenney skin letter and an optional shirt tint (sRGB hex). */
 export interface LegacyLook {
@@ -9,6 +9,7 @@ export interface LegacyLook {
   readonly tint: number | null;
 }
 
+/** What a saved look without a field shows: never change a value here, only add. */
 export const DEFAULT_LOOK: CharacterLook = {
   v: LOOK_VERSION,
   skin: 's3',
@@ -55,37 +56,34 @@ const LEGACY: Readonly<Record<string, Preset>> = {
 /** Legacy body ids, as the T1302 picker stored them. */
 export const LEGACY_BODIES = Object.keys(LEGACY);
 
-/** True when every field holds an allowed id and the version matches. */
-export function isValidLook(value: unknown): value is CharacterLook {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const o = value as Record<string, unknown>;
-  const keys = Object.keys(o);
-  return (
-    o['v'] === LOOK_VERSION &&
-    keys.length === FIELDS.length + 1 &&
-    FIELDS.every((f) => typeof o[f] === 'string' && OPTIONS[f].includes(o[f] as string))
-  );
-}
-
 /** Character for a T1302 look: its body's preset, the tint as the nearest top colour. */
 export function migrateLegacy(look: LegacyLook): CharacterLook {
   const preset = LEGACY[look.skin] ?? {};
-  const out: Record<string, string | number> = { ...DEFAULT_LOOK, ...preset };
+  const out: Record<string, unknown> = { ...DEFAULT_LOOK, ...preset };
   if (look.tint !== null) {
     out['topc'] = nearestCloth(look.tint);
   }
   return out as CharacterLook;
 }
 
-/** Look from a stored preference: v2 JSON, a T1302 `<body>[_<colour>]` value, or the default. */
+const knows = (field: string, id: string): boolean => FIELDS.includes(field as Field) && OPTIONS[field as Field].includes(id);
+
+/** Look from saved fields: a missing or unknown one shows its default. */
+function readFields(saved: Record<string, unknown>): CharacterLook {
+  const known: Record<string, string> = {};
+  const kept: Record<string, string> = {};
+  for (const [field, id] of Object.entries(saved)) {
+    if (typeof id === 'string') (knows(field, id) ? known : kept)[field] = id;
+  }
+  return { ...DEFAULT_LOOK, ...known, ...(Object.keys(kept).length ? { kept } : {}) };
+}
+
+/** Look from a stored preference: JSON of any version, a T1302 `<body>[_<colour>]` value, or the default. */
 export function parseLook(value: string): CharacterLook {
   const text = value.trim();
   if (text.startsWith('{')) {
     try {
-      const parsed: unknown = JSON.parse(text);
-      return isValidLook(parsed) ? parsed : DEFAULT_LOOK;
+      return readFields(JSON.parse(text) as Record<string, unknown>);
     } catch {
       return DEFAULT_LOOK;
     }
@@ -98,31 +96,38 @@ export function parseLook(value: string): CharacterLook {
   return migrateLegacy({ skin: match[1]!, tint: colour ?? null });
 }
 
-/** Compact preference value: fields in schema order. */
+/** Compact preference value: fields in schema order, then what a newer version added. */
 export function encodeCharacter(look: CharacterLook): string {
-  const out: Record<string, string | number> = { v: LOOK_VERSION };
+  const out: Record<string, unknown> = { v: LOOK_VERSION };
   for (const f of FIELDS) {
     out[f] = look[f];
   }
-  return JSON.stringify(out);
+  return JSON.stringify({ ...out, ...look.kept });
 }
 
-/** A random valid look; glasses on one kid in three. */
-export function randomLook(random: () => number = Math.random): CharacterLook {
+/** A random valid look; glasses on one kid in three. Fields only a newer version knows stay as in `from`. */
+export function randomLook(random: () => number = Math.random, from?: CharacterLook): CharacterLook {
   const pick = (list: readonly string[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))]!;
-  const out: Record<string, string | number> = { v: LOOK_VERSION };
+  const out: Record<string, unknown> = { v: LOOK_VERSION };
   for (const f of FIELDS) {
     out[f] = pick(OPTIONS[f]);
   }
   if (random() < 0.67) {
     out['glasses'] = 'none';
   }
-  return out as CharacterLook;
+  return FIELDS.reduce(dropKept, { ...(out as CharacterLook), ...(from?.kept ? { kept: from.kept } : {}) });
 }
 
 /** Same look with one field changed. */
 export function withField(look: CharacterLook, field: Field, id: string): CharacterLook {
-  return { ...look, [field]: id };
+  return { ...dropKept(look, field), [field]: id };
+}
+
+/** The look without the unknown id kept for `field`: the child chose another. */
+function dropKept(look: CharacterLook, field: Field): CharacterLook {
+  if (look.kept?.[field] === undefined) return look;
+  const { [field]: _, ...kept } = look.kept;
+  return { ...look, kept };
 }
 
 function nearestCloth(tint: number): string {

@@ -5,7 +5,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
-import type { HomeIsland } from '../../src/boot/sea';
+import type { HomeIsland } from '../../src/boot/sea-rig';
 import { hubIsland } from '../../src/hub/hub-island';
 import { HUB_WORLD } from '../../src/hub/hub-layout';
 import { portArt } from '../../src/sea/port-art';

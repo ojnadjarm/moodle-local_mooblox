@@ -1,6 +1,5 @@
 import type { AudioEngine } from '../audio/engine';
 import type { WorldView } from '../boot/app';
-import type { SeaView } from '../boot/sea';
 import { renderGlobalBook, DEFAULT_GLOBAL_BOOK_STRINGS } from '../book/global-book';
 import type { MarkStore } from '../domain/destination';
 import { courseTarget } from '../marks/mark-target';
@@ -19,7 +18,7 @@ import { fill, type HubStrings } from './hub-strings';
 import { RainbowArches } from './rainbow-arch';
 import { ARCH, feet } from './rainbow-arch-plan';
 import { MarkBeam } from './mark-beam';
-import type { GateSkip } from '../boot/sea';
+import type { GateSkip, SeaView } from '../boot/sea-rig';
 import { LIGHTHOUSE } from '../sea/light-art';
 import { WATER_Y } from '../world/dressing';
 import { FarBeam, farBeamSpot } from '../travel/far-beam';

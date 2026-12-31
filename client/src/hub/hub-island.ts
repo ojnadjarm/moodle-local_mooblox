@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import type { HomeIsland } from '../boot/sea';
+import type { HomeIsland } from '../boot/sea-rig';
 import { portPoint, type Harbour } from '../sea/ports';
 import { chimney } from '../world/chimney';
 import { paintPlace, playground, WATER_Y, type Critter, type District, type Dressing, type Hangout, type LifeSpot, type Obstacle, type Placement, type Segment, type TerrainPart } from '../world/dressing';

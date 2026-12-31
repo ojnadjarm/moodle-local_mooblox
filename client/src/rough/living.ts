@@ -9,7 +9,7 @@ import { CLIMATE, GUST_GLSL } from '../world/climate';
 import { setWakes } from '../world/island-wake';
 import { lawnTest } from '../world/ground-scatter';
 import { lawnColour } from '../world/lawn-colour';
-import { limb, join, plate } from '../world/loft';
+import { join, plate } from '../world/loft';
 import { facet } from '../world/landmarks/shapes';
 import { CAMPUS } from '../world/look';
 import { seededRandom } from '../world/random';
@@ -69,7 +69,6 @@ export function living(rig: SeaRig, moment: Moment, island: number): void {
   if (show) finish();
   else {
     grass();
-    trees();
     leaves();
     folk();
     if (snowy) lights(), snowfall(), splash();
@@ -186,40 +185,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     steps.push(() => kid.value.set(focus.x, 0, focus.z));
   }
 
-  /** Two old maples on the rim, crowns leaning with the wind. */
-  function trees(): void {
-    for (const [u, v, k, seed] of [[-3, 21.5, 1.5, 1], [5.5, 20.5, 1.15, 2], [3, -21, 1.35, 3]] as const) {
-      const rand = seededRandom(seed * 77);
-      const at = f.at(u, v);
-      const parts = [limb([[0, -0.2, 0, 0.5], [0.1, 1.2, 0, 0.34], [0.35, 2.4, 0.1, 0.28], [0.9, 3.6, 0.1, 0.2]], 0x7a4a3a, 6), limb([[0.3, 2.1, 0.1, 0.2], [-0.4, 3.0, 0.4, 0.14], [-0.8, 3.8, 0.5, 0.1]], 0x7a4a3a, 5)];
-      const blobs = [[0.9, 4.4, 0, 1.7], [-0.7, 4.2, 0.6, 1.2], [2.1, 4.0, 0.5, 1.15], [1.5, 5.5, -0.4, 1.15], [0.4, 3.9, -1.1, 1.1], [2.9, 4.7, -0.2, 0.8]] as const;
-      const tones = [0xd8432c, 0xee6a2e, 0xf6a13a];
-      for (const [x, y, z, r] of blobs) {
-        const b = facet(new IcosahedronGeometry(r, 1), tones[Math.floor(rand() * 3)]!, x, y, z);
-        const [p, c, k2] = [b.getAttribute('position'), b.getAttribute('color') as BufferAttribute, new Color()];
-        for (let i = 0; i < p.count; i++) {
-          const n = 0.92 + rand() * 0.02;
-          p.setXYZ(i, x + (p.getX(i) - x) * n, y + (p.getY(i) - y) * n * 0.88, z + (p.getZ(i) - z) * n);
-          k2.fromBufferAttribute(c, i).multiplyScalar(0.62 + 0.5 * Math.min(1, Math.max(0, (p.getY(i) - y) / r + 0.55)));
-          c.setXYZ(i, k2.r, k2.g, k2.b);
-        }
-        b.computeVertexNormals();
-        parts.push(b);
-      }
-      const geo = sceneryGeometry(join(parts));
-      const [p, sway] = [geo.getAttribute('position'), new Float32Array(geo.getAttribute('position').count)];
-      for (let i = 0; i < sway.length; i++) sway[i] = Math.min(1.5, Math.max(0, p.getY(i) - 2) * 0.42);
-      geo.setAttribute('sway', new BufferAttribute(sway, 1));
-      const tree = new Mesh(geo, view.kit.scenery);
-      tree.position.copy(at).setY(-0.05);
-      tree.rotation.y = Math.atan2(-wind.z, wind.x);
-      tree.scale.setScalar(k);
-      tree.castShadow = tree.receiveShadow = true;
-      g.add(tree);
-    }
-  }
-
-  /** Leaves: drifts on the ground under the trees, and a few on the wind. */
+  /** Leaves: the heap the cubs play in, and a few that show the wind. */
   function leaves(): void {
     if (snowy) return;
     const rand = seededRandom(9);
@@ -227,18 +193,17 @@ gl_Position = projectionMatrix * mvPosition;`);
     leaf.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, -0.2, 0.13, 0.05, 0, 0, 0, 0.22, 0, 0, -0.2, 0, 0, 0.22, -0.13, 0.05, 0]), 3));
     leaf.computeVertexNormals();
     const fly = 40;
-    const lie = 420;
+    const lie = 130;
     const mesh = new InstancedMesh(leaf, new MeshLambertMaterial({ side: DoubleSide }), fly + lie);
     mesh.frustumCulled = false;
     const tones = [0xd8432c, 0xf07a2e, 0xf6b03a, 0xc9362e, 0xffcf5a];
     const [o, c] = [new Object3D(), new Color()];
     for (let i = 0; i < fly + lie; i++) mesh.setColorAt(i, c.set(tones[Math.floor(rand() * tones.length)]!));
-    const heaps = [[-3, 19], [5, 18.5], [3, -18.5], [12, 6.5], [15, -7]] as const;
+    const [hu, hv] = [12, 5.4];
     for (let i = 0; i < lie; i++) {
-      const [u, v] = heaps[i % heaps.length]!;
       const a = rand() * 6.28;
-      const d = rand() ** 0.8 * (i % 5 > 2 ? 3 : 4.5);
-      o.position.copy(f.at(u + Math.cos(a) * d, v + Math.sin(a) * d, 0.05 + rand() * 0.05));
+      const d = rand() ** 0.8 * 2.6;
+      o.position.copy(f.at(hu + Math.cos(a) * d, hv + Math.sin(a) * d, 0.05 + rand() * 0.05));
       o.rotation.set(rand() * 0.5, rand() * 6.28, rand() * 0.5);
       o.scale.setScalar(0.8 + rand() * 0.6);
       o.updateMatrix();
@@ -487,23 +452,25 @@ gl_Position = projectionMatrix * mvPosition;`);
       return m;
     };
     const cubs: readonly (readonly [Pose, number, number, number, readonly [number, number], number])[] = snowy
-      ? [['dive', 13.2, 5.3, -0.12, HOLE, 1.25], ['sit', 9.6, 5.6, 0, HOLE, 1.25], ['curl', -9.6, -6.4, 0, [10, 0], 1.4]]
-      : [['leap', 13.7, 5.7, 0.2, [10.2, 3.4], 1.2], ['bow', 10.2, 3.4, 0, [14, 5.4], 1.3], ['curl', -9.6, -6.4, 0, [10, 0], 1.4]];
+      ? [['dive', 13.2, 5.3, -0.12, HOLE, 1.25], ['sit', 9.6, 5.6, 0, HOLE, 1.25]]
+      : [['leap', 13.7, 5.7, 0.2, [10.2, 3.4], 1.2], ['bow', 10.2, 3.4, 0, [14, 5.4], 1.3], ['curl', 13.4, -4.9, 0, [18, -1], 1.3]];
     for (const [pose, u, v, y, to, k] of cubs) put(cub(pose), u, v, y, to, k);
     put(heron(), 8.7, -4.5, -0.1, [9.4, 0], 0.95);
     if (!snowy) geese();
   }
 
-  /** Geese going south on the wind: the season passes over every island. */
+  /** Geese that fly to the next island of the path. */
   function geese(): void {
+    const next = view.layout.zones[island + 1]!;
+    const way = new Vector3(next.x - zone.x, 0, next.z - zone.z).normalize();
     const parts: BufferGeometry[] = [];
     const lead = f.at(-40, -14, 31);
-    const side = new Vector3(-wind.z, 0, wind.x);
+    const side = new Vector3(-way.z, 0, way.x);
     for (let i = -6; i <= 6; i++) {
-      const p = lead.clone().addScaledVector(wind, -Math.abs(i) * 2.6).addScaledVector(side, i * 2.2 + (i % 2) * 0.4);
+      const p = lead.clone().addScaledVector(way, -Math.abs(i) * 2.6).addScaledVector(side, i * 2.2 + (i % 2) * 0.4);
       p.y += (i % 3) * 0.4;
       const flap = 0.5 + 0.5 * Math.sin(i * 2.1);
-      const [t, w] = [wind, side];
+      const [t, w] = [way, side];
       const q = (a: number, b: number, y: number): [number, number, number] => [p.x + t.x * a + w.x * b, p.y + y, p.z + t.z * a + w.z * b];
       parts.push(plate([q(1.3, 0, 0), q(0.1, 0.16, 0), q(-0.8, 0, 0), q(0.1, -0.16, 0)], 0.16, 0x5a5568));
       for (const k of [-1, 1]) parts.push(plate([q(0.4, 0, 0.05), q(0, k * 1.5, 0.3 + flap * 0.9), q(-0.4, 0, 0.05)], 0.06, 0x7a7488));

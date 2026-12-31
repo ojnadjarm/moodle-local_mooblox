@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.72 (the big button only at a thing to use)';
-$plugin->version = 2026122223;
+$plugin->release = '0.3.73 (clean-up: a lighter download, islands built faster)';
+$plugin->version = 2026122224;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

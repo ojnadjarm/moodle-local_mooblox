@@ -54,6 +54,9 @@ const AMBIENCE_EVERY = 0.25;
 const XP_AFTER_COMPLETE = 2;
 const SAVE_DELAY_MS = 800;
 
+/** How loud the bell is `d` m from its tower: full on its island, never lost at sea. */
+export const bellGain = (d: number): number => Math.max(0.4, Math.min(1, 1 - (d - 30) / 200));
+
 /** Fountains of the dressing: the tiered spawn fountain plus every kit fountain. */
 function fountains(view: WorldView): Fountain[] {
   const spawn = view.layout.hubs[0];
@@ -193,6 +196,17 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
     if (cue === 'levelup' || (cue === 'xp' && performance.now() / 1000 - completedAt > XP_AFTER_COMPLETE)) engine.play(cue);
   });
 
+  const at = player.body.position;
+  // The Timekeeper's bell carries over the whole sea, softer from afar; the record of the Music House turns to the music.
+  const works = view.works;
+  if (works) {
+    works.ready = () => engine.context !== null;
+    works.onRing = () => {
+      const tower = view.dressing.works?.find((w) => w.kind === 'timekeeper');
+      if (tower) engine.play('bell', bellGain(Math.hypot(tower.x - at.x, tower.z - at.z)));
+    };
+  }
+
   const ambience = new Ambience(engine);
   let islandAt = -1;
   let ambienceIn = 0;
@@ -200,10 +214,10 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   let shows = 0;
   let listenIn = 0;
   let waterIn = 0;
-  const at = player.body.position;
   const m = view.stage.camera.matrixWorld.elements;
   view.onFrame((dt) => {
     if (!engine.context) return;
+    if (works) works.playing = engine.audible;
     music.play(track());
     const cue = footfall.update(at.x, at.z, player.body.onGround, dt);
     if (cue === 'step') engine.play(`step-${surfaceAt(floor, at.x, at.z)}`);

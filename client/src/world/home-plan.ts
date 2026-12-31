@@ -2,7 +2,7 @@
  * The course's main island at sea (island 0), laid by hand in its own frame: `u` metres from the island's centre towards its
  * port, `v` to the right of a kid facing out to sea (the port frame's `v`, `ports.ts`). Pure data shared by the designer,
  * the sea and the tests. The arrival reads as one walk: quay, the two small shops either side, the name gateway, the
- * fountain plaza, the stair up to the clock tower; side walks to the hall's lawn and the market, two cottages behind.
+ * fountain plaza, the stair up to the Timekeeper; side walks to the hall's lawn and the market, the Spyglass and Music House behind.
  */
 
 /** The main island's reach (m): a little bigger than the round plaza islands it was (22), still well under the hub's 36. */
@@ -48,13 +48,19 @@ export const MARKET: HomeSpot = { u: 0, v: -19, turn: Math.PI / 2 };
 /** The playground on the front-right lawn, facing the plaza. */
 export const PARK: HomeSpot = { u: 9.2, v: 17.2, turn: -2.06 };
 
-/** The cottages on the back diagonals: kit id, height, roof colour, doors to the plaza. */
-export const COTTAGES: readonly (HomeSpot & { readonly id: string; readonly h: number; readonly roof: number })[] = [
-  { u: -8.6, v: 14.8, turn: -1.04, id: 'suburb/building-type-a', h: 3.6, roof: 0xf07a5f },
-  { u: -8.6, v: -14.8, turn: 1.04, id: 'suburb/building-type-h', h: 3.8, roof: 0x2fa39a },
+/** A box only the kid bumps into, in its building's own frame: the middle [x, y, z] and the size. */
+export interface Guard {
+  readonly at: readonly [number, number, number];
+  readonly size: readonly [number, number, number];
+}
+
+/** The two houses on the back diagonals, doors to the plaza: the discs they stand on in their own frame ([x, z, r]) and what guards their moving parts. */
+export const HOUSES: readonly (HomeSpot & { readonly id: 'music' | 'spyglass'; readonly discs: readonly (readonly [number, number, number])[]; readonly guard: Guard })[] = [
+  { u: -8.6, v: 14.8, turn: -1.04, id: 'music', discs: [[-1.1, 0, 1.9], [1.1, 0, 1.9], [-1.05, 2.4, 1.1]], guard: { at: [2.65, 1.5, 0.35], size: [1, 2, 1.9] } },
+  { u: -8.6, v: -14.8, turn: 1.04, id: 'spyglass', discs: [[-1.6, 0, 1.8], [0.6, 0, 1.8], [2.9, 0, 1.2], [2.7, 1.8, 0.9], [-2.85, 1.75, 0.4]], guard: { at: [4.15, 2.15, 0], size: [1.1, 2, 1.9] } },
 ];
 
-/** Groves framing the island: the front corners (out of the walk's view) and between the cottages and the side walks' ends. */
+/** Groves framing the island: the front corners (out of the walk's view) and between the houses and the side walks' ends. */
 export const GROVES: readonly { readonly u: number; readonly v: number }[] = [
   { u: 13.6, v: -18.4 },
   { u: -4.4, v: 22.4 },
@@ -73,7 +79,7 @@ export const BEDS: readonly { readonly u: number; readonly v: number; readonly r
 /** The flowers of the plaza's planters, a colour to each quarter between two walks (from the harbour walk on, towards the hall). */
 export const QUARTERS: readonly number[] = [0xf06c8a, 0xf6c445, 0x9a7be0, 0xfff4e0];
 
-/** How far back (m from the centre) the clock tower's shelf may begin: the cottages and side lawns keep the ground before it. */
+/** How far back (m from the centre) the Timekeeper's shelf may begin: the houses and side lawns keep the ground before it. */
 export const SHELF_NEAR = 13.6;
 
 /** A point in the island's frame as world x, z: `c` the island's centre, `b` its port's bearing (atan2(z, x)). */

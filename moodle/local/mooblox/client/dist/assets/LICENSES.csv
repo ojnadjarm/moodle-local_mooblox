@@ -205,3 +205,5 @@ file,pack,author,license,source,sha256_16
 "audio/warp.m4a","MOOBLOX synthesised warp and lift whooshes (tools/intake-audio.mjs)","MOOBLOX contributors","CC0-1.0","https://github.com/ojnadjarm/moodle-local_mooblox","f733034aecece321"
 "audio/lift.ogg","MOOBLOX synthesised warp and lift whooshes (tools/intake-audio.mjs)","MOOBLOX contributors","CC0-1.0","https://github.com/ojnadjarm/moodle-local_mooblox","6032a53adad36cb4"
 "audio/lift.m4a","MOOBLOX synthesised warp and lift whooshes (tools/intake-audio.mjs)","MOOBLOX contributors","CC0-1.0","https://github.com/ojnadjarm/moodle-local_mooblox","bd3ed17775aaabdf"
+"audio/bell.ogg","MOOBLOX synthesised tower bell (tools/intake-audio.mjs)","MOOBLOX contributors","CC0-1.0","https://github.com/ojnadjarm/moodle-local_mooblox","4454d5741d0e2129"
+"audio/bell.m4a","MOOBLOX synthesised tower bell (tools/intake-audio.mjs)","MOOBLOX contributors","CC0-1.0","https://github.com/ojnadjarm/moodle-local_mooblox","9cb76277b413bbc7"

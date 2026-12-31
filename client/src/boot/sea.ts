@@ -44,6 +44,7 @@ import { IslandBuilder } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
 import type { Circle, WorldLayout } from '../world/layout';
+import { HomeWorks } from '../world/clockwork';
 import { startLife } from '../world/life';
 import { CAMPUS } from '../world/look';
 import { MaterialKit } from '../world/material-kit';
@@ -172,7 +173,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const settings = QUALITY[tier];
   installHaze();
   const kit = new MaterialKit(settings.materials);
-  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.plants]) withWake(m);
+  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
   const look = CAMPUS;
   const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
@@ -893,6 +894,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const rebuilt = new Set<(before: WorldLayout, after: WorldLayout) => void>();
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
+  const works = new HomeWorks();
+  /** Rings the Timekeeper's bell for a section finished since the last look, here or on Moodle's own pages. */
+  const ringFor = (w: WorldData): void => {
+    if (!deps.home && save.ring(w.sections.filter((s) => tracked(s) > 0 && finished(s)).map((s) => s.id))) works.call();
+  };
+  ringFor(world);
   const view = {
     get world() {
       return world;
@@ -907,6 +914,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return props;
     },
     kit,
+    works,
     quality: { tier },
     get dressing() {
       return viewDressing;
@@ -934,6 +942,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const before = world;
       world = w;
       (ctx as { world: WorldData }).world = w;
+      ringFor(w);
       // Islands, activities or sections that come or go are built in place (T2807); only a failure there rebuilds the course.
       if (structureKey(w) !== structureKey(before)) {
         try {

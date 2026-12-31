@@ -4,7 +4,8 @@ import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { toWorld } from '../../src/domain/mapper';
 import type { WorldData } from '../../src/domain/types';
 import { seaWorld } from '../helpers/sea-world';
-import { library, clockTower, lighthouse, science, stadium, theatre } from '../../src/world/landmarks/landmarks';
+import { library, lighthouse, science, stadium, theatre } from '../../src/world/landmarks/landmarks';
+import { timekeeper } from '../../src/world/landmarks/timekeeper';
 import { pickThemes } from '../../src/world/landmarks/themes';
 import { CAMPUS } from '../../src/world/look';
 
@@ -19,7 +20,7 @@ describe('district themes', () => {
 });
 
 describe('landmarks', () => {
-  const builders = { clockTower, library, science, stadium, theatre, lighthouse };
+  const builders = { timekeeper, library, science, stadium, theatre, lighthouse };
   for (const [name, build] of Object.entries(builders)) {
     it(`${name} is faceted, finite and within its budget`, () => {
       const lm = build(CAMPUS.palette, 0x2fa39a, 0x1f7a78);

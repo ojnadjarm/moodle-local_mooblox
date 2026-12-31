@@ -82,6 +82,22 @@ export const rock = (r: number, colour: number, x = 0, y = 0, z = 0, sy = 0.7): 
 export const disc = (r: number, depth: number, sides: number, colour: number, x = 0, y = 0, z = 0): BufferGeometry =>
   facet(new CylinderGeometry(r, r, depth, sides).rotateX(Math.PI / 2), colour, x, y, z);
 
+/** Non-indexed `g` without its faces that look along (x, y, z): what a wall or the ground behind them hides. */
+export function without(g: BufferGeometry, x: number, y: number, z: number): BufferGeometry {
+  const n = g.getAttribute('normal');
+  const keep = Array.from({ length: n.count / 3 }, (_, t) => t).filter((t) => n.getX(t * 3) * x + n.getY(t * 3) * y + n.getZ(t * 3) * z < 0.99);
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const s = a.itemSize * 3;
+    const out = new Float32Array(keep.length * s);
+    keep.forEach((t, i) => out.set((a.array as Float32Array).subarray(t * s, (t + 1) * s), i * s));
+    g.setAttribute(name, new BufferAttribute(out, a.itemSize));
+  }
+  return g;
+}
+
+/** A disc on a wall or a dial: no back. */
+export const plaque = (r: number, depth: number, sides: number, colour: number, x = 0, y = 0, z = 0): BufferGeometry => without(disc(r, depth, sides, colour, x, y, z), 0, 0, -1);
+
 /** Repaints every other face group (`run` triangles each) with `b`: stripes on tents, panes on glass. */
 export function alternate(g: BufferGeometry, b: number, run: number): BufferGeometry {
   const c = new Color(b);

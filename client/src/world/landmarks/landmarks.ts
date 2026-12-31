@@ -62,31 +62,6 @@ const arch = (w: number, h: number, fill: number, rim: number, x: number, y: num
   box(w, h - w / 2, 0.1, fill, x, y, z), disc(w / 2, 0.1, 10, fill, x, y + h - w / 2, z),
 ];
 
-/** Hub: clock tower on a stepped plinth, arched door, four clock faces, a flared curved roof and a rooster vane (17 m). */
-export const clockTower: LandmarkBuilder = (p, accent, shade) => {
-  const parts: BufferGeometry[] = [box(4.8, 0.35, 4.8, p.trimShade), box(4.2, 0.35, 4.2, p.trim, 0, 0.35), box(3.2, 7, 3.2, p.wall, 0, 0.7)];
-  for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]] as const) parts.push(box(0.5, 7, 0.5, p.trim, x, 0.7, z));
-  parts.push(box(3.6, 0.35, 3.6, p.trim, 0, 4.3), box(3.7, 0.4, 3.7, p.trimShade, 0, 7.7));
-  parts.push(...arch(1.1, 2.3, p.woodDark, p.trim, 0, 0.7, 1.62));
-  for (const z of [-1.62, 1.62]) parts.push(...arch(0.5, 1.1, WINDOW, p.trim, 0, 5, z));
-  for (const x of [-1.62, 1.62]) parts.push(...arch(0.5, 1.1, WINDOW, p.trim, 0, 5, 0).map((g) => g.rotateY(Math.PI / 2).translate(x, 0, 0)));
-  parts.push(box(3.4, 3.1, 3.4, p.wall, 0, 8.1));
-  for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]] as const) parts.push(box(0.45, 3.1, 0.45, p.trim, x, 8.1, z));
-  parts.push(box(4.1, 0.45, 4.1, p.trim, 0, 11.2));
-  const faces: [number, number, number][] = [[0, 1.76, 0], [0, -1.76, Math.PI], [1.76, 0, Math.PI / 2], [-1.76, 0, -Math.PI / 2]];
-  for (const [fx, fz, turn] of faces) {
-    const face = [disc(1.3, 0.1, 16, accent, 0, 9.65, 0), disc(1.1, 0.14, 16, WHITE, 0, 9.65, 0.03), box(0.12, 0.8, 0.06, INK, 0, 9.6, 0.12), box(0.6, 0.12, 0.06, INK, 0.25, 9.6, 0.12)];
-    for (const g of face) parts.push(g.rotateY(turn).translate(fx, 0, fz));
-  }
-  // Flared roof: curved hips that kick out at the eaves (4 sides, faceted so the hips stay crisp).
-  parts.push(lathe([[3.3, 0], [3.05, 0.22], [2.45, 0.8], [1.7, 1.75], [0.95, 2.9], [0.35, 3.9], [0, 4.3]], 4, accent, 0, 11.65, 0, false, Math.PI / 4));
-  parts.push(prism(2.3, 2.3, 0.18, 4, shade, 0, 11.6, 0, false).rotateY(Math.PI / 4));
-  parts.push(prism(0.06, 0.06, 1.2, 6, INK, 0, 15.8), prism(0.22, 0.22, 0.3, 8, GOLD, 0, 15.9), box(1.2, 0.08, 0.08, INK, 0, 16.5));
-  parts.push(cone(0.3, 0.35, 3, GOLD, 0.6, 16.4, 0));
-  parts.push(box(0.5, 0.32, 0.14, GOLD, 0, 16.75), box(0.16, 0.3, 0.14, GOLD, 0.2, 17.05), cone(0.22, 0.42, 4, GOLD, -0.3, 16.85, 0).rotateZ(0.3));
-  return done(parts, [], 17.3, 3.2, null);
-};
-
 /** Library: podium with a grand stair, four-column portico and pediment, a drum of round windows and a ribbed dome (10 m). */
 export const library: LandmarkBuilder = (p, accent, shade) => {
   const parts: BufferGeometry[] = [box(8.2, 0.5, 6.8, p.trimShade, 0, 0, -0.8), box(7.6, 0.5, 6.2, p.trim, 0, 0.5, -0.8)];

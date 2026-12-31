@@ -37,7 +37,7 @@ layout and better colour; texture resolution is never the lever.
 
 ## 3. Composition rules
 
-1. **One focal landmark per view.** The hub has the tallest object in the world (clock tower). Each district has one hero
+1. **One focal landmark per view.** The hub has the tallest object in the world (the Timekeeper, a clock tower). Each district has one hero
    landmark, the tallest object in that district, placed where the bridge from the hub points at it.
 2. **Scale contrast: big, medium, small.** Per district: 1 landmark (big, 10-16 m), 3-6 medium buildings or kiosks (4-7 m),
    small dressing (0.3-2 m) in clusters. Never fill a district with medium-only objects.
@@ -140,7 +140,7 @@ Districts get a theme (from the section's dominant activity purpose, else in ord
 
 | Theme | Landmark | Accent | Medium pieces |
 | --- | --- | --- | --- |
-| Hub | Clock tower on a stepped plinth, arched door, flared curved teal roof, rooster vane; fountain centrepiece | teal | market stalls, planters, lamp pairs |
+| Hub | The Timekeeper, a stone wizard: his cloak is the tower, brass works in its opening, the clock in his hands, a bell on his teal hat; Spyglass House and Music House beside him; fountain centrepiece | teal | market stalls, planters, lamp pairs |
 | Library | Podium with a grand stair, four-column portico and pediment, drum of round windows, ribbed dome | teal | book kiosk, reading garden, giant open book |
 | Science | Big faceted glass greenhouse dome with white ribs, round-nosed rocket by its gantry | lime / white | telescope, planters, weather mast |
 | Sports | Mini stadium ring, curved canopy over the back stand, arched gate, coral flags | coral | goal, bleachers, track loop |

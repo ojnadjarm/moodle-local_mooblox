@@ -34,6 +34,7 @@ import { Controls } from '../player/controls';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { islandGrid, WalkGrid } from '../world/walk-grid';
+import type { HomeWorks } from '../world/clockwork';
 import { Stage } from '../world/stage';
 import { HallwayLog } from '../world/hallway';
 
@@ -71,6 +72,8 @@ export interface WorldView {
   sparkle(x: number, y: number, z: number): void;
   /** Island-change log: background build times, safety-net builds, how hazed each island was when it switched on. */
   readonly hallway: HallwayLog;
+  /** At sea: the bell and the record of the course's main island. */
+  readonly works?: HomeWorks;
   /** At sea: clicks and taps on the world; places and activities add what they offer. */
   readonly pointing?: Pointing;
   /** On the boat, where no activity is in reach (at sea). */

@@ -135,7 +135,7 @@ export function drawIsland(ctx: CanvasRenderingContext2D, d: DrawnIsland, u: num
 
   if (d.home) homePlaza(ctx, cx, cy, r, u, c);
   for (const t of trees(d, u)) tree(ctx, t, c, d.awake ? 0.22 : 0.07);
-  if (d.home) clockTower(ctx, cx + r * 0.06, cy - r * 0.02, Math.max(4 * u, r * 0.11), c);
+  if (d.home) timekeeper(ctx, cx + r * 0.06, cy - r * 0.02, Math.max(4 * u, r * 0.11), c);
 }
 
 interface Tree {
@@ -239,40 +239,35 @@ function homePlaza(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
   }
 }
 
-/** The hub's clock tower: a stone shaft with a teal spire, standing up off the paper. */
-function clockTower(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, c: (h: string) => string): void {
+/** The hub's Timekeeper: a stone wizard in a teal hat holding his clock, standing up off the paper. */
+function timekeeper(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, c: (h: string) => string): void {
   const h = w * 2.7;
-  ctx.fillStyle = 'rgba(30, 60, 25, 0.25)';
+  const shape = (fill: string, ...pts: readonly (readonly [number, number])[]): void => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (const [px, py] of pts) ctx.lineTo(x + px * w, y - py * h);
+    ctx.closePath();
+    ctx.fill();
+  };
+  shape('rgba(30, 60, 25, 0.25)', [-0.6, 0], [0.6, 0], [2.0, -0.18], [1.0, -0.22]);
+  // His cloak and head, lit from the left.
+  shape(c('#efe9dc'), [-0.62, 0], [0, 0], [0, 1.05], [-0.36, 1.05]);
+  shape(c('#c9bfac'), [0, 0], [0.62, 0], [0.36, 1.05], [0, 1.05]);
+  // The hat: a wide brim and a bent point.
+  shape(c('#38b2a0'), [-0.78, 0.98], [0, 0.92], [0, 1.62], [-0.34, 1.08]);
+  shape(c('#22786c'), [0, 0.92], [0.78, 0.98], [0.34, 1.08], [0.42, 1.56], [0, 1.62]);
   ctx.beginPath();
-  ctx.moveTo(x - w / 2, y);
-  ctx.lineTo(x + w / 2, y);
-  ctx.lineTo(x + w / 2 + h * 0.55, y + h * 0.18);
-  ctx.lineTo(x - w / 2 + h * 0.55, y + h * 0.22);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = c('#efe9dc');
-  ctx.fillRect(x - w / 2, y - h, w / 2, h);
-  ctx.fillStyle = c('#c9bfac');
-  ctx.fillRect(x, y - h, w / 2, h);
-  ctx.beginPath();
-  ctx.moveTo(x - w * 0.62, y - h);
-  ctx.lineTo(x, y - h - w * 1.5);
-  ctx.lineTo(x, y - h);
-  ctx.closePath();
-  ctx.fillStyle = c('#38b2a0');
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x + w * 0.62, y - h);
-  ctx.lineTo(x, y - h - w * 1.5);
-  ctx.lineTo(x, y - h);
-  ctx.closePath();
-  ctx.fillStyle = c('#22786c');
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x - w * 0.02, y - h * 0.72, w * 0.27, 0, Math.PI * 2);
+  ctx.arc(x, y - h * 0.56, w * 0.42, 0, Math.PI * 2);
   ctx.fillStyle = '#fff';
   ctx.fill();
+  ctx.strokeStyle = c('#c8962e');
+  ctx.lineWidth = Math.max(0.8, w * 0.12);
+  ctx.stroke();
   ctx.strokeStyle = c('#2b2f3a');
-  ctx.lineWidth = Math.max(0.8, w * 0.1);
+  ctx.lineWidth = Math.max(0.6, w * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(x, y - h * 0.56 - w * 0.28);
+  ctx.lineTo(x, y - h * 0.56);
+  ctx.lineTo(x + w * 0.2, y - h * 0.56);
   ctx.stroke();
 }

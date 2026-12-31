@@ -36,6 +36,8 @@ export class MaterialKit {
   readonly scenery: Material;
   /** The scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
   readonly sceneryInstanced: Material;
+  /** Plastic for the moving parts of buildings (`clockwork.ts`), a program of its own: they are skinned. */
+  readonly jointed: Material;
   /** Grass and flowers of the section islands (`planting.ts`): the same wind, and they bow where the kid walks. */
   readonly plants: Material;
   /** Seconds the sway runs on; the frame loop advances it. */
@@ -55,6 +57,8 @@ export class MaterialKit {
     withAtlas(this.scenery, this.atlas, 'mooblox-sway');
     this.sceneryInstanced = swayMaterial(tier, this.time);
     withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway');
+    this.jointed = plasticMaterial(tier, null);
+    withAtlas(this.jointed, this.atlas, 'mooblox-plastic');
     this.plants = plantMaterial(this.time, tier === 'low');
   }
 

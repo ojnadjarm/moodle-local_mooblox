@@ -42,6 +42,11 @@ const whoosh = (f0, f1, len) =>
 /** A duck quack made from a gliding buzz through a nasal band: start and end pitch (Hz), length (s). */
 const quack = (f0, f1, len) =>
   `aevalsrc='0.8*(2*mod(${f0}*t+(${f1}-${f0})*t*t/(2*${len}),1)-1)*sin(PI*min(t/${len},1))^0.6':s=44100:d=${len},bandpass=f=1250:w=1100,equalizer=f=2600:t=q:w=2:g=6,lowpass=f=5000`;
+/** A bell struck at the times `at` (s) into `len` s: partials [ratio, level, seconds to fade] over a strike note of f Hz, as a cast bell has them. */
+const PARTIALS = [[0.5, 0.3, 2.6], [1, 0.42, 1.9], [1.2, 0.3, 1.5], [1.5, 0.14, 1.1], [2, 0.34, 0.9], [2.67, 0.1, 0.45], [3.01, 0.08, 0.35], [4.1, 0.05, 0.2]];
+const bell = (f, at, len) =>
+  `aevalsrc='${at.map((t0) => `gte(t,${t0})*min((t-${t0})*250,1)*(${PARTIALS.map(([r, l, d]) => `${l}*exp(-(t-${t0})/${(d / 2.2).toFixed(3)})*sin(2*PI*${(f * r).toFixed(1)}*(t-${t0}))`).join('+')})`).join('+')}':s=44100:d=${len},afade=t=out:st=${len - 1}:d=1`;
+const BELL = { ...WARP, pack: 'MOOBLOX synthesised tower bell (tools/intake-audio.mjs)' };
 const BARKS = [[0, 0.26], [0.5, 0.74], [1.1, 1.38], [1.67, 2.04]];
 const steps = (kind) => [0, 1, 2, 3, 4].map((i) => [`step-${kind === 'concrete' ? 'stone' : kind}-${i}`, `impact-sounds/Audio/footstep_${kind}_00${i}.ogg`, IMPACT]);
 
@@ -94,6 +99,7 @@ const SFX = [
   ['quack-2', null, MOOBLOX, quack(520, 400, 0.19)],
   ['warp', null, WARP, whoosh(180, 1500, 1.1)],
   ['lift', null, WARP, whoosh(260, 760, 0.55)],
+  ['bell', null, BELL, bell(523.3, [0.6, 1.9, 3.2], 6.5)],
   ...CRACKLES.map(([a, b], i) => [`crackle-${i}`, 'oga-fire/fire-antum.wav', NATURE.crackle, `atrim=${a}:${b},asetpts=N/SR/TB,afade=t=in:d=0.02,afade=t=out:st=${(b - a - 0.06).toFixed(2)}:d=0.06`]),
 ];
 /** Nature sounds come at any level: peaks are set to -1 dBFS like the Kenney files. */

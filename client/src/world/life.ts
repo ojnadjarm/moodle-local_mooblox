@@ -30,6 +30,9 @@ import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } fr
 import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
+import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
+import { timekeeperDrive, timekeeperParts } from './landmarks/timekeeper';
+import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './clockwork';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
@@ -95,6 +98,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
       if (camps.length) movers.push(fires(view, camps, teardown));
     }
     movers.push(birds(view, teardown));
+    if (view.works) for (const w of d.works ?? []) movers.push(clockwork(view, view.works, w, teardown));
     if (d.petals) movers.push(petals(view, d.petals, teardown));
   };
   build();
@@ -104,6 +108,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
   let t = 0;
   view.onFrame((dt) => {
     t += dt;
+    view.works?.step(dt);
     trackPlayer(dt);
     for (const m of movers) m(t, dt);
   });
@@ -366,6 +371,27 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
     }
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+
+const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: () => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number }>> = {
+  timekeeper: { parts: timekeeperParts, drive: timekeeperDrive, up: 10, r: 10.5 },
+  spyglass: { parts: spyglassParts, drive: spyglassDrive, up: 2.5, r: 5.5 },
+  music: { parts: musicParts, drive: musicDrive, up: 2, r: 3.6 },
+};
+
+/** A building's moving parts, one draw; out of view they are neither moved nor drawn. */
+function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (() => void)[]): Mover {
+  const { parts, drive, up, r } = CLOCKWORK[at.kind];
+  const rig = new Rig(view.kit.jointed, parts(), at);
+  const move = drive();
+  view.stage.add(rig.mesh);
+  precompile(view, rig.mesh);
+  teardown.push(() => rig.dispose());
+  return (t, dt) => {
+    viewFrustum(view.stage.camera);
+    rig.mesh.visible = view.sees(at.x, at.z) && inView(at.x, at.y + up, at.z, r);
+    if (rig.mesh.visible) move(rig, t, dt, works);
   };
 }
 

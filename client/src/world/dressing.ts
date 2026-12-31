@@ -4,7 +4,6 @@ import { FOUNTAIN_LIP, FOUNTAIN_STEP, tieredFountain } from './landmarks/fountai
 import { frameArcs, planterBeds, planterBushes, planterRun, POST, runFootprint, SOIL, type FrameArc, type FrameRing } from './landmarks/plaza-frame';
 import { dropUndersides, KERB, kerbArc } from './landmarks/kerb';
 import { paint } from './landmarks/shapes';
-import { chimney } from './chimney';
 import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, POST_R, swingBed } from './fittings';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
@@ -31,9 +30,12 @@ import { lookoutParts, lookoutReach, lookouts, type Lookout, type Recipe } from 
 import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier, type Stair, type StairBox, type StairColours } from './stair';
 import type { SmokeSource } from './smoke';
 import { SWING_BED } from './swings';
-import { ARCH, BEDS, COTTAGES, GROVES, HALL, homePoint, homeYaw, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
+import { ARCH, BEDS, GROVES, type Guard, HALL, homePoint, homeYaw, HOUSES, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
+import { musicHouse, spyglassHouse } from './home-houses';
 import { ARCH_BOXES, ARCH_DISCS, archParts, hutParts, kioskParts } from './home-shops';
 import type { ShopParts } from '../hub/hub-shops';
+import type { WorksSpot } from './clockwork';
+import { WORKS_GUARD } from './landmarks/timekeeper';
 
 export const WATER_Y = -3;
 /** Height of the bridge deck's walking surface. */
@@ -193,6 +195,8 @@ export interface Dressing {
   readonly hangouts: readonly Hangout[];
   /** Chimney and campfire smoke sources. */
   readonly smoke: readonly SmokeSource[];
+  /** The course main island's buildings with moving parts. */
+  readonly works?: readonly WorksSpot[];
   /** The tree that lets go of petals, where there is one. */
   readonly petals?: PetalTree;
   /** Every placed hero landmark: its district theme, ground spot and top height. */
@@ -363,6 +367,7 @@ class Designer {
   private readonly critters: Critter[] = [];
   private readonly hangouts: Hangout[] = [];
   private readonly smoke: SmokeSource[] = [];
+  private readonly works: WorksSpot[] = [];
   private readonly themes: readonly DistrictTheme[];
   private theme: DistrictTheme = HUB_THEME;
   private readonly entries = new Set<Segment>();
@@ -455,7 +460,7 @@ class Designer {
     if (!part) this.sea(districts);
     return {
       districts, life: this.life, paths: this.paths, obstacles: this.obstacles, streams: this.streams,
-      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
+      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, works: this.works, focus: this.focus, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
       hall: this.hall,
@@ -658,15 +663,15 @@ class Designer {
 
   /**
    * The course's main island at sea, laid by hand (`home-plan.ts`): the walk from the quay between the boat-repair hut and the
-   * tailor's kiosk, under the name gateway to the fountain plaza, on to the stair and the clock tower straight across from the
-   * port; side walks to the hall's lawn and the market, a playground, two cottages, groves and flower beds framing it all.
+   * tailor's kiosk, under the name gateway to the fountain plaza, on to the stair and the Timekeeper straight across from the
+   * port; side walks to the hall's lawn and the market, a playground, two houses, groves and flower beds framing it all.
    */
   private home(hub: Circle, b: number): void {
     const at = (u: number, v: number): { x: number; z: number } => homePoint(hub, b, u, v);
     const inward = (p: { x: number; z: number }): number => Math.atan2(hub.x - p.x, hub.z - p.z);
     const colour = this.p.path[1] ?? this.p.stone;
     this.homeFixtures = this.homeShops(hub, b);
-    // The clock tower across the plaza from the port, on its shelf, and the avenue up to it.
+    // The Timekeeper across the plaza from the port, on its shelf, and the avenue up to it.
     const back = b + Math.PI;
     const lr = hub.radius - 4.5;
     const lx = hub.x + Math.cos(back) * lr;
@@ -677,6 +682,7 @@ class Designer {
     const shelf = this.shelf(hub, back, SHELF_NEAR, lr - 4, 1.6, above);
     if (!shelf) this.terrace(lx, lz, 3.8, 1.6, face, above);
     this.placeLandmark(lm, lx, 1.6, lz, face, 1);
+    this.worksAt({ kind: 'timekeeper', x: lx, y: 1.6, z: lz, yaw: face }, WORKS_GUARD);
     this.focus = { x: lx, z: lz };
     this.fountain(hub);
     const upper = shelf && this.shelfTop(hub, shelf, 1.6, { x: lx - hub.x, z: lz - hub.z, r: 3.8, foot: lm.reach });
@@ -704,14 +710,24 @@ class Designer {
     this.reserve(mx, mz, MONUMENT_R);
     this.monument = { x: mx, z: mz, r: MONUMENT_R, face: Math.atan2(hub.x - mx, hub.z - mz) };
     this.plazaBenches(hub);
-    // The market at the end of the left walk, the playground on the front-right lawn, the cottages on the back diagonals.
+    // The market at the end of the left walk, the playground on the front-right lawn, the houses on the back diagonals.
     const market = at(MARKET.u, MARKET.v);
     this.market(market.x, market.z, inward(market));
     const park = at(PARK.u, PARK.v);
     this.playground(park, inward(park));
-    for (const c of COTTAGES) {
+    for (const c of HOUSES) {
       const p = at(c.u, c.v);
-      this.building(c.id, c.h, p.x, p.z, homeYaw(b, c.turn), c.roof);
+      const yaw = homeYaw(b, c.turn);
+      const parts = c.id === 'spyglass' ? spyglassHouse(this.p) : musicHouse(this.p);
+      for (const g of parts.solid) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: true, detail: false });
+      for (const g of parts.trim) this.district.terrain.push({ geometry: g.rotateY(yaw).translate(p.x, 0, p.z), solid: false, detail: true });
+      this.worksAt({ kind: c.id, x: p.x, y: 0, z: p.z, yaw }, c.guard);
+      for (const [x, z, r] of c.discs) {
+        const q = shopPoint(c, x, z);
+        const w = at(q.u, q.v);
+        this.reserve(w.x, w.z, r + 0.2);
+        this.obstacles.push({ x: w.x, z: w.z, r });
+      }
     }
     // A kerbed slab from the walk to each shop's door.
     const slabs: Segment[] = [];
@@ -726,7 +742,7 @@ class Designer {
       this.kerbs(k.x, k.z, yaw, v1 - v0 - 0.45, DOOR / 2 - 0.1, 0.01);
       slabs.push(line(at(shop.u, 0), at(shop.u, side * v1)));
     }
-    for (const c of COTTAGES) slabs.push(line(at(c.u, c.v), at(...(Object.values(shopPoint(c, 0, 4)) as [number, number]))));
+    for (const c of HOUSES) slabs.push(line(at(c.u, c.v), at(...(Object.values(shopPoint(c, 0, 4)) as [number, number]))));
     slabs.push(line(at(0, -SIDE_WALKS[1]!.to), market));
     const trunks = GROVES.flatMap((g) => {
       const p = at(g.u, g.v);
@@ -741,6 +757,12 @@ class Designer {
     }, shelf, 1.6, upper);
     this.district.meadows = [...this.district.meadows!, this.planters(hub, b)];
     this.pets(hub);
+  }
+
+  /** A building's moving parts, and the box that keeps the kid off them. */
+  private worksAt(at: WorksSpot, guard: Guard): void {
+    this.works.push(at);
+    this.district.blockers.push(new BoxGeometry(...guard.size).translate(...guard.at).rotateY(at.yaw).translate(at.x, at.y, at.z));
   }
 
   /** What grows on a plaza island: round all that stands on its lawn, and on its shelf at `h`. */
@@ -1191,18 +1213,6 @@ class Designer {
       if (Math.abs(wrap(Math.atan2(t.z, t.x) - at)) < (half + t.r + 0.4) / r) t.geometry.dispose();
       else this.district.terrain.push({ geometry: t.geometry.translate(x, 0, z), solid: false, detail: true });
     }
-  }
-
-  private building(id: string, h: number, x: number, z: number, face: number, roofColour = this.theme.accent): void {
-    const reach = this.reach(id, h);
-    if (!this.free(x, z, reach * 2, 1, true)) return;
-    const house = id.startsWith('suburb');
-    const roof = house ? roofColour : undefined;
-    const yaw = face + (house ? Math.PI : 0);
-    if (!this.model(id, x, 0, z, yaw, h, { solid: true, ...(roof !== undefined ? { roof } : {}) }) || !house) return;
-    const stack = chimney(id, FOOT[id]!.h, h, x, z, yaw, this.p);
-    if (stack) for (const part of stack.parts) this.terrain(part.geometry, part.color, stack.x, stack.y + part.y, stack.z, yaw, false, false);
-    if (this.random() < 0.4 && stack) this.smoke.push({ ...stack.smoke, kind: 'chimney' });
   }
 
   /** The island's designed cliff (`cliff-wall.ts`) under the grass lip, merged into the district; its toe rocks wait for `shore`. */

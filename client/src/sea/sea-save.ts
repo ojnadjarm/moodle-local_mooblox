@@ -5,6 +5,8 @@ export interface SeaMemory {
   hauled: number[];
   taken: number[];
   counts: Record<string, number>;
+  /** Finished sections the Timekeeper's bell has rung for; none noted yet in a memory from before the bell. */
+  rung?: number[];
 }
 
 type SeaList = 'awake' | 'lit' | 'hauled' | 'taken';
@@ -26,6 +28,7 @@ export class SeaSave {
     try {
       const raw = JSON.parse(store?.getItem(this.key) ?? '{}') as Partial<SeaMemory>;
       for (const k of LISTS) if (Array.isArray(raw[k])) this.data[k] = raw[k]!.filter((n) => typeof n === 'number');
+      if (Array.isArray(raw.rung)) this.data.rung = raw.rung.filter((n) => typeof n === 'number');
       if (raw.counts && typeof raw.counts === 'object') for (const [id, n] of Object.entries(raw.counts)) if (typeof n === 'number') this.data.counts[id] = n;
     } catch {
       // Unreadable memory: start fresh.
@@ -47,6 +50,16 @@ export class SeaSave {
     this.data.counts[id] = (this.data.counts[id] ?? 0) + 1;
     this.write();
     return this.data.counts[id];
+  }
+
+  /** Notes the finished sections; whether the bell is due for one of them. What was finished before the first note stays quiet. */
+  ring(finished: readonly number[]): boolean {
+    const before = this.data.rung;
+    const fresh = finished.filter((id) => !before?.includes(id));
+    if (before && !fresh.length) return false;
+    this.data.rung = [...(before ?? []), ...fresh];
+    this.write();
+    return !!before && fresh.length > 0;
   }
 
   private write(): void {

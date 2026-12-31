@@ -421,13 +421,15 @@ function waveTile(low: boolean): DataTexture {
     const amp = 1 / k;
     power += (amp * amp) / 2;
     const phase = rand() * Math.PI * 2;
+    // A whole wave takes only n different values over the tile.
+    const sin = Float32Array.from({ length: n }, (_, i) => Math.sin((i * Math.PI * 2) / n + phase) * amp);
+    const cos = Float32Array.from({ length: n }, (_, i) => Math.cos((i * Math.PI * 2) / n + phase) * amp);
     for (let j = 0; j < n; j++) {
-      const row = (kz * j * Math.PI * 2) / n + phase;
       for (let i = 0; i < n; i++) {
-        const t = row + (kx * i * Math.PI * 2) / n;
-        const c = Math.cos(t) * amp;
+        const step = (kx * i + kz * j) & (n - 1);
+        const c = cos[step]!;
         const at = j * n + i;
-        h[at] = h[at]! + Math.sin(t) * amp;
+        h[at] = h[at]! + sin[step]!;
         sx[at] = sx[at]! + c * kx;
         sz[at] = sz[at]! + c * kz;
       }
@@ -447,9 +449,9 @@ function waveTile(low: boolean): DataTexture {
       const ci = Math.floor(u) + (k % 5) - 2;
       const cj = Math.floor(v) + Math.floor(k / 5) - 2;
       const [ox, oz, size] = dots[((cj + LACE) % LACE) * LACE + ((ci + LACE) % LACE)]!;
-      hole = Math.min(hole, Math.hypot(ci + ox - u, cj + oz - v) / size);
+      hole = Math.min(hole, ((ci + ox - u) ** 2 + (cj + oz - v) ** 2) / (size * size));
     }
-    px.set([byte(0.5 + h[at]! / tall / 5), byte(0.5 + sx[at]! / steep / 5), byte(0.5 + sz[at]! / steep / 5), byte(1 - hole)], at * 4);
+    px.set([byte(0.5 + h[at]! / tall / 5), byte(0.5 + sx[at]! / steep / 5), byte(0.5 + sz[at]! / steep / 5), byte(1 - Math.sqrt(hole))], at * 4);
   }
   const t = new DataTexture(px, n, n);
   t.wrapS = t.wrapT = RepeatWrapping;

@@ -81,7 +81,8 @@ final class flow_source {
     /**
      * The paths a user takes, each course step with Path flow's state and reason and whether Moodle lets the user in now.
      *
-     * A step under a Hidden lock that has not opened (enforced, no entry, a suspended enrolment) is left out, with its links.
+     * A step under a Hidden lock that has not opened (enforced, no entry, a suspended enrolment) is left out, with its links;
+     * one Path flow calls blocked (a teacher suspended the user, and it is their turn) stays, closed with its reason.
      *
      * @param int $userid user id
      * @return array[] id, name, steps (courseid, name, order, state, reason, enforced, enter, progress) in path order and
@@ -115,7 +116,7 @@ final class flow_source {
             $courseid = (int) ($step['courseid'] ?? 0);
             $enter = can_access_course(get_course($courseid), $userid, '', true);
             $enforced = !empty($step['enforced']);
-            if (!$enter && $enforced && self::suspended($courseid, $userid)) {
+            if (!$enter && $enforced && empty($step['blocked']) && self::suspended($courseid, $userid)) {
                 continue;
             }
             $steps[$courseid] = [

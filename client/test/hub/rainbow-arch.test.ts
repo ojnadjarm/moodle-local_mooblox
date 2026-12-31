@@ -14,20 +14,21 @@ describe('rainbow-arch plan', () => {
   for (const n of [1, 3, 10]) {
     it(`stands an arch at every course up to 10 (${n}), whatever the pick`, () => {
       const slots = plan(courses(n), mouth);
-      expect(archCourses(slots, null, null)).toEqual(slots.map((s) => s.course));
-      expect(archCourses(slots, 10, 11)).toEqual(slots.map((s) => s.course));
+      expect(archCourses(slots, null, [])).toEqual(slots.map((s) => s.course));
+      expect(archCourses(slots, 10, [11])).toEqual(slots.map((s) => s.course));
     });
   }
 
   for (const n of [11, 34, 100]) {
     it(`stands exactly one arch over 10 courses (${n}): the pick, else Next, else none`, () => {
       const slots = plan(courses(n), mouth);
-      expect(archCourses(slots, null, null)).toEqual([]);
-      expect(archCourses(slots, 15, null)).toEqual([15]);
-      expect(archCourses(slots, 15, 20)).toEqual([15]);
-      expect(archCourses(slots, null, 20)).toEqual([20]);
-      expect(archCourses(slots, 9999, 20)).toEqual([20]);
-      expect(archCourses(slots, 9999, null)).toEqual([]);
+      expect(archCourses(slots, null, [])).toEqual([]);
+      expect(archCourses(slots, 15, [])).toEqual([15]);
+      expect(archCourses(slots, 15, [20])).toEqual([15]);
+      expect(archCourses(slots, null, [20])).toEqual([20]);
+      expect(archCourses(slots, null, [20, 12])).toEqual([20, 12]);
+      expect(archCourses(slots, 9999, [20])).toEqual([20]);
+      expect(archCourses(slots, 9999, [])).toEqual([]);
     });
   }
 
@@ -93,7 +94,7 @@ describe('RainbowArches', () => {
 
   const source = (state: (c: number) => 'open' | 'locked' | 'done' = () => 'open'): ArchSource => ({ name: (c) => `Course ${c}`, state });
   const run = (arches: RainbowArches, s: number, picked: number | null, boat: { x: number; z: number } | null = null): void => {
-    for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, null, boat);
+    for (let t = 0; t < s; t += 1 / 60) arches.update(1 / 60, picked, [], boat);
   };
 
   it('is 3 depth-tested scene meshes and the portal: no overlay, no render order over the world, only the bands see-through, drawn first of the see-through', () => {
@@ -283,11 +284,11 @@ describe('RainbowArches', () => {
     const hits: [number, number][] = [];
     arches.onCross = (c, way) => hits.push([c, way]);
     const dir = new Vector3(s.x, 0, s.z).normalize();
-    for (let d = -20; d <= 20; d += 2) arches.update(1 / 60, null, null, { x: s.x + dir.x * d, z: s.z + dir.z * d });
+    for (let d = -20; d <= 20; d += 2) arches.update(1 / 60, null, [], { x: s.x + dir.x * d, z: s.z + dir.z * d });
     expect(hits).toEqual([[s.course, 1]]);
     expect(arches.state(s.course)!.pulse).toBeGreaterThan(0.5);
-    arches.update(1 / 60, null, null, null);
-    arches.update(1 / 60, null, null, { x: s.x + dir.x * 30, z: s.z + dir.z * 30 });
+    arches.update(1 / 60, null, [], null);
+    arches.update(1 / 60, null, [], { x: s.x + dir.x * 30, z: s.z + dir.z * 30 });
     expect(hits).toHaveLength(1);
     arches.dispose();
   });

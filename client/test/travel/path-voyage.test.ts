@@ -71,6 +71,11 @@ describe('nextCourses', () => {
     expect(nextCourses([chain([step(452, 0, { state: 'done' }), step(453, 1, { state: 'done' })])], 452)).toEqual([]);
   });
 
+  it('a fork of one path never crowds out the next course of another', () => {
+    const fork = { steps: [452, 453, 454, 456].map((c, i) => step(c, i)), links: [453, 454, 456].map((to) => ({ from: 452, to })) };
+    expect(nextCourses([fork, chain([step(452, 0), step(455, 1)])], 452).map((s) => s.course)).toEqual([453, 455, 454]);
+  });
+
   it('gives each course once over two paths', () => {
     const a = chain([step(452, 0), step(453, 1)]);
     const b = chain([step(452, 0), step(453, 1), step(454, 2)]);

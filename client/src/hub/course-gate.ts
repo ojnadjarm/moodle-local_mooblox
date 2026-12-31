@@ -124,7 +124,7 @@ export class CourseGate {
     if (!a) return;
     const sea = this.d.sea;
     const afloat = sea.mode === 'sail';
-    if (a.update(dt, this.key, null, afloat ? sea.boat : null)) this.d.view.gate.invalidate();
+    if (a.update(dt, this.key, [], afloat ? sea.boat : null)) this.d.view.gate.invalidate();
     const spot = this.key === null ? null : a.spot(this.key);
     this.beam?.aim(spot ? { x: spot.x, y: ARCH.r * 0.55, z: spot.z } : null);
     this.beam?.update(dt);

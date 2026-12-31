@@ -40,21 +40,22 @@ function read(raw: readonly unknown[]): Path[] {
 
 /**
  * The next course(s) from course `here`: the path's links out of it in path order (a fork gives each branch, at most
- * FORK_MAX over all paths, the ones that let the student in first), or the next step when the path has no links; a course
+ * FORK_MAX over all paths: the ones that let the student in first, then one of each path before a second), or the next step when the path has no links; a course
  * already done is passed over for what follows it. None on the last course, off a path, or for a step the server left out
  * (Hidden lock).
  */
 export function nextCourses(paths: readonly unknown[], here: number): PathStop[] {
-  const out: PathStop[] = [];
+  const out: { s: PathStop; nth: number }[] = [];
   for (const p of read(paths)) {
     const after = (course: number): (number | undefined)[] =>
       p.links.length ? p.links.filter((l) => l.from === course).map((l) => l.to) : [p.steps[p.steps.findIndex((s) => s.course === course) + 1]?.course];
     if (!p.steps.some((s) => s.course === here)) continue;
     const to = new Set(after(here));
     for (const c of to) if (p.steps.some((s) => s.course === c && s.state === 'done')) for (const n of after(c!)) to.add(n);
-    for (const s of p.steps) if (to.has(s.course) && s.state !== 'done' && s.course !== here && !out.some((o) => o.course === s.course)) out.push(s);
+    const stops = p.steps.filter((s) => to.has(s.course) && s.state !== 'done' && s.course !== here);
+    stops.forEach((s, nth) => !out.some((o) => o.s.course === s.course) && out.push({ s, nth }));
   }
-  return [...out.filter((s) => s.enter), ...out.filter((s) => !s.enter)].slice(0, FORK_MAX);
+  return out.sort((a, b) => Number(b.s.enter) - Number(a.s.enter) || a.nth - b.nth).slice(0, FORK_MAX).map((o) => o.s);
 }
 
 /** Whether a path the student takes counts course `here` as done. */

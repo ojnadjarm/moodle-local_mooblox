@@ -427,13 +427,15 @@ function startHorizon(
     if (picked() !== course) pick(course);
     if (a) sea.sailTo(a.x - Math.sin(a.yaw) * THROUGH, a.z - Math.cos(a.yaw) * THROUGH, 0, skip(course));
   };
+  // On several paths the student chooses: no Next course leads before a pick.
+  const only = ways.path.next.length === 1 ? ways.path.next[0] : null;
   const offTaps = sea.pointing.add(() =>
     arches.standing.map((a) => ({
       key: `course:${a.course}`,
       name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
       x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7,
       range: open(a.course) ? TAG_RANGE : 0,
-      ...(a.course === (picked() ?? ways.path.next[0]) && open(a.course) ? { lead: { own: picked() !== null, sail: { name: rowOf.get(a.course)?.name ?? '', run: () => sailUnder(a.course) } } } : {}),
+      ...(a.course === (picked() ?? only) && open(a.course) ? { lead: { own: picked() !== null, sail: { name: rowOf.get(a.course)?.name ?? '', run: () => sailUnder(a.course) } } } : {}),
       hit: (ray) => {
         const h = arches.hit(ray);
         return h?.course === a.course ? h.distance : null;
@@ -477,7 +479,7 @@ function startHorizon(
       islet.show(a === null ? null : { name: rowOf.get(a)!.name, locked: null, openable: true });
     }
     if (keep !== null && back && Math.hypot(boat.x - back.x, boat.z - back.z) > KEEP_R) keep = null;
-    if (arches.update(dt, picked(), ways.path.next[0] ?? null, afloat ? boat : null, keep)) view.gate.invalidate();
+    if (arches.update(dt, picked(), ways.path.next, afloat ? boat : null, keep)) view.gate.invalidate();
     if (slots.length > ALL_ARCHES) {
       rocks.length = 0;
       for (const a of arches.standing) if ((arches.state(a.course)?.rise ?? 0) > 0.5) rocks.push(...feet(a));
@@ -563,7 +565,10 @@ function startHorizon(
 /** The atlas: the board's first course cards and title, the treasury's four plaques, the tailor's and boatyard's names. */
 function signs(s: HubStrings, hub: HubData, path: PathOrder): SignEntry[] {
   const out: SignEntry[] = Array.from({ length: CELL.boatyard + 1 }, () => ({ kind: 'blank' }) as const);
-  boardRows(hub.courses, s, '', path.tags).slice(0, BOARD_CARDS).forEach((r, i) => {
+  const rows = [...boardRows(hub.courses, s, '', path.tags)];
+  // On several paths the few cards start with each path's Next.
+  if (path.next.length > 1) rows.sort((a, b) => Number(b.tag === 'next') - Number(a.tag === 'next'));
+  rows.slice(0, BOARD_CARDS).forEach((r, i) => {
     const tag = r.tag === 'next' ? s.hub_next : r.isNew ? s.hub_new : '';
     out[CELL.cards + i] = { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: tag, gems: r.gems, trophies: r.trophies };
   });

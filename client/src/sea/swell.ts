@@ -17,8 +17,8 @@ export interface SeaSurface {
 }
 
 const K = (Math.PI * 2) / SWELL.length;
-/** GLSL: the foam on a facet `lift` m up, by its `luck`: broken chips along the crests. */
-const CREST = 'smoothstep(0.88, 0.96, lift / max(uSwell.z, 0.01) + (luck - 0.5) * 0.9) * (0.3 + 0.5 * luck) * smoothstep(0.1, 0.4, uSwell.z)';
+/** GLSL: the foam on a crest `lift` m up, torn by the sea's lace (`luck`). */
+const CREST = 'smoothstep(0.62, 0.95, lift / max(uAmp, 0.01) - luck * 0.35) * 0.85 * smoothstep(0.1, 0.4, uAmp)';
 
 /** Raw swell shape at (x, z), time `t`, travelling along `yaw`: 0..1, sharp crests, wide troughs, in sets of three. */
 export function swellShape(x: number, z: number, t: number, yaw: number): number {
@@ -167,7 +167,7 @@ export function liftSea(sea: ShaderMaterial): void {
         float fade = (1.0 - smoothstep(0.55, 0.95, length(p - uSwell.xy) / ${SWELL.radius.toFixed(1)})) * smoothstep(${(SWELL.shoreIn - SHORE_PAD).toFixed(1)}, ${(SWELL.shoreOut - SHORE_PAD).toFixed(1)}, shoreAt(p));
         return uSwell.z * fade * shape;
       }
-      float whitecap(float lift, float luck) { return ${CREST}; }`);
+      float whitecap(float lift) { return smoothstep(0.55, 0.95, lift / max(uSwell.z, 0.01)) * 0.7 * smoothstep(0.1, 0.4, uSwell.z); }`);
 }
 
 /**
@@ -185,8 +185,8 @@ export function swellMaterial(sea: ShaderMaterial): ShaderMaterial {
         float swUp = vLift / max(uAmp, 0.01);
         float swOn = smoothstep(0.1, 0.4, uAmp);
         col *= mix(1.0, (1.0 + 2.2 * swFace) * (0.78 + 0.3 * swUp), swOn);
-        float lift = vLift - dot(vNrm.xz / vNrm.y, at - p);
-        col = mix(col, uFoam * vMood, ${CREST.replaceAll('uSwell.z', 'uAmp')});
+        float lift = vLift;
+        col = mix(col, uFoam * vMood, ${CREST});
         ${marker}`,
     );
   return new ShaderMaterial({

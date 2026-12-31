@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, RedFormat, RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from 'three';
 import { SHADOW_STRENGTH, SHADOW_TINT, SHADOW_TURN, shadowMap } from './cloud-shadows';
 import type { Circle } from './layout';
 import type { Look } from './look';
@@ -14,14 +14,20 @@ export const WATER_MAX = 1.3;
 /** The shore map: texels a side, and how far out from a shore (m) it tells the distance. */
 const SHORE_MAP = 256;
 const SHORE_FAR = 30;
-/** Side of the table of random numbers the facets' corners are thrown from (a power of two). */
-const DICE = 64;
-/** Low tier: cells a side of the facet grid, their size (m; the grid reaches past the haze), and segments of the plain disc round it. */
+/** The wave tile: texels a side, how many waves make its swell and how many cells its foam's lace has a side. */
+const TILE = 256;
+const TILE_WAVES = 18;
+const LACE = 9;
+/** Low tier: cells a side of the grid, their size (m; the grid reaches past the haze), and segments of the plain disc round it. */
 const GRID = 46;
 const GRID_CELL = 4.6;
 const RING = 48;
 /** Radii (m) of that disc's rings: dense enough that the haze's colour can be told per corner. */
 const RINGS = [GRID_CELL * GRID * 0.48, 180, 420, 1500];
+
+/** T3280, two rough looks to choose from: `?water=drawn` the lively sea with drawn crests, else the clear one. */
+export type WaterStyle = 'clear' | 'drawn';
+const STYLE: WaterStyle = new URLSearchParams(globalThis.location?.search ?? '').get('water') === 'drawn' ? 'drawn' : 'clear';
 
 /** Vertex GLSL of the sea: the sky of this moment (a storm, an evening) and where a point lies on the turning ring of cloud shadows. */
 const SKY_NOW = /* glsl */ `
@@ -46,42 +52,147 @@ export const SEA_VERTEX = /* glsl */ `
         vShade = shadeSpot(world.xz);
         #include <fog_vertex>`;
 
-/** Low tier's big waves until `liftSea` (sea/swell.ts) fills them in: their height (m) at a point, and the foam of a facet that high. */
-export const NO_SWELL = 'float swellAt(vec2 p) { return 0.0; }\n      float whitecap(float lift, float luck) { return 0.0; }';
+/** Low tier's big waves until `liftSea` (sea/swell.ts) fills them in: their height (m) at a point, and the foam that high. */
+export const NO_SWELL = 'float swellAt(vec2 p) { return 0.0; }\n      float whitecap(float lift) { return 0.0; }';
 
-/** GLSL every tier shares: the random corners of the facets, and a facet's one colour from its depth, tilt, cloud and sun. */
-const FACETS = /* glsl */ `
+/** GLSL every tier shares: what the sea is read from, and its colour by the distance (m) from a shore. */
+const SEA = /* glsl */ `
       uniform float uTime;
       uniform vec4 uShoreAt;
-      uniform sampler2D uShore, uShade, uDice;
+      uniform sampler2D uShore, uShade, uWaves;
       uniform vec3 uShallow, uMid, uDeep, uFoam, uGlint, uSun, uShadowTint;
-      vec3 hash(vec2 id) { return texelFetch(uDice, ivec2(id) & ${DICE - 1}, 0).rgb; }
+      const vec3 SAND = vec3(0.90, 0.78, 0.52);
       float shoreAt(vec2 p) { return texture2D(uShore, (p - uShoreAt.xy) * uShoreAt.z + 0.5).r; }
-      /** Water round \`at\`, \`depth\` m out from a shore, tilted by \`slope\`; \`flash\`: how much it may catch the sun whole; \`whole\`: 0 to 1, less on a facet's edge. */
-      vec3 facetColour(vec3 at, float depth, vec2 slope, float flash, float whole, float cloud, vec3 sky, vec3 mood) {
-        vec3 col = mix(mix(uShallow, uMid, smoothstep(3.0, 15.0, depth)), uDeep, smoothstep(10.0, 28.0, depth));
-        col = mix(col, uFoam, 0.32 * (1.0 - smoothstep(0.0, 4.5, depth)));
-        float open = smoothstep(2.0, 14.0, depth);
-        // Lit facets take the shallows' colour, turned ones the deep.
-        float tone = -dot(slope, normalize(uSun.xz)) * whole;
-        col = mix(col, tone > 0.0 ? mix(uMid, uShallow, 0.35) : uDeep * 0.66, min(abs(tone), 1.4) * mix(0.10, 0.24, open));
-        float shade = cloud * smoothstep(5.0, 18.0, depth);
-        col = mix(col, col * uShadowTint, shade * ${SHADOW_STRENGTH.toFixed(2)});
-        vec3 view = normalize(cameraPosition - at);
-        vec3 n = normalize(vec3(-slope.x * 0.09, 1.0, -slope.y * 0.09));
-        float graze = 1.0 - max(dot(view, n), 0.0);
-        graze *= graze;
-        col = mix(col * mood, sky, graze * graze * 0.5);
-        float lobe = pow(clamp(dot(n, normalize(view + uSun)), 0.0, 1.0), 90.0), l2 = lobe * lobe, l5 = l2 * l2 * lobe;
-        return col + uGlint * (l5 * l5 * 0.26 * flash + lobe * 0.12) * whole * open * (1.0 - shade) * mood;
+      vec3 depthColour(float shore) {
+        vec3 c = mix(mix(uShallow, uMid, smoothstep(3.0, 15.0, shore)), uDeep, smoothstep(10.0, 29.0, shore));
+        return mix(c, SAND, 0.42 * (1.0 - smoothstep(0.0, 4.5, shore)));
+      }
+      vec3 shaded(vec3 c, float cloud, float shore) {
+        return mix(c, c * uShadowTint, cloud * smoothstep(5.0, 18.0, shore) * ${SHADOW_STRENGTH.toFixed(2)});
       }`;
 
 /**
- * The sea of every tier but low, cut in facets like the islands' rock: a jittered triangle lattice (found per pixel, no
- * geometry) whose corners bob, so each facet tilts, takes the sun or the deep, and now and then flashes whole. Foam runs
- * straight across a facet too. Facets melt into a smooth sea before they get as small as a pixel, so nothing shimmers far away.
+ * Look "clear": glassy swells that carry the sky on their backs in long soft ribbons, over water you can see down through: the
+ * sand, its dark weed beds and the light that wanders over them lie below the surface and slide against it. One thin wave at a
+ * time washes in, leaves its lace on the shallows and is drawn back.
  */
-export function waterMaterial(look: Look, islands: readonly Circle[]): ShaderMaterial {
+const CLEAR = /* glsl */ `
+      vec3 seaColour(vec2 p, float shore, vec3 view, float cloud, float grain, out float luck) {
+        vec2 q = vec2(dot(p, vec2(0.809, 0.588)), dot(p, vec2(-0.588, 0.809)));
+        vec4 a = texture2D(uWaves, q * vec2(0.0170, 0.0090) - uTime * vec2(0.0270, 0.0015));
+        vec4 b = texture2D(uWaves, q * vec2(0.0520, 0.0370) + vec2(0.37, 0.61) - uTime * vec2(0.0330, -0.0060));
+        vec2 tilt = vec2((a.g - 0.5) * 0.30 + (b.g - 0.5) * 0.24, (a.b - 0.5) * 0.10 + (b.b - 0.5) * 0.10);
+        luck = b.a;
+        vec3 col = depthColour(shore + (a.r - 0.5) * 7.0 * smoothstep(3.0, 14.0, shore));
+        float near = 1.0 - smoothstep(13.0, 22.0, shore);
+        float open = smoothstep(8.0, 20.0, shore);
+        if (open > 0.0) {
+          // Swells: the deep in their hollows, the shallows' colour on their backs, and threads of light that swell and thin as they cross them.
+          col = mix(col, uDeep * vec3(0.70, 0.80, 0.95), (1.0 - smoothstep(0.34, 0.52, a.r)) * 0.50 * open);
+          col = mix(col, mix(uMid, uShallow, 0.30), smoothstep(0.50, 0.72, a.r) * 0.55 * open);
+          float web = b.r * 0.62 + texture2D(uWaves, q.yx * vec2(0.093, 0.071) + uTime * vec2(0.012, -0.019)).r * 0.38 - 0.5;
+          float wide = 0.004 + 0.026 * smoothstep(0.40, 0.72, a.r);
+          float soft = 0.014 + grain * 0.13;
+          float thread = (1.0 - smoothstep(wide, wide + soft, abs(web))) * min(1.0, (wide + 0.012) / soft);
+          col = mix(col, mix(uShallow, vSky, 0.45), thread * 0.42 * open);
+        }
+        if (near > 0.0) {
+          // The bed, seen through the surface: further off its spot the deeper it lies and the more the water leans.
+          vec2 bed = p - view.xz / max(view.y, 0.25) * min(shore * 0.11, 1.7) + tilt * 2.0;
+          vec4 c = texture2D(uWaves, bed * 0.047 + 0.31);
+          float weed = smoothstep(0.55, 0.60, c.r) * smoothstep(3.0, 7.0, shore);
+          col = mix(col, uDeep * vec3(0.55, 0.95, 0.72), weed * near * 0.40);
+          vec4 e = texture2D(uWaves, bed * 0.071 + uTime * vec2(0.010, -0.013));
+          float net = 1.0 - smoothstep(0.0, 0.055 + grain * 0.12, abs(e.r - 0.5 - (c.g - 0.5) * 0.6));
+          col += vec3(0.95, 1.0, 0.80) * net * near * (1.0 - weed) * 0.20 / (1.0 + grain * 3.0);
+        }
+        col = shaded(col, cloud, shore) * vMood;
+        vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
+        float face = max(dot(view, n), 0.0);
+        float up = 2.0 * face * n.y - view.y;
+        float graze = 1.0 - face;
+        vec3 sky = mix(vSky, vSky * vec3(0.42, 0.74, 1.02), smoothstep(0.10, 0.62, up));
+        col = mix(col, sky, clamp(0.05 + graze * graze * graze * 0.62, 0.0, 1.0));
+        float lobe = pow(clamp(dot(n, normalize(view + uSun)), 0.0, 1.0), 220.0);
+        col += uGlint * lobe * 0.42 * (1.0 - cloud) * smoothstep(2.0, 8.0, shore) * vMood;
+        if (shore < 8.0) {
+          // One wave: its front runs in, thins out on the sand, and the lace it leaves slides back and melts.
+          float s = fract(uTime * 0.125 + a.r * 1.6);
+          float front = mix(6.5, 0.25, smoothstep(0.0, 0.62, s)) + (b.r - 0.5) * 1.6;
+          float soft = grain + 0.05;
+          float behind = shore - front;
+          float lace = texture2D(uWaves, p * 0.120 + tilt * 0.3 + vec2(0.0, uTime * 0.004)).a;
+          float line = smoothstep(-soft, soft, behind) * (1.0 - smoothstep(0.10, 0.55, behind)) * smoothstep(0.05, 0.35, s) * (1.0 - smoothstep(0.62, 0.80, s));
+          float left = smoothstep(-soft, soft, behind) * (1.0 - smoothstep(0.3, 3.2, behind)) * (1.0 - smoothstep(0.0, 0.10, lace - 0.52 + 0.34 * smoothstep(0.0, 3.0, behind) + 0.2 * smoothstep(0.62, 1.0, s))) * smoothstep(0.2, 0.5, s) * (1.0 - smoothstep(0.70, 1.0, s));
+          float rim = 1.0 - smoothstep(0.18, 0.45 + soft, shore - 0.12 - (b.r - 0.5) * 0.5);
+          col = mix(col, uFoam * vMood, max(max(line * 0.92, left * 0.62), rim * 0.85));
+        }
+        return col;
+      }`;
+
+/**
+ * Look "drawn": crests as brush strokes. Waves run with the wind in bent rows; where a set of them stands high the front edge
+ * is inked, white and swelling to its middle, turquoise light behind it and a dark hollow before it, and it tapers off again as
+ * the set passes. Near a shore the rows turn to it, grow and break into lace.
+ */
+const DRAWN = /* glsl */ `
+      /** A stroke along the front of a wave: \`u\` 0 to 1 back from its front, \`wide\` as wide, \`px\` a pixel. */
+      float stroke(float u, float wide, float px) {
+        float off = abs(fract(u - wide * 0.5 + 0.5) - 0.5);
+        return clamp((wide * 0.5 - off) / px + 0.5, 0.0, 1.0) * min(1.0, wide / px);
+      }
+      vec3 seaColour(vec2 p, float shore, vec3 view, float cloud, float grain, out float luck) {
+        const vec2 WIND = vec2(0.809, 0.588);
+        vec4 a = texture2D(uWaves, p * 0.0091 + uTime * vec2(0.0065, 0.0047));
+        vec4 b = texture2D(uWaves, vec2(p.y, -p.x) * 0.0270 + uTime * vec2(0.0105, -0.0160));
+        float lace = texture2D(uWaves, p * 0.125 - WIND * uTime * 0.08).a;
+        luck = lace;
+        float open = smoothstep(9.0, 17.0, shore);
+        vec3 col = depthColour(shore + (a.r - 0.5) * 6.0 * open);
+        // Rows of the open sea.
+        float row = dot(p, WIND) * 0.095 + (a.r - 0.5) * 1.7 + (b.r - 0.5) * 0.42 - uTime * 0.21;
+        float px = fwidth(row) * 1.1 + 1e-4;
+        float set = smoothstep(0.50, 0.74, a.r * 0.35 + b.r * 0.65) * open * (1.0 - smoothstep(0.22, 0.60, px));
+        float u = fract(-row);
+        // As wide in metres wherever the bends stretch a row.
+        float dense = clamp(length(WIND * 0.095 + (a.gb - 0.5) * 0.35 + vec2(0.5 - b.b, b.g - 0.5) * 0.25) * 10.5, 0.2, 1.4);
+        float foam = stroke(u, set * (0.105 - 0.055 * lace) * dense, px);
+        foam = max(foam, smoothstep(0.1, 0.6, set) * (1.0 - smoothstep(0.0, 0.06 + px, lace - 0.56 + u * 1.5 / dense)) * min(1.0, u / px) * 0.50);
+        float body = set * (exp(-u * 5.0) * 0.85 - smoothstep(0.62, 1.0, u) * 0.75);
+        // Small ones between them, a little across the wind.
+        float row2 = dot(p, vec2(0.94, 0.34)) * 0.27 + (b.r - 0.5) * 1.5 + (a.r - 0.5) * 1.6 - uTime * 0.38;
+        float px2 = fwidth(row2) * 0.75 + 1e-4;
+        float set2 = smoothstep(0.54, 0.74, b.g * 0.7 + a.b * 0.3) * open * (1.0 - smoothstep(0.2, 0.5, px2)) * (1.0 - set);
+        float u2 = fract(-row2);
+        foam = max(foam, stroke(u2, set2 * 0.075, px2) * 0.6);
+        body += set2 * (exp(-u2 * 4.0) * 0.40 - smoothstep(0.7, 1.0, u2) * 0.30);
+        if (shore < 17.0) {
+          // Surf: the rows follow the shore, thicken as they come and come apart in lace.
+          float in1 = 1.0 - smoothstep(9.0, 16.0, shore);
+          float row3 = -shore * 0.19 + (b.r - 0.5) * 0.7 + (a.r - 0.5) * 0.9 - uTime * 0.20;
+          float px3 = fwidth(row3) * 1.3 + 1e-4;
+          float u3 = fract(-row3);
+          float set3 = in1 * smoothstep(0.30, 0.62, b.r * 0.6 + a.b * 0.4 + 0.22 * (1.0 - smoothstep(2.0, 9.0, shore)));
+          float torn = smoothstep(9.0, 1.5, shore);
+          foam = max(foam, stroke(u3, set3 * mix(0.10, 0.20, torn) * (1.0 - 0.35 * lace), px3) * 0.95);
+          foam = max(foam, smoothstep(0.1, 0.5, set3) * torn * (1.0 - smoothstep(0.0, 0.06 + px3, lace - 0.58 + u3 * 0.62)) * min(1.0, u3 / px3) * 0.80);
+          body += set3 * (exp(-u3 * 4.0) * 0.55 - smoothstep(0.66, 1.0, u3) * 0.35);
+          foam = max(foam, 1.0 - smoothstep(0.2, 0.5 + grain, shore - 0.25 - (b.r - 0.5) * 1.2 - 0.25 * sin(uTime * 0.9 + a.r * 14.0)));
+        }
+        col = body > 0.0 ? mix(col, mix(uShallow, uMid, 0.25), min(body, 1.0) * 0.62) : col * (1.0 + body * vec3(0.55, 0.42, 0.26));
+        col = shaded(col, cloud, shore) * vMood;
+        vec2 tilt = (a.gb - 0.5) * 0.25 + WIND * body * 0.10;
+        vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
+        float graze = 1.0 - max(dot(view, n), 0.0);
+        graze *= graze;
+        col = mix(col, vSky, graze * graze * 0.45);
+        float lobe = pow(clamp(dot(n, normalize(view + uSun)), 0.0, 1.0), 120.0);
+        col += uGlint * lobe * 0.07 * (1.0 - cloud) * open * vMood;
+        return mix(col, uFoam * vMood, foam * (1.0 - 0.35 * cloud * open));
+      }`;
+
+/** The sea of every tier but low, soft against the angular islands: `STYLE` picks its look, all of it read from one tile of waves. */
+export function waterMaterial(look: Look, islands: readonly Circle[], style: WaterStyle = STYLE): ShaderMaterial {
   return seaMaterial(look, islands, /* glsl */ `${SEA_VERTEX_PARS}
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
@@ -89,201 +200,142 @@ export function waterMaterial(look: Look, islands: readonly Circle[]): ShaderMat
         gl_Position = projectionMatrix * mvPosition;
         ${SEA_VERTEX}
       }`, /* glsl */ `
-      #include <fog_pars_fragment>${FACETS}
+      #include <fog_pars_fragment>${SEA}
       varying vec3 vWorld, vSky, vMood;
-      varying vec2 vShade;
-      /** A corner of the lattice: place (in cells) and phase of its bob. */
-      vec3 corner(vec2 id) {
-        vec3 h = hash(id);
-        return vec3(id.x + id.y * 0.5 + (h.x - 0.5) * 0.44, id.y * 0.8660254 + (h.y - 0.5) * 0.44, h.z);
-      }
-      float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
-      struct Facet { vec3 a, b, c, w; vec2 ga, gb, gc; };
-      /** The facet round p (in cells): its corners, p's weights in it and their gradients. */
-      Facet facetAt(vec2 p) {
-        vec2 s = vec2(p.x - p.y * 0.57735027, p.y * 1.15470054);
-        vec2 i = floor(s), f = s - i;
-        vec2 ia = f.x + f.y > 1.0 ? i + 1.0 : i, ib = i + vec2(1.0, 0.0), ic = i + vec2(0.0, 1.0);
-        Facet t;
-        t.a = corner(ia); t.b = corner(ib); t.c = corner(ic);
-        float side = f.x + f.y > 1.0 ? -1.0 : 1.0;
-        for (int k = 0; k < 4; k++) {
-          vec2 a = t.a.xy - p, b = t.b.xy - p, c = t.c.xy - p;
-          t.w = vec3(cross2(b, c), cross2(c, a), cross2(a, b)) * side;
-          // The jitter can put p in a neighbour: step over the edge it lies past.
-          if (min(t.w.x, min(t.w.y, t.w.z)) >= 0.0 || k == 3) break;
-          if (t.w.x < t.w.y && t.w.x < t.w.z) { ia = ib + ic - ia; t.a = corner(ia); }
-          else if (t.w.y < t.w.z) { ib = ia + ic - ib; t.b = corner(ib); }
-          else { ic = ia + ib - ic; t.c = corner(ic); }
-          side = -side;
-        }
-        float inv = 1.0 / (t.w.x + t.w.y + t.w.z);
-        t.w *= inv;
-        inv *= side;
-        t.ga = vec2(t.b.y - t.c.y, t.c.x - t.b.x) * inv; t.gb = vec2(t.c.y - t.a.y, t.a.x - t.c.x) * inv; t.gc = vec2(t.a.y - t.b.y, t.b.x - t.a.x) * inv;
-        return t;
-      }
-      /** 1 inside a facet, softened over the pixel its edge runs through (px, py: the pixel's reach, in cells). */
-      float solid(Facet t, vec2 px, vec2 py) {
-        vec3 reach = vec3(abs(dot(t.ga, px)) + abs(dot(t.ga, py)), abs(dot(t.gb, px)) + abs(dot(t.gb, py)), abs(dot(t.gc, px)) + abs(dot(t.gc, py)));
-        vec3 e = clamp(t.w / reach + 0.5, 0.0, 1.0);
-        return min(e.x, min(e.y, e.z));
-      }
-      /** How high each corner stands, -1 to 1: waves running with the wind, each corner a little out of step. */
-      vec3 bob(Facet t, vec2 wind, float loose, float speed) {
-        return sin(vec3(dot(t.a.xy, wind), dot(t.b.xy, wind), dot(t.c.xy, wind)) + vec3(t.a.z, t.b.z, t.c.z) * loose - uTime * speed);
-      }
+      varying vec2 vShade;${style === 'drawn' ? DRAWN : CLEAR}
       void main() {
         vec2 p = vWorld.xz;
-        vec2 px = dFdx(p), py = dFdy(p);
-        float grain = max(length(px), length(py));
-        // Chop where a pixel can hold it, the same sea in bigger, slower facets further out, a plain one past those.
-        const float CHOP = ${(1 / 2.2).toFixed(4)}, SWELL = ${(1 / 11).toFixed(4)};
-        float near = 1.0 - smoothstep(0.35, 0.9, grain), far = (1.0 - near) * (1.0 - smoothstep(1.6, 4.5, grain));
-        vec2 slope = vec2(0.0), at = p;
-        float depth, foam = 0.0, whole = 1.0;
-        // A facet's own luck, 0 to 1: the big waves break their crests by it (sea/swell.ts).
-        float luck = 0.5;
-        if (near > 0.0) {
-          Facet t = facetAt(p * CHOP);
-          float on = solid(t, px * CHOP, py * CHOP) * near;
-          whole -= near - on;
-          vec3 h = bob(t, vec2(1.15, 0.75), 2.6, 1.5);
-          slope = (h.x * t.ga + h.y * t.gb + h.z * t.gc) * near;
-          // One view per facet, so that the sky and the sun take it whole.
-          at = mix(p, (t.a.xy + t.b.xy + t.c.xy) / (3.0 * CHOP), near);
-          luck = (t.a.z + t.b.z + t.c.z) / 3.0;
-          depth = shoreAt(at);
-          if (depth < 12.0) {
-            // A lip of foam that laps the beach, and a line that rolls in and breaks where its corners say so.
-            vec3 d = vec3(shoreAt(t.a.xy / CHOP), shoreAt(t.b.xy / CHOP), shoreAt(t.c.xy / CHOP));
-            float shore = dot(d, t.w), lift = dot(h, t.w);
-            vec2 g = d.x * t.ga + d.y * t.gb + d.z * t.gc;
-            float soft = (abs(dot(g, px)) + abs(dot(g, py))) * CHOP * 0.75 + 0.02;
-            foam = 1.0 - smoothstep(-soft, soft, shore - 0.6 - lift * 0.35);
-            float roll = fract(uTime * 0.07);
-            float wide = dot(vec3(t.a.z, t.b.z, t.c.z), t.w) - 1.2 + 0.8 * smoothstep(0.0, 0.3, roll) * (1.0 - smoothstep(0.85, 1.0, roll));
-            foam = max(foam, (1.0 - smoothstep(-soft, soft, abs(shore - mix(7.5, 0.6, roll) - lift * 0.5) - wide)) * 0.85);
-          }
-        } else {
-          depth = shoreAt(p);
-          foam = 1.0 - smoothstep(0.2, 1.2, depth);
-        }
-        if (far > 0.0) {
-          Facet t = facetAt(p * SWELL + 7.3);
-          vec3 h = bob(t, vec2(1.0, 1.4), 3.0, 0.7);
-          slope += (h.x * t.ga + h.y * t.gb + h.z * t.gc) * far * 0.8;
-          whole -= (1.0 - solid(t, px * SWELL, py * SWELL)) * far;
-        }
-        vec3 col = facetColour(vec3(at.x, vWorld.y, at.y), depth, slope, near, whole, texture2D(uShade, vShade).r, vSky, vMood);
-        col = mix(col, uFoam * vMood, foam);
+        float grain = length(fwidth(p));
+        float luck;
+        vec3 eye = cameraPosition - vWorld;
+        float far = length(eye);
+        vec3 col = seaColour(p, shoreAt(p), eye / far, texture2D(uShade, vShade).r, grain, luck);
         col = min(col, vec3(${WATER_MAX.toFixed(2)}));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
-        float air = smoothstep(60.0, 700.0, length(cameraPosition - vWorld)) * 0.75;
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(vSky, 1.0)).rgb, air);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(vSky, 1.0)).rgb, smoothstep(60.0, 700.0, far) * 0.75);
       }`);
 }
 
+/** Low tier, where each corner reads its swell: the wide waves of both looks, too slow to need a pixel. */
+const LOW_SWELL = {
+  clear: 'texture2D(uWaves, vec2(dot(p, vec2(0.809, 0.588)), dot(p, vec2(-0.588, 0.809))) * vec2(0.0130, 0.0080) - uTime * vec2(0.0207, 0.0013)).r',
+  drawn: 'texture2D(uWaves, p * 0.0091 + uTime * vec2(0.0065, 0.0047)).r',
+};
+/** Low tier, per pixel, one read: `clear` the threads of light on their swells, and the wave that washes in. */
+const CLEAR_LOW = /* glsl */ `
+        float b = texture2D(uWaves, vec2(dot(vSpot, vec2(0.0421, 0.0306)), dot(vSpot, vec2(-0.0218, 0.0299))) + uTime * vec2(-0.0330, 0.0060)).r - 0.5;
+        float wide = 0.006 + 0.034 * smoothstep(0.40, 0.72, vSwell);
+        float soft = 0.014 + vGrain * 0.13;
+        vec3 col = vPaint + vLift * (smoothstep(0.36, 0.70, vSwell) * 0.75 + (1.0 - smoothstep(wide, wide + soft, abs(b))) * min(1.0, (wide + 0.012) / soft) * 0.75);
+        float foam = 0.0;
+        if (vShore < 8.0) {
+          float s = fract(uTime * 0.125 + vSwell * 1.6);
+          float behind = vShore - mix(6.5, 0.25, smoothstep(0.0, 0.62, s)) - b * 1.6;
+          foam = smoothstep(-0.08, 0.08, behind) * (1.0 - smoothstep(0.10, 0.60, behind)) * smoothstep(0.05, 0.35, s) * (1.0 - smoothstep(0.62, 0.80, s));
+          foam = max(foam, 1.0 - smoothstep(0.2, 0.5, vShore - 0.12 - b * 0.5));
+        }`;
+/** Low tier: `drawn`, the big rows and the surf without their small ones and lace. */
+const DRAWN_LOW = /* glsl */ `
+        float b = texture2D(uWaves, vec2(vSpot.y, -vSpot.x) * 0.0270 + uTime * vec2(0.0105, -0.0160)).r - 0.5;
+        bool surf = vShore < 12.0;
+        float open = smoothstep(9.0, 17.0, vShore);
+        float bend = (vSwell - 0.5) * 1.7 + b * 0.42;
+        float row = surf ? bend * 0.4 - vShore * 0.19 - uTime * 0.20 : bend + dot(vSpot, vec2(0.0769, 0.0559)) - uTime * 0.21;
+        float px = 0.02 + vGrain * 0.1;
+        float set = smoothstep(-0.03, 0.20, (vSwell - 0.5) * 0.35 + b * 0.65 + 0.12 * (1.0 - open)) * abs(open * 2.0 - 1.0) * (1.0 - smoothstep(0.22, 0.60, px));
+        float u = fract(-row);
+        float wide = set * (surf ? 0.22 : 0.11);
+        float off = abs(fract(u - wide * 0.5 + 0.5) - 0.5);
+        float foam = clamp((wide * 0.5 - off) / px + 0.5, 0.0, 1.0) * min(1.0, wide / px);
+        vec3 col = vPaint + vLift * set * (1.0 - smoothstep(0.0, 0.45, u) - smoothstep(0.62, 1.0, u) * 0.6);
+        if (surf) foam = max(foam, 1.0 - smoothstep(0.2, 0.5, vShore - 0.25 - b * 1.2));`;
+
 /**
- * Low-tier water, with `lowWaterGeometry`: the same facets as real triangles round the clear water in the haze. Colour, tone
- * mapping and haze are worked out per corner, for the screen (this tier has no post chain); a pixel only adds the foam's lip.
+ * Low-tier water, with `lowWaterGeometry`: the same waves, over a grid round the clear water in the haze. Colour, tone mapping
+ * and haze are worked out per corner, for the screen (this tier has no post chain); a pixel adds the waves and the foam.
  */
-export function lowWaterMaterial(look: Look, islands: readonly Circle[]): ShaderMaterial {
-  return seaMaterial(look, islands, /* glsl */ `${FACETS}${SKY_NOW}
+export function lowWaterMaterial(look: Look, islands: readonly Circle[], style: WaterStyle = STYLE): ShaderMaterial {
+  return seaMaterial(look, islands, /* glsl */ `${SEA}${SKY_NOW}
       #include <tonemapping_pars_fragment>
       ${SKY_GLSL.replace('skySeaHorizon, ', '')}
       uniform vec3 hazeCentre;
       uniform float fogNear, fogFar;
-      attribute float corner;
-      flat varying vec3 vPaint, vLip;
+      flat varying vec3 vFoam;
+      varying vec3 vPaint, vLift;
       varying vec4 vHaze;
-      varying float vShore;
+      varying vec2 vSpot;
+      varying float vShore, vGrain, vSwell;
       const float CELL = ${GRID_CELL.toFixed(2)};
       vec3 screen(vec3 c) { return mix(1.055 * pow(c, vec3(0.41666)) - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
       ${NO_SWELL}
-      /** A corner of the grid: place (m), its bob (-1 to 1) and how far big waves lift it (m). Odd rows stand half a cell over. */
-      vec4 stand(vec2 id) {
-        vec3 h = hash(id);
-        vec2 p = vec2(id.x + (mod(id.y, 2.0) - 0.5) * 0.5, id.y) + (h.xy - 0.5) * 0.5;
-        return vec4(p * CELL, sin(dot(p, vec2(1.0, 0.65)) + h.z * 2.6 - uTime * 1.2), swellAt(p * CELL));
-      }
       void main() {
-        vec2 centre = floor(hazeCentre.xz / CELL * 0.5 + 0.5) * 2.0;
-        vec2 id = floor(position.xz / CELL + 0.5) + centre;
-        vec4 a = stand(id);
-        vec3 world = corner > 1.5 ? vec3(position.x + centre.x * CELL, position.y, position.z + centre.y * CELL) : vec3(a.x, position.y + a.w, a.y);
+        vec3 world = vec3(position.x + floor(hazeCentre.x / CELL + 0.5) * CELL, position.y, position.z + floor(hazeCentre.z / CELL + 0.5) * CELL);
+        float lift = swellAt(world.xz);
+        world.y += lift;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
         float fog = smoothstep(fogNear, fogFar, length(world.xz - hazeCentre.xz));
-        vHaze = vec4(fog > 0.0 ? screen(pow(skyColour(normalize(world - cameraPosition)), vec3(2.2))) : vec3(0.0), fog);
-        vShore = ${SHORE_FAR.toFixed(1)};
-        vPaint = vLip = vec3(0.0);
-        // Facets wholly in the haze or out of the picture are never seen: no colour for them.
-        vec2 slack = (vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + 1.0) * CELL * 2.0;
-        if (corner > 1.5 || fog >= 1.0 || any(greaterThan(abs(gl_Position.xy), gl_Position.ww + slack))) return;
-        vShore = shoreAt(a.xy) - a.z * 0.35;
-        // The facet this corner paints: one side of the cell after it, or of the cell before it.
-        vec2 q = id - corner;
-        float odd = mod(q.y, 2.0);
-        vec4 b = stand(corner < 0.5 ? id + vec2(1.0, odd) : q + vec2(1.0, 0.0));
-        vec4 c = stand(corner < 0.5 ? id + vec2(0.0, 1.0) : q + vec2(0.0, 1.0 - odd));
-        vec2 ab = b.xy - a.xy, ac = c.xy - a.xy, mid = (a.xy + b.xy + c.xy) / 3.0;
-        vec2 rise = vec2(b.z + b.w - a.z - a.w, c.z + c.w - a.z - a.w);
-        vec2 slope = (rise.x * vec2(ac.y, -ac.x) + rise.y * vec2(-ab.y, ab.x)) / (ab.x * ac.y - ab.y * ac.x) * CELL;
-        vec3 mood = moodNow();
-        vec3 col = facetColour(vec3(mid.x, position.y, mid.y), shoreAt(mid), slope, 0.6, 1.0, texture2D(uShade, shadeSpot(mid)).r, skyNow(), mood);
-        vPaint = screen(NeutralToneMapping(mix(col, uFoam * mood, whitecap((a.w + b.w + c.w) / 3.0, (a.z + b.z + c.z) / 6.0 + 0.5))));
-        vLip = screen(NeutralToneMapping(uFoam * mood));
+        vec3 eye = cameraPosition - world;
+        float far = length(eye);
+        vHaze = vec4(fog > 0.0 ? screen(pow(skyColour(-eye / far), vec3(2.2))) : vec3(0.0), fog);
+        vec2 p = vSpot = world.xz;
+        vShore = shoreAt(p);
+        vSwell = ${LOW_SWELL[style]};
+        vGrain = far * far / (max(eye.y, 0.5) * 900.0);
+        vec3 mood = moodNow(), sky = skyNow();
+        float graze = 1.0 - eye.y / far;
+        graze *= graze;
+        vec3 base = mix(shaded(depthColour(vShore), texture2D(uShade, shadeSpot(vSpot)).r, vShore) * mood, sky, graze * graze * 0.42);
+        vPaint = screen(NeutralToneMapping(base));
+        vLift = (screen(NeutralToneMapping(mix(base, ${style === 'drawn' ? 'uShallow * mood, 0.55' : 'mix(mix(vec3(0.85, 1.0, 0.90) * mood, uShallow * mood, smoothstep(6.0, 16.0, vShore)), sky, 0.35), 0.45'}))) - vPaint) * (1.0 - smoothstep(0.4, 1.6, vGrain));
+        ${style === 'drawn' ? '' : 'vPaint -= vLift * 0.35;'}
+        vFoam = screen(NeutralToneMapping(uFoam * mood));
+        vPaint = mix(vPaint, vFoam, whitecap(lift));
       }`, /* glsl */ `
-      flat varying vec3 vPaint, vLip;
+      uniform float uTime;
+      uniform sampler2D uWaves;
+      flat varying vec3 vFoam;
+      varying vec3 vPaint, vLift;
       varying vec4 vHaze;
-      varying float vShore;
+      varying vec2 vSpot;
+      varying float vShore, vGrain, vSwell;
       void main() {
-        gl_FragColor = vec4(mix(mix(vLip, vPaint, smoothstep(0.62, 0.72, vShore)), vHaze.rgb, vHaze.a), 1.0);
-      }`);
+        gl_FragColor = vec4(vHaze.rgb, 1.0);
+        if (vHaze.a >= 1.0) return;${style === 'drawn' ? DRAWN_LOW : CLEAR_LOW}
+        gl_FragColor = vec4(mix(mix(col, vFoam, foam), vHaze.rgb, vHaze.a), 1.0);
+      }`, true);
 }
 
-/** Grid of the low tier's sea at height y: every corner twice (`corner` 0 and 1: which of its facets it paints), and a plain disc (2) to the horizon. */
+/** Grid of the low tier's sea at height y, and a plain disc from its rim to the horizon. */
 export function lowWaterGeometry(y: number): BufferGeometry {
   const side = GRID + 1;
   const n = side * side;
-  const pos = new Float32Array((n * 2 + RINGS.length * RING) * 3);
-  const corner = new Float32Array(n * 2 + RINGS.length * RING);
+  const pos = new Float32Array((n + RINGS.length * RING) * 3);
   const index: number[] = [];
-  for (let k = 0; k < n; k++) {
-    const spot = [((k % side) - GRID / 2) * GRID_CELL, y, (Math.floor(k / side) - GRID / 2) * GRID_CELL];
-    pos.set(spot, k * 3);
-    pos.set(spot, (k + n) * 3);
-    corner[k + n] = 1;
-  }
+  for (let k = 0; k < n; k++) pos.set([((k % side) - GRID / 2) * GRID_CELL, y, (Math.floor(k / side) - GRID / 2) * GRID_CELL], k * 3);
   for (let j = 0; j < GRID; j++) {
     for (let i = 0; i < GRID; i++) {
-      // A facet takes its flat colour from its last corner.
       const a = j * side + i;
-      const d = a + side + 1 + n;
-      if (j % 2) index.push(a + side, d, a, a + 1, a, d);
-      else index.push(a + side, a + 1, a, a + 1, a + side, d);
+      index.push(a, a + side, a + 1, a + 1, a + side, a + side + 1);
     }
   }
-  const at = (r: number, k: number): number => n * 2 + r * RING + (k % RING);
+  const at = (r: number, k: number): number => n + r * RING + (k % RING);
   for (const [r, radius] of RINGS.entries()) {
     for (let k = 0; k < RING; k++) {
       const a = (k / RING) * Math.PI * 2;
       pos.set([Math.cos(a) * radius, y, Math.sin(a) * radius], at(r, k) * 3);
-      corner[at(r, k)] = 2;
       if (r) index.push(at(r - 1, k), at(r - 1, k + 1), at(r, k + 1), at(r - 1, k), at(r, k + 1), at(r, k));
     }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
-  g.setAttribute('corner', new BufferAttribute(corner, 1));
   g.setIndex(index);
   return g;
 }
 
-function seaMaterial(look: Look, islands: readonly Circle[], vertexShader: string, fragmentShader: string): ShaderMaterial {
+function seaMaterial(look: Look, islands: readonly Circle[], vertexShader: string, fragmentShader: string, low = false): ShaderMaterial {
   const shade = shadowMap(islands);
   const m = new ShaderMaterial({
     fog: true,
@@ -307,10 +359,7 @@ function seaMaterial(look: Look, islands: readonly Circle[], vertexShader: strin
     vertexShader,
     fragmentShader,
   });
-  const rand = seededRandom(0x3272);
-  const dice = new DataTexture(Uint8Array.from({ length: DICE * DICE * 4 }, () => rand() * 256), DICE, DICE);
-  dice.needsUpdate = true;
-  m.uniforms['uDice'] = { value: dice };
+  m.uniforms['uWaves'] = { value: waveTile(low) };
   m.uniforms['uShade'] = { value: shade.texture };
   m.uniforms['uShore'] = { value: null };
   setWaterIslands(m, islands);
@@ -349,4 +398,65 @@ export function setWaterIslands(m: ShaderMaterial, islands: readonly Circle[]): 
   (m.uniforms['uShore']!.value as DataTexture | null)?.dispose();
   m.uniforms['uShore']!.value = map;
   (m.uniforms['uShoreAt']!.value as Vector4).set(left + size / 2, top + size / 2, 1 / size, 0);
+}
+
+/**
+ * One tile of sea, `TILE` texels a side, that repeats without a seam: height (r), slope along x and z (g, b; 0.5 is flat) and
+ * the lace of foam (a: 1 in the middle of its round holes, less on its threads, least where they meet). Both looks and every tier are drawn from it.
+ */
+function waveTile(low: boolean): DataTexture {
+  const rand = seededRandom(0x3280);
+  const n = TILE;
+  const h = new Float32Array(n * n);
+  const sx = new Float32Array(n * n);
+  const sz = new Float32Array(n * n);
+  let power = 0;
+  for (let w = 0; w < TILE_WAVES; w++) {
+    // Whole waves along each side, so that the tile closes.
+    const a = (w * 2.399963) % (Math.PI * 2);
+    const len = 2 + 4.6 * (w / TILE_WAVES);
+    const kx = Math.round(Math.cos(a) * len);
+    const kz = Math.round(Math.sin(a) * len);
+    const k = Math.hypot(kx, kz) || 1;
+    const amp = 1 / k;
+    power += (amp * amp) / 2;
+    const phase = rand() * Math.PI * 2;
+    for (let j = 0; j < n; j++) {
+      const row = (kz * j * Math.PI * 2) / n + phase;
+      for (let i = 0; i < n; i++) {
+        const t = row + (kx * i * Math.PI * 2) / n;
+        const c = Math.cos(t) * amp;
+        const at = j * n + i;
+        h[at] = h[at]! + Math.sin(t) * amp;
+        sx[at] = sx[at]! + c * kx;
+        sz[at] = sz[at]! + c * kz;
+      }
+    }
+  }
+  const dots = Array.from({ length: LACE * LACE }, () => [0.12 + rand() * 0.76, 0.12 + rand() * 0.76, 0.72 + rand() * 0.56] as const);
+  const px = new Uint8Array(n * n * 4);
+  const byte = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
+  const steep = Math.sqrt(TILE_WAVES / 2);
+  const tall = Math.sqrt(power);
+  for (let at = 0; at < n * n; at++) {
+    const [x, z] = [(at % n) / n, Math.floor(at / n) / n];
+    const u = x * LACE + 0.28 * Math.sin(z * Math.PI * 8);
+    const v = z * LACE + 0.28 * Math.sin(x * Math.PI * 6);
+    let hole = 9;
+    for (let k = 0; k < 25; k++) {
+      const ci = Math.floor(u) + (k % 5) - 2;
+      const cj = Math.floor(v) + Math.floor(k / 5) - 2;
+      const [ox, oz, size] = dots[((cj + LACE) % LACE) * LACE + ((ci + LACE) % LACE)]!;
+      hole = Math.min(hole, Math.hypot(ci + ox - u, cj + oz - v) / size);
+    }
+    px.set([byte(0.5 + h[at]! / tall / 5), byte(0.5 + sx[at]! / steep / 5), byte(0.5 + sz[at]! / steep / 5), byte(1 - hole)], at * 4);
+  }
+  const t = new DataTexture(px, n, n);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = low ? LinearMipmapNearestFilter : LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = low ? 1 : 4;
+  t.needsUpdate = true;
+  return t;
 }

@@ -220,17 +220,14 @@ export class CourseGate {
     };
     this.d.view.stage.add(arches.group);
     this.arches = arches;
-    // The lighthouse of the port the arch rose off swings round to it: the pick's reveal, with its flag going up.
+    // The lighthouse of the port the arch rose off swings round to it: the pick's reveal.
     const light = sea.ports[sea.current]?.light;
     if (light) {
       this.beam = new MarkBeam({ x: light.x, y: WATER_Y - 0.4 + LIGHTHOUSE.lampY, z: light.z });
       this.d.view.stage.add(this.beam.group);
     }
     this.d.beats.begin(this.voyage!, this.first);
-    this.d.beats.request('reveal', () => {
-      sea.hoist();
-      this.beam?.swing();
-    });
+    this.d.beats.request('reveal', () => this.beam?.swing());
     this.d.rocks.push(...feet(arches.spot(key)!));
     void document.fonts?.ready.then(() => this.arches === arches && arches.repaint());
     this.d.view.gate.invalidate();

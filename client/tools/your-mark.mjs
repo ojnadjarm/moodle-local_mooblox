@@ -1,7 +1,7 @@
 // The student's own mark (L9, T2777): node tools/your-mark.mjs <outdir> [--live <site> --user <u> --password <pw> --course <flow course>
 //   --other <second course> [--hub-user <u> --hub-password <pw> --voyage <open course>]] [--rigs medium,low] [--steps course,hub] [--shots]
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
-//   activity again in turn: always 1 mark (1 own flag or 1 arch, the preference holds the newest); the own flag stands on the
+//   activity again in turn: always 1 mark (1 own flag, or 1 arch standing alone, the preference holds the newest); the own flag stands on the
 //   island's port, the trail leads there; ashore on its island the flag moves onto the activity; standing at the pad clears it
 //   (flag, trail, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
 //   mark that stays until the student walks away and comes back (T2745). --shots: own flag beside the guide's orange Next, and
@@ -169,9 +169,9 @@ async function inCourse(rig) {
   const steps = [
     ['an activity on another island', act, (s) => s.flags === 1 && s.flag && !s.flag.pad && s.gate === 0],
     ...(plan.island ? [['an island', { dest: { kind: 'island', course: plan.course, section: plan.island.id }, name: plan.island.name, locked: '' }, (s) => s.flags === 1 && s.gate === 0]] : []),
-    // Beyond this sea the flag stands beside the raised arch (T2783).
-    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.flags === 1 && s.gate === 1 && s.to === other],
-    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.flags === 1 && s.gate === 1 && s.to === 'hub'],
+    // Beyond this sea the raised arch stands alone (T3301).
+    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.flags === 0 && s.gate === 1 && s.to === other],
+    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.flags === 0 && s.gate === 1 && s.to === 'hub'],
     ['the activity again', act, (s) => s.flags === 1 && s.gate === 0],
   ];
   for (const [name, target, ok] of steps) {
@@ -179,7 +179,7 @@ async function inCourse(rig) {
     const s = await until(page, ok);
     await settle(page, 400);
     const p = await pref(page);
-    check(`${t}: marking ${name} leaves 1 mark (1 flag, beside 1 arch beyond this sea) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
+    check(`${t}: marking ${name} leaves 1 mark (1 flag, or 1 arch alone beyond this sea) and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `flags ${s.flags}, arch ${s.gate} ${s.to}, pref ${p}`);
   }
   let s = await page.evaluate(signs);
   check(`${t}: the trail and the big button lead to it`, s.trail && !!s.pennant, `trail ${s.trail}, pennant ${s.pennant}`);
@@ -315,7 +315,7 @@ async function inHub(rig) {
   } else check(`${t}: a locked voyage to refuse`, false, 'none in the hub payload');
   await offer(page, { dest: { kind: 'course', course: go.id }, name: go.fullname, locked: '' });
   let s = await until(page, (x) => x.to === go.id && x.beam && x.pennant);
-  check(`${t}: marking a voyage raises its arch and the lighthouse beam; the big button sails there`, s.to === go.id && s.beam && !!s.pennant && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
+  check(`${t}: marking a voyage raises its arch, no flag beside it, and the lighthouse beam; the big button sails there`, s.flags === 0 && s.to === go.id && s.beam && !!s.pennant && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
   if (shots && rig === 'medium') await settle(page, 800).then(() => shot(page, 'hub-beam', rig));
   // An island of that voyage: its arch stays the way there.
   const island = await page.evaluate(async (id) => (await window.mooblox.marks.book.d?.world?.(id)) ?? null, go.id).catch(() => null);

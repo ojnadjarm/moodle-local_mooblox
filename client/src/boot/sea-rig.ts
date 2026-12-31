@@ -108,7 +108,7 @@ export interface SeaRig {
 
 /** The student's mark as the sea reads it each frame. */
 export interface OwnAim {
-  mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number; readonly flag?: { readonly x: number; readonly z: number } } } | null;
+  mark(): { readonly dest: Destination; readonly name: string; readonly at?: { readonly x: number; readonly z: number; readonly near: number } } | null;
 }
 
 /** The running sea, exposed on `window.mooblox` for the headless checks. */
@@ -144,12 +144,10 @@ export interface SeaView {
   celebrate(x: number, z: number): void;
   /** The student got to their mark: sparkles round them and "You made it!". */
   arrived(): void;
-  /** Runs the student's own flag up its pole (a pick's reveal). */
-  hoist(): void;
   /** Holds sky tint `index`, or lets go of it with null. */
   tint(index: number | null): void;
   /** The student's own flag and trail in the world (probes). */
-  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean; readonly up: number } | null; readonly trail: boolean };
+  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly trail: boolean };
   openYard(open: boolean): void;
   /** Opens the boatyard to draw; `done` runs once it is closed. */
   draw(done: () => void): void;

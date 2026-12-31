@@ -54,7 +54,7 @@ import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
 import type { GateSkip, SeaRig } from '../boot/sea-rig';
 import { FarBeam, farBeamSpot } from '../travel/far-beam';
-import { ARCH_CLEAR, arrivalTint, flagBeside, tintFor } from '../travel/voyage-moments';
+import { ARCH_CLEAR, arrivalTint, tintFor } from '../travel/voyage-moments';
 import type { VoyageBeats } from '../travel/voyage-beats';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
@@ -220,7 +220,7 @@ export class HubPlace implements Place {
         const m = marks.mark;
         if (!m) return null;
         const slot = m.kind === 'hub' ? undefined : slots.find((p) => p.course === m.course);
-        return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH, flag: flagBeside(archSpot(slot, mouth)) } } : {}) };
+        return { dest: m, name: book.marks.name() ?? '', ...(slot ? { at: { x: slot.x, z: slot.z, near: ISLET_REACH } } : {}) };
       },
     });
     const openBoard = (): void => {
@@ -380,10 +380,7 @@ function startHorizon(
     far.show(null);
     if (c === null || !open(c)) return beats.end();
     beats.begin(`course:${c}`, quiet);
-    beats.request('reveal', () => {
-      sea.hoist();
-      beam.swing();
-    });
+    beats.request('reveal', () => beam.swing());
   };
   loader.want(open(picked() ?? -1) ? picked() : null);
   // Back by boat: the sky turns as the student sails in.

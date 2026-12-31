@@ -125,9 +125,6 @@ import { FarIsles } from '../sea/far-isles';
 import { FULL_SAIL, FullSail, paceSteps, streamLead } from '../sea/full-sail';
 import type { PhenomenonKind } from '../sea/weather-plan';
 
-/** How much bigger the flag beside an arch stands than one on a quay: it reads at the arch's own scale from the harbour. */
-const ARCH_FLAG_SCALE = 2.6;
-
 /** Preference the boat look is stored in. */
 export const BOAT_PREFERENCE = 'local_mooblox_boat';
 /** Closes the boatyard, as Escape does. */
@@ -1505,11 +1502,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const key = `${ownSpot.x.toFixed(2)},${ownSpot.z.toFixed(2)}`;
       if (ownY.key !== key) ownY = { key, y: groundOr(ownSpot.x, ownSpot.z, WATER_Y + 1) };
       ownFlag.place({ x: ownSpot.x, y: ownY.y, z: ownSpot.z });
-    } else {
-      // A mark beyond this sea: the flag stands in the water beside the arch that leads there.
-      const beside = aimed ? aim?.mark()?.at?.flag : undefined;
-      ownFlag.place(beside ? { x: beside.x, y: WATER_Y - 0.2, z: beside.z } : null, ARCH_FLAG_SCALE, true);
-    }
+    } else ownFlag.place(null);
     ownFlag.update(dt, stage.camera.position.x, stage.camera.position.z);
     trailSince += dt;
     if (!aimed || !ownGoal) {
@@ -1827,10 +1820,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       sparkles.kick(p.x, p.y + 1.2, p.z, 30, 1.2);
       gate.invalidate();
     },
-    hoist: () => ownFlag.hoist(),
     tint: (index) => weather.hold(index),
     get own() {
-      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false, up: ownFlag.up } : null, trail: trail.shown };
+      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, trail: trail.shown };
     },
     openYard: (o) => yard.toggle(o),
     draw: (done) => {

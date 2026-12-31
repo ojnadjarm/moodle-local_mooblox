@@ -64,6 +64,12 @@ final class world_strings {
         foreach ($chart as $key) {
             $strings['chart_' . $key] = get_string('chart_' . $key, 'local_mooblox');
         }
+        $yard = ['title', 'undo', 'redo', 'done', 'tab_boat', 'tab_sail', 'tab_front', 'tab_extras', 'sail', 'flag',
+            'draw', 'hull', 'sailc', 'trim', 'sailboat', 'outrigger', 'paddle', 'plain', 'stripes', 'half', 'checks',
+            'drawing', 'dragon', 'lanterns', 'bunting', 'petbed'];
+        foreach ($yard as $key) {
+            $strings['yard_' . $key] = get_string('yard_' . $key, 'local_mooblox');
+        }
         foreach (['title', 'hair', 'face', 'skin', 'clothes', 'back', 'draw', 'random', 'undo', 'save', 'cancel'] as $key) {
             $strings['creator_' . $key] = get_string('creator_' . $key, 'local_mooblox');
         }

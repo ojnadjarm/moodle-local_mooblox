@@ -46,6 +46,7 @@ final class world_strings_test extends \advanced_testcase {
         $this->assertStringContainsString('{name}', $strings['sea_closed']);
         $this->assertArrayHasKey('bag', $strings);
         $this->assertArrayHasKey('creator_title', $strings);
+        $this->assertArrayHasKey('yard_title', $strings);
         $this->assertArrayHasKey('fallback_title', $strings);
         foreach (\local_mooblox\rewards\catalog::ids() as $id) {
             $this->assertArrayHasKey('item_' . str_replace('-', '_', $id), $strings);

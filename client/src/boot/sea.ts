@@ -68,6 +68,7 @@ import { Boat } from '../sea/boat';
 import { decodeBoat, encodeBoat, type BoatLook } from '../sea/boat-look';
 import { boatAt, Sail, sail, wrap, type SailEvents } from '../sea/boat-motion';
 import { Boatyard } from '../sea/boatyard';
+import { DEFAULT_YARD_STRINGS } from '../sea/boatyard-tiles';
 import { chartPieces, treasureSpot, TreasureRings, type Treasure } from '../sea/chart';
 import { currentEdges, type Current } from '../sea/currents';
 import { Dolphins } from '../sea/dolphins';
@@ -484,7 +485,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let aim: OwnAim | null = null;
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
   let nextPlot = plotOf(nextAct?.id);
-  const yard = new Boatyard(root, boatLook, (l) => {
+  const yard = new Boatyard(root, boatLook, { ...DEFAULT_YARD_STRINGS, ...deps.strings }, () => new Boat(kit, boatLook), (l) => {
     boatLook = l;
     boat.setLook(l);
     window.clearTimeout(saving);
@@ -553,7 +554,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
-    new Gulls(env, (x, z) => pickupSets.map((p) => p.nearest(x, z)).find((f) => f) ?? null),
+    new Gulls(env, (x, z) => pickupSets.map((p) => p.nearest(x, z)).find((f) => f) ?? null, () => boat.crown),
     surprises,
     new Turtles(env),
     ...pickupSets,
@@ -1905,9 +1906,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     openYard: (o) => yard.toggle(o),
     draw: (done) => {
-      yard.toggle(true);
+      yard.draw();
       drawn = done;
     },
+    closeYard: () => yard.dispose(),
+    petPerch: () => (riding ? boat.pet : null),
     bag,
     settings: gear,
     openMap: (o) => openMap(o),

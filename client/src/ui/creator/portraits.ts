@@ -1,8 +1,7 @@
 import { type Light, type Object3D, PerspectiveCamera, type Scene, type SkinnedMesh, Vector4, type WebGLRenderer } from 'three';
 import type { Avatar } from '../../player/avatar';
-import type { AvatarFactory } from '../../player/avatar-kit';
 import { composeParts, type Wearable } from '../../player/character/compose';
-import { DEFAULT_LOOK, type CharacterLook } from '../../player/character/look';
+import type { CharacterLook } from '../../player/character/look';
 import { buildGeometry } from '../../player/character/mesh';
 
 /** Where a portrait looks: `size` metres of the model around height `y`, turned by `yaw`; `above` raises the camera (share of its distance). */
@@ -32,7 +31,7 @@ export const VIEWS = {
   pet: { y: 0.47, size: 1.35, yaw: 0.5 },
 } as const satisfies Record<string, View>;
 
-/** A model that is not a kid (a pet), made for one portrait. */
+/** A model that is not a kid (a pet, a boat), made for one portrait. */
 export interface Sitter {
   readonly root: Object3D;
   dispose(): void;
@@ -64,7 +63,8 @@ export class Portraits {
   private drawing = 0;
   private closed = false;
 
-  constructor(private readonly factory: AvatarFactory) {}
+  /** `makeKid` is asked for once, with the first picture of a kid. */
+  constructor(private readonly makeKid: () => Promise<Avatar>) {}
 
   /** The child's own drawing changed: its pictures are out of date. */
   redrawn(): void {
@@ -87,17 +87,18 @@ export class Portraits {
   /** Paints waiting portraits for one slice, with the lights of `scene` and the programs its kid has compiled. */
   paint(renderer: WebGLRenderer, scene: Scene): void {
     if (!this.queue.size || this.busy) return;
-    if (!this.kid) {
-      this.wait(this.factory.create(DEFAULT_LOOK).then((kid) => (this.closed ? kid.dispose() : void (this.kid = kid))));
-      return;
-    }
     const until = performance.now() + SLICE_MS;
     for (const [canvas, portrait] of this.queue) {
-      this.queue.delete(canvas);
       if ('model' in portrait) {
+        this.queue.delete(canvas);
         this.wait(this.paintModel(renderer, scene, portrait, canvas));
         return;
       }
+      if (!this.kid) {
+        this.wait(this.makeKid().then((kid) => (this.closed ? kid.dispose() : void (this.kid = kid))));
+        return;
+      }
+      this.queue.delete(canvas);
       const mesh = this.kid.root.children.find((o): o is SkinnedMesh => (o as SkinnedMesh).isSkinnedMesh)!;
       mesh.geometry.dispose();
       mesh.geometry = buildGeometry(composeParts(portrait.look, portrait.wearables));

@@ -2,9 +2,10 @@ import type { Look } from '../domain/rewards';
 import { uncover } from '../player/attachments';
 import type { AvatarFactory, AvatarLook } from '../player/avatar-kit';
 import { colourOf, labelOf, OPTIONS, type Field } from '../player/character/catalog';
-import { randomLook, withField, type CharacterLook } from '../player/character/look';
+import { DEFAULT_LOOK, randomLook, withField, type CharacterLook } from '../player/character/look';
 import { toCharacter } from '../player/look';
 import { LookHistory } from './creator/history';
+import { Portraits } from './creator/portraits';
 import { CreatorPreview } from './creator/preview';
 import { TABS, type FieldGroup } from './creator/tabs';
 import { TileSheet, type TileGroup } from './creator/tiles';
@@ -204,7 +205,7 @@ export class AvatarPicker {
       this.undoButton,
     );
     const stage = this.element.querySelector<HTMLElement>('.mooblox-creator-stage')!;
-    this.preview = new CreatorPreview(stage, factory);
+    this.preview = new CreatorPreview(stage, factory, new Portraits(() => factory.create(DEFAULT_LOOK)));
     this.tabsElement = this.element.querySelector<HTMLElement>('.mooblox-creator-tabs')!;
     for (const t of TABS) this.tabButton(t.id, strings[`creator_${t.id}`]);
     this.options = this.element.querySelector('.mooblox-creator-options')!;

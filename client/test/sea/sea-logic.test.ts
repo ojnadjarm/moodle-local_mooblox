@@ -3,7 +3,7 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
-import { decodeBoat, DEFAULT_BOAT, encodeBoat, FLAG_COLOURS, FLAG_H, FLAG_W, floodFill, HULLS, presetFlag, SAILS, TRIMS } from '../../src/sea/boat-look';
+import { decodeBoat, DEFAULT_BOAT, encodeBoat, EXTRAS, FLAG_COLOURS, FLAG_H, FLAG_W, floodFill, FRONTS, HULLS, PATTERNS, presetFlag, SAILS, shownPattern, TRIMS, TYPES } from '../../src/sea/boat-look';
 import { boatAt, sail, Sail, type SailEvents } from '../../src/sea/boat-motion';
 import { treasureSpot, X_CLEAR } from '../../src/sea/chart';
 import { currentEdges, flowAt, FLOW, routeAround, type Current } from '../../src/sea/currents';
@@ -116,10 +116,22 @@ describe('boat look', () => {
     expect(decodeBoat('..he23d2b.')).toEqual(red);
   });
   it('a boat from a newer version is saved again with what this one does not know', () => {
-    const newer = `${encodeBoat(DEFAULT_BOAT).replace('p1', 'p7')}.bnarwhal.nfox`;
+    const newer = `${encodeBoat(DEFAULT_BOAT).replace('p1', 'p7').replace('.b0.n0', '.b9.nfox')}.wrainbow`;
     expect(encodeBoat(decodeBoat(newer))).toBe(newer);
     expect(encodeBoat({ ...decodeBoat(newer), hull: 0xe23d2b })).toBe(newer.replace('h1e88e5', 'he23d2b'));
     expect(encodeBoat({ ...decodeBoat(newer), pattern: 'half' })).toBe(newer.replace('p7', 'p2'));
+    expect(encodeBoat({ ...decodeBoat(newer), type: 'paddle' })).toBe(newer.replace('b9', 'b2'));
+  });
+  it('keeps every type, front, sail and extra, and a boat saved before them is today\'s', () => {
+    for (const type of TYPES) for (const front of FRONTS) for (const pattern of PATTERNS) for (const extra of EXTRAS) {
+      const look = { ...DEFAULT_BOAT, type, front, pattern, [extra]: true };
+      expect(decodeBoat(encodeBoat(look))).toEqual(look);
+    }
+    expect(decodeBoat(encodeBoat(DEFAULT_BOAT).replace(/\.b0.*/, ''))).toEqual({ ...DEFAULT_BOAT, type: 'sailboat', front: 'dragon', lanterns: false, bunting: false, petbed: false });
+  });
+  it('never shows an empty sail to a child who has drawn nothing', () => {
+    expect(shownPattern({ pattern: 'drawing', flag: presetFlag('blank') })).toBe('plain');
+    expect(shownPattern({ pattern: 'drawing', flag: presetFlag('heart') })).toBe('drawing');
   });
   it('the colours children have saved stay on the palette', () => {
     expect(HULLS).toEqual(expect.arrayContaining([0xe23d2b, 0x1e88e5, 0xf5cd30, 0x2fbf4a, 0x8e5ad8, 0xff7fb6, 0xff9a2e, 0xf8f8f8, 0x2b2f3a, 0xb97a4a]));

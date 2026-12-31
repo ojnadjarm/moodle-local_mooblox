@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Box3, MeshBasicMaterial, Vector3, type Mesh } from 'three';
-import { DEFAULT_BOAT } from '../../src/sea/boat-look';
-import { FRAMES } from '../../src/sea/boat-model';
+import { DEFAULT_BOAT, TYPES, type BoatType } from '../../src/sea/boat-look';
+import { PLANS } from '../../src/sea/boat-model';
 import { boatAt, sail, type SailEvents } from '../../src/sea/boat-motion';
 import { WATER_Y } from '../../src/world/dressing';
 import { WATER_ORDER } from '../../src/world/water';
@@ -20,19 +20,19 @@ const RUNS: Record<string, Run> = {
 };
 
 /** The gunwale at every frame, both sides (boat space). */
-const gunwale = () => FRAMES.flatMap(([z, beam, rim]) => [new Vector3(-beam, rim, z), new Vector3(beam, rim, z)]);
+const gunwale = (type: BoatType) => PLANS[type].frames.flatMap(([z, beam, rim]) => [new Vector3(-beam, rim, z), new Vector3(beam, rim, z)]);
 
-async function makeBoat() {
+async function makeBoat(type: BoatType) {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
   const { Boat } = await import('../../src/sea/boat');
-  return new Boat({ plastic: new MeshBasicMaterial(), textured: () => new MeshBasicMaterial() } as never, DEFAULT_BOAT);
+  return new Boat({ plastic: new MeshBasicMaterial(), glow: new MeshBasicMaterial(), textured: () => new MeshBasicMaterial() } as never, { ...DEFAULT_BOAT, type });
 }
 
 describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('a depth-only cap over the whole hull top draws after the boat and before the sea', async () => {
-    const boat = await makeBoat();
+  it.each(TYPES)('%s: a depth-only cap over the whole hull top draws after the boat and before the sea', async (type) => {
+    const boat = await makeBoat(type);
     const meshes = boat.group.children.filter((c): c is Mesh => (c as Mesh).isMesh);
     const cap = meshes.find((m) => !(m.material as MeshBasicMaterial).colorWrite);
     expect(cap).toBeDefined();
@@ -42,16 +42,16 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
     expect(cap!.renderOrder).toBeLessThan(WATER_ORDER);
     const top = new Box3().setFromBufferAttribute(cap!.geometry.getAttribute('position') as never);
     // From gunwale to gunwale along the whole sheer.
-    const span = (k: 0 | 1 | 2) => [Math.min(...FRAMES.map((f) => f[k])), Math.max(...FRAMES.map((f) => f[k]))] as const;
+    const span = (k: 0 | 1 | 2) => [Math.min(...PLANS[type].frames.map((f) => f[k])), Math.max(...PLANS[type].frames.map((f) => f[k]))] as const;
     const beam = span(1)[1];
     [top.min.x, top.max.x, top.min.y, top.max.y, top.min.z, top.max.z].forEach((d, i) => expect(d).toBeCloseTo([-beam, beam, ...span(2), ...span(0)][i]!, 5));
     const src = readFileSync(new URL('../../src/world/island-builder.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/water\.renderOrder = WATER_ORDER;/);
   });
 
-  it('the gunwale stays above the water at rest, at speed, in hard turns, on hops and through frame hitches', async () => {
-    const boat = await makeBoat();
-    const ring = gunwale();
+  it.each(TYPES)('%s: the gunwale stays above the water at rest, at speed, in hard turns, on hops and through frame hitches', async (type) => {
+    const boat = await makeBoat(type);
+    const ring = gunwale(type);
     const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
     const v = new Vector3();
     for (const [name, run] of Object.entries(RUNS)) {
@@ -70,9 +70,9 @@ describe('the sea never shows inside the boat (FLAWS4 #14)', () => {
     }
   });
 
-  it('riding big waves and a storm swell, the gunwale stays above the lifted sea surface (T2683)', async () => {
-    const boat = await makeBoat();
-    const ring = gunwale();
+  it.each(TYPES)('%s: riding big waves and a storm swell, the gunwale stays above the lifted sea surface (T2683)', async (type) => {
+    const boat = await makeBoat(type);
+    const ring = gunwale(type);
     const ev: SailEvents = { hopped: false, landed: 0, bumped: false };
     const v = new Vector3();
     for (const crest of [1.6, 1.7]) {

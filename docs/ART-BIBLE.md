@@ -186,7 +186,8 @@ Landmarks are bespoke models (Blender or composed kit pieces with their own face
   and the landmark standing there. It lies across the view from the bridge, face to the bridge, the landmark clear to the right of its
   head (`beastSpot` in `land-plan.ts` slides it until no activity stands before the landmark or, from the bridge, before its face). Its head also sits on the pier's posts.
 - **The port is a cut-stone quay and a wooden pier** (`sea/quay-art.ts`), the gate's roof an upturned hull; the same on every island,
-  the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours.
+  the Lobby's too. **The boat** (`sea/boat-model.ts`) is a small dragon ship with a ribbed sail in the kid's colours, or an
+  outrigger or a paddle boat (`sea/boat-types.ts`): one seat, mast and hull length for all, so every front, extra and berth fits, and none is faster.
 - **An activity is a thing you know** (`world/props/models/`): a giant toy that shows what you do there, about 4 m high, facing the
   way in, its purpose colour on it and its name on a leaning plaque. It moves a little only while a kid stands at it; finishing
   changes it for good (the paper plane flies off, the last jigsaw piece drops in). A plugin without a model gets the coin with

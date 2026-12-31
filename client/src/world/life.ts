@@ -33,6 +33,8 @@ import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
+import { painterDrive, painterParts } from './trades/boat-hut';
+import { tailorDrive, tailorParts } from './trades/spool-shop';
 import { timekeeperDrive, timekeeperParts } from './landmarks/timekeeper';
 import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './clockwork';
 import type { ModelLibrary } from './model-library';
@@ -376,16 +378,19 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
   };
 }
 
-const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: (at: WorksSpot) => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number }>> = {
+const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: (at: WorksSpot) => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number; /** Farther from the eye than this (m) it is not drawn. */ readonly far?: number }>> = {
   timekeeper: { parts: timekeeperParts, drive: timekeeperDrive, up: 10, r: 10.5 },
   spyglass: { parts: spyglassParts, drive: spyglassDrive, up: 2.5, r: 5.5 },
   music: { parts: musicParts, drive: musicDrive, up: 2, r: 3.6 },
+  yard: { parts: painterParts, drive: painterDrive, up: 1.6, r: 3, far: 45 },
+  tailor: { parts: tailorParts, drive: tailorDrive, up: 3, r: 2.2, far: 45 },
   harbour: { parts: harbourParts, drive: harbourDrive, up: 6, r: 19 },
 };
 
 /** A building's moving parts, one draw; out of view they are neither moved nor drawn. */
 function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (() => void)[]): Mover {
-  const { parts, drive, up, r } = CLOCKWORK[at.kind];
+  const { parts, drive, up, r, far = Infinity } = CLOCKWORK[at.kind];
+  const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
   const rig = new Rig(view.kit.jointed, parts(), at);
   const move = drive(at);
   view.stage.add(rig.mesh);
@@ -393,8 +398,14 @@ function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (
   teardown.push(() => rig.dispose());
   return (t, dt) => {
     viewFrustum(view.stage.camera);
-    rig.mesh.visible = view.sees(at.x, at.z) && inView(at.x, at.y + up, at.z, r);
-    if (rig.mesh.visible) move(rig, t, dt, works);
+    const eye = view.stage.camera.position;
+    rig.mesh.visible = view.sees(at.x, at.z) && Math.hypot(eye.x - at.x, eye.z - at.z) < far && inView(at.x, at.y + up, at.z, r);
+    if (!rig.mesh.visible) return;
+    const [dx, dz] = [PLAYER.x - at.x, PLAYER.z - at.z];
+    works.kid.near = PLAYER.near;
+    works.kid.x = dx * c - dz * s;
+    works.kid.z = dx * s + dz * c;
+    move(rig, t, dt, works);
   };
 }
 

@@ -212,15 +212,10 @@ async function rig(name) {
   await page.evaluate(() => window.mooblox.openYard(true));
   await settle(page, 800);
   const yardOpen = await page.evaluate(() => !document.querySelector('.mooblox-yard')?.hidden);
-  await page.evaluate(() => {
-    const tab = [...document.querySelectorAll('.mooblox-yard button')].find((b) => b.textContent.trim() === 'Boat');
-    tab?.click();
-  });
-  await settle(page, 300);
   const picked = await page.evaluate(() => {
-    const sw = [...document.querySelectorAll('.mooblox-yard button.sw')].find((b) => b.getAttribute('aria-pressed') !== 'true' && /^Hull/.test(b.getAttribute('aria-label') ?? b.title ?? ''));
+    const sw = document.querySelector('.mooblox-yard .mooblox-swatch[data-part="hull"][aria-pressed="false"]');
     sw?.click();
-    return sw?.getAttribute('aria-label') ?? sw?.title ?? '';
+    return sw?.dataset.option ?? '';
   });
   await shot(page, '7-yard');
   await page.keyboard.press('Escape');

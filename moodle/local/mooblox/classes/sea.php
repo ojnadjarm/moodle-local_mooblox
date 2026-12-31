@@ -30,13 +30,18 @@ class sea {
     /** @var string Prefix of the per-course sea progress preference (the course id follows). */
     const PROGRESS = 'local_mooblox_sea_';
 
-    /** @var string[] Boat parts by letter: hull, sail and trim colours, sail pattern, 16 x 12 flag pixels in base 8. */
+    /** @var string[] Boat parts by letter: colours, sail pattern, flag pixels, type, front, lanterns, bunting, pet's bed. */
     const BOAT_PARTS = [
         'h' => '/^[0-9a-f]{6}$/D',
         's' => '/^[0-9a-f]{6}$/D',
         't' => '/^[0-9a-f]{6}$/D',
-        'p' => '/^[0-2]$/D',
+        'p' => '/^[0-4]$/D',
         'f' => '/^[0-7]{192}$/D',
+        'b' => '/^[0-2]$/D',
+        'n' => '/^[01]$/D',
+        'l' => '/^[01]$/D',
+        'g' => '/^[01]$/D',
+        'y' => '/^[01]$/D',
     ];
 
     /** @var int Largest boat value accepted (bytes). */

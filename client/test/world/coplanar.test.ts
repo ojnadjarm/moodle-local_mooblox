@@ -27,7 +27,9 @@ import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import { theatreParts } from '../../src/hub/hub-theatre';
 import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
-import { archParts, hutParts, kioskParts } from '../../src/world/home-shops';
+import { archParts } from '../../src/world/home-gateway';
+import { boatHut } from '../../src/world/trades/boat-hut';
+import { spoolShop } from '../../src/world/trades/spool-shop';
 import { grove, SPECIES } from '../../src/world/tree';
 import { bakeKit } from '../../tools/kit-bake';
 
@@ -354,8 +356,8 @@ describe('coplanar shops (T2812)', () => {
     ['hub wharf', wharfParts(CAMPUS.palette)],
     ['hub angler hut', anglerHut(CAMPUS.palette)],
     ['hub theatre', theatreParts(CAMPUS.palette)],
-    ['course hut', hutParts(CAMPUS.palette)],
-    ['course kiosk', kioskParts(CAMPUS.palette)],
+    ['course boatyard', boatHut(CAMPUS.palette)],
+    ['course tailor', spoolShop(CAMPUS.palette)],
     ['course gateway', archParts(CAMPUS.palette)],
   ])('%s: no two differently painted pieces share a plane where they overlap in view', (_, parts) => {
     const all: Face[] = [];

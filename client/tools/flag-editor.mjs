@@ -56,6 +56,8 @@ async function rig(name, options, open, stroke) {
   await page.waitForFunction(() => window.mooblox, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   await open(page);
+  await page.click('.mooblox-yard [data-tab="sail"]');
+  await page.click('.mooblox-yard [data-group="flag"]');
   await page.waitForTimeout(300);
   const e = await editor(page);
   check(`${name}: editor opens`, e.open);

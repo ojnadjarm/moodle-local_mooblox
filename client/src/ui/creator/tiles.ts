@@ -43,9 +43,9 @@ export interface Choice {
   readonly data: Readonly<Record<string, string>>;
 }
 
-export interface Tile extends Choice {
-  /** The picture for the kid as edited now; null for `empty`. */
-  portrait(look: CharacterLook): Portrait | null;
+export interface Tile<L = CharacterLook> extends Choice {
+  /** The picture for what is edited now; null for `empty`. */
+  portrait(look: L): Portrait | null;
   /** Nothing to draw (no pet): a sign says so. */
   readonly empty?: boolean;
   /** How to earn it, while it is locked. */
@@ -59,25 +59,27 @@ export interface Swatch extends Choice {
 }
 
 /** A set of tiles that shows at once (with words under them when some are locked), with an optional row of colours below. */
-export interface TileGroup {
+export interface TileGroup<L = CharacterLook> {
   readonly id: string;
   readonly label: string;
-  readonly tiles: readonly Tile[];
+  readonly tiles: readonly Tile<L>[];
+  /** Each tile goes on and off on its own. */
+  readonly several?: boolean;
   /** A button under the tiles, there while `shown`. */
-  readonly action?: { readonly label: string; shown(look: CharacterLook): boolean; run(): void };
+  readonly action?: { readonly label: string; shown(look: L): boolean; run(): void };
   readonly colours?: { readonly label: string; readonly swatches: readonly Swatch[] };
 }
 
 /** The buttons of one group: the tiles scroll, the colours stay below. One Tab stop each, arrows move inside. */
-export class TileSheet {
+export class TileSheet<L = CharacterLook> {
   readonly elements: readonly HTMLElement[];
   private readonly action: HTMLButtonElement | null = null;
   private readonly buttons: { readonly button: HTMLButtonElement; readonly choice: Choice; readonly row: HTMLElement }[] = [];
-  private readonly pictures: { readonly canvas: HTMLCanvasElement; readonly tile: Tile }[] = [];
+  private readonly pictures: { readonly canvas: HTMLCanvasElement; readonly tile: Tile<L> }[] = [];
 
   /** `picked` runs after a tile or colour was picked. */
   constructor(
-    private readonly group: TileGroup,
+    private readonly group: TileGroup<L>,
     private readonly portraits: Portraits,
     private readonly picked: () => void,
   ) {
@@ -117,13 +119,13 @@ export class TileSheet {
   }
 
   /** Marks what `look` has on and asks for the pictures that changed. */
-  mark(look: CharacterLook): void {
+  mark(look: L): void {
     if (this.action) this.action.hidden = !this.group.action!.shown(look);
     for (const row of this.elements) {
       const own = this.buttons.filter((b) => b.row === row);
       const on = own.find((b) => b.choice.on());
       for (const b of own) {
-        b.button.setAttribute('aria-pressed', String(b === on));
+        b.button.setAttribute('aria-pressed', String(this.group.several ? b.choice.on() : b === on));
         b.button.tabIndex = b === (on ?? own[0]) ? 0 : -1;
       }
     }
@@ -134,7 +136,7 @@ export class TileSheet {
   }
 
   /** Where the picture of what `look` has on is seen from. */
-  view(look: CharacterLook): View | undefined {
+  view(look: L): View | undefined {
     return this.group.tiles.find((t) => t.on())?.portrait(look)?.view;
   }
 

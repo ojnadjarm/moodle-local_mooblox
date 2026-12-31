@@ -27,11 +27,11 @@ export interface SmallShop extends HomeSpot {
 
 /**
  * The two small businesses either side of the walk between the quay and the gateway, fronts on the walk (seen three-quarter
- * from the quay and from the plaza alike): the boat-repair hut on the keeper's side, the tailor's kiosk across from it.
+ * from the quay and from the plaza alike): the Boatyard on the keeper's side, the Tailor Shop across from it (`trades/`).
  */
 export const SHOPS = {
-  yard: { u: 19, v: -7.6, turn: Math.PI / 2, door: 3.4, discs: [[-1.3, -0.6, 1.2], [1.3, -0.6, 1.2], [0, 1.6, 1.0], [-2.1, 1.2, 0.5], [2.15, 1.3, 0.45]] },
-  tailor: { u: 19, v: 7.6, turn: -Math.PI / 2, door: 2.7, discs: [[-1.0, -0.4, 1.25], [1.0, -0.4, 1.25], [-2.0, 0.9, 0.5], [2.0, 1.0, 0.5]] },
+  yard: { u: 19, v: -7.6, turn: Math.PI / 2, door: 3.4, discs: [[-0.55, -0.85, 1.1], [0.55, -0.85, 1.1], [-1.9, 0.25, 0.45], [-1.45, 1.55, 0.8], [-0.4, 1.55, 0.85], [0.35, 1.55, 0.75], [0.95, 2.25, 0.3], [1.5, 1.2, 0.65]] },
+  tailor: { u: 19, v: 7.6, turn: -Math.PI / 2, door: 2.7, discs: [[0, -0.3, 1.95], [-1.35, 1.75, 0.75], [2.3, 1.05, 0.35]] },
 } as const satisfies Record<string, SmallShop>;
 
 /** Side walks off the plaza (bearing off the harbour axis, out to `to` m from the centre, half width). */

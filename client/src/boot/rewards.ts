@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import { NO_LOOK, type Look, type Rewards } from '../domain/rewards';
 import type { MoodleGateway } from '../moodle/gateway';
 import { hatWearable, type Outfitter } from '../player/attachments';
@@ -37,6 +38,8 @@ export interface RewardsDeps {
   readonly picker: AvatarPicker;
   /** The course as last read: the HUD's quest is the next step in it, like the Next mark's and the Guide's. */
   readonly course: CourseStore;
+  /** The pet's place in the boat while the player sails. */
+  readonly petPerch: () => Object3D | null;
 }
 
 /** The running rewards UI. */
@@ -91,6 +94,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
   const pet = new PetFollower(
     () => ({ position: deps.player.avatar.root.position, yaw: deps.player.avatar.root.rotation.y }),
     (o) => view.stage.add(o),
+    deps.petPerch,
   );
   let pets: Promise<PetLibrary> | null = null;
   const petLibrary = (): Promise<PetLibrary> => (pets ??= PetLibrary.load(deps.assets));

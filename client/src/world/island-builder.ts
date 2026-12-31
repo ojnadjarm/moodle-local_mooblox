@@ -27,7 +27,7 @@ import { seededRandom } from './random';
 import { Surface, type SurfaceId } from './surfaces';
 import { headlandDiscs } from './land';
 import { zoneFrame } from './land-plan';
-import { bakedWaterGeometry, WATER_ORDER, waterMaterial } from './water';
+import { lowWaterGeometry, lowWaterMaterial, WATER_ORDER, waterMaterial } from './water';
 
 /** World units per stud on baseplate tops. */
 export const STUD = 0.5;
@@ -60,7 +60,7 @@ export class IslandBuilder {
   constructor(
     private readonly kit: MaterialKit,
     private readonly look: Look,
-    /** Low tier: baked vertex-colour water instead of the per-pixel shader, coarser island rims. */
+    /** Low tier: water coloured per facet instead of per pixel, coarser island rims. */
     private readonly low = false,
     /** Rim segments per metre of island radius (medium uses fewer than high). */
     private readonly rimDetail = low ? 1.5 : 4,
@@ -104,7 +104,7 @@ export class IslandBuilder {
     const circles = home ? [...home.shore, ...layout.hubs.slice(1), ...layout.zones] : [...layout.hubs, ...layout.zones];
     circles.push(...layout.zones.flatMap((z) => headlandDiscs(zoneFrame(z))));
     const water = this.low
-      ? this.mesh('water', [bakedWaterGeometry(this.look, circles, layout.extent, WATER_Y)], this.kit.glow, false)
+      ? this.mesh('water', [lowWaterGeometry(WATER_Y)], lowWaterMaterial(this.look, circles), false)
       : this.mesh('water', [this.water()], waterMaterial(this.look, circles), false);
     water.receiveShadow = false;
     water.renderOrder = WATER_ORDER;

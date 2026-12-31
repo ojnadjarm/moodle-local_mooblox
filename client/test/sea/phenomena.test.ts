@@ -26,9 +26,7 @@ function sea(level: WeatherLevel = 'lots', at = { x: 400, z: 400 }) {
   const weather = new Weather(env, world, level, 30);
   const boat = boatAt(at.x, at.z, 0.6);
   const spins: number[] = [];
-  const ph = new Phenomena(env, weather.plan, world, weather, { boat, spin: (s) => spins.push(s) }, null, { deep: 0x4688d2, foam: 0xffffff, sun: [0.6, 0.62, 0.5] });
-  // Only shades the water, and takes most of the time.
-  ph.swell.mesh.geometry.computeVertexNormals = () => undefined;
+  const ph = new Phenomena(env, weather.plan, world, weather, { boat, spin: (s) => spins.push(s) }, null);
   const ctx = { boat, afloat: true, time: 0, quiet: false, next: null, camera: new PerspectiveCamera(55, 1366 / 768) } as unknown as SeaContext & { time: number; afloat: boolean };
   return { events, heard, scene, pacer, weather, boat, spins, ph, ctx };
 }
@@ -199,7 +197,7 @@ describe('sea phenomena (FLAWS4 #15, T2683)', { timeout: 60_000 }, () => {
     const lights = { sun: { intensity: 2.8 }, hemi: { intensity: 1.45 } };
     const s = sea();
     const w = new Weather({ ...({} as SeaEnv), events: s.events, add: () => undefined } as SeaEnv, { islands, ports, target: () => null, busy: () => false }, 'lots', 30, lights);
-    const ph = new Phenomena({ kit: {} as SeaEnv['kit'], tier: 'medium', events: s.events, pacer: s.pacer, add: () => undefined, splash: () => undefined, sparkle: () => undefined, play: () => undefined } as SeaEnv, w.plan, { islands, ports, target: () => null, busy: () => false }, w, { boat: s.boat, spin: () => undefined }, null, { deep: 0, foam: 0, sun: [0, 1, 0] });
+    const ph = new Phenomena({ kit: {} as SeaEnv['kit'], tier: 'medium', events: s.events, pacer: s.pacer, add: () => undefined, splash: () => undefined, sparkle: () => undefined, play: () => undefined } as SeaEnv, w.plan, { islands, ports, target: () => null, busy: () => false }, w, { boat: s.boat, spin: () => undefined }, null);
     ph.force('storm', s.ctx);
     let dark = 1;
     let swell = 0;

@@ -624,7 +624,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     busy: () => false,
   };
   const weather = new Weather(env, weatherWorld, calm ? 'calm' : 'lots', world.courseId, { sun: stage.sun, hemi: stage.hemi });
-  const phenomena = new Phenomena(env, weather.plan, weatherWorld, weather, { boat: state, spin: (s) => boat.spin(s) }, water, { deep: look.water.deep, foam: look.water.foam, sun: look.sun.dir });
+  const phenomena = new Phenomena(env, weather.plan, weatherWorld, weather, { boat: state, spin: (s) => boat.spin(s) }, water);
   const demo = new URLSearchParams(location.search).get(DEMO_FLAG) === '1' ? new SeaDemo(root, phenomena, weather, pacer) : null;
   const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), {
     level: () => weather.level,

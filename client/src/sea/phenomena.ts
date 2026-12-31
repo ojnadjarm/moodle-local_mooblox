@@ -78,10 +78,9 @@ export class Phenomena implements SeaSystem {
     sky: Weather,
     hooks: BoatHooks,
     sea: ShaderMaterial | null,
-    colours: { deep: number; foam: number; sun: readonly [number, number, number] },
   ) {
-    this.swell = new SwellField(world.islands, sea, colours, env.tier === 'low');
-    env.add(this.swell.mesh);
+    this.swell = new SwellField(world.islands, sea, env.tier === 'low');
+    if (this.swell.mesh) env.add(this.swell.mesh);
     const deps: PhenomenonDeps = { env, swell: this.swell, sky, hooks };
     this.arts = { swell: new Swell(deps), storm: new StormCell(deps), spout: new Waterspout(deps), geyser: new Geyser(deps) };
     for (const [k, a] of Object.entries(this.arts)) {

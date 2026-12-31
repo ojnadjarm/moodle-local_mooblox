@@ -1,6 +1,6 @@
 import type { CharacterLook } from '../../player/character/look';
 import { injectStyle, UI_FONT } from '../style';
-import { PORTRAIT_PX, type Portrait, type Portraits } from './portraits';
+import { PORTRAIT_PX, type Portrait, type Portraits, type View } from './portraits';
 
 const CSS = `
 .mooblox-tiles { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 5px; display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content;
@@ -66,7 +66,7 @@ export class TileSheet {
 
   /** `picked` runs after a tile or colour was picked. */
   constructor(
-    group: TileGroup,
+    private readonly group: TileGroup,
     private readonly portraits: Portraits,
     private readonly picked: () => void,
   ) {
@@ -110,6 +110,11 @@ export class TileSheet {
       const portrait = tile.portrait(look);
       if (portrait) this.portraits.want(canvas, portrait);
     }
+  }
+
+  /** Where the picture of what `look` has on is seen from. */
+  view(look: CharacterLook): View | undefined {
+    return this.group.tiles.find((t) => t.on())?.portrait(look)?.view;
   }
 
   /** Scrolls each row to what is on. */

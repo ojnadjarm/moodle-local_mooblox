@@ -19,6 +19,8 @@ export const VIEWS = {
   skin: { y: 2.3, size: 1.45, yaw: 0.3 },
   face: { y: 2.24, size: 1.02, yaw: 0 },
   glasses: { y: 2.26, size: 1.2, yaw: 0.35 },
+  ear: { y: 2.3, size: 1.2, yaw: 1.05 },
+  blade: { y: 0.42, size: 1.35, yaw: 0.6 },
   hat: { y: 2.55, size: 2.1, yaw: 0.45 },
   top: { y: 1.45, size: 1.75, yaw: 0.35 },
   bottom: { y: 0.6, size: 1.45, yaw: 0.35 },

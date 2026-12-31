@@ -7,6 +7,9 @@ import { releaseGpu } from '../../shell/gpu-release';
 import { Portraits } from './portraits';
 
 const SPIN = 0.6;
+/** How fast the kid turns to the part just picked (share of the way per second), and how long it stays there (s). */
+const TURN = 7;
+const STAY = 3;
 const MAX_DPR = 1.5;
 /** Height of the stage under the Surprise me and Undo buttons (px): the kid stands above it. */
 const TOOLS_PX = 60;
@@ -21,6 +24,8 @@ export class CreatorPreview {
   private last = 0;
   private yaw = 0.35;
   private drag: { x: number; yaw: number } | null = null;
+  /** Where the kid turns to, and the seconds it still stays there. */
+  private facing = { yaw: 0, left: 0 };
   private ticket = 0;
   private resize: ResizeObserver | null = null;
   /** The avatar whose programs are ready in the current renderer; the loop draws only that one. */
@@ -44,6 +49,7 @@ export class CreatorPreview {
     host.addEventListener('pointerdown', (e) => {
       if (e.target !== this.renderer?.domElement) return;
       this.drag = { x: e.clientX, yaw: this.yaw };
+      this.facing.left = 0;
       host.setPointerCapture(e.pointerId);
     });
     host.addEventListener('pointermove', (e) => {
@@ -52,6 +58,13 @@ export class CreatorPreview {
     const end = () => (this.drag = null);
     host.addEventListener('pointerup', end);
     host.addEventListener('pointercancel', end);
+  }
+
+  /** Turns the kid the short way round to `yaw` and keeps it there a moment, unless a finger holds it. */
+  turnTo(yaw: number): void {
+    if (this.drag) return;
+    const away = yaw - this.yaw;
+    this.facing = { yaw: yaw - Math.round(away / (2 * Math.PI)) * 2 * Math.PI, left: STAY };
   }
 
   /** Shows `look` once its programs are compiled off the main thread (the old look stays meanwhile); a newer call wins over a slower older one. */
@@ -94,7 +107,10 @@ export class CreatorPreview {
         return;
       }
       if (!this.resize) this.observe();
-      if (!this.drag) this.yaw += SPIN * dt;
+      if (this.facing.left > 0) {
+        this.facing.left -= dt;
+        this.yaw += (this.facing.yaw - this.yaw) * (1 - Math.exp(-TURN * dt));
+      } else if (!this.drag) this.yaw += SPIN * dt;
       if (this.avatar && this.avatar === this.compiled) {
         this.portraits.paint(this.renderer, this.scene);
         this.avatar.root.rotation.y = this.yaw;

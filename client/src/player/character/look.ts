@@ -15,12 +15,22 @@ export const DEFAULT_LOOK: CharacterLook = {
   skin: 's3',
   hair: 'short',
   hairc: 'brown',
+  tips: 'none',
+  tipsc: 'turquoise',
   eyes: 'round',
   eyec: 'brown',
+  eyecb: 'same',
   brows: 'soft',
   mouth: 'smile',
+  cheeks: 'rosy',
+  paint: 'none',
+  paintc: 'white',
   glasses: 'none',
   glassesc: 'black',
+  hearing: 'none',
+  hearingc: 'blue',
+  blade: 'none',
+  bladec: 'blue',
   top: 'tee',
   topc: 'red',
   bottom: 'trousers',
@@ -105,15 +115,18 @@ export function encodeCharacter(look: CharacterLook): string {
   return JSON.stringify({ ...out, ...look.kept });
 }
 
-/** A random valid look; glasses on one kid in three. Fields only a newer version knows stay as in `from`. */
+/** How often a random kid has something on, for the fields that can go without. */
+const WORN: Partial<Record<Field, number>> = { glasses: 0.33, tips: 0.35, eyecb: 0.12, paint: 0.2, hearing: 0.08, blade: 0.08 };
+
+/** A random valid look. Fields only a newer version knows stay as in `from`. */
 export function randomLook(random: () => number = Math.random, from?: CharacterLook): CharacterLook {
   const pick = (list: readonly string[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))]!;
   const out: Record<string, unknown> = { v: LOOK_VERSION };
   for (const f of FIELDS) {
     out[f] = pick(OPTIONS[f]);
   }
-  if (random() < 0.67) {
-    out['glasses'] = 'none';
+  for (const [f, share] of Object.entries(WORN)) {
+    if (random() >= share) out[f] = DEFAULT_LOOK[f as Field];
   }
   return FIELDS.reduce(dropKept, { ...(out as CharacterLook), ...(from?.kept ? { kept: from.kept } : {}) });
 }

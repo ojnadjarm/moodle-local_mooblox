@@ -25,7 +25,7 @@ describe('character look schema', () => {
   it('round-trips through the preference value and stays small', () => {
     const look = { ...DEFAULT_LOOK, hair: 'afro', hairc: 'blonde', glasses: 'stars' };
     const value = encodeLook(look);
-    expect(value.length).toBeLessThan(300);
+    expect(value.length).toBeLessThan(600);
     expect(decodeLook(value)).toEqual(look);
   });
 
@@ -57,7 +57,8 @@ describe('character look schema', () => {
 
   it('the kid of a missing field never changes: these defaults are in use', () => {
     expect(DEFAULT_LOOK).toMatchObject({ skin: 's3', hair: 'short', hairc: 'brown', eyes: 'round', eyec: 'brown', brows: 'soft', mouth: 'smile',
-      glasses: 'none', glassesc: 'black', top: 'tee', topc: 'red', bottom: 'trousers', bottomc: 'denim', shoes: 'sneakers', shoesc: 'white' });
+      glasses: 'none', glassesc: 'black', top: 'tee', topc: 'red', bottom: 'trousers', bottomc: 'denim', shoes: 'sneakers', shoesc: 'white',
+      tips: 'none', eyecb: 'same', cheeks: 'rosy', paint: 'none', hearing: 'none', blade: 'none' });
   });
 
   it('migrates every T1302 value: body letters, with and without a shirt colour', () => {

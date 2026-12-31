@@ -13,7 +13,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Avatar } from './avatar';
-import { ATLAS_SIZE, paintAtlas } from './character/atlas';
+import { ATLAS_H, ATLAS_W, paintAtlas } from './character/atlas';
 import { composeParts, type Wearable } from './character/compose';
 import { LEGACY_BODIES, type CharacterLook, type LegacyLook } from './character/look';
 import { characterMaterial } from './character/material';
@@ -52,7 +52,8 @@ export class AvatarKit implements AvatarFactory {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const gltf = await loader.loadAsync(`${assetBase}kenney-blocky.glb`);
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = ATLAS_SIZE;
+    canvas.width = ATLAS_W;
+    canvas.height = ATLAS_H;
     // A CPU canvas keeps its pixels when the GPU process resets (a GPU canvas comes back blank).
     paintAtlas(canvas.getContext('2d', { willReadFrequently: true })!);
     const atlas = new CanvasTexture(canvas);

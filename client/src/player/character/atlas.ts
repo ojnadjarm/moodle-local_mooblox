@@ -1,38 +1,52 @@
 import { OPTIONS } from './catalog';
 
-/** Side of the shared face atlas, in pixels. */
-export const ATLAS_SIZE = 512;
+/** Width and height of the shared face atlas, in pixels. */
+export const ATLAS_W = 1024;
+export const ATLAS_H = 512;
 
 /** Pixel rectangle of a tile: x, y (top-left origin), width, height. */
 export type TileRect = readonly [number, number, number, number];
 
+/** Clear pixels between tiles, so that a small picture shows nothing of its neighbour. */
+const GAP = 4;
+
+/** Tiles in rows, left to right, those of one size together. */
 function layout(): Record<string, TileRect> {
-  const tiles: Record<string, TileRect> = { solid: [448, 0, 64, 64], blush: [448, 64, 64, 32] };
-  OPTIONS.eyes.forEach((s, i) => {
-    tiles[`eye-${s}`] = [i * 64, 0, 64, 64];
-    tiles[`hl-${s}`] = [i * 64, 64, 64, 64];
-  });
-  OPTIONS.brows.forEach((s, i) => (tiles[`brow-${s}`] = [i * 64, 128, 64, 26]));
-  OPTIONS.mouth.forEach((s, i) => (tiles[`mouth-${s}`] = [i * 64, 160, 64, 32]));
-  OPTIONS.glasses.filter((s) => s !== 'none').forEach((s, i) => (tiles[`glasses-${s}`] = [(i % 2) * 192, 200 + Math.floor(i / 2) * 72, 192, 72]));
+  const tiles: Record<string, TileRect> = {};
+  let [x, y, row] = [0, 0, 0];
+  const place = (ids: readonly string[], w: number, h: number): void => {
+    for (const id of ids) {
+      if (x + w > ATLAS_W || h > row) [x, y, row] = [0, y + row + (row && GAP), h];
+      tiles[id] = [x, y, w, h];
+      x += w + GAP;
+    }
+  };
+  const named = (kind: string, shapes: readonly string[]) => shapes.filter((s) => s !== 'none').map((s) => `${kind}-${s}`);
+  place(named('brow', OPTIONS.brows), 64, 26);
+  place(['blush', ...named('mouth', OPTIONS.mouth)], 64, 32);
+  place(['solid', ...named('eye', OPTIONS.eyes), ...named('hl', OPTIONS.eyes)], 64, 64);
+  place(named('glasses', OPTIONS.glasses), 192, 72);
+  place(['freckles', ...named('paint', OPTIONS.paint)], 192, 80);
   return tiles;
 }
 
-/** Every tile of the atlas by id (`solid`, `blush`, `eye-<shape>`, `hl-<shape>`, `brow-*`, `mouth-*`, `glasses-*`). */
+/** Every tile of the atlas by id (`solid`, `blush`, `eye-<shape>`, `hl-<shape>`, `brow-*`, `mouth-*`, `glasses-*`, `freckles`, `paint-*`). */
 export const TILES: Readonly<Record<string, TileRect>> = layout();
 
 /** UV rectangle [u0, v0, u1, v1] of a tile for a flipY texture (v up). */
 export function tileUv(id: string): readonly [number, number, number, number] {
   const [x, y, w, h] = TILES[id] ?? TILES['solid']!;
-  return [x / ATLAS_SIZE, 1 - (y + h) / ATLAS_SIZE, (x + w) / ATLAS_SIZE, 1 - y / ATLAS_SIZE];
+  return [x / ATLAS_W, 1 - (y + h) / ATLAS_H, (x + w) / ATLAS_W, 1 - y / ATLAS_H];
 }
 
 const DARK = '#151515';
 const LIP = '#6b2424';
+const TONGUE = '#ee7d8a';
+const FRECKLES = [[22, 34], [40, 48], [54, 30], [34, 18], [66, 50], [18, 56], [84, 36], [108, 38], [126, 50], [138, 30], [152, 48], [158, 18], [170, 34], [174, 56]] as const;
 
 /** Paints the atlas: white masks (tinted by vertex colour) and coloured mouths. */
 export function paintAtlas(ctx: CanvasRenderingContext2D): void {
-  ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
+  ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
   for (const [id, [x, y, w, h]] of Object.entries(TILES)) {
     ctx.save();
     ctx.beginPath();
@@ -49,6 +63,8 @@ export function paintAtlas(ctx: CanvasRenderingContext2D): void {
     else if (kind === 'brow') brow(ctx, shape);
     else if (kind === 'mouth') mouth(ctx, shape);
     else if (kind === 'glasses') glasses(ctx, shape);
+    else if (kind === 'freckles') for (const [fx, fy] of FRECKLES) ellipse(ctx, fx, fy, 4.6, 4.6, '#fff');
+    else if (kind === 'paint') facePaint(ctx, shape);
     ctx.restore();
   }
 }
@@ -60,8 +76,41 @@ function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number
   ctx.fill();
 }
 
+/** A line through points with round ends, bent towards its middle ones. */
+function line(ctx: CanvasRenderingContext2D, width: number, colour: string, x0: number, y0: number, xm: number, ym: number, x1: number, y1: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo(xm, ym, x1, y1);
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = colour;
+  ctx.stroke();
+}
+
 function eye(ctx: CanvasRenderingContext2D, shape: string): void {
-  if (shape === 'happy') {
+  if (shape === 'dots') return ellipse(ctx, 32, 34, 15, 19, '#fff');
+  if (shape === 'lash') {
+    ellipse(ctx, 31, 37, 24, 24, '#fff');
+    ellipse(ctx, 31, 38, 12, 13, DARK);
+    line(ctx, 7, DARK, 6, 30, 26, 0, 54, 24);
+    line(ctx, 6, DARK, 50, 20, 56, 19, 61, 11);
+    return line(ctx, 5, DARK, 42, 14, 46, 11, 48, 5);
+  }
+  if (shape === 'almond' || shape === 'cat') {
+    const [top, tail] = shape === 'cat' ? [-2, 14] : [10, 26];
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(4, 38);
+    ctx.quadraticCurveTo(28, top, 60, tail);
+    ctx.quadraticCurveTo(48, 60, 28, 56);
+    ctx.quadraticCurveTo(12, 54, 4, 38);
+    ctx.clip();
+    ellipse(ctx, 32, 32, 32, 32, '#fff');
+    ellipse(ctx, 32, 36, shape === 'cat' ? 6 : 13, shape === 'cat' ? 19 : 14, DARK);
+    ctx.restore();
+    return line(ctx, 7, DARK, 5, 37, 28, top + 2, 59, tail);
+  }
+  if (shape === 'happy' || shape === 'wink') {
     ctx.beginPath();
     ctx.arc(32, 42, 18, Math.PI * 1.1, Math.PI * 1.9);
     ctx.lineWidth = 9;
@@ -91,6 +140,10 @@ function highlight(ctx: CanvasRenderingContext2D, shape: string): void {
     wide: [[44, 25, 6]],
     sleepy: [[41, 40, 5]],
     sparkle: [[41, 21, 8], [23, 43, 4]],
+    lash: [[40, 29, 7], [23, 47, 4]],
+    almond: [[41, 31, 6]],
+    cat: [[43, 27, 6]],
+    dots: [[37, 25, 5]],
   };
   for (const [x, y, r] of dots[shape] ?? []) ellipse(ctx, x, y, r, r, '#fff');
 }
@@ -123,7 +176,7 @@ function brow(ctx: CanvasRenderingContext2D, shape: string): void {
 
 function mouth(ctx: CanvasRenderingContext2D, shape: string): void {
   ctx.lineCap = 'round';
-  if (shape === 'grin') {
+  if (shape === 'grin' || shape === 'gap' || shape === 'braces' || shape === 'fangs') {
     ctx.beginPath();
     ctx.moveTo(8, 6);
     ctx.lineTo(56, 6);
@@ -132,10 +185,33 @@ function mouth(ctx: CanvasRenderingContext2D, shape: string): void {
     ctx.fillStyle = LIP;
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.fillRect(12, 6, 40, 7);
+    if (shape === 'grin') ctx.fillRect(12, 6, 40, 7);
+    else if (shape === 'gap') {
+      ctx.fillRect(12, 6, 16, 10);
+      ctx.fillRect(36, 6, 16, 10);
+    } else if (shape === 'braces') {
+      ctx.fillRect(11, 6, 42, 14);
+      ctx.fillStyle = '#4f86b8';
+      ctx.fillRect(11, 11, 42, 3);
+      for (let i = 0; i < 4; i++) ctx.fillRect(14 + i * 10.4, 9, 6, 7);
+    } else {
+      for (const x of [14, 40]) {
+        ctx.beginPath();
+        ctx.moveTo(x, 6);
+        ctx.lineTo(x + 10, 6);
+        ctx.lineTo(x + 5, 22);
+        ctx.fill();
+      }
+    }
+  } else if (shape === 'tongue') {
+    ellipse(ctx, 38, 17, 10, 13, TONGUE);
+    ctx.fillStyle = LIP;
+    ctx.fillRect(12, 5, 40, 7);
+  } else if (shape === 'smirk') {
+    line(ctx, 7, LIP, 14, 20, 40, 24, 52, 8);
   } else if (shape === 'open') {
     ellipse(ctx, 32, 16, 11, 13, LIP);
-    ellipse(ctx, 32, 23, 8, 5, '#ee7d8a');
+    ellipse(ctx, 32, 23, 8, 5, TONGUE);
   } else if (shape === 'flat') {
     ctx.fillStyle = LIP;
     ctx.fillRect(18, 13, 28, 6);
@@ -153,9 +229,38 @@ function glasses(ctx: CanvasRenderingContext2D, shape: string): void {
   ctx.fillStyle = '#fff';
   ctx.lineWidth = 7;
   ctx.lineJoin = 'round';
-  for (const cx of [52, 140]) {
+  if (shape === 'sport') {
+    ctx.lineWidth = 11;
     ctx.beginPath();
-    if (shape === 'square') {
+    ctx.moveTo(96, 14);
+    ctx.lineTo(160, 7);
+    ctx.quadraticCurveTo(182, 8, 176, 36);
+    ctx.quadraticCurveTo(170, 66, 138, 65);
+    ctx.quadraticCurveTo(112, 64, 96, 44);
+    ctx.quadraticCurveTo(80, 64, 54, 65);
+    ctx.quadraticCurveTo(22, 66, 16, 36);
+    ctx.quadraticCurveTo(10, 8, 32, 7);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillRect(0, 24, 16, 20);
+    ctx.fillRect(176, 24, 16, 20);
+    return;
+  }
+  for (const cx of [52, 140]) {
+    const out = cx < 96 ? -1 : 1;
+    ctx.beginPath();
+    if (shape === 'cateye') {
+      ctx.moveTo(cx - out * 26, 22);
+      ctx.quadraticCurveTo(cx + out * 6, 18, cx + out * 36, 7);
+      ctx.quadraticCurveTo(cx + out * 34, 62, cx, 62);
+      ctx.quadraticCurveTo(cx - out * 28, 60, cx - out * 26, 22);
+      ctx.closePath();
+    } else if (shape === 'hearts') {
+      ctx.moveTo(cx, 66);
+      ctx.bezierCurveTo(cx - 52, 34, cx - 26, -8, cx, 18);
+      ctx.bezierCurveTo(cx + 26, -8, cx + 52, 34, cx, 66);
+      ctx.closePath();
+    } else if (shape === 'square') {
       ctx.roundRect(cx - 29, 9, 58, 54, 8);
     } else if (shape === 'stars') {
       for (let i = 0; i < 10; i++) {
@@ -172,4 +277,29 @@ function glasses(ctx: CanvasRenderingContext2D, shape: string): void {
   ctx.fillRect(78, 31, 36, 7);
   ctx.fillRect(0, 33, 24, 6);
   ctx.fillRect(168, 33, 24, 6);
+}
+
+/** Paint over both cheeks and the nose (192 x 80); the mask leaves the eyes to be drawn on top. */
+function facePaint(ctx: CanvasRenderingContext2D, shape: string): void {
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  if (shape === 'band') ctx.roundRect(4, 28, 184, 22, 5);
+  else if (shape === 'mask') {
+    ctx.moveTo(96, 14);
+    ctx.quadraticCurveTo(140, -6, 190, 6);
+    ctx.quadraticCurveTo(184, 74, 146, 74);
+    ctx.quadraticCurveTo(112, 74, 96, 54);
+    ctx.quadraticCurveTo(80, 74, 46, 74);
+    ctx.quadraticCurveTo(8, 74, 2, 6);
+    ctx.quadraticCurveTo(52, -6, 96, 14);
+  } else {
+    for (const s of [-1, 1]) {
+      if (shape === 'bars') for (const y of [22, 44]) ctx.roundRect(96 + s * 70 - 22, y, 44, 13, 3);
+      else [[34, 34], [54, 42], [74, 34]].forEach(([x, y], i) => {
+        ctx.moveTo(96 + s * x! + 8, y!);
+        ctx.arc(96 + s * x!, y!, i === 1 ? 8 : 6.5, 0, Math.PI * 2);
+      });
+    }
+  }
+  ctx.fill();
 }

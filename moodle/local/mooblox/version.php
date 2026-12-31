@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.78 (the Tailor shows pictures)';
-$plugin->version = 2026123106;
+$plugin->release = '0.3.79 (more hair, faces and aids at the Tailor)';
+$plugin->version = 2026123108;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

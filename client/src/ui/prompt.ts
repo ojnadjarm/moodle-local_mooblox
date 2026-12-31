@@ -22,7 +22,6 @@ const CSS = `
 
 const PICTURES = {
   sail: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2.500v11H4zM13 5.500l6 8h-6zM2.500 15.500h19L18.500 21h-13z"/></svg>',
-  walk: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z"/></svg>',
   none: '',
 } as const;
 export type PromptPicture = keyof typeof PICTURES;
@@ -38,7 +37,7 @@ export interface PromptContent {
   readonly openable: boolean;
 }
 
-/** The one big button at the bottom of the screen (key E or a tap): the thing the player stands at, or the next step. */
+/** The one big button at the bottom of the screen (key E or a tap): the thing the player stands at. */
 export class ActivityPrompt {
   readonly element: HTMLElement;
   private readonly text: HTMLElement;

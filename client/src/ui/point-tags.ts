@@ -26,15 +26,15 @@ const MOST = { wide: 5, narrow: 3 } as const;
 /** Half a dot's button (px), and the least gap between it and the view's edge. */
 const HALF = 22;
 const EDGE = 6;
-/** Right beside something (m) the big button names it already. */
+/** Right beside something (m) its own button names it already. */
 const BESIDE = 4;
 /** The pin hangs lower where the screen's own things cover it: tried this much (px) at a time, down to clear of a notice card on a phone. A covered dot waits. */
 const DROP = { step: 24, most: 192 } as const;
 /** A name's line height (px), its widest, and roughly a letter's width. */
-const NAME = { line: 18, most: 170, letter: 8.5, lift: 14 } as const;
+const NAME = { line: 18, most: 170, letter: 8.5, lift: 14, pinned: 32 } as const;
 /** What is on the screen already, which the dots keep off. */
 const HUD =
-  '.mooblox-corner-button, .mooblox-prompt, .mooblox-look-tip, .full-sail, .mooblox-sea-note.is-on, .mooblox-touch.on .mooblox-stick, .mooblox-touch.rest .mooblox-stick, .mooblox-touch.on .mooblox-jump, .mooblox-touch.rest .mooblox-jump, .mooblox-mark, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
+  '.mooblox-corner-button, .mooblox-prompt, .mooblox-look-tip, .full-sail, .skip-trip, .mooblox-sea-note.is-on, .mooblox-touch.on .mooblox-stick, .mooblox-touch.rest .mooblox-stick, .mooblox-touch.on .mooblox-jump, .mooblox-touch.rest .mooblox-jump, .mooblox-mark, .mooblox-unlock.is-on, .mooblox-collect-toast.is-on';
 
 /** A box on the screen (px). */
 export interface Rect {
@@ -48,18 +48,18 @@ const over = (a: Rect, b: Rect): boolean => a.l < b.r && b.l < a.r && a.t < b.b 
 
 /** Which names show, and whether the dots take a click. */
 export interface TagRules {
-  /** The keys of the next step's target and of the one under the pointer, if any. */
+  /** The keys of the pin's target and of the one under the pointer, if any. */
   readonly next: string | null;
   readonly hover: string | null;
   /** The nearest one is named (no pointer to ask with). */
   readonly nearest: boolean;
-  /** No names, and nothing to click (Only WASD). */
+  /** No names but the pin's, and nothing to click (Only WASD). */
   readonly still: boolean;
   /** Signs in the world no name and no pin may cover. */
   readonly signs: readonly Rect[];
 }
 
-/** Dots over what can be used, the nearest first, and a pin over the next step; each is a button that goes there and uses it. */
+/** Dots over what can be used, the nearest first, and a pin where the mark or the guide leads; each is a button that goes there and uses it. */
 export class PointTags {
   private readonly tags: { el: HTMLButtonElement; text: HTMLElement; target: PointTarget | null; drop: number; x: number; y: number }[] = [];
   private readonly p = new Vector3();
@@ -115,7 +115,7 @@ export class PointTags {
       taken.push(box(drop));
       chosen.push({ t, drop, x, y });
     }
-    const named = rules.still ? new Set<string>() : this.names(chosen, rules, [...taken, ...rules.signs], far);
+    const named = this.names(rules.still ? chosen.filter((c) => c.t.key === rules.next) : chosen, rules, [...taken, ...rules.signs], far);
     // A dot keeps its element while its target stays, so a click never lands on a swapped one.
     for (const tag of this.tags) {
       const key = tag.target?.key;
@@ -148,18 +148,19 @@ export class PointTags {
     }
   }
 
-  /** The dots whose name is written out: the one under the pointer, choices to make, and the nearest for a finger; each only where it covers nothing. */
+  /** The dots whose name is written out: the pin, the one under the pointer, choices to make, and the nearest for a finger; each only where it covers nothing. */
   private names(chosen: readonly { t: PointTarget; drop: number; x: number; y: number }[], rules: TagRules, keep: readonly Rect[], far: (t: PointTarget) => number): Set<string> {
     const out = new Set<string>();
     const rest = chosen.filter((c) => c.t.key !== rules.next);
     const nearest = rules.nearest ? rest.reduce<(typeof rest)[number] | null>((a, c) => (!a || far(c.t) < far(a.t) ? c : a), null) : null;
     const written: Rect[] = [];
-    for (const c of rest) {
+    for (const c of chosen) {
+      const next = c.t.key === rules.next;
       const asked = c.t.key === rules.hover;
-      if (!asked && !c.t.named && c !== nearest) continue;
+      if (!asked && !next && !c.t.named && c !== nearest) continue;
       const long = c.t.name.length * NAME.letter;
       const half = Math.min(NAME.most, long) / 2;
-      const foot = c.y - NAME.lift;
+      const foot = c.y - (next ? NAME.pinned : NAME.lift);
       const box = { l: c.x - half, t: foot - NAME.line * Math.ceil(long / NAME.most), r: c.x + half, b: foot };
       const own = { l: c.x - HALF, t: c.y - HALF, r: c.x + HALF, b: c.y + HALF };
       if (!asked && (box.l < 0 || box.r > this.host.clientWidth || [...keep, ...written].some((r) => over(r, box) && !(r.l === own.l && r.b === own.b)))) continue;

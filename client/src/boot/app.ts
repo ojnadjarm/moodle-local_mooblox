@@ -7,7 +7,7 @@ import type { MoodleGateway } from '../moodle/gateway';
 import type { CourseStore } from '../state/course-store';
 import { AccessClock } from '../state/access-clock';
 import { CourseSync } from '../state/course-sync';
-import { nextActivity, unfinished } from '../domain/next-step';
+import { nextActivity } from '../domain/next-step';
 import { completionToggle } from '../ui/completion-toggle';
 import { watchContext } from '../world/context-watch';
 import { FrameGate } from '../perf/frame-gate';
@@ -59,7 +59,6 @@ import { LookTip } from '../ui/look-tip';
 import type { Bag } from '../ui/bag';
 import type { Settings } from '../ui/settings';
 import { Controls } from '../player/controls';
-import { RANK, type Step } from '../interaction/next-target';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { islandGrid, WalkGrid } from '../world/walk-grid';
@@ -816,17 +815,12 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
     const activities = new Map((course.store.world ?? view.world).sections.flatMap((s) => s.activities).map((a) => [a.id, a]));
     const world = course.store.world ?? view.world;
     const next = nextActivity(world)?.id;
-    const todo = world.guide ? null : unfinished(world);
-    const step = (a: Activity): { step: Step } | null => {
-      const rank = a.id === view.marked ? RANK.mark : a.id === next ? RANK.guide : todo?.has(a.id) ? RANK.todo : null;
-      return rank === null ? null : { step: { rank, verb: words.do_go, name: a.name, picture: 'walk' } };
-    };
     return (view.layout.zones[view.island - view.layout.hubs.length]?.plots ?? []).flatMap((plot): PointTarget[] => {
       const a = activities.get(plot.activityId);
       const y = view.props.get(plot.activityId)?.root.position.y ?? 0;
       if (!a) return [];
       return [{
-        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, ...(a.available ? step(a) : null),
+        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, ...(a.available && (a.id === view.marked || a.id === next) ? { lead: { own: a.id === view.marked } } : {}),
         run: () => void view.goUse?.({ x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF }, 0.9, () => void interaction.open(a)),
       }];
     });

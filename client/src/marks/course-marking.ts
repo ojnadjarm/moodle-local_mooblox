@@ -49,7 +49,7 @@ const TAB_HELD = {
   set: (v: string | null): void => (v === null ? sessionStorage.removeItem('mooblox-mark-here') : sessionStorage.setItem('mooblox-mark-here', v)),
 };
 
-/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the pin and the big button lead to it, arriving clears it. */
+/** Marking in a course world: the book's Go there, hold E at pads and ports, the spyglass; the pin leads to it, arriving clears it. */
 export class CourseMarking {
   readonly marks: Marks;
   readonly spyglass: Spyglass;

@@ -80,6 +80,8 @@ export interface Lower {
   readonly bladeColour: number;
   /** Under a tunic: a short skirt hangs out below it, and its waist is covered. */
   readonly under: boolean;
+  /** The top hangs over the waist instead of being tucked in. */
+  readonly loose: boolean;
 }
 
 /** Legs, socks, shoes and the skirt; a running blade takes the place of a lower leg and its shoe. */
@@ -134,7 +136,7 @@ export function lowerBody(w: Lower, skin: number): Part[] {
     legs.push(block('root', -0.42, 0.42, 0.86, 1.06, -0.33, 0.33, colour, BEVEL.skirt));
     legs.push(block('root', -0.46, 0.46, 0.68, 0.86, -0.38, 0.38, shade(colour, 0.92), BEVEL.skirt));
   }
-  if (bottom === 'pleats' || bottom === 'longskirt') legs.push(block('root', -0.422, 0.422, 0.94, 1.07, -0.332, 0.332, shade(colour, 0.76), BEVEL.skirt));
+  if (bottom === 'pleats' || bottom === 'longskirt') legs.push(w.loose ? block('root', -0.41, 0.41, 0.94, 0.98, -0.31, 0.31, shade(colour, 0.76), BEVEL.skirt) : block('root', -0.43, 0.43, 0.94, 1.07, -0.35, 0.35, shade(colour, 0.76), BEVEL.skirt));
   return legs;
 }
 

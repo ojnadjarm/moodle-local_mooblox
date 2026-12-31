@@ -7,6 +7,7 @@ import type { CharacterLook } from './look';
 import { lowerBody, upperBody } from './outfit';
 import { accent, shade, type Part } from './parts';
 import { printParts, thickOf } from './print';
+import { TOPS } from './tops';
 
 /** Attachment slots; each holds at most one wearable. */
 export type Slot = 'hat' | 'face' | 'back' | 'hand';
@@ -48,6 +49,7 @@ export function composeParts(look: CharacterLook, wearables: readonly Wearable[]
       blade: look.blade,
       bladeColour: CLOTH[look.bladec]!,
       under: look.top === 'tunic',
+      loose: look.top in TOPS,
     }, skin),
     ...faceParts({
       skin,

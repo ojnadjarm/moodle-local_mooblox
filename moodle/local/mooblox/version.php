@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.97 (the pink specks are gone)';
-$plugin->version = 2026123126;
+$plugin->release = '0.3.101 (the arch of a marked course stands alone)';
+$plugin->version = 2026123130;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

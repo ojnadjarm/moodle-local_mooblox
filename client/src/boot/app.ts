@@ -110,8 +110,6 @@ function storedTier(): string | null {
   }
 }
 
-/** Metres within which an activity shows its dot: from the landing stage to the far side of its island. */
-const TAG_RANGE = 80;
 /** The local player plus its guided walk and, on PC, its mouse-look. */
 export type PlayerRig = Player & { readonly guided: GuidedWalk; readonly mouseLook: MouseLook | null; readonly freeze: GatedInput };
 
@@ -181,7 +179,7 @@ export function startActivities(view: WorldView, player: PlayerRig, openers: Ope
       const y = view.props.get(plot.activityId)?.root.position.y ?? 0;
       if (!a) return [];
       return [{
-        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, tagY: y + 4.4, range: a.available ? TAG_RANGE : 0, ...(a.available && (a.id === view.marked || a.id === next) ? { lead: { own: a.id === view.marked } } : {}),
+        key: `activity:${a.id}`, name: a.name, x: plot.x, y: y + 1.4, z: plot.z, r: 1.9, up: 1.4, pinY: y + 4.4, ...(a.available && (a.id === view.marked || a.id === next) ? { lead: { own: a.id === view.marked } } : {}),
         run: () => void view.goUse?.({ x: plot.x + Math.sin(plot.facing) * STAND_OFF, z: plot.z + Math.cos(plot.facing) * STAND_OFF }, 0.9, () => void interaction.open(a)),
       }];
     });

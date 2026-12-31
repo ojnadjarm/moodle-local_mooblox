@@ -1,7 +1,8 @@
 import { DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
+import type { WorldSign } from '../interaction/pointing';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
-import { NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
+import { NAME, NameAtlas, nameColour, nameGeometry, type ArchPill, type ArchState } from './arch-name';
 import { archGeometry, cloudBankGeometry, glass, GLASS_ORDER, glassTail, skyTint } from './rainbow-arch-art';
 import { ALL_ARCHES, ARCH, archCourses, archSpot, crossed, type ArchSpot } from './rainbow-arch-plan';
 import { ArchPortal, portalLight } from './portal';
@@ -171,6 +172,11 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
   /** The arch of `course`, whether or not it stands. */
   spot(course: number): ArchSpot | null {
     return this.spots.get(course) ?? null;
+  }
+
+  /** Where the name (and its pill) of the arch at `a` stands. */
+  sign(a: ArchSpot): WorldSign {
+    return { x: a.x + Math.sin(a.yaw) * NAME.z, y: WATER_Y + NAME.y, z: a.z + Math.cos(a.yaw) * NAME.z, w: NAME.w, h: NAME.h };
   }
 
   /** How far up `course`'s arch is (0-1), its name cell and its crossing pulse (checks). */

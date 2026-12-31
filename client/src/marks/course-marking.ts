@@ -9,7 +9,6 @@ import { Spyglass, type SpyTarget } from '../ui/spyglass';
 import type { MarkTarget } from './mark-target';
 import { activityTarget, islandTarget, markName, reachable, whereInCourse } from './mark-target';
 import { Marks } from './marks';
-import { flagBeside } from '../travel/voyage-moments';
 
 /** What marking needs from the running course. */
 export interface CourseMarkingDeps {
@@ -70,7 +69,7 @@ export class CourseMarking {
       mark: () => {
         const m = store.mark;
         const at = m ? (d.gateAt?.() ?? null) : null;
-        return m ? { dest: m, name: this.marks.name() ?? '', ...(at ? { at: { x: at.x, z: at.z, near: 12, flag: flagBeside(at) } } : {}) } : null;
+        return m ? { dest: m, name: this.marks.name() ?? '', ...(at ? { at: { x: at.x, z: at.z, near: 12 } } : {}) } : null;
       },
     });
   }

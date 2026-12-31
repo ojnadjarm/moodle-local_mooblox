@@ -77,18 +77,20 @@ export interface Label {
   draw(x: number, y: number): void;
 }
 
-/** An island's name and chart-piece pips in chart lettering; the next port gets the HUD's orange pill (device px). */
+/** An island's name and chart-piece pips in chart lettering; the next port gets the HUD's orange pill (device px). Past `most` px the name is cut short. */
 export function islandLabel(
   ctx: CanvasRenderingContext2D,
   isl: { readonly name: string; readonly awake: boolean; readonly found: number; readonly total: number },
   next: boolean,
   t: ChartType,
   dpr: number,
+  most = Infinity,
 ): Label {
   const u = t.unit * dpr;
   const size = (next ? t.next : t.name) * dpr;
   ctx.font = font(size);
-  const tw = ctx.measureText(isl.name).width;
+  const name = short(ctx, isl.name, most);
+  const tw = ctx.measureText(name).width;
   const n = Math.min(isl.total, 8);
   const pip = t.pip * dpr;
   const pipsW = n ? n * pip * 1.45 + pip * 0.5 : 0;
@@ -121,9 +123,9 @@ export function islandLabel(
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(0, 30, 60, 0.35)';
-        ctx.fillText(isl.name, left + icon + 4 * u, lineY + 1.2 * u);
+        ctx.fillText(name, left + icon + 4 * u, lineY + 1.2 * u);
         ctx.fillStyle = '#fff';
-        ctx.fillText(isl.name, left + icon + 4 * u, lineY);
+        ctx.fillText(name, left + icon + 4 * u, lineY);
         if (n) pips(ctx, x + w / 2, y + h - pipsH / 2 - 3 * u, n, isl.found, pip, true);
       },
     };
@@ -144,10 +146,10 @@ export function islandLabel(
       ctx.strokeStyle = INK.halo;
       ctx.lineWidth = halo * 1.4;
       ctx.globalAlpha = 0.94;
-      ctx.strokeText(isl.name, cx, ty);
+      ctx.strokeText(name, cx, ty);
       ctx.globalAlpha = 1;
       ctx.fillStyle = isl.awake ? INK.ink : INK.inkSoft;
-      ctx.fillText(isl.name, cx, ty);
+      ctx.fillText(name, cx, ty);
       if (n) {
         const py = y + h - pipsH / 2 - halo / 2;
         roundRect(ctx, cx - pipsW / 2, py - pipsH / 2, pipsW, pipsH, pipsH / 2);
@@ -157,6 +159,14 @@ export function islandLabel(
       }
     },
   };
+}
+
+/** `text` in the font set, cut to `most` px with an ellipsis. */
+function short(ctx: CanvasRenderingContext2D, text: string, most: number): string {
+  if (ctx.measureText(text).width <= most) return text;
+  let n = text.length - 1;
+  while (n > 1 && ctx.measureText(`${text.slice(0, n).trimEnd()}…`).width > most) n--;
+  return `${text.slice(0, n).trimEnd()}…`;
 }
 
 /** A row of `n` chart-piece diamonds centred at (x, y), the first `found` filled. */

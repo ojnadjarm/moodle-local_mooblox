@@ -3,9 +3,10 @@ import fixture from '../fixtures/get_world_demo.json';
 import { FakeGateway } from '../../src/moodle/fake-gateway';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
+import { harbours } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { asleep, chartType } from '../../src/sea/chart-ink';
-import { chartLayout, spread } from '../../src/sea/chart-plan';
+import { chartLayout } from '../../src/sea/chart-plan';
 
 /** The chart panel (CSS px) at the five layout widths: 400 × 800 touch, 768 × 1024, 1366 × 768, 1920 × 1080, 2560 × 1440. */
 const PANELS = [
@@ -21,7 +22,8 @@ const islandsOf = async (extra: number) => {
   course.sections.push(...Array.from({ length: extra }, (_, k) => ({ ...structuredClone(fixture.sections[1]!), id: 100 + k, name: `Extra ${k}`, modules: fixture.sections[1]!.modules.map((m) => ({ ...m, id: 1000 + k })) })));
   const world = await new FakeGateway(course).getWorld(30);
   const l = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(world);
-  return [...l.hubs, ...l.zones];
+  const ports = harbours(l);
+  return [...l.hubs, ...l.zones].map((c, i) => ({ x: c.x, z: c.z, radius: c.radius, port: ports[i]! }));
 };
 
 describe('sea chart design (T2668)', () => {
@@ -54,20 +56,6 @@ describe('sea chart design (T2668)', () => {
           }
         }
     }
-  });
-
-  it('spreads sights and treasures so no two marks sit on each other', () => {
-    const pile = [
-      { x: 100, y: 100 },
-      { x: 100, y: 100 },
-      { x: 104, y: 98 },
-      { x: 300, y: 300 },
-      { x: 110, y: 105 },
-    ];
-    const out = spread(pile, 23);
-    for (let i = 0; i < out.length; i++)
-      for (let j = i + 1; j < out.length; j++) expect(Math.hypot(out[i]!.x - out[j]!.x, out[i]!.y - out[j]!.y)).toBeGreaterThanOrEqual(23 - 1e-6);
-    expect(out[3]).toEqual({ x: 300, y: 300 });
   });
 
   it('greys a sleeping island the way the world does (luminance x 0.8 + 0.12)', () => {

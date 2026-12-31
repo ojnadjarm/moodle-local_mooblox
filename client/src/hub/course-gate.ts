@@ -32,8 +32,6 @@ const GO_STOP = 30;
 /** Metres past the arch a voyage under it heads for. */
 const THROUGH = 30;
 
-/** Metres within which the arch shows its tag. */
-const TAG_RANGE = 500;
 
 /** What the gate needs from the course it stands in. */
 export interface CourseGateDeps {
@@ -86,7 +84,7 @@ export class CourseGate {
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
       if (!a) return [];
-      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, tagY: ARCH.r * 0.7, range: TAG_RANGE, lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, pinY: ARCH.r * 0.7, sign: this.arches!.sign(a), lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
     });
     this.sync();
     this.first = false;
@@ -222,17 +220,14 @@ export class CourseGate {
     };
     this.d.view.stage.add(arches.group);
     this.arches = arches;
-    // The lighthouse of the port the arch rose off swings round to it: the pick's reveal, with its flag going up.
+    // The lighthouse of the port the arch rose off swings round to it: the pick's reveal.
     const light = sea.ports[sea.current]?.light;
     if (light) {
       this.beam = new MarkBeam({ x: light.x, y: WATER_Y - 0.4 + LIGHTHOUSE.lampY, z: light.z });
       this.d.view.stage.add(this.beam.group);
     }
     this.d.beats.begin(this.voyage!, this.first);
-    this.d.beats.request('reveal', () => {
-      sea.hoist();
-      this.beam?.swing();
-    });
+    this.d.beats.request('reveal', () => this.beam?.swing());
     this.d.rocks.push(...feet(arches.spot(key)!));
     void document.fonts?.ready.then(() => this.arches === arches && arches.repaint());
     this.d.view.gate.invalidate();

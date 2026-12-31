@@ -223,7 +223,7 @@ async function controls(page, check) {
   check('on a voyage: Full sail toggles and steering takes the helm from the autopilot', before !== after && helm === false, `full sail ${before} → ${after}, autopilot ${helm}`);
 }
 
-/** The reveal framed for the review: the boat 120 m off a course's arch, facing it; the pick, then a shot as its flag is up and the beam has swung. */
+/** The reveal framed for the review: the boat 120 m off a course's arch, facing it; the pick, then a shot as the beam has swung. */
 async function revealShot(page, check, shot) {
   await page.goto(hubUrl);
   await page.waitForFunction(ready, 'hub', { timeout: 120000 });
@@ -242,7 +242,7 @@ async function revealShot(page, check, shot) {
   const st = await page.evaluate(() => ({ flag: window.mooblox.own.flag, beam: window.mooblox.hub.horizon.beam, beats: window.moobloxShell.beats.log.map((l) => l.beat) }));
   await shot(page, 'review-reveal');
   if (widths.length) await layoutShots(page, 'review-reveal');
-  check('reveal: the flag up beside the arch, the lighthouse beam on it', st.flag && st.flag.up === 1 && st.beam && st.beats.includes('reveal'), JSON.stringify(st));
+  check('reveal: the lighthouse beam on the arch, no flag beside it', !st.flag && st.beam && st.beats.includes('reveal'), JSON.stringify(st));
 }
 
 /** The grown port up close with the arrival card still up (the boat set 24 m off the quay, bow in), then back where it was. */

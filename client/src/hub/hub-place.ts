@@ -565,7 +565,10 @@ function startHorizon(
 /** The atlas: the board's first course cards and title, the treasury's four plaques, the tailor's and boatyard's names. */
 function signs(s: HubStrings, hub: HubData, path: PathOrder): SignEntry[] {
   const out: SignEntry[] = Array.from({ length: CELL.boatyard + 1 }, () => ({ kind: 'blank' }) as const);
-  boardRows(hub.courses, s, '', path.tags).slice(0, BOARD_CARDS).forEach((r, i) => {
+  const rows = [...boardRows(hub.courses, s, '', path.tags)];
+  // On several paths the few cards start with each path's Next.
+  if (path.next.length > 1) rows.sort((a, b) => Number(b.tag === 'next') - Number(a.tag === 'next'));
+  rows.slice(0, BOARD_CARDS).forEach((r, i) => {
     const tag = r.tag === 'next' ? s.hub_next : r.isNew ? s.hub_new : '';
     out[CELL.cards + i] = { kind: 'pad', name: r.name, status: r.status, progress: r.progress, completed: r.state === 'done', isNew: tag, gems: r.gems, trophies: r.trophies };
   });

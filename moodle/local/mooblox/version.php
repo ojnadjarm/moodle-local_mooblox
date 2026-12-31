@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.104 (the Timekeeper, a stone wizard clock tower, with the Spyglass House and the Music House)';
-$plugin->version = 2026123133;
+$plugin->version = 2026123134;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

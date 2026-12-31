@@ -200,7 +200,11 @@ export function startSound(view: WorldView, player: Player, deps: SoundDeps): So
   // The Timekeeper's bell carries over the whole sea, softer from afar; the record of the Music House turns to the music.
   const works = view.works;
   if (works) {
-    works.ready = () => engine.context !== null;
+    let loaded = false;
+    works.ready = () => {
+      if (!loaded && engine.context) void engine.load('bell').then(() => { loaded = true; });
+      return loaded;
+    };
     works.onRing = () => {
       const tower = view.dressing.works?.find((w) => w.kind === 'timekeeper');
       if (tower) engine.play('bell', bellGain(Math.hypot(tower.x - at.x, tower.z - at.z)));

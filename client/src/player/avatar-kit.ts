@@ -18,7 +18,7 @@ import { composeParts, type Wearable } from './character/compose';
 import { LEGACY_BODIES, type CharacterLook, type LegacyLook } from './character/look';
 import { characterMaterial } from './character/material';
 import { buildGeometry } from './character/mesh';
-import { BONES } from './character/parts';
+import { BONES, type Part } from './character/parts';
 import { actClips, fallClip, jumpClip, sitClip } from './clips';
 import { toCharacter } from './look';
 import { SKINNED_DEPTH } from '../world/depth-materials';
@@ -62,13 +62,13 @@ export class AvatarKit implements AvatarFactory {
     return new AvatarKit(gltf.scene, [...gltf.animations, jumpClip(), fallClip(), sitClip(), ...actClips()], material);
   }
 
-  async create(look: AvatarLook, wearables: readonly Wearable[] = []): Promise<Avatar> {
+  async create(look: AvatarLook, wearables: readonly Wearable[] = [], parts: readonly Part[] = composeParts(toCharacter(look), wearables)): Promise<Avatar> {
     const root = new Group();
     root.name = 'character';
     const bones = this.skeletonBones();
     root.add(bones[0]!);
     root.updateMatrixWorld(true);
-    const geometry = buildGeometry(composeParts(toCharacter(look), wearables));
+    const geometry = buildGeometry(parts);
     const mesh = new SkinnedMesh(geometry, this.material);
     mesh.castShadow = true;
     mesh.customDepthMaterial = SKINNED_DEPTH;

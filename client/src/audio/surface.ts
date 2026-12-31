@@ -1,3 +1,4 @@
+import { onQuay, PORT, type Harbour } from '../sea/ports';
 import type { Surface } from './sounds';
 
 interface Segment {
@@ -7,11 +8,12 @@ interface Segment {
   readonly bz: number;
 }
 
-/** What the footstep picker reads of the world: walks and the paved plazas. */
+/** What the footstep picker reads of the world: walks, the paved plazas and the ports. */
 export interface Ground {
   readonly paths: readonly Segment[];
   /** Paved plaza circles (the spawn plaza and the further plazas). */
   readonly plazas: readonly { readonly x: number; readonly z: number; readonly r: number }[];
+  readonly ports: readonly Pick<Harbour, 'x' | 'z' | 'yaw' | 'radius' | 'big'>[];
 }
 
 /** Half width (m) of a walk, a little past its edge so a foot on the rim still counts. */
@@ -28,9 +30,16 @@ function dist2(s: Segment, x: number, z: number): number {
   return px * px + pz * pz;
 }
 
-/** The ground under (x, z): walks and plazas stone, the rest lawn. */
+/** The ground under (x, z): walks, plazas, quays and their stairs stone, landings and piers wood, the rest lawn. */
 export function surfaceAt(g: Ground, x: number, z: number): Surface {
   for (const p of g.plazas) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.r * p.r) return 'stone';
   for (const s of g.paths) if (dist2(s, x, z) <= WALK * WALK) return 'stone';
+  for (const h of g.ports) {
+    const [dx, dz] = [x - h.x, z - h.z];
+    if (dx * dx + dz * dz > PORT.mouth * PORT.mouth) continue;
+    const u = dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw);
+    if (u > PORT.stage) return 'wood';
+    if (u > PORT.quay || onQuay(h, u, dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw))) return 'stone';
+  }
   return 'grass';
 }

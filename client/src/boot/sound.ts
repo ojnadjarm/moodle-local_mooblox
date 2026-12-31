@@ -5,6 +5,7 @@ import { Music } from '../audio/music';
 import { encodeSound, parseSound, SOUND_PREFERENCE, type SoundSettings } from '../audio/settings';
 import { musicFor } from '../audio/sounds';
 import { surfaceAt, type Ground } from '../audio/surface';
+import { harbours } from '../sea/ports';
 import { FountainWater, type Fountain } from '../audio/water';
 import type { MoodleGateway } from '../moodle/gateway';
 import type { Player } from '../player/player';
@@ -87,6 +88,7 @@ function ground(view: WorldView): Ground {
   return {
     paths: view.dressing.paths,
     plazas: view.layout.hubs.map((h, i) => ({ x: h.x, z: h.z, r: i === 0 ? SPAWN_PLAZA : PLAZA })),
+    ports: harbours(view.layout),
   };
 }
 

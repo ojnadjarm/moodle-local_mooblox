@@ -5,6 +5,8 @@ import type { HomeLand } from '../world/island-builder';
 import { lawnColour } from '../world/lawn-colour';
 import type { LookPalette } from '../world/look';
 import { Surface, type SurfaceId } from '../world/surfaces';
+import { GREAT } from './great-lighthouse';
+import { NEW } from './great-lighthouse-rough';
 import { APRON, BEACH, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, HEADS, inFromCorner, lawnIn, OUTLINE, PLAZA, PROMENADE, SANDY, shoreDiscs, STREETS, STREET_HALF, WALK, WALKS, type Disc, type UV } from './hub-island-plan';
 
 /** Harbour stone of the town's paving: cool cut stone in two shades (a course's walks are terracotta). */
@@ -72,7 +74,7 @@ export class Mesher {
 export function hubLand(port: Pick<Harbour, 'x' | 'z' | 'yaw'>): HomeLand {
   const world = (p: UV) => portPoint(port, p.u, p.v);
   return {
-    shore: shoreDiscs().map((d) => ({ ...world(d), radius: d.r })),
+    shore: [...shoreDiscs(), ...(NEW ? [{ ...GREAT, r: 9.4 }] : [])].map((d) => ({ ...world(d), radius: d.r })),
     land: (p) => [...ground(world, p), ...paving(world, p)],
   };
 }

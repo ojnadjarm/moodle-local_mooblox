@@ -1,3 +1,4 @@
+import { NEW } from '../hub/great-lighthouse-rough';
 import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
 import type { BeastKind } from '../world/beasts';
@@ -76,7 +77,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     const wall = wallParts(h.radius, beast);
     place(wall.solid, true);
     place(wall.trim, false);
-  } else place(lighthouseParts().map((g) => g.translate(LIGHT.v, LIGHT_FOOT, LIGHT.u)), true);
+  } else if (!NEW) place(lighthouseParts().map((g) => g.translate(LIGHT.v, LIGHT_FOOT, LIGHT.u)), true);
 
   // The gate at the quay's root: two posts, the upturned boat over them, the name board under it.
   const { u: gate, half: post } = ARCH;

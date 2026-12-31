@@ -16,6 +16,7 @@ import type { SmokeSource } from '../world/smoke';
 import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
 import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
+import { NEW } from './great-lighthouse-rough';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
 import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, HOUSES, hubShape, LIGHTHOUSE, MARKET, MARKET_FACE, PARK, PLACES, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
@@ -128,8 +129,8 @@ class Town {
     for (const s of [...Object.values(one), ...treasury]) this.take(s, s.clear, true);
     this.take(hall, HALL_R + 0.4, true);
     for (const k of [-1, 1]) this.take({ u: logo.u, v: logo.v + k * 6.4 * LOGO_SCALE }, logo.clear, true);
-    this.take(LIGHTHOUSE, LIGHT_FOOT, true);
-    this.take(LIGHT, 2, true);
+    this.take(LIGHTHOUSE, NEW ? 5.4 : LIGHT_FOOT, true);
+    this.take(NEW ? { u: 53, v: 24.5 } : LIGHT, NEW ? 5 : 2, true);
     for (const shop of Object.values(SHOPS)) {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
@@ -385,6 +386,7 @@ class Town {
       this.take(q, 0.4, true);
       this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
     }
+    if (NEW) return;
     const top = this.world(LIGHTHOUSE);
     this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: top.x, y: TIERS[1]!.y + LIGHT_TOP, z: top.z, yaw: this.port.yaw, height: 1.6 });
   }

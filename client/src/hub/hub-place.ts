@@ -40,6 +40,7 @@ import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departur
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
 import { groundY, LIGHTHOUSE, TIERS } from './hub-island-plan';
+import { GreatLighthouse, NEW, roughNight } from './great-lighthouse-rough';
 import { MarkBeam } from './mark-beam';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
@@ -167,6 +168,14 @@ export class HubPlace implements Place {
     const scene = buildHubScene(CAMPUS.palette, spots, ground, view.kit.plastic);
     view.stage.add(scene.group);
     scope.defer(scene.dispose);
+    const great = NEW ? new GreatLighthouse(port, view.kit, CAMPUS.palette, { all: hub.courses.length, done: hub.courses.filter((c) => c.completed).length }) : null;
+    if (great) {
+      view.stage.add(great.group);
+      great.group.updateMatrixWorld(true);
+      view.collider.addStatic({ collider: BvhCollider.fromMeshes(great.solids), bounds: new Box3().setFromObject(great.group) });
+      view.onFrame(() => great.update(view.stage.camera.position));
+    }
+    roughNight(view.stage);
     const site = { x: spots.hall.x, z: spots.hall.z, r: HALL_R, face: spots.hall.yaw };
     const showcase = new Showcase(view.kit, hub.badges, site, spots.treasury, () => view.gate.invalidate(), view.stage.renderer.shadowMap.enabled, view.quality.tier === 'high');
     view.stage.add(showcase.group);
@@ -254,7 +263,7 @@ export class HubPlace implements Place {
       });
     }
     const loader = new PlaceLoader(gateway as PlaceContext['gateway'] & EntryGateway);
-    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats });
+    const horizon = startHorizon(root, rig, hub.courses, boardRows(hub.courses, s, '', path.tags), slots, mouth, marks, picked, s, { rocks, loader, travel: ctx.travel, from: this.from ?? null, engine: sound.engine, path, refuse: offer, beats: ctx.beats, great });
     scope.defer(horizon.dispose);
     // A voyage opened since the last look is told once: fireworks over its arch, Go there sails to it, the chart plays it.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...config.strings }, () => sound.engine.play('fanfare'));
@@ -342,7 +351,7 @@ function startHorizon(
   marks: MarkStore,
   picked: () => number | null,
   s: HubStrings,
-  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void; beats: VoyageBeats },
+  ways: { rocks: Circle[]; loader: PlaceLoader; travel: (to: TravelTo) => void; from: number | null; engine: AudioEngine; path: PathOrder; refuse: (course: number) => void; beats: VoyageBeats; great: GreatLighthouse | null },
 ) {
   const { view, sea, player } = rig;
   const { rocks, loader, travel, engine, beats } = ways;
@@ -359,7 +368,8 @@ function startHorizon(
   view.stage.add(arches.group);
   // The great lighthouse lights the way to the marked course's arch.
   const lamp = portPoint(sea.ports[0]!, LIGHTHOUSE.u, LIGHTHOUSE.v);
-  const beam = new MarkBeam({ x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
+  const great = ways.great;
+  const beam = new MarkBeam(great ? great.lamp : { x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
   view.stage.add(beam.group);
   // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
   const far = new FarBeam();
@@ -486,6 +496,7 @@ function startHorizon(
     lifted = look * Math.max(0, own - (view.stage.camera.aspect < 1 ? LOOK_UP_TILT_TALL : LOOK_UP_TILT));
     camera.tilt = own - lifted;
     const mark = picked() === null ? null : arches.spot(picked()!);
+    if (great) great.face(mark), beam.group.position.copy(great.lamp);
     beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
     // The voyage's beats: the course's lighthouse once it is ready, Skip on an autopilot to its arch; none at the arch itself.
     const c = picked();

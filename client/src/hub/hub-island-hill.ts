@@ -8,6 +8,7 @@ import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight, type Stair } from '../world/stair';
 import { Surface, type SurfaceId } from '../world/surfaces';
+import { classTree, NEW } from './great-lighthouse-rough';
 import { Mesher } from './hub-island-land';
 import { INWARD, inFromCorner, LIGHTHOUSE, OUTLINE, SANDY, STAIRS, stairTop, TIERS, type UV } from './hub-island-plan';
 
@@ -107,7 +108,8 @@ export function buildHill(port: Pick<Harbour, 'x' | 'z' | 'yaw'>, p: LookPalette
 
   // The great lighthouse on the top terrace, its door toward the town; a brass telescope at the terrace's sea edge.
   const base = TIERS[1]!.y;
-  const parts = lighthouse(p, glow, (g) => g.rotateY(port.yaw).translate(world(LIGHTHOUSE).x, base, world(LIGHTHOUSE).z));
+  if (NEW) terrain.push(...classTree(port as Harbour, p));
+  const parts = NEW ? [] : lighthouse(p, glow, (g) => g.rotateY(port.yaw).translate(world(LIGHTHOUSE).x, base, world(LIGHTHOUSE).z));
   for (const g of parts) terrain.push({ geometry: g, solid: true, detail: false });
   const scope = TIERS[1]!;
   const spot = world({ u: scope.u + Math.cos(0.55) * (scope.r - 1.2), v: scope.v + Math.sin(0.55) * (scope.r - 1.2) });

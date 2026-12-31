@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.79 (more hair, faces and aids at the Tailor)';
-$plugin->version = 2026123108;
+$plugin->version = 2026123109;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

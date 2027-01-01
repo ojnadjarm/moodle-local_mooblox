@@ -26,10 +26,9 @@ describe('quality tiers', () => {
     expect(pickTier({ ...laptop, query: 'xhigh' })).toBe('xhigh');
   });
 
-  it('lets ?quality= win over a stored step-down, and the stored tier over the probe', () => {
-    expect(pickTier({ ...laptop, stored: 'low' })).toBe('low');
-    expect(pickTier({ ...laptop, query: 'high', stored: 'low' })).toBe('high');
-    expect(pickTier({ ...laptop, query: 'ultra', stored: 'bogus' })).toBe('medium');
+  it('lets ?quality= win over the probe', () => {
+    expect(pickTier({ ...laptop, query: 'high' })).toBe('high');
+    expect(pickTier({ ...laptop, query: 'ultra' })).toBe('medium');
   });
 
   it('clamps the pixel ratio per tier', () => {

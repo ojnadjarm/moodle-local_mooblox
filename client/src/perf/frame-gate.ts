@@ -12,6 +12,10 @@ export class FrameGate {
   private dirty = false;
   private last: number | null = null;
   private count = 0;
+  /** The least time (ms) between two frames; 0 draws on every one of the screen's. */
+  gap = 0;
+  /** Time (ms) between this frame and the last, 0 after a pause. */
+  interval = 0;
   private readonly pauseListeners: ((paused: boolean) => void)[] = [];
 
   constructor(
@@ -76,6 +80,8 @@ export class FrameGate {
 
   private tick(t: number): void {
     this.handle = null;
+    if (!this.paused && this.last !== null && t - this.last < this.gap) return this.schedule();
+    this.interval = this.last === null || this.paused ? 0 : t - this.last;
     const dt = this.last === null || this.paused ? 0 : Math.min(MAX_DT, (t - this.last) / 1000);
     this.last = this.paused ? null : t;
     this.dirty = false;

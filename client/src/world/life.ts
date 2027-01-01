@@ -17,7 +17,6 @@ import {
   Vector3,
   type Camera,
   type Material,
-  type WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldView } from '../boot/app';
@@ -49,9 +48,7 @@ import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
 import { climate, smooth } from './climate';
-import { GpuWarmup } from './gpu-warmup';
 import { petalCount, petalGeometry, Petals, type PetalTree } from './petals';
-import { QUALITY } from '../perf/quality';
 import { Smoke, type SmokeSource } from './smoke';
 import { sceneryGeometry, singleModel } from './scenery';
 
@@ -411,7 +408,6 @@ function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (
   if (sunny) rig.mesh.receiveShadow = false;
   const move = drive(at);
   view.stage.add(rig.mesh);
-  precompile(view, rig.mesh);
   teardown.push(() => rig.dispose());
   return (t, dt) => {
     viewFrustum(view.stage.camera);
@@ -435,10 +431,7 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
   const rig = new DragonRig(view.kit.jointed, at, view.quality.tier !== 'low');
   const kid = { near: false, x: 0, z: 0 };
   let seen = 0;
-  for (const m of [rig.body, rig.lights]) {
-    view.stage.add(m);
-    precompile(view, m);
-  }
+  for (const m of [rig.body, rig.lights]) view.stage.add(m);
   teardown.push(() => rig.dispose());
   return (t, dt) => {
     const [ex, ez] = [view.stage.camera.position.x - at.x, view.stage.camera.position.z - at.z];
@@ -465,10 +458,7 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
 function fauna(view: WorldView, dens: readonly Den[], ground: NonNullable<WorldView['ground']>, teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
   const all = new Fauna(dens, view.kit.jointed, low, view.pacer, { ...ground, seen: inView });
-  for (const { mesh } of all.rigs.values()) {
-    view.stage.add(mesh);
-    precompile(view, mesh);
-  }
+  for (const { mesh } of all.rigs.values()) view.stage.add(mesh);
   teardown.push(() => all.dispose());
   const child = { near: false, x: 0, z: 0, v: 0 };
   return (_, dt) => {
@@ -493,10 +483,7 @@ function townsfolk(view: WorldView, port: Harbour, ground: NonNullable<WorldView
     puff: ground.puff,
     seen: (x, y, z, r) => view.sees(x, z) && inView(x, y, z, r),
   }, view.kit.jointed, view.quality.tier !== 'low');
-  for (const { rig } of all.people) {
-    view.stage.add(rig.mesh);
-    precompile(view, rig.mesh);
-  }
+  for (const { rig } of all.people) view.stage.add(rig.mesh);
   const unhook = view.collider.addStatic({ collider: all, bounds: all.bounds, open: () => true });
   teardown.push(unhook, () => all.dispose());
   const child = { near: false, x: 0, z: 0 };
@@ -532,7 +519,6 @@ function petals(view: WorldView, tree: PetalTree, teardown: (() => void)[]): Mov
 function smoke(view: WorldView, sources: readonly SmokeSource[], teardown: (() => void)[]): Mover {
   const puffs = new Smoke(sources, view.quality.tier);
   view.stage.add(puffs.mesh);
-  precompile(view, puffs.mesh);
   teardown.push(() => puffs.dispose());
   return (t) => puffs.update(t, view.stage.camera.position);
 }
@@ -542,22 +528,10 @@ function fires(view: WorldView, spots: readonly SmokeSource[], teardown: (() => 
   const glow = view.kit.glowInstanced as MeshBasicMaterial;
   const fire = new Campfires(spots, view.quality.tier, glow, glow.color.r);
   view.stage.add(fire.flames);
-  if (fire.glow) {
-    view.stage.add(fire.glow);
-    precompile(view, fire.glow);
-  }
+  if (fire.glow) view.stage.add(fire.glow);
   teardown.push(() => fire.dispose());
   return (t) => fire.update(t, view.stage.camera.position);
 }
-
-/** Links a new effect's shader program now (for the tier's post chain target or the canvas), not in the frame it first shows. */
-function precompile(view: WorldView, mesh: Object3D): void {
-  const r = view.stage.renderer;
-  const warm = WARMUPS.get(r) ?? new GpuWarmup(r);
-  WARMUPS.set(r, warm);
-  warm.compile(mesh, view.stage.camera, view.stage.scene, QUALITY[view.quality.tier].post);
-}
-const WARMUPS = new WeakMap<WebGLRenderer, GpuWarmup>();
 
 /** A flock of low-poly gulls circling above the islands, wings flapping. */
 function birds(view: WorldView, teardown: (() => void)[]): Mover {

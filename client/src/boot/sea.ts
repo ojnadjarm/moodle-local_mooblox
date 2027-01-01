@@ -64,7 +64,7 @@ import { buildGlow, cullDistricts, DETAIL_DISTANCE, DistrictBuild, MINOR_DISTANC
 import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
 import type { PlayerRig, WorldView } from './app';
-import { bootTier, startMouseLook, walkGridOf, walkToPlot } from './app';
+import { bootTier, startMouseLook, steady, storage, walkGridOf, walkToPlot } from './app';
 import type { GateSkip, OwnAim, SeaDeps, SeaFinish, SeaRig, SeaView } from './sea-rig';
 import { PortPlan } from '../sea/port-plan';
 import { SailCamera } from '../sea/sail-camera';
@@ -539,19 +539,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   else GROUND_UNIFORMS.uDry.value.set(0, 0, 0, 0);
   if (hall) lamps.set('dragon', dragonLamps(hall));
   showClimate(climate);
-  // Compiled now: the first night costs no long frame.
   const stars = starField(tier === 'low');
   const aurora = northernLights();
   stars.visible = aurora.visible = glimmers.visible = false;
   stage.scene.add(stars, aurora, glimmers);
-  for (const o of [stars, aurora, glimmers]) warmup.compile(o, stage.camera, stage.scene, settings.post);
   const finale = new FinishShow(root, tier === 'low', { skip: words.show_skip });
   stage.add(finale.group);
-  warmup.compile(finale.group, stage.camera, stage.scene, settings.post);
-  warmup.compile(falling.group, stage.camera, stage.scene, settings.post);
   const hopLight = new HopRainbow();
   stage.add(hopLight.mesh);
-  warmup.compile(hopLight.mesh, stage.camera, stage.scene, settings.post);
   const journal = new JournalView(root, logbook, (open) => mouse?.panel(open), sky.choice);
   let aim: OwnAim | null = null;
   const plotOf = (id: number | undefined): Plot | null => layout.zones.flatMap((z) => z.plots).find((p) => p.activityId === id) ?? null;
@@ -584,8 +579,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** The harbour mouths' guardians: the first set, then one per batch of islands that came into the course. */
   const guardianSets = [new Guardians(env, [...guards], landShows, isLit, lightReady)];
   const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
-  // A finish show flies past both at once: they cost it no long frame.
-  for (const o of [effects.splashes.mesh, harbourLife.boards.flat()[0]]) if (o) warmup.compile(o, stage.camera, stage.scene, settings.post);
   /** Ties the boat up at `h`, its sails folded, or lets it go with null. */
   const moor = (h: Harbour | null): void => {
     harbourLife.moor(h);
@@ -879,11 +872,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   booted = true;
 
   const resize = (): void => {
-    stage.resize(pixelRatio(tier, window.devicePixelRatio));
+    stage.resize(pixelRatio(tier, window.devicePixelRatio) * steady.ease.sharp);
+    gate.gap = steady.ease.gap;
     boat.reach = stage.camera.aspect < 1 ? 0.55 : 1;
   };
   window.addEventListener('resize', resize);
-  resize();
 
   // Pointing: a click or tap walks there, uses what it lands on, or steers the boat.
   /** What a click walks to and does there, once within `reach` m; any other way of moving lets go of it. */
@@ -1011,6 +1004,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The sea as the course world's view: activities, book, rewards and sound wire onto it like onto the bridge world.
   const frameSteps = new Set<(dt: number) => void>();
   const gate = new FrameGate((dt) => frame(dt));
+  resize();
   const rebuilt = new Set<(before: WorldLayout, after: WorldLayout) => void>();
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
@@ -1345,10 +1339,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!aurora.visible && !finale.plan) aurora.material.uniforms['uTurn']!.value = 0;
   };
   let frames = 0;
+  /** Builds every shader the place has, of hidden things too, and from now on of what is added: nothing costs a long frame when it first shows. */
+  const warmAll = (): void => {
+    const warm = (o: Object3D): void => warmup.compile(o, stage.camera, stage.scene, settings.post);
+    warm(stage.scene);
+    stage.added = warm;
+  };
   let first = true;
   const lod = PROP_LOD[tier];
   const frame = (dt: number): void => {
     budget.begin();
+    if (frames === 0) warmAll();
+    if (steady.frame(gate.interval, streamer.pending === 0 && warmup.pending === 0)) resize();
     ctx.time += dt;
     kit.time.value = ctx.time;
     climate.step(dt, corner.busy());
@@ -2215,13 +2217,4 @@ function ownSound(deps: SeaDeps, player: Player): AudioEngine {
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, unlock, true);
   player.onFeet = (_x, _y, _z, n) => isJump(n) && engine.play('jump');
   return engine;
-}
-
-/** localStorage, or null where it is blocked. */
-function storage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }

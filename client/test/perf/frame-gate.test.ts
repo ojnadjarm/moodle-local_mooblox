@@ -35,6 +35,17 @@ describe('FrameGate', () => {
     expect(dts).toEqual([0, 0.02, 0.1]);
   });
 
+  it('keeps at least `gap` ms between two frames', () => {
+    const r = fakeRaf();
+    const dts: number[] = [];
+    const gate = new FrameGate((dt) => dts.push(dt), r.raf, r.caf);
+    gate.gap = 26;
+    gate.start();
+    for (let i = 0; i < 5; i++) r.step(16);
+    expect(dts).toEqual([0, 0.032, 0.032]);
+    expect(gate.interval).toBe(32);
+  });
+
   it('draws nothing while paused unless invalidated', () => {
     const r = fakeRaf();
     const gate = new FrameGate(() => {}, r.raf, r.caf);

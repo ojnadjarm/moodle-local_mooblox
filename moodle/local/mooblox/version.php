@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.139 (five people work in the Lobby by day and night, in rain and snow)';
-$plugin->version = 2027010138;
+$plugin->release = '0.3.140 (the game keeps itself smooth on a slow device)';
+$plugin->version = 2027010139;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -34,8 +34,6 @@ export interface DeviceHints {
   readonly coarse: boolean;
   /** Unmasked WebGL renderer string, '' when the browser hides it. */
   readonly gpu?: string;
-  /** Tier an earlier visit stepped down to because frames were slow. */
-  readonly stored?: string | null;
   /** navigator.userAgent (Chromebooks start low). */
   readonly ua?: string;
 }
@@ -49,19 +47,16 @@ export function strongGpu(gpu: string): boolean {
   return STRONG_GPU.test(gpu) && !WEAK_GPU.test(gpu);
 }
 
-const isTier = (t: string | null | undefined): t is QualityTier => !!t && (TIERS as string[]).includes(t);
+export const isTier = (t: string | null | undefined): t is QualityTier => !!t && (TIERS as string[]).includes(t);
 
 /**
- * Starting tier: `?quality=` wins, then a tier an earlier visit stepped down to; phones, tablets, Chromebooks, small
+ * Starting tier: `?quality=` wins; phones, tablets, Chromebooks, small
  * devices and software or mobile GPUs start low, strong desktop GPUs high, every other laptop or desktop medium.
  * Xhigh only when asked for.
  */
 export function pickTier(h: DeviceHints): QualityTier {
   if (isTier(h.query)) {
     return h.query;
-  }
-  if (isTier(h.stored)) {
-    return h.stored;
   }
   const gpu = h.gpu ?? '';
   if ((h.memoryGb !== undefined && h.memoryGb <= 4) || h.cores <= 4 || h.coarse || PHONE_GPU.test(gpu) || /CrOS/.test(h.ua ?? '')) {

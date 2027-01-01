@@ -34,6 +34,8 @@ export class Stage {
   readonly hemi: HemisphereLight;
   readonly sky: Sky;
   private readonly post: PostChain | null;
+  /** Told of everything `add` puts in the scene. */
+  added: ((object: Object3D) => void) | null = null;
   private readonly sunDir: { x: number; y: number; z: number };
 
   constructor(
@@ -75,6 +77,7 @@ export class Stage {
     const old = object.getObjectByName('clouds');
     if (old) old.visible = false;
     this.scene.add(object);
+    this.added?.(object);
   }
 
   /** Centres the one shadow map on (x, z), covering a square of half-size `radius`. */

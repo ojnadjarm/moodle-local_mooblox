@@ -11,7 +11,8 @@ import { nextActivity } from '../domain/next-step';
 import { completionToggle } from '../ui/completion-toggle';
 import { FrameGate } from '../perf/frame-gate';
 import { gpuName } from '../perf/gpu';
-import { pickTier, type QualityTier } from '../perf/quality';
+import { isTier, pickTier, type QualityTier } from '../perf/quality';
+import { Steady } from '../perf/steady';
 import type { AvatarFactory, AvatarLook } from '../player/avatar-kit';
 import { FollowCamera } from '../player/follow-camera';
 import { GuidedWalk, type Waypoint } from '../player/guided-walk';
@@ -95,25 +96,27 @@ export interface WorldView {
   travel?(plot: Plot): boolean | undefined;
 }
 
+const query = (): string | null => new URLSearchParams(location.search).get('quality');
+
 let pickedTier: QualityTier | null = null;
 
-/** The tier this page runs at: `?quality=` wins, else picked once from the device and its GPU. */
+/** Keeps every place of this page smooth; `?quality=` holds one level still. */
+export const steady = typeof window === 'undefined' ? new Steady(null) : new Steady(storage(), isTier(query()));
+
+/** The tier a place opens at: `?quality=` wins, else picked once from the device and its GPU, lower where that proved too slow. */
 export function bootTier(): QualityTier {
   if (!pickedTier) {
-    const params = new URLSearchParams(location.search);
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    pickedTier = pickTier({ query: params.get('quality'), stored: storedTier(), memoryGb: memory, cores: navigator.hardwareConcurrency || 4, coarse, gpu: gpuName(), ua: navigator.userAgent });
+    pickedTier = pickTier({ query: query(), memoryGb: memory, cores: navigator.hardwareConcurrency || 4, coarse, gpu: gpuName(), ua: navigator.userAgent });
   }
-  return pickedTier;
+  return steady.open(pickedTier);
 }
 
-const TIER_KEY = 'mooblox-tier';
-
-/** The tier an earlier visit stepped down to, if any. */
-function storedTier(): string | null {
+/** localStorage, or null where it is blocked. */
+export function storage(): Storage | null {
   try {
-    return localStorage.getItem(TIER_KEY);
+    return window.localStorage;
   } catch {
     return null;
   }

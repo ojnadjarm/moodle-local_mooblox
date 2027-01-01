@@ -58,7 +58,10 @@ new work is told in its commit message).
 - **Course settings are off until a teacher turns them on**, rewards included.
 - **Path flow never knows Mooblox.** `classes/local/flow_source.php` is the only file that names it, and works without it.
 - **Smoothness first, memory 800 MB (1 GB at most)**, heap plus GPU. Background work runs in slices (`perf/frame-budget.ts`) and islands build in
-  a worker. The per-frame player code allocates nothing. No frame-rate gates or extra device tests: he dropped them.
+  a worker. The per-frame player code allocates nothing. On a slow
+  device `perf/steady.ts` softens the picture, then evens the pace, in place; `?quality=` switches that off, so measure a slow device without it.
+  Shaders are built before the first frame (`warmAll` in `boot/sea.ts`), of hidden things too: put a new effect in the scene at the start, hidden.
+  No frame-rate gates or extra device tests: he dropped them.
 - **Leaving a place frees all of it** (`shell/place-scope.ts`, `gpu-release.ts`): a listener or texture that survives keeps the old world alive.
 - **Solid things claim their ground.** Tests catch floating, overlapping and flickering props (`placement`, `coplanar`, `stairs`,
   `sea-placement`, `headroom`); something new in the world should pass them.

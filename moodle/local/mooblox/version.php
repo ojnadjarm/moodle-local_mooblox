@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.119 (the light over the marked activity and its port is deeper amber from far across the sea)';
-$plugin->version = 2027010116;
+$plugin->release = '0.3.120 (no pencil behind the lock of a tile still to earn)';
+$plugin->version = 2027010117;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

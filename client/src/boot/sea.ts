@@ -619,7 +619,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return { x: c.x, z: c.z, port: ports[i]!, shape: { radius: c.radius, count: zone ? zone.plots.length : null, theme, main: i === 0, guard: theme ? BEASTS[theme] : PLAZA_BEAST, trees: treesOf(c, ports[i]!, dressing.trees) } };
   };
   shadows?.lay(new Map(circles.map((_, i) => [i, isleOf(i)])));
-  const reefClear = (x: number, z: number): boolean => !inAnyHarbour(ports, x, z) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius));
+  const reefClear = (x: number, z: number): boolean =>
+    !inAnyHarbour(ports, x, z) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius)) && !dressing.dens?.some((d) => d.kind === 'whale' && Math.hypot(x - d.x, z - d.z) < d.r + 2.5);
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),

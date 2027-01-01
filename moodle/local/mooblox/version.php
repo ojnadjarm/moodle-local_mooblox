@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.149 (the stones under the rainbow no longer flicker)';
-$plugin->version = 2027010148;
+$plugin->release = '0.3.150 (buoys, reef, planters, sea rocks and other small props remade)';
+$plugin->version = 2027010149;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -4,7 +4,7 @@ import { toWorld } from '../../src/domain/mapper';
 import { decodeMark, legFor, MarkStore, type Destination, type Where } from '../../src/domain/destination';
 import { HERE, offerMark } from '../../src/marks/marks';
 import { activityTarget, courseTarget, islandTarget, reachable } from '../../src/marks/mark-target';
-import { ownFlagSpot } from '../../src/sea/own-flag';
+import { MarkLight, markSpot } from '../../src/sea/mark-light';
 import type { Plot } from '../../src/world/layout';
 
 const world = toWorld(e2e);
@@ -125,23 +125,42 @@ describe('a mark that can no longer be reached is cleared', () => {
   });
 });
 
-describe('the own flag stands on the activity once ashore on its island, else on its island’s port', () => {
-  const ports = [
-    { x: 0, z: 0, yaw: 0 },
-    { x: 100, z: 0, yaw: Math.PI / 2 },
-  ];
+describe('the light stands on the activity once ashore on its island, else on its island’s port', () => {
   const plot = { x: 110, z: 5, facing: 0, activityId: 915 } as Plot;
   const islandOf = (s: number) => (s === 420 ? 1 : -1);
   const plotOf = (a: number) => (a === 915 ? plot : null);
-  it('afloat or on another island: the port; ashore on it: in front of the activity; beyond this sea: none', () => {
-    expect(ownFlagSpot(ACT, 90, { walking: false, current: 1 }, islandOf, plotOf, ports)).toMatchObject({ island: 1, pad: false });
-    expect(ownFlagSpot(ACT, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toMatchObject({ island: 1, pad: false });
-    const pad = ownFlagSpot(ACT, 90, { walking: true, current: 1 }, islandOf, plotOf, ports)!;
-    expect(pad.pad).toBe(true);
-    expect(Math.hypot(pad.x - plot.x, pad.z - plot.z)).toBeCloseTo(2.5);
-    expect(ownFlagSpot(ISLAND, 90, { walking: false, current: 0 }, islandOf, plotOf, ports)).toMatchObject({ island: 1, pad: false });
-    expect(ownFlagSpot(OTHER, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
-    expect(ownFlagSpot(HUB, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
-    expect(ownFlagSpot(null, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
+  const spot = (dest: Destination | null, walking: boolean, current: number) => markSpot(dest, 90, { walking, current }, islandOf, plotOf, 2);
+  it('afloat or on another island: the port; ashore on it: the activity; beyond this sea: none', () => {
+    expect(spot(ACT, false, 1)).toEqual({ island: 1, plot: null });
+    expect(spot(ACT, true, 0)).toEqual({ island: 1, plot: null });
+    expect(spot(ACT, true, 1)).toEqual({ island: 1, plot });
+    expect(spot(ISLAND, false, 0)).toEqual({ island: 1, plot: null });
+    expect(spot(ISLAND, true, 1)).toEqual({ island: 1, plot: null });
+    for (const d of [OTHER, HUB, null]) expect(spot(d, true, 0)).toBeNull();
+  });
+
+  it('goes out before it comes up elsewhere, and leaves nothing behind', () => {
+    const light = new MarkLight();
+    const port = { x: 100, y: 0, z: 0, r: 7, h: 60 };
+    const act = { x: 110, y: 0, z: 5, r: 3, h: 26 };
+    const run = (to: typeof port | null, frames: number) => {
+      for (let i = 0; i < frames; i++) light.update(1 / 60, to);
+    };
+    run(port, 60);
+    const full = light.on.value;
+    let most = 0;
+    for (let i = 0; i < 90; i++) {
+      const [was, x] = [light.on.value, light.spot?.x];
+      light.update(1 / 60, act);
+      most = Math.max(most, Math.abs(light.on.value - was));
+      if (x !== undefined && light.spot && light.spot.x !== x) expect(was).toBe(0);
+    }
+    expect(full).toBeGreaterThan(0.8);
+    expect(most).toBeLessThan(0.06);
+    expect(light.spot).toBe(act);
+    run(null, 60);
+    expect(light.mesh.visible).toBe(false);
+    expect(light.on.value).toBe(0);
+    expect(light.spot).toBeNull();
   });
 });

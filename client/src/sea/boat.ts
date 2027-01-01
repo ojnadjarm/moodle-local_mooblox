@@ -93,11 +93,6 @@ export class Boat {
     this.setLook(look);
   }
 
-  /** The drawing on the flag (the student's own flag in the world flies it too). */
-  get flagTexture(): CanvasTexture {
-    return this.texture;
-  }
-
   /** The top of the bow (m ahead of the middle, over the water), where a gull sits. */
   get crown(): { readonly z: number; readonly y: number } {
     return crownOf(this.look);

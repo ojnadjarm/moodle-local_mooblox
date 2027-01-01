@@ -4,7 +4,7 @@ import { WATER_Y } from '../world/dressing';
 import { AIM_AT, AimMark } from '../ui/aim-mark';
 import { LeadPin, type Rect } from '../ui/lead-pin';
 
-/** Why the pin stands on a target: the student's own mark leads there, else the guide's next does. */
+/** Why a target leads: the student's own mark is there (its light shows it), else the guide's next is (the pin stands on it). */
 export interface Lead {
   readonly own: boolean;
   /** Where the boat takes the student for it, when it is not on this island. */
@@ -35,7 +35,7 @@ export interface PointTarget {
   readonly pinY?: number;
   /** Its own name in the world. */
   readonly sign?: WorldSign;
-  /** The pin stands on it. */
+  /** The mark or the guide leads here. */
   readonly lead?: Lead;
   /** Its own hit test (metres along the ray, or null) in place of the ball round its centre; `solid`: metres to the first solid. */
   hit?(ray: Raycaster, slack: number, solid: number): number | null;
@@ -90,12 +90,12 @@ export function ballHit(o: Vector3, d: Vector3, t: Pick<PointTarget, 'x' | 'y' |
   return off <= t.r + along * slack ? along : null;
 }
 
-/** The target the pin stands on: the student's own mark before the guide's next, null with neither; pure. */
+/** The target that leads: the student's own mark before the guide's next, null with neither; pure. */
 export function leadTarget(targets: readonly PointTarget[]): PointTarget | null {
   return targets.find((t) => t.lead?.own) ?? targets.find((t) => t.lead) ?? null;
 }
 
-/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; the pin shows where the mark or the guide leads. */
+/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; the pin shows where the guide leads. */
 export class Pointing {
   private readonly sources = new Set<() => readonly PointTarget[]>();
   private readonly ray = new Raycaster();
@@ -157,7 +157,7 @@ export class Pointing {
     return this.under;
   }
 
-  /** The target the pin stands on. */
+  /** Where the mark, else the guide, leads. */
   get lead(): PointTarget | null {
     return this.next;
   }
@@ -181,7 +181,7 @@ export class Pointing {
       this.since = 0;
       const targets = (this.seen = free ? this.targets() : []);
       this.next = this.world.busy() ? null : leadTarget(targets);
-      this.pin.set(this.next, this.world.at(), !points, this.signs(targets));
+      this.pin.set(this.next?.lead?.own ? null : this.next, this.world.at(), !points, this.signs(targets));
     }
     this.pin.update();
     this.under = null;

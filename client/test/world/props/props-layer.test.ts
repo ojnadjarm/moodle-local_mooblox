@@ -33,8 +33,20 @@ describe('PropsLayer', () => {
     const plots = [0, 40, 70].map((x, id) => ({ x, z: 0, activityId: id }));
     const world = { sections: [{ activities: plots.map((p) => ({ id: p.activityId })) }] };
     layer.build(world as never, { zones: [{ plots }] } as never);
-    layer.cull(0, 0, 30, 70, 0);
+    layer.cull(0, 0, 20, 30, 70, 0);
     expect(wanted).toEqual([0, 1]);
     expect(released).toEqual([2]);
+  });
+
+  it('fades the name in over the walk, past where the padlock shows', () => {
+    const shares: number[] = [];
+    const root = new Group();
+    const detail = new Group();
+    const create = (() => ({ activityId: 0, key: 'k', root, detail, sign: new Texture(), showSign: (s: number) => shares.push(s), state: { locked: false, done: null }, update() {}, play() {}, dispose() {} })) as unknown as CreateProp;
+    const layer = new PropsLayer(create, { kit: null, signs: { want: () => undefined, release: () => undefined } } as unknown as PropContext);
+    layer.build({ sections: [{ activities: [{ id: 0 }] }] } as never, { zones: [{ plots: [{ x: 0, z: 0, activityId: 0 }] }] } as never);
+    for (const d of [41, 37.5, 31]) layer.cull(d, 0, 20, 40, 50, 0);
+    expect(shares).toEqual([0, 0.5, 1]);
+    expect(detail.visible).toBe(false);
   });
 });

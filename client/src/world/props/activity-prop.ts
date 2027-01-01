@@ -110,6 +110,7 @@ export class ActivityProp implements Prop {
   /** Vertices of the body before its moving pieces. */
   private readonly head: number;
   private readonly lock: Mesh;
+  private readonly board: Mesh;
   private readonly signMaterial: Material;
   private current: PropState = { locked: false, done: null };
   private act: { near: number; done: number; t: number } = { near: 0, done: 0, t: 0 };
@@ -140,18 +141,25 @@ export class ActivityProp implements Prop {
 
     this.sign = ctx.signs.paint(a);
     this.signMaterial = ctx.kit.textured(this.sign);
-    const board = new Mesh(new PlaneGeometry(PLAQUE.w, PLAQUE.h), this.signMaterial);
+    // Always see-through: a switch would compile another program on the walk.
+    this.signMaterial.transparent = true;
+    const board = this.board = new Mesh(new PlaneGeometry(PLAQUE.w, PLAQUE.h), this.signMaterial);
     board.name = 'prop-sign';
     board.position.set(0, PLAQUE.y - FACE * Math.sin(PLAQUE.tilt), PLAQUE.z + FACE * Math.cos(PLAQUE.tilt));
     board.rotation.x = PLAQUE.tilt;
     this.lock = padlock(ctx.kit.bare);
     this.lock.position.set(0, 1.5, 0.9);
-    this.detail.add(board, this.lock);
-    this.root.add(this.detail);
+    this.detail.add(this.lock);
+    this.root.add(board, this.detail);
 
     this.update(a);
     this.act.done = this.current.done ? 1 : 0;
     this.rest();
+  }
+
+  showSign(share: number): void {
+    this.board.visible = share > 0;
+    this.signMaterial.opacity = share;
   }
 
   private mesh(name: string, geometry: BufferGeometry): Mesh {
@@ -235,7 +243,7 @@ export class ActivityProp implements Prop {
 
   dispose(): void {
     // The cast's own pieces stay: other props of the kind still wear them.
-    for (const o of [this.body, ...this.detail.children, ...(this.skin ? [this.skin] : [])]) (o as Mesh).geometry.dispose();
+    for (const o of [this.body, this.board, ...this.detail.children, ...(this.skin ? [this.skin] : [])]) (o as Mesh).geometry.dispose();
     (this.skin?.material as Material | undefined)?.dispose();
     this.signMaterial.dispose();
     this.ctx.signs.forget(this.sign);

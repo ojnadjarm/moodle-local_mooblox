@@ -3,8 +3,9 @@ import type { Activity, WorldData } from '../../domain/types';
 import type { WorldLayout } from '../layout';
 import type { CreateProp, Prop, PropContext } from './prop';
 
-/** Metres before `near` a sign is wanted (painted ahead of the walk). */
+/** Metres before it shows a sign is wanted (painted ahead of the walk), and metres of walk it fades in over. */
 const SIGN_AHEAD = 15;
+const SIGN_FADE = 5;
 /** Metres from the camera a prop's fine detail shows: with the kid standing at it, and a few steps before. */
 const FINE = 18;
 
@@ -81,11 +82,11 @@ export class PropsLayer {
   }
 
   /**
-   * Distance LOD for large courses: past `near` a prop drops its sign, flag and padlock, past `far` it is hidden and its
+   * Distance LOD for large courses: past `near` a prop drops its padlock, past `sign` its name, past `far` it is hidden and its
    * coloured pad stands in. Courses with up to `keep` props always show everything. A sign is painted from `SIGN_AHEAD` m
    * before it shows and freed past twice that.
    */
-  cull(x: number, z: number, near: number, far: number, keep: number): void {
+  cull(x: number, z: number, near: number, sign: number, far: number, keep: number): void {
     const all = this.props.size <= keep;
     for (const prop of this.props.values()) {
       const dx = prop.root.position.x - x;
@@ -95,8 +96,9 @@ export class PropsLayer {
       prop.detail.visible = all || d < near;
       if (prop.fine) prop.fine.visible = d < FINE;
       if (!prop.sign) continue;
-      if (all || d < near + SIGN_AHEAD) this.ctx.signs.want(prop.sign);
-      else if (d > near + SIGN_AHEAD * 2) this.ctx.signs.release(prop.sign);
+      prop.showSign?.(all ? 1 : Math.min(1, Math.max(0, (sign - d) / SIGN_FADE)));
+      if (all || d < sign + SIGN_AHEAD) this.ctx.signs.want(prop.sign);
+      else if (d > sign + SIGN_AHEAD * 2) this.ctx.signs.release(prop.sign);
     }
   }
 

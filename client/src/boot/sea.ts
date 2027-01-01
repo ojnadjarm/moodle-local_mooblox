@@ -104,7 +104,8 @@ import { Pacer, PACE } from '../sea/pacer';
 import { ARCH, gateLift } from '../sea/port-art';
 import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
-import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
+import type { GroundPoint } from '../world/walk-tour';
+import { ashoreLead, departureRoute, onLand, quayLead, spotRoute, type Leg } from '../sea/ashore';
 import { ballHit, Pointing, type Lead, type PointTarget } from '../interaction/pointing';
 import { HARBOUR_DISC, keeperPoint, landingOf, PORT, portPoint, seaRoute, WALL, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
@@ -137,7 +138,9 @@ import { LostPage } from '../sea/rare/lost-page';
 import { countVisit, RareMoments } from '../sea/rare/rare';
 import { Reader } from '../sea/rare/reader';
 import { wadePast } from '../sea/rare/reader-plan';
-import { FallenStar, TAKE } from '../sea/rare/fallen-star';
+import { planTide, type TidePlace } from '../sea/rare/tide-plan';
+import { PEARL, TideOut, TURN } from '../sea/rare/tide';
+import { FallenStar, inSight, TAKE } from '../sea/rare/fallen-star';
 import { StarLamp } from '../sea/rare/star-lamp';
 import { StillSea } from '../sea/rare/still-sea';
 import { PUSH, TimeStops } from '../sea/rare/time-stops';
@@ -184,6 +187,10 @@ const PORT_ROOM = 40;
 const PORT_QUIET = 9;
 /** A star comes down at least and at most this far (m) from the child. */
 const STAR_OFF = [5, 30] as const;
+/** Where on the animals' lawn it may lie, the best first: to the side and out from their home, in the lawn's own reach. */
+const STAR_LAWN = [[0, 0.5], [0.3, 0.55], [-0.3, 0.55], [0.5, 0.35], [-0.5, 0.35], [0, 0.72]] as const;
+/** What an island reaches past its rim (m) with its headlands and its port. */
+const ISLE_ROOM = 9;
 /** Metres past the clear water an island is drawn while afloat: a little further than it takes over from its shadow. */
 const DRAWN = 120;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
@@ -374,6 +381,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** Keeps the haze off the harbour the kid is in: its wall and guardians stay clear from the dock. Let go at sea, inside the boat's own clear water. */
   const clearHarbour = (x: number, z: number, afloat: boolean): void => {
     if (sea.landmark !== null) return;
+    if (tide.bed) return keepClear(tide.clear.x, tide.clear.z, tide.clear.r, tide.clear.y);
     const far = finale.afield && showing ? finale.plan!.harbour(finale.t) : null;
     const h = ports[far?.there ? showing!.to : afloat ? port.island : sea.current]!;
     const c = portPoint(h, HARBOUR_DISC.u, HARBOUR_DISC.v);
@@ -928,12 +936,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       helm = { x: p.x, z: p.z };
       return true;
     },
+    dry: (p) => tide.bed?.dry(p.x, p.z) ?? false,
   });
   stage.add(pointing.marker);
   const boatName = deps.strings?.['point_boat'] ?? 'Your boat';
   const walkTo = (p: { x: number; z: number }): boolean => {
     const from = player.body.position;
-    const route = spotRoute(walkGridOf(view), ports[sea.current]!, from, p);
+    const lawn = (a: GroundPoint, b: GroundPoint): Leg[] | null => spotRoute(walkGridOf(view), ports[sea.current]!, a, b);
+    const route = tide.bed?.route(from, p, lawn) ?? lawn(from, p);
     if (!route) return false;
     departing = null;
     intent = null;
@@ -1133,9 +1143,13 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const c = circles[sea.current]!;
       const den = dressing.dens?.find((d) => d.kind !== 'whale' && Math.hypot(d.x - c.x, d.z - c.z) < c.radius);
       if (!den) return null;
-      const at = denPoint(den, 0, den.r * 0.5);
-      const d = Math.hypot(at.x - p.x, at.z - p.z);
-      return d > STAR_OFF[0] && d < STAR_OFF[1] ? { ...at, y: groundAt(collider, at.x, at.z, 3) ?? 0 } : null;
+      for (const [u, v] of STAR_LAWN) {
+        const spot = denPoint(den, u * den.r, v * den.r);
+        const d = Math.hypot(spot.x - p.x, spot.z - p.z);
+        const at = { ...spot, y: groundAt(collider, spot.x, spot.z, 3) ?? 0 };
+        if (d > STAR_OFF[0] && d < STAR_OFF[1] && inSight(p, at, dressing.trees, collider)) return at;
+      }
+      return null;
     },
     px: metre,
     splash: (p, n, s) => splashes.kick(p.x, p.y, p.z, n, s),
@@ -1156,10 +1170,59 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     player.turn(Math.atan2(star.spot.x - p.x, star.spot.z - p.z));
     star.take();
   };
+  /** Where the sea can draw back behind each island, worked out once for the islands there are. */
+  const tides = new Map<Island, TidePlace | null>();
+  const tidePlaceOf = (i: number): TidePlace | null => {
+    const c = circles[i]!;
+    const zone = layout.zones[i - layout.hubs.length];
+    if (!zone) return null;
+    if (!tides.has(c)) {
+      const others = circles.filter((_, k) => k !== i && !sunk.has(k)).map((o) => ({ ...o, radius: o.radius + ISLE_ROOM }));
+      tides.set(c, planTide(c, zone.angle + Math.PI, { solids: [...others, ...sightSets.flatMap((s) => s.solids), ...islets, ...rocks], taken: (x, z, r) => dressing.occupancy.hits(x, z, r) }));
+    }
+    return tides.get(c)!;
+  };
+  const tide = new TideOut({
+    climate,
+    camera,
+    eye: stage.camera,
+    low: tier === 'low',
+    still: reducedMotion(),
+    sea: seaMesh,
+    material: kit.bare,
+    kid: () => (mode === 'walk' ? player.body.position : null),
+    place: () => tidePlaceOf(sea.current),
+    ground: (x, z) => groundAt(collider, x, z, 3) ?? 0,
+    solid: (parts) => {
+      const off = parts.map((p) => collider.addStatic(p));
+      return () => off.forEach((f) => f());
+    },
+    home: () => {
+      if (!guided.active && tide.bed) guided.start(tide.bed.up(player.body.position), false);
+    },
+    call: () => works.call(),
+    px: metre,
+    splash: (p, n, s) => splashes.kick(p.x, p.y, p.z, n, s),
+    play: (id, at, hear) => engine.playAt(id, at, hear),
+    taken: (p) => {
+      sparkles.kick(p.x, p.y, p.z, 18, 1);
+      logbook.note('find', 'Moon pearl');
+      hud.note({ picture: findArt('Moon pearl'), line: findName('Moon pearl', deps.strings), text: seaWords.sea_pearl });
+      journal.refresh();
+    },
+  });
+  /** Turns the child to what they use, and uses it. */
+  const atTide = (at: { readonly x: number; readonly z: number } | null, use: () => void): void => {
+    if (!at) return;
+    player.turn(Math.atan2(at.x - player.body.position.x, at.z - player.body.position.z));
+    use();
+  };
+  const turnRing = (): void => atTide(tide.ring, () => tide.turn());
+  const takePearl = (): void => atTide(tide.spot, () => tide.take());
   const geese = new Geese();
   if (!deps.home) {
     lamps.set('star', [star.lamp]);
-    for (const o of [reader.group, still.mirror.mesh, still.whale.group, stopped.group, star.group, geese.mesh]) stage.add(o);
+    for (const o of [reader.group, still.mirror.mesh, still.whale.group, stopped.group, star.group, tide.group, geese.mesh]) stage.add(o);
   }
   /** The island whose port the way on leads to from here, when geese may show it: none at night, in snow or under a shower. */
   const geeseTo = (): Harbour | null => {
@@ -1195,7 +1258,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   pointing.add(() => (stopped.wheel && mode === 'walk' ? [{ key: 'wheel', name: words.do_push, x: stopped.wheel.at.x, y: stopped.wheel.at.y, z: stopped.wheel.at.z, r: 0.9, up: 1, run: () => goUse(stopped.wheel!.stand, PUSH, pushWheel) }] : []));
   pointing.add(() => (star.spot && mode === 'walk' ? [{ key: 'star', name: words.do_star, x: star.spot.x, y: star.spot.y, z: star.spot.z, r: 1.1, up: 1, run: () => goUse(star.spot!, TAKE, takeStar) }] : []));
-  const rare = new RareMoments(deps.home ? [] : [reader, still, stopped, star], {
+  pointing.add(() => (tide.ring && mode === 'walk' ? [{ key: 'ring', name: words.do_ring, ...tide.ring, r: 2.2, up: 6, run: () => goUse(tide.ring!, TURN, turnRing) }] : []));
+  pointing.add(() => (tide.spot && mode === 'walk' ? [{ key: 'pearl', name: words.do_pearl, ...tide.spot, r: 1, run: () => goUse(tide.spot!, PEARL, takePearl) }] : []));
+  const rare = new RareMoments(deps.home ? [] : [reader, still, stopped, star, tide], {
     get: () => save.data.rare!,
     set: (m) => save.keepRare(m.last === 'reader' ? { ...m, read: stages().filter((s) => s.finished).length } : m),
   }, {
@@ -1388,6 +1453,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
    * is on it or sees it, then sinks. The kid, boat, camera and sound carry on.
    */
   const relayout = (next: WorldData): void => {
+    tides.clear();
     const before = layout;
     const l = keepSea(before, layoutOf(next));
     const hubs = l.hubs.length;
@@ -1843,7 +1909,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         ctx.time,
       );
     }
-    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, Math.min(still.shadow, star.shadow));
+    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, Math.min(still.shadow, star.shadow, tide.shadow));
     starLamp.step(dt, boat.group, boat.masthead, metre(), NIGHT_NOW.value.y);
     nightSky(afloat);
     falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, wdt);
@@ -1858,7 +1924,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     rescueAt += dt;
     if (rescueAt < RESCUE_EVERY) return;
     const b = player.body.position;
-    const spot = rescue.step(rescueAt, { x: b.x, y: b.y, z: b.z, onGround: player.body.onGround, buried: buried(collider, b.x, b.y + CHEST, b.z), inBounds: onLand(circles, ports, b.x, b.z, dressing.decks) });
+    const spot = rescue.step(rescueAt, { x: b.x, y: b.y, z: b.z, onGround: player.body.onGround, buried: buried(collider, b.x, b.y + CHEST, b.z), inBounds: !!tide.bed?.out(b.x, b.z) || onLand(circles, ports, b.x, b.z, dressing.decks) });
     rescueAt = 0;
     if (!spot) return;
     const to = spot === 'lost' ? portPoint(ports[sea.current]!, -LANDING_IN, 0) : spot;
@@ -1910,6 +1976,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const wheel = stopped.wheel?.stand;
       if (wheel && Math.hypot(wheel.x - p.x, wheel.z - p.z) < PUSH) return { metres: 0, verb: '', name: words.do_push, run: pushWheel };
       if (star.spot && Math.hypot(star.spot.x - p.x, star.spot.z - p.z) < TAKE) return { metres: 0, verb: '', name: words.do_star, run: takeStar };
+      if (tide.ring && Math.hypot(tide.ring.x - p.x, tide.ring.z - p.z) < TURN) return { metres: 0, verb: '', name: words.do_ring, run: turnRing };
+      if (tide.spot && Math.hypot(tide.spot.x - p.x, tide.spot.z - p.z) < PEARL) return { metres: 0, verb: '', name: words.do_pearl, run: takePearl };
       if (!h) return null;
       const metres = boardDistance(h, p.x, p.z);
       const g = guards[h.island]!;
@@ -2045,6 +2113,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     board(d.h);
     voyage = d.plan(d.h.mouth);
   };
+  /** The walk up from the sea's bed at `p` onto the grass; null anywhere else. */
+  const tideLead = (p: GroundPoint): Leg[] | null => (tide.bed?.out(p.x, p.z) ? tide.bed.up(p) : null);
   /** Book: a plot on another island (or any plot while afloat) is a voyage there, walking to this island's port first; same island walks as before. Going to the next activity marks it. */
   const travel = (plot: Plot): boolean | undefined => {
     departing = null;
@@ -2054,7 +2124,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (mode === 'walk' && island === sea.current) {
       // From the port's walks the way leads back over the quay first, off the island's walk grid.
       const p = player.body.position;
-      const lead = quayLead(ports[island]!, p);
+      const lead = tideLead(p) ?? quayLead(ports[island]!, p);
       const route = lead.length ? plotRoute(walkGridOf(view), p, plot, lead) : null;
       if (!route) return undefined;
       guided.start(route);
@@ -2066,7 +2136,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const setOut = (to: number | null, plan: (from: Pose) => Voyage): void => {
     const h = ports[sea.current]!;
     if (moored !== h) berth(h);
-    const route = departureRoute(walkGridOf(view), h, player.body.position);
+    const lead = tideLead(player.body.position);
+    const walk = departureRoute(walkGridOf(view), h, lead?.at(-1) ?? player.body.position);
+    const route = walk && lead ? [...lead, ...walk] : walk;
     if (route) {
       departing = { h, to, plan };
       guided.start(route);
@@ -2293,6 +2365,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     get autopilot() {
       return voyage !== null;
+    },
+    get stand() {
+      const p = player.body.position;
+      return tide.bed?.out(p.x, p.z) ? tide.bed.top : p;
     },
     get current() {
       return mode === 'dock' || mode === 'land' ? port.island : sea.current;

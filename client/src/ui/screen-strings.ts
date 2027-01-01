@@ -24,7 +24,9 @@ export interface ScreenStrings {
   readonly do_light: string;
   readonly do_locked: string;
   readonly do_open: string;
+  readonly do_pearl: string;
   readonly do_push: string;
+  readonly do_ring: string;
   readonly do_sail: string;
   readonly do_setsail: string;
   readonly do_skip: string;
@@ -78,7 +80,9 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_light: 'Wake the guardians',
   do_locked: 'Locked',
   do_open: 'Open',
+  do_pearl: 'Take the pearl',
   do_push: 'Push the wheel',
+  do_ring: 'Turn the ring',
   do_sail: 'Sail to',
   do_setsail: 'Set sail',
   do_skip: 'Skip the trip',

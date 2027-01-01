@@ -1,5 +1,6 @@
 import { Group, MathUtils, Vector3 } from 'three';
 import type { SfxId } from '../../audio/sounds';
+import type { Collider } from '../../player/collider';
 import type { FollowCamera } from '../../player/follow-camera';
 import { smooth, type Climate } from '../../world/climate';
 import { GROUND_UNIFORMS } from '../../world/climate-look';
@@ -19,6 +20,26 @@ export const TAKE = 2.3;
 /** Its light (linear), and how far it reaches (m). */
 const LIGHT = [0.34, 0.66, 0.92] as const;
 const REACH = 9.5;
+
+/** How near (m) the line of sight passes a pine, and any other tree, without being in its way. */
+const BY = { pine: 2, tree: 0.8 } as const;
+/** How far (m) behind the child the view is, and the height (m) of the child's head. */
+const VIEW = { back: 5, head: 1.5 } as const;
+
+/** Whether what lies at `to` can be seen by the child at `from`, and by the view behind them. */
+export function inSight(from: Point, to: Point, trees: readonly { readonly x: number; readonly z: number; readonly pine: boolean }[], solid: Collider): boolean {
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  const d = Math.hypot(dx, dz);
+  const [ux, uz] = [dx / d, dz / d];
+  const hidden = trees.some((t) => {
+    const k = MathUtils.clamp((t.x - from.x) * ux + (t.z - from.z) * uz, -VIEW.back, d);
+    return Math.hypot(t.x - from.x - ux * k, t.z - from.z - uz * k) < (t.pine ? BY.pine : BY.tree);
+  });
+  if (hidden) return false;
+  const head = new Vector3(from.x, from.y + VIEW.head, from.z);
+  const way = new Vector3(to.x, to.y + 1, to.z).sub(head);
+  return !solid.cast?.(head, way.clone().normalize(), way.length());
+}
 
 export interface StarWorld {
   readonly climate: Climate;

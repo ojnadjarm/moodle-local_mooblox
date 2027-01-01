@@ -5,7 +5,7 @@ import type { Pacer } from '../pacer';
  * How rare a rare moment is, in visits: before the first may come, from one to the next, and how many more before the very same one
  * comes again, and at the most before one met more often than the others does; and the seconds the child has been free and the world quiet before one starts, and a menu may stay open in one.
  */
-export const RARE = { first: 2, gap: [2, 4], again: 4, often: 3, quiet: 3, menu: 5 } as const;
+export const RARE = { first: 2, gap: [3, 4], again: 4, often: 3, quiet: 3, menu: 5 } as const;
 
 /** What a course's sea remembers of its rare moments. */
 export interface RareMemory {

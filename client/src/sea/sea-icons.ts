@@ -85,6 +85,12 @@ export const SEA_ICONS = {
     { d: 'M12 1l2.2 7L12 12zM23 12l-6.4 2L12 12zM12 23l-2.2-7L12 12zM1 12l6.4-2L12 12z', fill: '#b9f0ff' },
     { d: 'M12 8.6l3.4 3.4-3.4 3.4L8.6 12z', fill: '#ffffff' },
   ],
+  moonPearl: [
+    { d: 'M2 15l4-3h12l4 3-4 5-6 2.5L6 20z', fill: '#4f9f8f' },
+    { d: 'M2 15l4-3h12l4 3-10 2z', fill: '#8fdcc5' },
+    { d: 'M12 2.5l4.6 1.9L18.5 9l-1.9 4.6L12 15.5l-4.6-1.9L5.5 9l1.9-4.6z', fill: '#cfdcf2' },
+    { d: 'M12 2.5L7.4 4.4 5.5 9l6.5 1 3-4z', fill: '#ffffff' },
+  ],
   bottle: [
     { d: 'M9.5 1.5h5V4h-5z', fill: '#b07a48' },
     { d: 'M10 4h4v4l3 3v11H7V11l3-3z', fill: '#5cc4a6' },
@@ -189,6 +195,7 @@ export function iconOf(name: string): SeaIcon {
     Gem: 'gem',
     'Lost page': 'page',
     'Fallen star': 'fallenStar',
+    'Moon pearl': 'moonPearl',
     'Rain shower': 'cloud',
     'Fog bank': 'cloud',
     Thunderhead: 'cloud',

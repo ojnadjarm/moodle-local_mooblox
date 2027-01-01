@@ -138,6 +138,8 @@ export interface SeaView {
   readonly mode: string;
   /** A Go there autopilot holds the helm. */
   readonly autopilot: boolean;
+  /** Where the kid on foot stands, or the grass they came from while the sea is out. */
+  readonly stand: { readonly x: number; readonly z: number };
   /** The island the kid is on or last left (its port is where Go there boards). */
   readonly current: number;
   readonly frames: number;

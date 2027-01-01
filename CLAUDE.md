@@ -47,8 +47,10 @@ new work is told in its commit message).
   delete the user's `local_mooblox_sea_<course>` preference, open the course once, then finish. What answers a finished section waits for `sea.finish`.
 - **Rare moments** (`sea/rare/`): `RareMoments` picks at most one a visit, several visits apart, each from its own `cause()`, and holds both pacers
   while it runs. A new one is a `RareMoment` in the list in `boot/sea.ts`: in the scene from the start (shaders), its sky in `climate.veil`, every
-  change undone by `step` when `leave` is true. To see one on a test page: `mooblox.rareMoment('reader' | 'still' | 'time' | 'star')`, on a beach /
-  on open sea / near the Timekeeper / before a section island's den. The world's own clock is `wdt` in `boot/sea.ts` and `view.pace` (0 while time
+  change undone by `step` when `leave` is true. To see one on a test page: `mooblox.rareMoment('reader' | 'still' | 'time' | 'star' | 'tide')`, on a beach /
+  on open sea / near the Timekeeper / before a section island's den / on the back of an island with room behind it (`planTide`; nothing happens
+  where there is none). While the tide is out the sea is lower: what floats takes `tideDrop(x, z)` off its height (`world/tide-level.ts`), and a
+  child out there is at home at `sea.stand`, on the grass. The world's own clock is `wdt` in `boot/sea.ts` and `view.pace` (0 while time
   stands still); the child, the camera and the music keep real time.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the

@@ -4,6 +4,7 @@ import type { SfxId } from '../audio/sounds';
 import type { Section, WorldData } from '../domain/types';
 import type { QualityTier } from '../perf/quality';
 import type { MaterialKit } from '../world/material-kit';
+import { tideDrop } from '../world/tide-level';
 import type { BoatState } from './boat-motion';
 import type { Pacer } from './pacer';
 
@@ -108,7 +109,7 @@ export class Herd {
 
   set(i: number, x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx): void {
     const o = this.o;
-    o.position.set(x, y, z);
+    o.position.set(x, y - tideDrop(x, z), z);
     o.rotation.set(pitch, yaw, roll, 'YXZ');
     o.scale.set(sx, sy, sz);
     o.updateMatrix();

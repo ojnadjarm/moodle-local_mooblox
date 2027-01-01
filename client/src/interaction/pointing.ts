@@ -61,6 +61,8 @@ export interface PointWorld {
   /** Something solid, or the water, was clicked. */
   land(p: Vector3): boolean;
   water(p: Vector3): boolean;
+  /** Whether the sea has left a solid spot under its level. */
+  dry?(p: Vector3): boolean;
 }
 
 /** A press that moves less (px) and lasts less (ms) is a click or tap; anything else looks around. */
@@ -254,7 +256,7 @@ export class Pointing {
     const { origin: o, direction: d } = this.ray.ray;
     const solid = this.solid();
     const sea = d.y < 0 ? (WATER_Y - o.y) / d.y : Infinity;
-    const wet = sea <= solid;
+    const wet = sea <= solid && !(solid < FAR && this.world.dry?.(this.spot.copy(o).addScaledVector(d, solid)));
     if (wet) {
       const flat = Math.hypot(d.x, d.z) || 1;
       const reach = Math.min(SEA_FAR, sea === Infinity ? SEA_FAR : sea * flat);

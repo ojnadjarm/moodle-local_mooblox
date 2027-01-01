@@ -7,6 +7,7 @@ import type { Circle } from './layout';
 import type { Look } from './look';
 import { seaMaps, SHORE_PAD, TILE, TILE_STEEP, waveTile } from './sea-maps';
 import { SKY_GLSL } from './sky';
+import { TIDE, TIDE_GLSL } from './tide-level';
 
 /** Draw order of the sea: after the boat and its hull cap (`Boat`), so the cap's depth keeps the water out of the hull. */
 export const WATER_ORDER = 1;
@@ -137,13 +138,15 @@ const WAVES = /* glsl */ `${STROKE}
 /** The sea of every tier but low, soft against the angular islands, all of it read from one tile of waves (`setWaterIslands` fills it in). */
 export function waterMaterial(look: Look): ShaderMaterial {
   return seaMaterial(look, /* glsl */ `${SEA_VERTEX_PARS}
+      ${TIDE_GLSL}
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
+        if (uTide.w > 0.0) world.y -= uTide.w * tideMask(tideAt(world.xz));
         vec4 mvPosition = viewMatrix * world;
         gl_Position = projectionMatrix * mvPosition;
         ${SEA_VERTEX}
       }`, /* glsl */ `
-      #include <fog_pars_fragment>${SEA}
+      #include <fog_pars_fragment>${SEA}${TIDE_GLSL}
       varying vec3 vWorld, vSky, vMood;
       varying vec2 vShade;${WAVES}
       void main() {
@@ -152,7 +155,9 @@ export function waterMaterial(look: Look): ShaderMaterial {
         float luck;
         vec3 eye = cameraPosition - vWorld;
         float far = length(eye);
-        vec3 col = seaColour(p, shoreAt(p), eye / far, texture2D(uShade, vShade).r, grain, luck);
+        float shore = shoreAt(p);
+        if (uTide.w > 0.0) shore = tideShore(tideAt(p), vWorld.y, shore);
+        vec3 col = seaColour(p, shore, eye / far, texture2D(uShade, vShade).r, grain, luck);
         col = min(col, vec3(${WATER_MAX.toFixed(2)}));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -168,7 +173,7 @@ export function waterMaterial(look: Look): ShaderMaterial {
  * a pixel bends that by one reading of the waves and looks its ink up in `strokeTile`. With `SURGE` defined it inks the storm's crests too.
  */
 export function lowWaterMaterial(look: Look): ShaderMaterial {
-  const m = seaMaterial(look, /* glsl */ `${SEA}${SKY_NOW}${SWELL_GLSL}
+  const m = seaMaterial(look, /* glsl */ `${SEA}${TIDE_GLSL}${SKY_NOW}${SWELL_GLSL}
       #include <tonemapping_pars_fragment>
       ${SKY_GLSL.replace('skySeaHorizon, ', '')}
       uniform vec3 hazeCentre;
@@ -183,6 +188,11 @@ export function lowWaterMaterial(look: Look): ShaderMaterial {
         vec3 world = vec3(position.x + floor(hazeCentre.x / CELL + 0.5) * CELL, position.y, position.z + floor(hazeCentre.z / CELL + 0.5) * CELL);
         vec2 p = world.xz;
         float shore = shoreAt(p);
+        if (uTide.w > 0.0) {
+          vec2 t = tideAt(p);
+          world.y -= uTide.w * tideMask(t);
+          shore = tideShore(t, world.y, shore);
+        }
         // The foam that laps at the beach: over 0 within half a metre of it.
         vRim = 1.9 - shore * 3.3;
         float swell = surge(p);
@@ -299,6 +309,24 @@ export function lowWaterGeometry(y: number): BufferGeometry {
   return g;
 }
 
+/** The sea round island `c` at height y while the tide is out, above low: fine enough round it to slope, and plain from there to the horizon. */
+export function tideWaterGeometry(c: Circle, y: number): BufferGeometry {
+  const [n, rings] = [60, [0, c.radius - 1, ...[6, 14, 22, 30, 38, 46, 54, 62, 70, 79].map((d) => c.radius + d), 1900]];
+  const pos = [c.x, y, c.z];
+  const index: number[] = [];
+  const at = (r: number, k: number): number => (r ? 1 + (r - 1) * n + (k % n) : 0);
+  for (let r = 1; r < rings.length; r++) for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    pos.push(c.x + Math.cos(a) * rings[r]!, y, c.z + Math.sin(a) * rings[r]!);
+    index.push(at(r - 1, k), at(r, k + 1), at(r, k));
+    if (r > 1) index.push(at(r - 1, k), at(r - 1, k + 1), at(r, k + 1));
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setIndex(index);
+  return g;
+}
+
 function seaMaterial(look: Look, vertexShader: string, fragmentShader: string): ShaderMaterial {
   const m = new ShaderMaterial({
     fog: true,
@@ -328,6 +356,7 @@ function seaMaterial(look: Look, vertexShader: string, fragmentShader: string): 
     fragmentShader,
   });
   m.uniforms['uAir'] = AIR;
+  Object.assign(m.uniforms, TIDE);
   return m;
 }
 

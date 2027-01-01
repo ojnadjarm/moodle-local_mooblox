@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FallenStar, type StarWorld } from '../../../src/sea/rare/fallen-star';
+import { FallenStar, inSight, type StarWorld } from '../../../src/sea/rare/fallen-star';
 import { Climate } from '../../../src/world/climate';
 import { GROUND_UNIFORMS } from '../../../src/world/climate-look';
 
@@ -59,5 +59,18 @@ describe('a star comes down', () => {
       expect(b.run(7, true)).toBe(false);
       expect(bare()).toBe(0);
     }
+  });
+
+  it('lies where the child sees it: no tree and no wall between', () => {
+    const [kid, at] = [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }];
+    const open = { resolve: () => null as never, cast: () => null };
+    const tree = (x: number, z: number, pine = false) => [{ x, z, pine }];
+    expect(inSight(kid, at, [], open)).toBe(true);
+    expect(inSight(kid, at, tree(5, 0.3), open)).toBe(false);
+    expect(inSight(kid, at, tree(5, 1.5), open)).toBe(true);
+    expect(inSight(kid, at, tree(5, 1.5, true), open)).toBe(false);
+    expect(inSight(kid, at, tree(-3, 0), open)).toBe(false);
+    expect(inSight(kid, at, tree(14, 0), open)).toBe(true);
+    expect(inSight(kid, at, [], { ...open, cast: () => ({ distance: 4, up: 0 }) as never })).toBe(false);
   });
 });

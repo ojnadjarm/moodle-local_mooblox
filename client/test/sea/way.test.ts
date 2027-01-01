@@ -55,6 +55,20 @@ describe('the way on land', () => {
     for (let t = 0; t < seconds; t += 1 / 60) way.update(1 / 60, { ...p, y: 0 }, flat);
   };
 
+  it('lies on stairs, and leaves out a wall or a pillar in the way', () => {
+    const at = (ground: (x: number, z: number) => number): number[] => {
+      const way = new Way(new MarkLight());
+      way.lay([{ x: 0, z: 8 }, goal], goal);
+      for (let t = 0; t < 3; t += 1 / 60) way.update(1 / 60, { x: 0, z: 8, y: 0 }, ground);
+      return way.arrows.map((a) => a.z);
+    };
+    const even = at(flat);
+    expect(at((_, z) => Math.floor(Math.max(0, Math.min(6, z - 18)) / 0.36) * 0.2)).toHaveLength(even.length);
+    const walled = at((_, z) => (Math.abs(z - 21) < 0.5 ? 0.6 : 0));
+    expect(walled.length).toBeLessThan(even.length);
+    expect(walled.filter((z) => z > 20.5 && z - 2.2 < 21.5)).toEqual([]);
+  });
+
   it('leaves an arrow where it lies when the kid strays and the way is planned again', () => {
     const way = new Way(new MarkLight());
     way.lay([{ x: 0, z: 0 }, { x: 0, z: 20 }, goal], goal);

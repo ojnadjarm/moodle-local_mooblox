@@ -2038,7 +2038,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (h) return { x: h.berth.x, z: h.berth.z, ring: 0 };
     if (!ownGoal) return null;
     if (mode === 'sail') return { ...ownGoal, ring: 0 };
-    if (mode !== 'walk') return null;
+    // Nothing is painted on the bared seabed: its old road is broken.
+    if (mode !== 'walk' || tide.bed?.out(player.body.position.x, player.body.position.z)) return null;
     const plot = ownSpot?.plot;
     if (plot) return { x: plot.x + Math.sin(plot.facing) * GOAL_RING.out, z: plot.z + Math.cos(plot.facing) * GOAL_RING.out, ring: GOAL_RING.r };
     return moored && (!ownSpot || ownSpot.island !== sea.current) ? { ...portPoint(moored, PORT.step, 0), ring: 0 } : null;

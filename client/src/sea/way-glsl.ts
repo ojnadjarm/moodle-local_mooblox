@@ -46,9 +46,12 @@ vec3 inPool(vec3 col, vec3 w) {
 }
 vec3 wayPaint(vec3 col, vec3 w) {
   float px = length(fwidth(w.xz)) * 0.8;
+  vec3 face = cross(dFdx(w), dFdy(w));
   col = inPool(col, w);
   vec2 o = w.xz - uWayAt.xy;
   if (dot(o, o) > uWayAt.z) return col;
+  // Nobody walks up a wall; laid grass lies every way.
+  if (W_BLADES == 0.0 && face.y * face.y < 0.25 * dot(face, face)) return col;
   float stone = 0.0, joint = 0.0, spill = 0.0, level = 0.0, rim = 0.0;
   for (int i = 0; i < uWayN; i++) {
     vec4 lit = uWayLit[i];

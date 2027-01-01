@@ -29,8 +29,8 @@ const LOOKS = 2;
 const SAME = 0.3;
 /** Paving lies this near (m) to even. */
 const FLAT = 0.045;
-/** An arrow over ground that strays more (m), a lookout's edge, is left out. */
-const LEDGE = 1.2;
+/** An arrow over ground that strays more (m), a wall's pillar or a lookout's edge, is left out; stairs and a pad's edge stray less. */
+const LEDGE = 0.45;
 /** An arrow moves this far (m) along the way at most to lie clear of a kerb, else it is left out; what of it has to be clear (aside, back), and by how much of the kerb's middle. */
 const SLIDES = [0, 0.35, -0.35, 0.7, -0.7];
 const BODY = [[0, 0.1], [0, 0.6], [0, 1.05], [0.49, 1.11], [-0.49, 1.11], [0.84, 1.5], [-0.84, 1.5]] as const;

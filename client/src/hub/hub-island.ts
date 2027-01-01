@@ -16,6 +16,8 @@ import { seededRandom } from '../world/random';
 import type { SmokeSource } from '../world/smoke';
 import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
+import { machineFar, sewingMachine } from '../world/trades/sewing-machine';
+import { shipFar, shipYard } from '../world/trades/ship-yard';
 import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
 import { kettle, kettleFar, SPOUT, storyFar, storyHouse, weatherFar, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
@@ -45,7 +47,7 @@ const FIND = { chest: -1, star: -2, bottle: -3 } as const;
 const MAZE_FACE = WAYS.dragon * DEG;
 /** What is hollow in the town's buildings, under their roofs too: x, z and y from..to in the building's frame. */
 const ROOMS = [
-  [SHOPS.boatyard, -3, 3, -3, 0.8, 0, 4.4], [SHOPS.boatyard, -3, 3, 0.8, 1.9, 3.1, 4.6], [SHOPS.tailor, -3.2, 3.2, -2.7, 2.2, 0, 4.4],
+  [SHOPS.boatyard, -3.6, 3.4, -2.6, 0.9, 0.6, 4.6], [SHOPS.tailor, -3.3, 1.2, -2.1, 1.5, 0.1, 4.7],
   [HOUSES.story, -2.3, 2.3, -1.9, 1.9, 0, 4.2], [HOUSES.story, -2.2, 2.3, -2.9, 2.9, 2.9, 5], [HOUSES.story, 2.3, 3.4, -2.9, 2.9, 2.9, 4], [HOUSES.story, -3.4, -2.3, -2.9, 2.9, 2.9, 4],
   [HOUSES.weather, -1.8, 1.8, -1.7, 1.7, 0, 8], [HOUSES.kettle, -2.4, 2.4, -2.4, 2.4, 0, 4.2],
 ] as const;
@@ -99,6 +101,7 @@ class Town {
     this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [], blockers: [], wide: true, kerbs: [] };
     this.fixtures();
     this.houses();
+    this.shops();
     this.wharf();
     this.theatre();
     this.maze();
@@ -174,6 +177,16 @@ class Town {
       const q = shopPoint(HOUSES.kettle, x, 4.85);
       if (!this.model('town/stall-stool', q, STOOL, 0, { detail: true })) continue;
       this.hangouts.push({ kind: 'sit', ...this.world(q), face: this.port.yaw + HOUSES.kettle.turn + Math.PI, seat: STOOL });
+    }
+  }
+
+  /** The Boatyard and the Tailor Shop, a master at work in each. */
+  private shops(): void {
+    for (const [name, kind, { solid, trim, small }, far] of [['boatyard', 'ship', shipYard(this.p), shipFar(this.p)], ['tailor', 'machine', sewingMachine(this.p), machineFar(this.p)]] as const) {
+      const spot = SHOPS[name];
+      this.raise(name, this.stand(spot, solid), this.stand(spot, trim), this.stand(spot, far));
+      for (const geometry of this.stand(spot, small)) this.terrain.push({ geometry, solid: false, detail: true, place: name });
+      this.works.push({ kind, ...this.world(spot), y: 0, yaw: this.port.yaw + spot.turn });
     }
   }
 

@@ -8,6 +8,7 @@ import { GATES, RINGS } from '../../src/hub/hub-maze';
 import { FIXTURES, HUB_WORLD } from '../../src/hub/hub-layout';
 import { withHome } from '../../src/world/coast';
 import { IslandLayout } from '../../src/world/island-layout';
+import { kidRoute, sightsOf } from '../../src/world/life';
 import { CAMPUS } from '../../src/world/look';
 import { plantZone, STRIDE } from '../../src/world/planting';
 import { WalkGrid } from '../../src/world/walk-grid';
@@ -29,6 +30,16 @@ function off(q: UV, a: UV, b: UV): number {
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
 
 describe('the hub island plan', () => {
+  it("has a way for a strolling kid, on level ground: none stands in the dragon's lawn", () => {
+    const sights = sightsOf(town, layout.hubs[0]);
+    const taken = new Set<number>();
+    for (let i = 0; i < 2; i++) {
+      const route = kidRoute(false, i, town.paths, taken, sights, town.obstacles, 1.2, 2);
+      expect(route).not.toBeNull();
+      for (let k = 0; k < route!.x.length; k++) expect(groundY(toPort(port, route!.x[k]!, route!.z[k]!))).toBe(0);
+    }
+  });
+
   it('is about 131 x 100 m, all of it inside the circle the sea knows it by', () => {
     expect(spread(OUTLINE.map((q) => q.u))).toBeCloseTo(131, -1);
     expect(spread(OUTLINE.map((q) => q.v))).toBeCloseTo(100, -1);

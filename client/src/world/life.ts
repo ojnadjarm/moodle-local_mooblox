@@ -34,6 +34,8 @@ import { clothWeights } from './flag-cloth';
 import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
 import { painterDrive, painterParts } from './trades/boat-hut';
+import { masterTailorDrive, masterTailorParts } from './trades/sewing-machine';
+import { masterBuilderDrive, masterBuilderParts } from './trades/ship-yard';
 import { tailorDrive, tailorParts } from './trades/spool-shop';
 import { timekeeperDrive, timekeeperParts } from './landmarks/timekeeper';
 import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './clockwork';
@@ -378,20 +380,23 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
   };
 }
 
-const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: (at: WorksSpot) => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number; /** Farther from the eye than this (m) it is not drawn. */ readonly far?: number }>> = {
+const CLOCKWORK: Readonly<Record<WorksSpot['kind'], { readonly parts: () => Part[]; readonly drive: (at: WorksSpot) => Drive; /** Its middle over the ground and reach (m). */ readonly up: number; readonly r: number; /** Farther from the eye than this (m) it is not drawn. */ readonly far?: number; /** The sun reaches in under its roof, onto the face of who works there. */ readonly sunny?: boolean }>> = {
   timekeeper: { parts: timekeeperParts, drive: timekeeperDrive, up: 10, r: 10.5 },
   spyglass: { parts: spyglassParts, drive: spyglassDrive, up: 2.5, r: 5.5 },
   music: { parts: musicParts, drive: musicDrive, up: 2, r: 3.6 },
   yard: { parts: painterParts, drive: painterDrive, up: 1.6, r: 3, far: 45 },
   tailor: { parts: tailorParts, drive: tailorDrive, up: 3, r: 2.2, far: 45 },
+  ship: { parts: masterBuilderParts, drive: masterBuilderDrive, up: 3, r: 4, far: 45 },
+  machine: { parts: masterTailorParts, drive: masterTailorDrive, up: 3, r: 5.5, far: 45, sunny: true },
   harbour: { parts: harbourParts, drive: harbourDrive, up: 6, r: 19 },
 };
 
 /** A building's moving parts, one draw; out of view they are neither moved nor drawn. */
 function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (() => void)[]): Mover {
-  const { parts, drive, up, r, far = Infinity } = CLOCKWORK[at.kind];
+  const { parts, drive, up, r, far = Infinity, sunny } = CLOCKWORK[at.kind];
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
   const rig = new Rig(view.kit.jointed, parts(), at);
+  if (sunny) rig.mesh.receiveShadow = false;
   const move = drive(at);
   view.stage.add(rig.mesh);
   precompile(view, rig.mesh);
@@ -534,9 +539,8 @@ async function kids(view: WorldView, avatars: AvatarFactory, count: number, shad
     };
     const speed = WALK_PACE + hash01(i, 21) * WALK_SPREAD;
     const pause = 2 + (i % 2);
-    const route = hang
-      ? null
-      : ((role === 'walk' ? pathWalk(walks, taken, sights, view.dressing.obstacles, speed, pause) : null) ?? stroll(strollers++, sights, view.dressing.obstacles, speed, pause));
+    const route = hang ? null : kidRoute(role === 'walk', strollers, walks, taken, sights, view.dressing.obstacles, speed, pause);
+    if (role !== 'walk') strollers++;
     if (hang) out.push(draw(hangout(avatar, hang, i)));
     else if (route) out.push(draw(walker(avatar, route, i, speed, sights)));
     else {
@@ -546,6 +550,13 @@ async function kids(view: WorldView, avatars: AvatarFactory, count: number, shad
     }
   }
   return out;
+}
+
+/** A kid's way: along a path, or a stroll from sight `first` on; on an island without one of them the other. */
+export function kidRoute(path: boolean, first: number, walks: readonly Segment[], taken: Set<number>, sights: readonly Sight[], obstacles: Dressing['obstacles'], speed: number, pause: number): Route | null {
+  const along = (): Route | null => pathWalk(walks, taken, sights, obstacles, speed, pause);
+  const round = (): Route | null => stroll(first, sights, obstacles, speed, pause);
+  return path ? along() ?? round() : round() ?? along();
 }
 
 /** The walk of the nearest untaken path with a visit on it (else the nearest untaken path), now taken; null when none is left. */
@@ -597,7 +608,7 @@ function hangout(avatar: Avatar, h: Hangout, i: number): Mover {
 }
 
 /** Stalls, signs and fountains on every island, sized by the obstacle each stands in, and the spawn plaza's fountain. */
-function sightsOf(d: Dressing, plaza: { readonly x: number; readonly z: number } | undefined): Sight[] {
+export function sightsOf(d: Dressing, plaza: { readonly x: number; readonly z: number } | undefined): Sight[] {
   const out: Sight[] = [];
   const fountain = plaza && d.obstacles.find((o) => Math.hypot(o.x - plaza.x, o.z - plaza.z) < 0.5);
   if (fountain) out.push({ x: fountain.x, z: fountain.z, r: fountain.r, up: -0.6 });

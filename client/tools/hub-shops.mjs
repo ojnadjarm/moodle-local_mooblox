@@ -26,8 +26,8 @@ mkdirSync(out, { recursive: true });
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
 /** Each shop: its prompt's name, the customiser it opens, its walls in its own frame (x ±half, z back..front, height), the approach shot's pose. */
 const SHOPS = {
-  boatyard: { name: 'Boatyard', panel: '.mooblox-yard', half: 3.2, back: -3.1, front: 1.1, wall: 3.8, shot: { from: [-3.5, 4], to: [-3.5, -1] } },
-  tailor: { name: 'Tailor', panel: '.mooblox-creator', half: 3.3, back: -2.4, front: 2.0, wall: 6.2, shot: { from: [-0.6, 6.2], to: [-1.6, 0] } },
+  boatyard: { name: 'Boatyard', panel: '.mooblox-yard', half: 4.0, back: -2.8, front: 0.8, wall: 4.6, shot: { from: [1, 5.5], to: [1, 0] } },
+  tailor: { name: 'Tailor', panel: '.mooblox-creator', half: 3.6, back: -2.3, front: 1.4, wall: 4.6, shot: { from: [-0.5, 5.5], to: [-0.5, 0] } },
 };
 
 let server = null;

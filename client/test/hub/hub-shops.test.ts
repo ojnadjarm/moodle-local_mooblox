@@ -7,7 +7,9 @@ import { hubIsland } from '../../src/hub/hub-island';
 import { groundY, onIsland, PLAZA, STREETS, STREET_HALF, type UV } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HOUSES, HUB_ISLAND_R, HUB_WORLD, hubSpots, SHOPS, shopDiscs, shopDoor } from '../../src/hub/hub-layout';
 import { kettleFar, storyFar, weatherFar, harbourParts, kettle, SIGNS, quarterUp, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
-import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
+import type { ShopParts } from '../../src/hub/hub-shops';
+import { machineFar, masterTailorParts, sewingMachine } from '../../src/world/trades/sewing-machine';
+import { masterBuilderParts, shipFar, shipYard } from '../../src/world/trades/ship-yard';
 import { theatreFar, theatreParts } from '../../src/hub/hub-theatre';
 import { anglerFar, wharfFar, anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -20,7 +22,7 @@ const port = harbours(layout, portSites(layout))[0]!;
 const town = home.design(layout, port, CAMPUS.palette);
 const spots = hubSpots(port);
 const shops = Object.entries(SHOPS);
-const parts: Record<string, ShopParts> = { boatyard: boatyardParts(CAMPUS.palette), tailor: tailorParts(CAMPUS.palette) };
+const parts: Record<string, ShopParts> = { boatyard: shipYard(CAMPUS.palette), tailor: sewingMachine(CAMPUS.palette) };
 const built = [...shops, ...Object.entries(HOUSES)];
 Object.assign(parts, { story: storyHouse(CAMPUS.palette), weather: weatherHouse(CAMPUS.palette), kettle: kettle(CAMPUS.palette) });
 const segment = (q: UV, a: UV, b: UV): number => {
@@ -88,7 +90,7 @@ describe('the hub shops (T2809)', () => {
     const count = (g: readonly { getAttribute(name: 'position'): { count: number } }[]): number => g.reduce((n, x) => n + x.getAttribute('position').count / 3, 0);
     const p = CAMPUS.palette;
     const hut = anglerFar(p);
-    for (const [id, g] of Object.entries({ story: storyFar(p), weather: weatherFar(p), kettle: kettleFar(p), wharf: wharfFar(p), hut: [...hut.body, ...hut.lure], theatre: theatreFar(p) })) expect(count(g), id).toBeLessThan(650);
+    for (const [id, g] of Object.entries({ story: storyFar(p), weather: weatherFar(p), kettle: kettleFar(p), wharf: wharfFar(p), hut: [...hut.body, ...hut.lure], theatre: theatreFar(p), ship: shipFar(p), machine: machineFar(p) })) expect(count(g), id).toBeLessThan(650);
   });
 
   it('turns the sign of the next mood up to the pointer the short way', () => {
@@ -99,11 +101,11 @@ describe('the hub shops (T2809)', () => {
     });
   });
 
-  it('stays light: at most 9k triangles a shop', () => {
-    for (const [id] of shops) {
-      const p = parts[id]!;
-      const tris = [...p.solid, ...p.trim].reduce((n, g) => n + g.getAttribute('position').count / 3, 0);
-      expect(tris, id).toBeLessThan(9000);
+  it('stays light: at most 3.5k triangles a shop, 1.5k for its master and what moves', () => {
+    const count = (g: readonly { getAttribute(name: 'position'): { count: number } }[]): number => g.reduce((n, x) => n + x.getAttribute('position').count / 3, 0);
+    for (const made of [shipYard(CAMPUS.palette), sewingMachine(CAMPUS.palette)]) expect(count([...made.solid, ...made.trim, ...made.small])).toBeLessThan(3500);
+    for (const rig of [masterBuilderParts(), masterTailorParts()]) {
+      expect(count(rig.map((p) => p.geometry))).toBeLessThan(1500);
     }
   });
 

@@ -1,13 +1,17 @@
 import { Vector3, type BufferGeometry } from 'three';
 import { LIT } from '../clockwork';
-import { prism, without } from '../landmarks/shapes';
+import { box, prism, without } from '../landmarks/shapes';
 import { skin, tag, type Paint } from '../loft';
-import type { SurfaceId } from '../surfaces';
+import { Surface, type SurfaceId } from '../surfaces';
 
 export const BRASS = 0xf0b843;
 export const as = (s: SurfaceId, ...g: BufferGeometry[]): BufferGeometry[] => g.map((x) => tag(x, s));
 /** `g` without the face it stands on. */
 export const standing = (g: BufferGeometry): BufferGeometry => without(g, 0, -1, 0);
+/** Plain colour for what has no surface of its own. */
+export const plain = (g: readonly BufferGeometry[]): BufferGeometry[] => g.map((x) => (x.getAttribute('surface') ? x : tag(x, Surface.metal)));
+/** A box without its back. */
+export const front = (...a: Parameters<typeof box>): BufferGeometry => without(box(...a), 0, 0, -1);
 
 /** A lit lantern under a brass cap, hung `cord` m below (x, y, z). */
 export const lantern = (x: number, y: number, z: number, cord: number): BufferGeometry[] => [

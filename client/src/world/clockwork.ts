@@ -9,7 +9,7 @@ export const LIT = PropColour.lamp;
 
 /** A building with moving parts, or the Lobby's three as one: where it stands. */
 export interface WorksSpot {
-  readonly kind: 'timekeeper' | 'spyglass' | 'music' | 'harbour' | 'yard' | 'tailor';
+  readonly kind: 'timekeeper' | 'spyglass' | 'music' | 'harbour' | 'yard' | 'tailor' | 'ship' | 'machine';
   readonly x: number;
   readonly y: number;
   readonly z: number;

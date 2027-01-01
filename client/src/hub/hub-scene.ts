@@ -3,9 +3,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
 import type { LookPalette } from '../world/look';
+import { MACHINE_NAME, MACHINE_NAME_X } from '../world/trades/sewing-machine';
+import { SHIP_NAME, SHIP_NAME_X } from '../world/trades/ship-yard';
 import { SIGN_CELLS, signCell, SignAtlas } from './hub-signs';
 import type { HubSpots, Spot } from './hub-layout';
-import { boatyardParts, tailorParts, TAILOR_NAME, YARD_NAME, type NameBoard } from './hub-shops';
+import type { NameBoard } from './hub-shops';
 
 /** Sign cells: the board's four course cards and its title, the treasury's four plaques, the tailor's and the boatyard's names. */
 export const CELL = { cards: 0, title: 4, treasury: 5, tailor: 9, boatyard: 10 } as const;
@@ -21,17 +23,17 @@ const AWNING = THEMES.arts;
 const GLOBE = { base: 0.95, plinth: 0.55, stand: 0.36, r: 1, tilt: 0.41 } as const;
 const BRASS = 0xd9a441;
 
-/** The hub's own fixtures: a solid mesh for each place they stand at, light trim of its own for each shop, the sign atlas they show, and the meshes the kid collides with. */
+/** The hub's own fixtures: a solid mesh for each place they stand at, the sign atlas they show, and the meshes the kid collides with. */
 export interface HubScene {
   readonly group: Group;
   readonly signs: SignAtlas;
   readonly solids: readonly Mesh[];
-  /** Shows the small parts and trim of what stands within `reach` m of the eye. */
+  /** Shows the small parts of what stands within `reach` m of the eye. */
   near(eye: { readonly x: number; readonly z: number }, reach: number): void;
   dispose(): void;
 }
 
-/** Builds the departure board, the treasury plinths, the tailor's shop and the boatyard at `spots`, on ground `y` per spot. */
+/** Builds the departure board, the treasury plinths and the names of the two shops at `spots`, on ground `y` per spot. */
 export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
   // A mesh for each place, so that a view draws and shades only the ones it holds.
   const solids: Mesh[] = [];
@@ -53,10 +55,6 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
   put([boardParts(p), spots.board]);
   const plinth = (): BufferGeometry[] => [prism(PLINTH.r, PLINTH.r + 0.15, PLINTH.h, 8, p.trim), prism(PLINTH.r + 0.04, PLINTH.r + 0.04, 0.08, 8, AWNING.accent, 0, 0, PLINTH.h)];
   put(...spots.treasury.map((s) => [plinth(), s] as const), [globeParts(p), spots.globe]);
-  const [tailor, yard] = [tailorParts(p), boatyardParts(p)];
-  put([tailor.solid, spots.shops.tailor]);
-  put([yard.solid, spots.shops.boatyard]);
-  const trim = [mesh('hub-trim', [[tailor.trim, spots.shops.tailor]]), mesh('hub-trim', [[yard.trim, spots.shops.boatyard]])];
 
   const signs = new SignAtlas();
   const material = new MeshBasicMaterial({ map: signs.texture, alphaTest: 0.5, toneMapped: false });
@@ -70,8 +68,8 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
     quads.push(on(quad(BOARD.card.w, BOARD.card.h, CELL.cards + i).translate((col - 0.5) * (BOARD.card.w + 0.12), face - 1.42 - row * (BOARD.card.h + 0.1), 0.13), spots.board));
   }
   spots.treasury.forEach((s, i) => quads.push(on(quad(PLAQUE.w, PLAQUE.h, CELL.treasury + i).rotateX(-0.25).translate(0, PLAQUE.y, PLINTH.r + 0.17), s)));
-  const name = (n: NameBoard, cell: number, s: Spot): BufferGeometry => on(quad(n.w, n.h, cell).translate(0, n.y, n.z), s);
-  quads.push(name(TAILOR_NAME, CELL.tailor, spots.shops.tailor), name(YARD_NAME, CELL.boatyard, spots.shops.boatyard));
+  const name = (n: NameBoard, x: number, cell: number, s: Spot): BufferGeometry => on(quad(n.w, n.h, cell).translate(x, n.y, n.z), s);
+  quads.push(name(MACHINE_NAME, MACHINE_NAME_X, CELL.tailor, spots.shops.tailor), name(SHIP_NAME, SHIP_NAME_X, CELL.boatyard, spots.shops.boatyard));
   if (CELL.boatyard >= SIGN_CELLS) throw new Error('hub: more signs than atlas cells');
   const signMesh = new Mesh(mergeGeometries(quads, false)!, material);
   signMesh.name = 'hub-signs';
@@ -79,19 +77,19 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
 
   const group = new Group();
   group.name = 'hub';
-  group.add(...solids, ...trim, signMesh);
+  group.add(...solids, signMesh);
   return {
     group,
     signs,
     solids,
     near: (eye, reach) => {
-      for (const m of [...little, ...trim]) {
+      for (const m of little) {
         const s = m.geometry.boundingSphere!;
         m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < reach;
       }
     },
     dispose: () => {
-      for (const m of [...solids, ...trim]) m.geometry.dispose();
+      for (const m of solids) m.geometry.dispose();
       signMesh.geometry.dispose();
       signs.dispose();
       material.dispose();

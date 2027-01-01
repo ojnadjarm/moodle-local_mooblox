@@ -11,8 +11,8 @@ export const YELLOW = 0xf6c445;
 export const RED = 0xe5484d;
 export const CREAM = 0xfff4e0;
 export const STEEL = 0xd5dbe6;
-const INK = 0x2b2f3a;
-const PURPLE = 0x8e5ad8;
+export const INK = 0x2b2f3a;
+export const PURPLE = 0x8e5ad8;
 
 export type P3 = readonly [number, number, number];
 
@@ -65,11 +65,11 @@ export const ease = (k: number): number => {
   return q * q * (3 - 2 * q);
 };
 
-const cloth = (g: BufferGeometry): BufferGeometry => tag(g, Surface.cloth);
+export const cloth = (g: BufferGeometry): BufferGeometry => tag(g, Surface.cloth);
 /** A cut-cornered box: centre x, foot y, centre z. */
-const slab = (w: number, h: number, d: number, colour: number, x: number, y: number, z: number, taper = 1): BufferGeometry => block(w, h, d, colour, x, y + h / 2, z, taper);
+export const slab = (w: number, h: number, d: number, colour: number, x: number, y: number, z: number, taper = 1): BufferGeometry => block(w, h, d, colour, x, y + h / 2, z, taper);
 /** An upright body through [height, half width, half depth, z] cuts. */
-const upright = (cuts: readonly (readonly [number, number, number, number?])[], paint: Parameters<typeof loft>[1], c = 0.3): BufferGeometry =>
+export const upright = (cuts: readonly (readonly [number, number, number, number?])[], paint: Parameters<typeof loft>[1], c = 0.3): BufferGeometry =>
   skin(cuts.map(([y, w, d, z = 0]) => [[w, -d * (1 - c)], [w, d * (1 - c)], [w * (1 - c), d], [-w * (1 - c), d], [-w, d * (1 - c)], [-w, -d * (1 - c)], [-w * (1 - c), -d], [w * (1 - c), -d]].map(([a, b]) => new Vector3(a, y, z + b!))), paint);
 
 /** A flat mark painted on something, facing +z. */
@@ -80,7 +80,7 @@ export const mark = (w: number, h: number, colour: number, x: number, y: number,
 };
 
 /** Eyes, brows and a smile on a face at depth `z`, the eyes' middle at height `y`. */
-function face(y: number, z: number, wide: number, brow: number, smile: number): BufferGeometry[] {
+export function face(y: number, z: number, wide: number, brow: number, smile: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     out.push(plaque(0.085, 0.02, 8, INK, 0, 0, 0).scale(0.85, 1.2, 1).translate(s * wide, y, z), mark(0.05, 0.05, 0xffffff, s * wide + 0.025, y + 0.045, z + 0.016));
@@ -92,7 +92,7 @@ function face(y: number, z: number, wide: number, brow: number, smile: number): 
 }
 
 /** The tailors' hat: a pincushion like a tomato, `r` wide, with a leaf star and five pins in it. */
-function pincushion(r: number, y: number): BufferGeometry[] {
+export function pincushion(r: number, y: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   const n = 10;
   const ball = lathe([[r * 0.62, 0], [r, r * 0.34], [r * 0.94, r * 0.72], [r * 0.5, r * 0.98], [0, r * 0.9]], n, RED, 0, y, 0, false);
@@ -111,7 +111,7 @@ function pincushion(r: number, y: number): BufferGeometry[] {
 }
 
 /** The boatbuilders' hat: a boat folded from paper, `k` its size, pointing left and right. */
-function paperBoat(k: number, y: number, z = 0): BufferGeometry[] {
+export function paperBoat(k: number, y: number, z = 0): BufferGeometry[] {
   const paper = (_: Vector3, n: Vector3): number => (n.y > 0.5 ? 0xdfe9f7 : n.x > 0.35 ? 0xcfdcf0 : 0xffffff);
   const ring = (w: number, d: number, h: number, up: number): Vector3[] => [[w, 0, h + up], [0, d, h], [-w, 0, h + up], [0, -d, h]].map(([a, b, c]) => new Vector3(a! * k, y + c! * k, z + b! * k));
   return [
@@ -121,7 +121,7 @@ function paperBoat(k: number, y: number, z = 0): BufferGeometry[] {
 }
 
 /** A tape measure round the neck, its two ends down the front to `end`. */
-function tape(half: number, y: number, z: number, end: number): BufferGeometry[] {
+export function tape(half: number, y: number, z: number, end: number): BufferGeometry[] {
   const out: BufferGeometry[] = [cloth(slab(half * 2 + 0.16, 0.09, 0.42, YELLOW, 0, y - 0.02, 0))];
   for (const s of [-1, 1]) {
     const foot = end + (s > 0 ? 0.18 : 0);
@@ -131,7 +131,7 @@ function tape(half: number, y: number, z: number, end: number): BufferGeometry[]
   return out;
 }
 
-const hand = (p: P3, r: number, colour: number): BufferGeometry => slab(r * 2, r * 2, r * 2, colour, p[0], p[1] - r, p[2]);
+export const hand = (p: P3, r: number, colour: number): BufferGeometry => slab(r * 2, r * 2, r * 2, colour, p[0], p[1] - r, p[2]);
 
 /** Where the tailor's apprentice holds the needle: its eye, and its tip, off the elbow's forearm; the stitch it goes into; the hand's lowest place. */
 const SEW = { elbow: [0.78, 0.72, 0.1], up: [0.86, 1.5, 0.52], down: [0.2, 0.58, 0.75], eye: [0.05, -0.07, 0.1] } as const;

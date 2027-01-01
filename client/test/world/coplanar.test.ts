@@ -27,7 +27,9 @@ import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import { mazeParts } from '../../src/hub/hub-maze';
 import { theatreParts } from '../../src/hub/hub-theatre';
 import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
-import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
+import type { ShopParts } from '../../src/hub/hub-shops';
+import { sewingMachine } from '../../src/world/trades/sewing-machine';
+import { shipYard } from '../../src/world/trades/ship-yard';
 import { archParts } from '../../src/world/home-gateway';
 import { boatHut } from '../../src/world/trades/boat-hut';
 import { spoolShop } from '../../src/world/trades/spool-shop';
@@ -347,8 +349,8 @@ describe('coplanar shops (T2812)', () => {
   };
   const maze = mazeParts(CAMPUS.palette);
   it.each<[string, ShopParts]>([
-    ['hub boatyard', boatyardParts(CAMPUS.palette)],
-    ['hub tailor', tailorParts(CAMPUS.palette)],
+    ['hub boatyard', shipYard(CAMPUS.palette)],
+    ['hub tailor', sewingMachine(CAMPUS.palette)],
     ['hub Story House', storyHouse(CAMPUS.palette)],
     ['hub Weather House', weatherHouse(CAMPUS.palette)],
     ['hub Kettle', kettle(CAMPUS.palette)],

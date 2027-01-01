@@ -1,7 +1,7 @@
 // Keeper Next on a live course (as a student): node tools/keeper-next.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--expect guide|none] [--dist dir]
 // guide: the keeper's menu has one Next activity row; picking it hops to its island, where the amber light
-// stands over that activity; the Book shows one Next entry; from the sea the light stands over the island's port.
-// none: no Next row, no Next entry, no light. Both: no Guide NPC in the scene. Heap + GPU MB at start and end. Writes results.json.
+// stands over that activity and the way leads there; the Book shows one Next entry; from the sea both lead to the island's port.
+// none: no Next row, no Next entry, no light, no way. Both: no Guide NPC in the scene. Heap + GPU MB at start and end. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -61,7 +61,7 @@ function state() {
   v.stage.scene.traverse((o) => o.name === 'guide' && guideNpc++);
   return {
     guide: w.guide, next: act ? { id: act.id, name: act.name, island: zone < 0 ? -1 : v.view.layout.hubs.length + zone, x: plot?.x, z: plot?.z } : null,
-    here: v.view.island, mode: v.mode, light: v.own.light,
+    here: v.view.island, mode: v.mode, light: v.own.light, way: v.own.way.arrows.length,
     guideNpc, bubble: !!document.querySelector('.mooblox-bubble'),
     at: [v.player.body.position.x, v.player.body.position.z],
   };
@@ -117,7 +117,7 @@ async function rig(name) {
     check('no guide: no Next mark in the Book', marks === 0, String(marks));
     await page.keyboard.press('Escape');
     await settle(page, 400);
-    check('no guide: no light', !s0.light?.on, JSON.stringify(s0.light));
+    check('no guide: no light and no way', !s0.light?.on && !s0.way, JSON.stringify([s0.light, s0.way]));
   } else {
     await page.keyboard.press('Escape');
     await settle(page, 400);
@@ -142,8 +142,8 @@ async function rig(name) {
     await settle(page, 2500);
     const s1 = await page.evaluate(state);
     await shot(page, '2-light-after-pick');
-    check('on its island the light stands over the next activity', s1.here === s0.next.island && s1.light?.on > 0.9 && s1.light.activity === s0.next.id,
-      JSON.stringify({ from: s0.here, to: s1.here, light: s1.light }));
+    check('on its island the light stands over the next activity, the way leads there', s1.here === s0.next.island && s1.light?.on > 0.9 && s1.light.activity === s0.next.id && s1.way > 0,
+      JSON.stringify({ from: s0.here, to: s1.here, light: s1.light, way: s1.way }));
     // The Book's Next entry.
     await page.keyboard.press('KeyB');
     await settle(page, 900);
@@ -169,7 +169,7 @@ async function rig(name) {
     await settle(page, 3000);
     const s4 = await page.evaluate(state);
     await shot(page, '3-light-from-sea');
-    check('from the sea the light stands over the port', s4.mode !== 'walk' && s4.light?.on > 0.9 && s4.light.activity === null, JSON.stringify({ mode: s4.mode, light: s4.light }));
+    check('from the sea the light stands over the port, the way leads there', s4.mode !== 'walk' && s4.light?.on > 0.9 && s4.light.activity === null && s4.way > 0, JSON.stringify({ mode: s4.mode, light: s4.light, way: s4.way }));
   }
   // The chart: "Next port" in the legend only with a Next mark (wide screens show the legend).
   await page.evaluate(() => window.mooblox.openMap(true));

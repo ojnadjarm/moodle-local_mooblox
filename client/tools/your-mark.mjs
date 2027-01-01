@@ -3,7 +3,7 @@
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
 //   activity again in turn: always 1 mark (1 light, or 1 arch standing alone, the preference holds the newest); the light stands on the
 //   island's port, the way leads there; ashore on its island it moves onto the activity; standing at the pad clears it
-//   (light, way, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
+//   (big button, preference ''; light and way go back to the guide's next), still empty after a reload. Holding E at the pad underfoot plants a
 //   mark that stays until the student walks away and comes back (T2745). --shots: the one light over an own mark on the guide's island, and
 //   the spot just arrived.
 // hub (the Path flow student): a locked voyage refuses the mark with Path flow's reason; marking a voyage raises its arch and the
@@ -205,10 +205,10 @@ async function inCourse(rig) {
     await shot(page, 'arrived', rig);
   }
   const after = await pref(page);
-  // With the mark gone the guide leads again, so in a guided course the light is the guide's.
+  // With the mark gone the guide leads again, so in a guided course the light and the way are the guide's.
   const left = plan.guide ? 1 : 0;
-  s = await until(page, (x) => x.lights === left && !x.goes);
-  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && s.lights === left && !s.way && !s.goes && after === '', `${JSON.stringify(s)} pref '${after}'`);
+  s = await until(page, (x) => x.lights === left && x.way === !!left && !x.goes);
+  check(`${t}: arriving clears the mark, big button and the preference; light and way are the guide's or gone`, s.mark === null && s.lights === left && s.way === !!left && !s.goes && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);

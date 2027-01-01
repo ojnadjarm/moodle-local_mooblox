@@ -228,7 +228,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     withNight(m);
   }
   const lamps = new NightLamps(tier === 'low');
-  // The light over the student's own mark, and the way to it, which the ground and the sea themselves show.
+  // The light over the student's own mark or the guide's next, and the way to it, which the ground and the sea themselves show.
   const markLight = new MarkLight();
   const way = new Way(markLight);
   for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.sceneryTinted, kit.plants]) way.onGround(m);
@@ -1854,8 +1854,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     offer(skippable ? null : actionNow());
     berthGuide.show(mode === 'dock' ? port : mode === 'sail' ? docking : null);
     hud.setFullSail(fullSail.offered, fullSail.on);
-    aimOwn();
-    stepOwn(dt);
+    aimLead();
+    stepLead(dt);
     pointing.update(dt);
     eKey().settle();
     if (afloat) trackPush(track, state.x, state.z);
@@ -1920,17 +1920,18 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     player.teleport(to.x, to.z, camera.yaw - Math.PI);
   };
   const activityName = (id: number | undefined): string | null => world.sections.flatMap((x) => x.activities).find((a) => a.id === id)?.name ?? null;
-  /** Where the way to the student's own mark leads: the activity once on its island, else the boat; afloat the port, or the mark's stand-in beyond this sea. */
-  const aimOwn = (): void => {
+  /** Where the way leads, to the student's own mark, without one to the guide's next: the activity once on its island, else the boat; afloat the port, or the mark's stand-in beyond this sea. */
+  const aimLead = (): void => {
     const own = aim?.mark() ?? null;
-    ownGoal = null;
-    if (!own) return;
+    leadTarget = own?.dest ?? guidedTo();
+    leadGoal = null;
+    if (!leadTarget) return;
     const tripTo = voyage?.to?.island ?? departing?.to ?? null;
     const trip = tripTo !== null
       ? { island: tripTo, plot: goPlot, activity: activityName(goPlot?.activityId) }
-      : ownTrip(own.dest, world.courseId, islandOfSection, (id) => plotOf(id), () => own.name);
-    const goal = trip ? markGoal({ walking: mode === 'walk', current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf, trip }) : own.at;
-    ownGoal = goal ? { x: goal.x, z: goal.z } : null;
+      : ownTrip(leadTarget, world.courseId, islandOfSection, (id) => plotOf(id), (id) => own?.name ?? activityName(id));
+    const goal = trip ? markGoal({ walking: mode === 'walk', current: sea.current, next, plot: nextPlot, activity: nextAct?.name ?? null, moored, ports, name: nameOf, trip }) : (own?.at ?? null);
+    leadGoal = goal ? { x: goal.x, z: goal.z } : null;
   };
   /** Just come ashore: the boat and the keeper there are offered once the kid has been out of their reach. */
   let fresh = true;
@@ -1999,8 +2000,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!fishing.open && state.speed < REACH.fishSlow && schools.near(state.x, state.z, REACH.fish)) return { metres: 0, verb: '', name: words.do_fish, run: () => fishing.start() };
     return null;
   };
-  /** Where the way leads to the student's own mark this frame (null: no mark, or nowhere to point). */
-  let ownGoal: { x: number; z: number } | null = null;
+  /** The student's own mark, without one the guide's next. */
+  let leadTarget: Destination | null = null;
+  /** Where the way leads to it this frame (null: nothing leads, or nowhere to point). */
+  let leadGoal: { x: number; z: number } | null = null;
   let litSpot: ReturnType<typeof markSpot> = null;
   let lightAt: LightAt | null = null;
   /** Seconds between two looks at whether the way has to be planned again. */
@@ -2008,21 +2011,23 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let waySince: number = wayEvery;
   /** What the way that lies there was planned on; '' has it planned again. */
   let wayLaid = '';
+  /** Where the walk grid was last made for it. */
+  let wayGrid = '';
   const wayGround = (x: number, z: number, near: number): number | null => groundAt(collider, x, z, near + 1.6);
   /** The ring of stones before the marked activity (m): its radius, and how far out its middle is. */
   const GOAL_RING = { r: 0.86, out: STAND_OFF + 0.9 } as const;
-  /** The port whose berth the way leads to: the own mark's, else the one a dock is on offer at or under way. */
+  /** The port whose berth the way leads to: the own mark's or the guide's, else the one a dock is on offer at or under way. */
   const berthOf = (): Harbour | null => {
     if (mode === 'dock') return port;
     if (mode !== 'sail') return null;
-    return !ownGoal ? docking : litSpot ? ports[litSpot.island]! : null;
+    return !leadGoal ? docking : litSpot ? ports[litSpot.island]! : null;
   };
   /** Where the way ends right now: the berth or the arch afloat, the activity or the boat's boarding spot on foot; null for none. */
   const wayGoal = (): WayGoal | null => {
     const h = berthOf();
     if (h) return { x: h.berth.x, z: h.berth.z, ring: 0 };
-    if (!ownGoal) return null;
-    if (mode === 'sail') return { ...ownGoal, ring: 0 };
+    if (!leadGoal) return null;
+    if (mode === 'sail') return { ...leadGoal, ring: 0 };
     // Nothing is painted on the bared seabed: its old road is broken.
     if (mode !== 'walk' || tide.bed?.out(player.body.position.x, player.body.position.z)) return null;
     const plot = litSpot?.plot;
@@ -2052,10 +2057,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const mid = box.getCenter(new Vector3());
     return { x: mid.x, y: prop.root.position.y, z: mid.z, r: Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.6, h: 26 };
   };
-  /** The light stands where the own mark is in this sea, without one where the guide leads; the way to the own mark is planned again once its goal changed or the kid left it. */
-  const stepOwn = (dt: number): void => {
+  /** The light stands where the own mark is in this sea, without one where the guide leads; the way there is planned again once its goal changed or the kid left it. */
+  const stepLead = (dt: number): void => {
     const was = litSpot;
-    litSpot = markSpot(aim?.mark()?.dest ?? guidedTo(), world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports.length);
+    litSpot = markSpot(leadTarget, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports.length);
     if (litSpot?.island !== was?.island || litSpot?.plot !== was?.plot) lightAt = litSpot && lightOver(litSpot.plot, ports[litSpot.island]!);
     markLight.update(dt, finale.afield ? null : lightAt);
     const p = mode === 'walk' ? player.body.position : state;
@@ -2065,7 +2070,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const goal = wayGoal();
       const on = `${mode === 'walk'},${sea.current}`;
       if (!goal) way.lay(null, null);
-      else if (on !== wayLaid || way.wants(p, goal, mode !== 'walk')) {
+      else if (mode === 'walk' && on !== wayGrid) {
+        // An island's walk grid takes a frame of its own, the way over it a later one.
+        wayGrid = on;
+        walkGridOf(view);
+        way.lay(null, null);
+      } else if (on !== wayLaid || way.wants(p, goal, mode !== 'walk')) {
         wayLaid = on;
         way.lay(wayTo(goal), goal, mode !== 'walk', mode === 'walk' ? kerbsHere() : []);
       }

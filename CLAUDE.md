@@ -32,7 +32,7 @@ new work is told in its commit message).
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
   Only the student's own mark and a guide (Path flow, or the course's own setting) point the way (`lead` on a pointing target), both with
-  the one amber light (`sea/mark-light.ts`): the own mark's while there is one, with stones and waves, else the guide's; without either
+  the one amber light (`sea/mark-light.ts`) and the same stones and waves (`sea/way.ts`): the own mark's while there is one, else the guide's; without either
   nothing on the screen suggests. A locked target is refused with its reason.
 - **One weather decides.** `world/climate.ts` holds season and weather for land, sea, wind and the Weather House wheel; anything that depends
   on them reads it (`fitsClimate` for the sea's moments). What must stand out from snow and leaves uses `kit.bare`. To see one, seed

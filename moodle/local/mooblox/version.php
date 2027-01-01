@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.128 (weather and seasons: clouds, wind, rain and snow come and go over the whole world while a child plays)';
-$plugin->version = 2027010127;
+$plugin->release = '0.3.129 (the painted way goes on over the bridge and along the bricks)';
+$plugin->version = 2027010128;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

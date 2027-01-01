@@ -13,6 +13,8 @@ interface Turn extends GroundPoint {
 
 const CLEAR = 2;
 const STEP = 0.25;
+/** What a cell of a brick walk and of open ground costs: a walk keeps to the bricks unless the lawn is much shorter. */
+const [ON_BRICK, ON_LAWN] = [2, 5];
 /** Cells a dry way counts for one in the water, and how much longer than wading it may be: so many times, and metres more. */
 const WADE = 50;
 const ROUND = { times: 1.5, more: 8 } as const;
@@ -40,27 +42,29 @@ function clearCells(grid: WalkGrid): Uint8Array {
   return out;
 }
 
-/** 8-way search over `cells` from `start`, a cell in the water counting as `wade`: the previous cell of each reached cell (-1 at the start, -2 unreached). Stops once `end` is reached. */
-function search({ w, wet }: WalkGrid, cells: Uint8Array, start: number, wade = 1, end = -1): Int32Array {
+/** 8-way search over `cells` from `start`, a cell in the water counting as `wade` of open ground: the previous cell of each reached cell (-1 at the start, -2 unreached). Stops once `end` is reached. */
+function search({ w, wet, brick }: WalkGrid, cells: Uint8Array, start: number, wade = 1, end = -1): Int32Array {
   const prev = new Int32Array(cells.length).fill(-2);
   const cost = new Int32Array(cells.length);
-  // Each queue stays in order of cost on its own; the cheaper head goes first.
-  const queue = new Int32Array(cells.length);
-  const wading: number[] = [];
-  let [head, tail, waded] = [0, 0, 0];
+  // Bricks, open ground, water: each queue stays in order of cost on its own; the cheapest head goes first.
+  const queues: number[][] = [[], [start], []];
+  const heads = [0, 0, 0];
+  const costs = [ON_BRICK, ON_LAWN, ON_LAWN * wade];
   prev[start] = -1;
-  queue[tail++] = start;
-  while ((prev[end] ?? -2) === -2 && (head < tail || waded < wading.length)) {
-    const c = head < tail && !(waded < wading.length && cost[wading[waded]!]! < cost[queue[head]!]!) ? queue[head++]! : wading[waded++]!;
+  while ((prev[end] ?? -2) === -2) {
+    let q = -1;
+    for (let k = 0; k < 3; k++) if (heads[k]! < queues[k]!.length && (q < 0 || cost[queues[k]![heads[k]!]!]! < cost[queues[q]![heads[q]!]!]!)) q = k;
+    if (q < 0) break;
+    const c = queues[q]![heads[q]!++]!;
     const x = c % w;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = c + dz * w + dx;
         if ((dx || dz) && x + dx >= 0 && x + dx < w && n >= 0 && n < cells.length && cells[n] && prev[n] === -2) {
+          const k = wet[n] ? 2 : brick[n] ? 0 : 1;
           prev[n] = c;
-          cost[n] = cost[c]! + (wet[n] ? wade : 1);
-          if (wet[n]) wading.push(n);
-          else queue[tail++] = n;
+          cost[n] = cost[c]! + costs[k]!;
+          queues[k]!.push(n);
         }
       }
     }

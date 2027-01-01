@@ -3,8 +3,8 @@ import { parseShape, shapeWorld } from '../../src/domain/course-shape';
 import { GuidedWalk } from '../../src/player/guided-walk';
 import { NO_INPUT } from '../../src/player/input';
 import { designWorld } from '../../src/world/dressing';
-import { IslandLayout } from '../../src/world/island-layout';
-import { BRIDGE, landPlan, streamOf, zoneFrame } from '../../src/world/land-plan';
+import { IslandLayout, segmentDistance } from '../../src/world/island-layout';
+import { BRIDGE, landPlan, streamOf, WALK_HALF, zoneFrame } from '../../src/world/land-plan';
 import { CAMPUS } from '../../src/world/look';
 import { plotRoute } from '../../src/world/plot-route';
 import { WalkGrid } from '../../src/world/walk-grid';
@@ -33,9 +33,10 @@ function islands(shape: string) {
     /** A ground point as [metres from the bridge's middle towards the port, metres to the side]. */
     const local = (p: GroundPoint): [number, number] => [(p.x - o.x) * eu.x + (p.z - o.z) * eu.z - stream.bridge, (p.x - o.x) * ev.x + (p.z - o.z) * ev.z];
     const at = (u: number, v: number): GroundPoint => ({ x: f.at(stream.bridge + u, v).x, z: f.at(stream.bridge + u, v).z });
-    /** Whether a point is in the stream, more than a toe over its edge. */
+    /** Whether a point is in the stream, more than a toe over its edge; a brick walk covers it. */
     const inWater = (p: GroundPoint): boolean => {
       const [u, v] = local(p);
+      if (designed.paths.some((s) => segmentDistance(p.x, p.z, s) < WALK_HALF)) return false;
       if (Math.abs(u) < BRIDGE.half && Math.abs(v) < BRIDGE.wide) return false;
       return stream.line.some(([a, b, w], k) => {
         const [c, d] = stream.line[k + 1] ?? [a, b];
@@ -89,6 +90,20 @@ describe.each(['1x3', '3,0,5', '4x8', '4x12', '2x20', '2x30'])('%s: a walk acros
     for (const { zone, grid, at, inWater } of all) {
       const from = at(zone.radius * 0.53 - 3, 0);
       for (const plot of zone.plots) if (steps(from, plotRoute(grid, from, plot)!).some(inWater)) bad.push(`cm ${plot.activityId}`);
+    }
+    expect(bad).toEqual([]);
+  }, 60_000);
+
+  it('from anywhere on the bridge to every activity never turns back to the port', () => {
+    const bad: string[] = [];
+    for (const { zone, grid, at, local } of all) {
+      for (const u of [BRIDGE.half, 1.5, 0, -1.5, -BRIDGE.half]) {
+        for (const plot of zone.plots) {
+          const from = at(u, 0);
+          const back = Math.max(...steps(from, plotRoute(grid, from, plot)!).map((p) => local(p)[0])) - u;
+          if (back > 0.5) bad.push(`r ${zone.radius.toFixed(0)} cm ${plot.activityId} from ${u}: ${back.toFixed(1)} m back`);
+        }
+      }
     }
     expect(bad).toEqual([]);
   }, 60_000);

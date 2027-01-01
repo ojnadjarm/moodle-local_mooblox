@@ -243,7 +243,7 @@ export class LightBeast {
     this.skin.uniforms['uT']!.value = this.veil.uniforms['uT']!.value = this.glint.uniforms['uT']!.value = t;
     this.skin.uniforms['uShow']!.value = on;
     this.rig!.mesh.visible = on > 0.002;
-    const left = 1 - Math.min(1, Math.max(0, (t - land) / TRAIL.gone));
+    const left = 1 - Math.min(1, Math.max(0, (t - land + 0.5) / TRAIL.gone));
     this.curtain.visible = s > 0 && left > 0;
     this.veil.uniforms['uShow']!.value = left * left;
     if (this.curtain.visible) this.hang(plan, t);

@@ -87,13 +87,15 @@ export class FinishPlan {
     const [ox, oz] = [Math.sin(dock.yaw), Math.cos(dock.yaw)];
     const far = Math.hypot(dock.x - hill.x, dock.z - hill.z);
     this.fly = (this.own ? TIME.flight[1] : clamp(far / TIME.pace, TIME.flight)) + TIME.dive;
-    this.path = new CatmullRomCurve3(this.own ? this.loop() : this.crossing(), false, 'centripetal');
+    const way = this.own ? this.loop() : this.crossing();
+    this.path = new CatmullRomCurve3(way, false, 'centripetal');
     this.path.arcLengthDivisions = 120;
     // Narrow pictures step back until the island fits across.
     const wide = Math.min(1.7, Math.max(1, 1.15 / aspect));
     this.wide = wide;
     // Off to the side the animal does not come from, so that its dive crosses the picture.
-    const side = Math.sign((hill.x - dock.x) * oz - (hill.z - dock.z) * ox) || 1;
+    const last = way[way.length - 2]!;
+    const side = Math.sign((last.x - dock.x) * oz - (last.z - dock.z) * ox) || 1;
     const out = 32 * wide;
     this.dockEye = new Vector3(dock.x + ox * out - oz * side * 13, 13 + 7 * (wide - 1) + to.radius * 0.18, dock.z + oz * out + ox * side * 13);
     this.heart = new Vector3(dock.x + (to.x - dock.x) * 0.55, 5, dock.z + (to.z - dock.z) * 0.55);
@@ -135,7 +137,8 @@ export class FinishPlan {
     turn -= Math.sign(turn || 1) * 2 * Math.PI;
     const r = to.radius * 0.95;
     const round = [0.3, 0.52, 0.74].map((k) => new Vector3(to.x + Math.sin(a + turn * k) * r, HIGH.loop, to.z + Math.cos(a + turn * k) * r));
-    return [new Vector3(hill.x, 1, hill.z), ...round, new Vector3(dock.x + ox * 10, HIGH.dive, dock.z + oz * 10), new Vector3(dock.x + ox * 3, -5, dock.z + oz * 3)];
+    const before = round[2]!;
+    return [new Vector3(hill.x, 1, hill.z), ...round, new Vector3(dock.x + (before.x - dock.x) * 0.5 + ox * 10, HIGH.dive - 3, dock.z + (before.z - dock.z) * 0.5 + oz * 10), new Vector3(dock.x + ox * 3, -5, dock.z + oz * 3)];
   }
 
   /** Which way the camera looks as the animal dives (a yaw). */

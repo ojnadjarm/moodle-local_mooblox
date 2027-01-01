@@ -4456,7 +4456,7 @@ if (uNight.y > 0.0) {
       void main() {
         float s = vAt.x, h = vAt.y;
         float rays = 0.62 + 0.24 * sin(s * 95.0 + 4.0 * sin(s * 13.0 + uTime * 0.13)) + 0.14 * sin(s * 211.0 - uTime * 0.35);
-        float body = smoothstep(0.0, 0.10, h) * pow(1.0 - h, 1.7) * smoothstep(0.0, 0.18, s) * smoothstep(1.0, 0.82, s);
+        float body = smoothstep(0.0, 0.10, h) * pow(max(0.0, 1.0 - h), 1.7) * smoothstep(0.0, 0.18, s) * smoothstep(1.0, 0.82, s);
         vec3 c = mix(vec3(0.06, 0.66, 0.24), vec3(0.32, 0.14, 0.60), smoothstep(0.12, 0.75, h));
         gl_FragColor = vec4(c * (0.75 - 0.25 * vAt.z), body * rays * uShow);
         #include <colorspace_fragment>
@@ -5289,7 +5289,7 @@ ${yfe}\t\t#endif
       varying vec3 vRest, vTint, vN, vV;
       varying float vAlong, vEye;
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6);
+        float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vV)))), 1.6);
         float ray = 0.78 + 0.22 * sin(vRest.z * 9.0 + sin(vRest.y * 5.0 + uT * 0.6) * 1.5 - uT * 1.6);
         vec3 c = mix(vec3(0.62, 0.20, 0.86), vec3(0.10, 0.86, 0.50), smoothstep(0.05, 0.5, vAlong));
         c = mix(c, vec3(0.32, 0.96, 0.66), smoothstep(0.55, 0.95, vAlong));
@@ -6134,7 +6134,7 @@ vPools = pools;`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`${a
         if (pool > 0.0) {
           vec3 eye = (vHazeWorld - cameraPosition) / away;
           vec3 held = pow(skyColour(normalize(vec3(eye.x, abs(eye.y) + 0.02, eye.z))), vec3(2.2));
-          outgoingLight = mix(outgoingLight, mix(vec3(0.10, 0.36, 0.42), held, 0.62 + 0.38 * pow(1.0 - abs(eye.y), 3.0)), pool * 0.92);
+          outgoingLight = mix(outgoingLight, mix(vec3(0.10, 0.36, 0.42), held, 0.62 + 0.38 * pow(max(0.0, 1.0 - abs(eye.y)), 3.0)), pool * 0.92);
         }
         #include <opaque_fragment>`)},e.customProgramCacheKey=()=>`mooblox-tide-sand`,e}var a4=(e,t,n,r,i,a=.1)=>V([[e,t,n,.11,.35],[e+a,t-r*.5,n+a,.15,.3],[e-a*.4,t-r,n+a*.5,.04,.3]],i,3);function Sxe(e){let t=og(12),[n,r]=[[],[]],i=(e,t,n,r,i=0)=>e.rotateY(i).translate(n,i4(t)+r,t),a=R2.machine-7.4;for(let e=R2.steps+.9,r=0;e<a;e+=1.55,r++)for(let a of r%2?[-.95,.95]:[-1.5,0,1.5])t()<.07||n.push(i(my((r%2?1.82:1.42)*(.94+t()*.06),.34,1.44,Math.floor(t()*3)),e,a,-.09+t()*.06,(t()-.5)*.07));[10,16,22].forEach((e,a)=>[-1,1].forEach(o=>{let s=[2.3,1.2,2.9,2.6,1.9,3.2][a*2+ +(o>0)],c=i(G([my(.95,.5,.95,1).translate(0,.2,0),my(.68,s,.68,0).translate(0,s/2+.4,0),my(.8,.22,.8,2).translate(0,s*.42,0)]),e,o*3,0,t()*.3);r.push(c),n.push(c,i(a4(.36,s*.9,.1,s*.8,t4),e,o*3,0),i(a4(-.1,s*.7,.36,s*.6,n4),e,o*3,0))}));for(let[e,r,a]of[[8.6,-4.4,15759967],[12.4,4.6,16751164],[18.5,-5,15759967],[20.2,1.2,16751164]])n.push(i(ih(R_(.5,.2).rotateX(-Math.PI/2).toNonIndexed(),a),e,r,.16,t()*3));for(let[t,a,o]of[[13,-7.5,1.4],[14.4,-9,.9],[19,8.5,1.7],[20.6,10.4,1],[26,-12,2],[10.5,8.8,1]]){let s=i(ih(new qo(o,0).toNonIndexed().scale(1,.62,1),r4[1]),t,a,0,o);s.computeVertexNormals(),r.push(s),n.push(s);for(let r=0;r<(e?1:3);r++)n.push(i(V([[0,0,0,.16,.4],[.2,.5,.1,.22,.35],[.7,.5,.3,.12,.35],[1,.1,.4,.03]],r%2?t4:n4,4),t,a+o*.2,o*.35,r*2.1))}return{all:G(n),solid:G(r.map(e=>e.clone()))}}function Cxe(){let[e,t,n]=[R2.first,R2.steps,i4(R2.steps)],r=og(4),i=[];for(let a=0;a<10;a++){let[o,s]=[n*a/10,e+(t-e)*(a+.5)/10];i.push(my(3.1+(r()-.5)*.16,1.1,(t-e)/10+.16,a%2?0:2,1).translate((r()-.5)*.1,o-.55,s))}for(let r of[-1,1])i.push(a4(r*1.5,n*.72+.1,e+(t-e)*.78,.7,t4,.12*r));let a=Vf([-1.55,1.55].map(r=>[new N(r,0,e-.3),new N(r,0,e),new N(r,n,t),new N(r,n-1.4,t),new N(r,n-1.4,e-.3)]),0);return{all:G(i),slope:a}}function o4(e,t,n,r){let i=(t,n,i)=>new N(Math.cos(t/r*Math.PI*2)*(e+n),i,Math.sin(t/r*Math.PI*2)*(e+n)),a=[],o=(e,t,n,r,i)=>void a.push(ih(new L().setAttribute(`position`,new I(new Float32Array([e,t,n,e,n,r].flatMap(e=>e.toArray())),3)),i));for(let a=0;a<r;a++){let r=Math.sin(a*1.7)+Math.sin(a*.6+e)>.9;o(i(a,n,-t),i(a,n,t),i(a+1,n,t),i(a+1,n,-t),r?e4:a%2?vxe:$2),o(i(a,-n,-t),i(a+1,-n,-t),i(a+1,-n,t),i(a,-n,t),Q2),o(i(a,-n,t),i(a+1,-n,t),i(a+1,n,t),i(a,n,t),r?e4:$2),o(i(a,-n,-t),i(a,n,-t),i(a+1,n,-t),i(a+1,-n,-t),Q2)}for(let e of a)e.computeVertexNormals();for(let r=0;r<12;r++)a.push(U(.16,t*1.3,.16,Q2,e+n,0,0).rotateY(r/12*Math.PI*2));return G(a)}var s4=[{r:6,w:.34,d:.2,fold:[Math.PI/2,0],open:[0,0],line:[.55,0]},{r:5.4,w:.34,d:.2,fold:[Math.PI/2,0],open:[.5,.95],line:[.55,Math.PI/2]},{r:3.2,w:.2,d:.14,fold:[Math.PI/2,0],open:[1.1,.6],line:[-1.02,0]}],wxe=class{group=new rr;solid;heart=new N(0,yxe,0);rings;glow;core;lean=new rr;constructor(e,t){let n=e?22:36,r=og(5),i=[0,1,2].map(e=>V([[0,.8,3.2,1],[0,2.1,3.6,.85],[0,3.6,5,.6],[0,5.5,6.6,.28]],(t,n)=>n.y>.4?r4[2]:r4[e],5).rotateY(e*Math.PI*2/3+Math.PI/3)),a=[J(7.2,7.5,.55,12,r4[1],0,-.2,0),J(5.9,6.2,.35,12,r4[0],0,.35,0),J(4.6,4.9,.35,12,r4[2],0,.7,0)];this.solid=G([...a,...i].map(e=>e.clone()));let o=Array.from({length:e?12:26},(e,t)=>ih(new Va(.16+r()*.14,.24,5).toNonIndexed(),16050904).translate(Math.cos(t*2.4)*(6.4+r()*.6),.42,Math.sin(t*2.4)*(6.4+r()*.6))),s=e=>{let n=new R(G(e),t);return n.castShadow=n.receiveShadow=!0,n.raycast=()=>void 0,n};this.lean.position.copy(this.heart);let c=s([o4(6.6,.42,.24,n).rotateX(Math.PI/2),ih(new Ba(.16,.16,15.2,6).toNonIndexed(),Q2),ih(new Va(.5,1.3,6).toNonIndexed(),$2).translate(0,8,0),...Array.from({length:e?7:12},(t,n)=>{let i=n/(e?7:12)*Math.PI*2+r()*.3;return a4(Math.cos(i)*6.5,Math.sin(i)*6.5,.42,1.2+r()*1.9,n%2?t4:n4)})]);this.rings=s4.map(({r:e,w:t,d:r})=>s([o4(e,t,r,n)])),this.glow=new ms({vertexColors:!0,flatShading:!0,emissive:3787229}),Iw(this.glow),this.core=new R(ih(new qo(1.25,0),11466495).scale(1,1.35,1),this.glow),this.core.raycast=()=>void 0,this.lean.add(c,...this.rings,this.core),this.group.add(s([...a,...i,...o]),this.lean)}pose(e,t,n,r){this.lean.rotation.set(.12*(1-t),0,-.3*e*(1-t)),s4.forEach((n,i)=>{let a=r=>n.fold[r]+(n.open[r]-n.fold[r])*e+(n.line[r]-n.open[r])*t;this.rings[i].rotation.set(a(0),r*[.5,-.35,.9][i],a(1))}),this.core.rotation.y=r*.6,this.core.scale.set(1,1.35,1).multiplyScalar(1+.12*n),this.glow.emissiveIntensity=.35+1.1*n}};function Txe(){let e=new R(ih(new qo(.3,2),16052735),new ms({vertexColors:!0,emissive:9417944,emissiveIntensity:.55}));return e.raycast=()=>void 0,e}function Exe(){let e=new R(new Xo(2,2),new us({transparent:!0,depthWrite:!1,fog:!1,toneMapped:!1,uniforms:{uShow:{value:0}},vertexShader:`varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,fragmentShader:`uniform float uShow; varying vec2 vP;
       float sea(vec2 c, float r) { return smoothstep(r, r - 0.09, length(vP - c)); }
@@ -6383,7 +6383,7 @@ uniform vec3 uDay;`).replace(`#include <fog_fragment>`,`#include <fog_fragment>
       // Looked at along its length it is as bright as from aside.
       vec3 eye = normalize(vEye);
       float deep = min(1.0, abs(dot(normalize(vNormal), eye)) / max(0.16, length(cross(eye, normalize(vAxis)))));
-      float a = uOn * pow(deep, 2.2) * pow(1.0 - vAlong, 1.2) * smoothstep(0.0, 0.006, vAlong);
+      float a = uOn * pow(deep, 2.2) * pow(max(0.0, 1.0 - vAlong), 1.2) * smoothstep(0.0, 0.006, vAlong);
       gl_FragColor = vec4(mix(uEdge, uHeart, deep * deep), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -6438,7 +6438,7 @@ varying vec3 vShineWorld;`).replace(`#include <opaque_fragment>`,`if (vShine > 0
   float up = dot(r, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
   vec3 env = mix(vec3(0.42, 0.34, 0.3), vec3(1.0, 0.97, 0.9), smoothstep(-0.25, 0.55, up));
   float hot = pow(max(dot(r, normalize((viewMatrix * vec4(0.45, 0.8, 0.4, 0.0)).xyz)), 0.0), 24.0);
-  float rim = pow(1.0 - max(dot(eyeDir, normalize(normal)), 0.0), 3.0);
+  float rim = pow(max(0.0, 1.0 - max(dot(eyeDir, normalize(normal)), 0.0)), 3.0);
   float phase = vShineWorld.y * 2.6 + (vShineWorld.x + vShineWorld.z) * 0.9 - uTime * 1.6;
   float sweep = pow(max(sin(phase) , 0.0), 60.0) * step(0.0, sin(phase * 0.25));
   vec3 metal = diffuseColor.rgb * env * 1.15 + diffuseColor.rgb * rim * 0.5 + vec3(1.0, 0.95, 0.85) * (hot * 0.55 + sweep * 0.45);

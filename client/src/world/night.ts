@@ -289,7 +289,7 @@ export function northernLights(): Mesh<BufferGeometry, ShaderMaterial> {
       void main() {
         float s = vAt.x, h = vAt.y;
         float rays = 0.62 + 0.24 * sin(s * 95.0 + 4.0 * sin(s * 13.0 + uTime * 0.13)) + 0.14 * sin(s * 211.0 - uTime * 0.35);
-        float body = smoothstep(0.0, 0.10, h) * pow(1.0 - h, 1.7) * smoothstep(0.0, 0.18, s) * smoothstep(1.0, 0.82, s);
+        float body = smoothstep(0.0, 0.10, h) * pow(max(0.0, 1.0 - h), 1.7) * smoothstep(0.0, 0.18, s) * smoothstep(1.0, 0.82, s);
         vec3 c = mix(vec3(0.06, 0.66, 0.24), vec3(0.32, 0.14, 0.60), smoothstep(0.12, 0.75, h));
         gl_FragColor = vec4(c * (0.75 - 0.25 * vAt.z), body * rays * uShow);
         #include <colorspace_fragment>

@@ -34,7 +34,7 @@ const SHADER = {
       // Looked at along its length it is as bright as from aside.
       vec3 eye = normalize(vEye);
       float deep = min(1.0, abs(dot(normalize(vNormal), eye)) / max(0.16, length(cross(eye, normalize(vAxis)))));
-      float a = uOn * pow(deep, 2.2) * pow(1.0 - vAlong, 1.2) * smoothstep(0.0, 0.006, vAlong);
+      float a = uOn * pow(deep, 2.2) * pow(max(0.0, 1.0 - vAlong), 1.2) * smoothstep(0.0, 0.006, vAlong);
       gl_FragColor = vec4(mix(uEdge, uHeart, deep * deep), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

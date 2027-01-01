@@ -144,7 +144,7 @@ export class ActivityProp implements Prop {
     board.name = 'prop-sign';
     board.position.set(0, PLAQUE.y - FACE * Math.sin(PLAQUE.tilt), PLAQUE.z + FACE * Math.cos(PLAQUE.tilt));
     board.rotation.x = PLAQUE.tilt;
-    this.lock = padlock(ctx.kit.plastic);
+    this.lock = padlock(ctx.kit.bare);
     this.lock.position.set(0, 1.5, 0.9);
     this.detail.add(board, this.lock);
     this.root.add(this.detail);
@@ -155,7 +155,7 @@ export class ActivityProp implements Prop {
   }
 
   private mesh(name: string, geometry: BufferGeometry): Mesh {
-    const m = new Mesh(geometry, this.ctx.kit.plastic);
+    const m = new Mesh(geometry, this.ctx.kit.bare);
     m.name = name;
     m.castShadow = m.receiveShadow = true;
     this.root.add(m);

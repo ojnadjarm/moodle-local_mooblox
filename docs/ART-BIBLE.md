@@ -55,7 +55,10 @@ layout and better colour; texture resolution is never the lever.
 
 ## 4. Colour script and palette
 
-Late-morning light everywhere (one time of day for v1): warm sun, cool teal-violet shade, sky clear blue to warm cream.
+One weather over the Lobby, every island and the sea (`world/climate.ts`, its colours in `world/climate-look.ts`). Most of the time it is a fair
+late morning: warm sun, cool teal-violet shade, sky clear blue to warm cream; golden in autumn, pale in winter. Clouds, wind, rain and snow come
+and go over about a minute, a few minutes apart. Snow is white and belongs to the winter. It is always day.
+Activities, boats, keepers and animals take no season and no snow (`kit.bare`), so they stand out in every weather.
 Each colour has a lit and a shade value; the generator writes lit on up-facing and sun-facing faces, shade on the rest.
 
 | Role | Lit | Shade | Note |

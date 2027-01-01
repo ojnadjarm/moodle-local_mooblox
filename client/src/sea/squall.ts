@@ -1,8 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { climate } from '../world/climate';
 import { WATER_Y } from '../world/dressing';
 import { besideBoat, openWater, tierCount, type SeaContext, type SeaEnv } from './sea-life';
 import type { Surprise } from './surprises';
+import { fitsClimate } from './weather-plan';
 
 /** Rain streaks per tier; the cloud's distance ahead, height and rain radius; seconds of rain and of rainbow. */
 const DROPS = [120, 200, 300, 300] as const;
@@ -80,6 +82,7 @@ export class Squall implements Surprise {
   }
 
   canStart(ctx: SeaContext): boolean {
+    if (!fitsClimate('shower', climate)) return false;
     const p = besideBoat(ctx.boat, AHEAD, 0);
     return openWater(ctx.islands, p.x, p.z, 20);
   }

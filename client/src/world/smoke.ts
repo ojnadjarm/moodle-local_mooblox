@@ -1,5 +1,6 @@
 import { Color, DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, type BufferGeometry, type Vector3 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { WIND } from './wind';
 
 /** A point smoke rises from: a chimney top or a campfire. */
 export interface SmokeSource {
@@ -8,9 +9,6 @@ export interface SmokeSource {
   readonly z: number;
   readonly kind: 'chimney' | 'campfire';
 }
-
-/** The breeze every puff drifts with (m/s, world x and z); the flags and sails lean the same way. */
-export const WIND = { x: 0.55, z: 0.25 } as const;
 
 /** Puff look per source kind: seconds a puff lives, rise speed (m/s), its size (m) when born and fully grown, and how high (m) above the source it is born. */
 const KIND = {
@@ -37,10 +35,11 @@ export interface Puff {
 export function puffAt(kind: SmokeSource['kind'], age: number, seed: number, out: Puff): Puff {
   const k = KIND[kind];
   const t = age * k.life;
-  const lean = t * t * 0.12 + t * 0.1;
+  const { x: wx, y: wz, z: strength } = WIND.value;
+  const lean = (t * t * 0.12 + t * 0.1) * strength * 1.5;
   const wobble = Math.sin(seed * 6.28 + t * 1.7) * 0.18 * age;
-  out.dx = WIND.x * lean + wobble * WIND.z * 2;
-  out.dz = WIND.z * lean - wobble * WIND.x * 2;
+  out.dx = wx * lean + wobble * wz;
+  out.dz = wz * lean - wobble * wx;
   out.dy = k.start + k.rise * t * (1 - age * 0.35);
   out.size = k.born + (k.grown - k.born) * Math.sqrt(age);
   out.alpha = Math.min(1, age / 0.1) * (1 - age) ** 1.5 * OPACITY;

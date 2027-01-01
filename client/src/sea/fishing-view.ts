@@ -127,11 +127,11 @@ export class FishingView {
     window.addEventListener('keyup', (e) => {
       if (e.key === 'e' || e.key === 'E' || e.key === ' ') this.hold = false;
     }, true);
-    this.bobber = new Mesh(mergeParts([paintPlace(new SphereGeometry(0.16, 8, 6), 0xe23d2b, 0, 0.06, 0, 0), paintPlace(new SphereGeometry(0.12, 8, 4), 0xffffff, 0, 0.2, 0, 0)]), kit.scenery);
+    this.bobber = new Mesh(mergeParts([paintPlace(new SphereGeometry(0.16, 8, 6), 0xe23d2b, 0, 0.06, 0, 0), paintPlace(new SphereGeometry(0.12, 8, 4), 0xffffff, 0, 0.2, 0, 0)]), kit.sceneryBare);
     this.line = new Line(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(6), 3)), new LineBasicMaterial({ color: 0xffffff }));
     this.line.frustumCulled = false;
-    this.caught = new Mesh(new BoxGeometry(), kit.scenery);
-    this.rod = new Mesh(mergeParts([paintPlace(new CylinderGeometry(0.025, 0.05, 1, 5).translate(0, 0.5, 0), 0x6b4a2b, 0, 0, 0, 0)]), kit.scenery);
+    this.caught = new Mesh(new BoxGeometry(), kit.sceneryBare);
+    this.rod = new Mesh(mergeParts([paintPlace(new CylinderGeometry(0.025, 0.05, 1, 5).translate(0, 0.5, 0), 0x6b4a2b, 0, 0, 0, 0)]), kit.sceneryBare);
     for (const o of [this.bobber, this.line, this.caught, this.rod]) {
       o.visible = false;
       add(o);

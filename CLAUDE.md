@@ -34,6 +34,9 @@ new work is told in its commit message).
   Only the student's own mark and a guide (Path flow, or the course's own setting) point the way (`lead` on a pointing target): the own
   mark with one amber light (`sea/mark-light.ts`), stones and waves, the guide with the amber pin; without either nothing on the screen
   suggests. A locked target is refused with its reason.
+- **One weather decides.** `world/climate.ts` holds season and weather for land, sea, wind and the Weather House wheel; anything that depends
+  on them reads it (`fitsClimate` for the sea's moments). What must stand out from snow and leaves uses `kit.bare`. To see one, seed
+  localStorage `mooblox-climate` before the page loads.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

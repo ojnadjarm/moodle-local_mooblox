@@ -12,6 +12,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AIR } from './climate-look';
 import { cloudPuffs, type CloudPuff } from './sky-data';
 import type { Look, SkyScript } from './look';
 
@@ -149,6 +150,7 @@ export class Sky {
     for (const [i, g] of parts.entries()) {
       if (g.getAttribute('normal')) g.deleteAttribute('normal');
       g.setAttribute('sky', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1));
+      if (i) g.setAttribute('lift', new BufferAttribute(new Float32Array(domeCount), 1));
     }
     this.rings = parts.map((g) => new FaceRing(g.getAttribute('position').array));
     const geometry = mergeGeometries(parts, false)!;
@@ -213,7 +215,7 @@ function domeGeometry(): BufferGeometry {
 /** The sky's one material (no fog, no tone mapping): dome = `skyColour` plus a soft sun disc, clouds = their paint. */
 function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift },
+    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uAir: AIR },
     side: DoubleSide,
     fog: false,
     toneMapped: false,
@@ -221,7 +223,10 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
       ${SKY_GLSL}
       attribute vec3 color;
       attribute float sky;
+      // Metres over its cloud's base.
+      attribute float lift;
       uniform float uDrift;
+      uniform vec2 uAir;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
@@ -235,8 +240,10 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
         vSky = dome ? 1.0 : 0.0;
         // The gradient per vertex (rings dense at the horizon); only the sun disc is per pixel.
         vColor = dome ? pow(skyColour(normalize(position)), vec3(2.2)) : color;
+        // A closing sky: clouds swell and take its grey, darker underneath.
+        if (!dome) vColor = mix(vColor, pow(mix(skyUpper, skyHorizon, 0.35), vec3(2.2)) * (0.55 + 0.75 * dot(color, vec3(0.333))), uAir.x * 0.85);
         vec3 world = cameraPosition + position * ${DOME}.0;
-        if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position, uDrift);
+        if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position + vec3(0.0, lift * uAir.x * 0.3, 0.0), uDrift);
         // Behind everything on the horizon, just before the dome.
         if (sky < 0.5) world = mix(cameraPosition, world, 0.3 + 650.0 / distance(world, cameraPosition));
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
@@ -244,11 +251,12 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform vec3 skySun;
       uniform vec3 uDisc;
+      uniform vec2 uAir;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
       void main() {
-        float disc = vSky > 0.5 ? smoothstep(0.9988, 0.9993, dot(normalize(vDir), skySun)) : 0.0;
+        float disc = vSky > 0.5 ? smoothstep(0.9988, 0.9993, dot(normalize(vDir), skySun)) * (1.0 - smoothstep(0.3, 0.8, uAir.x)) : 0.0;
         gl_FragColor = vec4(mix(vColor, uDisc, disc), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -298,6 +306,7 @@ function cloudGeometry(puffs: readonly CloudPuff[], look: Look, eye: readonly [n
         col.set([c.r, c.g, c.b], i * 3);
       }
       g.setAttribute('color', new BufferAttribute(col, 3));
+      g.setAttribute('lift', new BufferAttribute(height.map((h) => h * top), 1));
       parts.push(facing(g, eye));
     }
   }

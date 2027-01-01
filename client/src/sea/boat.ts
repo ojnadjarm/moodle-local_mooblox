@@ -69,8 +69,8 @@ export class Boat {
   constructor(private readonly kit: MaterialKit, look: BoatLook) {
     this.look = look;
     const mesh = (material: Material): Mesh => new Mesh(new BufferGeometry(), material);
-    this.hull = mesh(kit.plastic);
-    this.wing = mesh(kit.plastic);
+    this.hull = mesh(kit.bare);
+    this.wing = mesh(kit.bare);
     this.puffs = new Puffs();
     this.panes = mesh(kit.glow);
     this.hull.castShadow = this.wing.castShadow = true;
@@ -160,7 +160,7 @@ export class Boat {
     show(this.cap, hullCap(plan.frames));
     for (const m of this.movers) m.removeFromParent(), m.geometry.dispose();
     this.movers = movers.map(({ geometry }, i) => {
-      const m = new Mesh(geometry, this.kit.plastic);
+      const m = new Mesh(geometry, this.kit.bare);
       m.position.set(...plan.movers![i]!.at);
       return m;
     });

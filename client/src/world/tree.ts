@@ -3,7 +3,7 @@ import { bakeAo, facet } from './landmarks/shapes';
 import type { ThemeId } from './landmarks/themes';
 import { join, limb, painted, skin, tag, type Paint } from './loft';
 import { seededRandom } from './random';
-import { Surface } from './surfaces';
+import { EVERGREEN, Surface, TURNS } from './surfaces';
 
 export type Species = 'oak' | 'fir' | 'birch' | 'dragontree' | 'palm';
 /** An island grows one species: fox oaks, bear firs, owl birches, dragon trees for the dragon, palms for the whale. */
@@ -20,6 +20,9 @@ const GREENS: Readonly<Record<Species, Greens>> = {
 };
 const MOSS = 0x7fa652;
 
+/** Whether a species turns with the seasons and lets its leaves go; firs and palms stay green. */
+export const sheds = (s: Species): boolean => s !== 'fir' && s !== 'palm';
+
 type Rand = () => number;
 
 /** A tree being built: solid parts that cast the shadow, and loose leaves drawn only up close. */
@@ -33,7 +36,14 @@ class Skins {
   private readonly n = new Vector3();
   private readonly v = new Vector3();
 
-  constructor(private readonly greens: Greens) {}
+  /** What its crown and its loose leaves are made of: most trees turn with the seasons. */
+  readonly crown: number;
+  readonly foliage: number;
+
+  constructor(private readonly greens: Greens, evergreen = false) {
+    this.crown = Surface.foliage + (evergreen ? EVERGREEN : 0);
+    this.foliage = Surface.metal + (evergreen ? 0 : TURNS);
+  }
 
   /** Lit from above and from the sun's side. */
   shade(n: Vector3): number {
@@ -73,7 +83,7 @@ function cushion(out: Skins, { c, r }: Lump, leaves: number, random: Rand, squas
     k.set(out.shade(n)).multiplyScalar(0.94 + random() * 0.12);
     for (const p of tri) at.push(p.x, p.y, p.z), col.push(k.r, k.g, k.b);
   }
-  out.solid.push(tag(painted(at, col), Surface.foliage));
+  out.solid.push(tag(painted(at, col), out.crown));
   for (let i = 0; i < leaves; i++) {
     // Even over the cushion (golden spiral), none underneath.
     const y = 1 - (i + 0.5) * (1.35 / leaves);
@@ -102,7 +112,7 @@ function plainCushion(out: Skins, { c, r }: Lump, squash: Vector3): BufferGeomet
     k.set(out.shade(n.copy(tri[0]!).add(tri[1]!).add(tri[2]!).divideScalar(3).sub(c).normalize()));
     for (const p of tri) at.push(p.x, p.y, p.z), col.push(k.r, k.g, k.b);
   }
-  return tag(painted(at, col), Surface.foliage);
+  return tag(painted(at, col), out.crown);
 }
 
 interface Bark {
@@ -195,7 +205,7 @@ const fir: Grow = (out, h, size, random) => {
       face(apex, q, p, 0.93 + random() * 0.14);
       face(under, p, q, 0.8);
     });
-    out.solid.push(tag(painted(pos, col), Surface.foliage));
+    out.solid.push(tag(painted(pos, col), out.crown));
     // Fresh light needles at the tip of every bough.
     for (let j = 0; j < hem.length; j += 2) {
       const [p, l, r] = [hem[j]!, hem[(j + hem.length - 1) % hem.length]!, hem[j + 1]!];
@@ -270,7 +280,7 @@ const palm: Grow = (out, h, size, random) => {
       for (const [u0, u1, tip, k] of [[0.15, 1.15, 1.5, 0.085], [1, 2.05, 2.35, 0.095], [1.9, 2.95, 3, 0.05]] as const) solid.leaf(edge(u0, 0), edge(tip, k), edge(u1, 0), new Vector3(0, 1, 0), solid.shade(new Vector3(dir.x * 0.4 + side.x * w * 0.4, 1, dir.z * 0.4 + side.z * w * 0.4).normalize()), gain, true);
     }
   }
-  out.solid.push(tag(painted(solid.pos, solid.col), Surface.foliage));
+  out.solid.push(tag(painted(solid.pos, solid.col), out.crown));
 };
 
 const GROW: Readonly<Record<Species, Grow>> = {
@@ -302,6 +312,9 @@ function fern(x: number, z: number, r: number, random: Rand): BufferGeometry {
   return painted(pos, col);
 }
 
+/** Heights (m) of a grove's trees, in the order of its trunks. */
+export const GROVE_H = [6.4, 4.7, 3.3] as const;
+
 /** Three trees of one species as one group, old, middle and young, with a bush and ferns at their feet; `loose`: what may drop out far away. */
 export interface Grove {
   readonly solid: BufferGeometry;
@@ -314,14 +327,14 @@ export interface Grove {
 export function grove(species: Species, seed: number): Grove {
   const random = seededRandom(seed);
   const base = random() * Math.PI * 2;
-  const spots = ([[0, 0, 6.4], [2.5, 0, 4.7], [2.3, 2, 3.3]] as const).map(([d, da, h]) => [Math.cos(base + da) * d, Math.sin(base + da) * d, h] as const);
+  const spots = ([[0, 0, GROVE_H[0]], [2.5, 0, GROVE_H[1]], [2.3, 2, GROVE_H[2]]] as const).map(([d, da, h]) => [Math.cos(base + da) * d, Math.sin(base + da) * d, h] as const);
   const [solid, loose, far]: [BufferGeometry[], BufferGeometry[], BufferGeometry[]] = [[], [], []];
   spots.forEach(([x, z, h], i) => {
-    const tree = new Skins(GREENS[species]);
+    const tree = new Skins(GREENS[species], !sheds(species));
     GROW[species](tree, h, i as Size, random);
     solid.push(...tree.solid.map((g) => g.translate(x, 0, z)));
     far.push(...tree.far.map((g) => g.translate(x, 0, z)));
-    if (tree.pos.length) loose.push(painted(tree.pos, tree.col).translate(x, 0, z));
+    if (tree.pos.length) loose.push(tag(painted(tree.pos, tree.col), tree.foliage).translate(x, 0, z));
   });
   const [bx, bz] = [Math.cos(base + 3.6) * 1.9, Math.sin(base + 3.6) * 1.9];
   const bush = new Skins(GREENS.oak);
@@ -329,7 +342,7 @@ export function grove(species: Species, seed: number): Grove {
   for (const l of lumps) cushion(bush, l, l.r > 0.6 ? 14 : 8, random, new Vector3(1, 0.8, 1), lumps);
   solid.push(...bush.solid);
   if (far.length) far.push(...lumps.map((l) => plainCushion(bush, l, new Vector3(1, 0.8, 1))));
-  loose.push(painted(bush.pos, bush.col), ...[1.1, 3.0, 5.2].map((a) => fern(Math.cos(base + a) * 1.15, Math.sin(base + a) * 1.15, 0.62, random)));
+  loose.push(tag(painted(bush.pos, bush.col), bush.foliage), ...[1.1, 3.0, 5.2].map((a) => fern(Math.cos(base + a) * 1.15, Math.sin(base + a) * 1.15, 0.62, random)));
   return { solid: swaying(bakeAo(join(solid), 0, 1.6, 0.34)), loose: swaying(join(loose)), far: far.length ? swaying(join(far)) : null, trunks: spots.map(([x, z]) => [x, z] as const) };
 }
 
@@ -341,7 +354,7 @@ export const BLOSSOMS: Greens = [0xfff1f3, 0xffdfe5, 0xffd0d8, 0xffcdd2];
 /** One old tree in full blossom. */
 export function blossomTree(seed: number): Grove {
   const random = seededRandom(seed);
-  const tree = new Skins(BLOSSOMS);
+  const tree = new Skins(BLOSSOMS, true);
   crowned(BLOSSOM, { ridge: 0xa87862, groove: 0x7a5247, sides: 8, thick: 0.05 }, 0.46, new Vector3(1, 0.66, 1), 24, 0.6)(tree, BLOSSOM_TREE.h, 0, random);
   return { solid: swaying(bakeAo(join(tree.solid), 0, 1.6, 0.34)), loose: swaying(painted(tree.pos, tree.col)), far: swaying(join(tree.far)), trunks: [[0, 0]] };
 }
@@ -351,7 +364,7 @@ export function bushes(lumps: readonly Lump[], seed: number): BufferGeometry {
   const random = seededRandom(seed);
   const out = new Skins(GREENS.oak);
   for (const l of lumps) cushion(out, l, 9, random, new Vector3(1, 0.82, 1), lumps);
-  return join([...out.solid, painted(out.pos, out.col)]);
+  return join([...out.solid, tag(painted(out.pos, out.col), out.foliage)]);
 }
 
 /** Crowns move in the wind, more the higher they are. */

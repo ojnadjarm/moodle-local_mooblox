@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, HalfFloatType, Lin
 import { SURGE_FRONT, SWELL, SWELL_GLSL } from '../sea/swell-shape';
 import { sharedPrep } from './build-worker';
 import { SHADOW_STRENGTH, SHADOW_TINT, SHADOW_TURN } from './cloud-shadows';
+import { AIR } from './climate-look';
 import type { Circle } from './layout';
 import type { Look } from './look';
 import { seaMaps, SHORE_PAD, TILE, TILE_STEEP, waveTile } from './sea-maps';
@@ -54,6 +55,8 @@ const SEA = /* glsl */ `
       uniform vec4 uShoreAt;
       uniform sampler2D uShore, uShade, uWaves;
       uniform vec3 uShallow, uMid, uDeep, uFoam, uGlint, uSun, uShadowTint;
+      // How far the clouds have closed, how hard the wind drives the waves over a fair day's.
+      uniform vec2 uAir;
       const vec2 WIND = vec2(0.809, 0.588);
       const vec3 SAND = vec3(0.90, 0.78, 0.52);
       float shoreAt(vec2 p) { return texture2D(uShore, (p - uShoreAt.xy) * uShoreAt.z + 0.5).r; }
@@ -62,7 +65,7 @@ const SEA = /* glsl */ `
         return mix(c, SAND, 0.42 * (1.0 - smoothstep(0.0, 4.5, shore)));
       }
       vec3 shaded(vec3 c, float cloud, float shore) {
-        return mix(c, c * uShadowTint, cloud * smoothstep(5.0, 18.0, shore) * ${SHADOW_STRENGTH.toFixed(2)});
+        return mix(c, c * uShadowTint, cloud * (1.0 - uAir.x) * smoothstep(5.0, 18.0, shore) * ${SHADOW_STRENGTH.toFixed(2)});
       }`;
 
 /** GLSL: a stroke along the front of a wave: `u` 0 to 1 back from its front, `wide` as wide, `px` a pixel. */
@@ -91,7 +94,7 @@ const WAVES = /* glsl */ `${STROKE}
         float pace = length(run);
         float px = fwidth(row) * 1.1 + 1e-4;
         float calm = open * (1.0 - smoothstep(0.12, 0.45, px));
-        float set = smoothstep(0.50, 0.74, a.r * 0.35 + b.r * 0.65) * calm * smoothstep(0.60, 0.86, dot(run, WIND) / pace);
+        float set = smoothstep(0.50, 0.74, a.r * 0.35 + b.r * 0.65 + 0.13 * uAir.y) * calm * smoothstep(0.60, 0.86, dot(run, WIND) / pace);
         float u = fract(-row);
         // As wide in metres wherever the bends stretch a row.
         float dense = clamp(pace / ${ROW}, 0.2, 1.4);
@@ -102,7 +105,7 @@ const WAVES = /* glsl */ `${STROKE}
         // Small ones between them, a little across the wind.
         float row2 = dot(p, vec2(0.94, 0.34)) * 0.27 + (b.r - 0.5) * 0.8 + (a.r - 0.5) * 1.2 - uTime * 0.38;
         float px2 = fwidth(row2) * 0.75 + 1e-4;
-        float set2 = smoothstep(0.54, 0.74, b.g * 0.7 + a.b * 0.3) * calm * (1.0 - smoothstep(0.10, 0.36, px2));
+        float set2 = smoothstep(0.54, 0.74, b.g * 0.7 + a.b * 0.3 + 0.10 * uAir.y) * calm * (1.0 - smoothstep(0.10, 0.36, px2));
         float u2 = fract(-row2);
         foam = max(foam, stroke(u2, set2 * 0.075, px2) * 0.6);
         body += set2 * (exp(-u2 * 4.0) * 0.40 - smoothstep(0.7, 1.0, u2) * 0.30);
@@ -127,7 +130,7 @@ const WAVES = /* glsl */ `${STROKE}
         graze *= graze;
         col = mix(col, vSky, graze * graze * 0.45);
         float lobe = pow(clamp(dot(n, normalize(view + uSun)), 0.0, 1.0), 120.0);
-        col += uGlint * lobe * 0.07 * (1.0 - cloud) * open * vMood;
+        col += uGlint * lobe * 0.07 * (1.0 - cloud) * (1.0 - uAir.x) * open * vMood;
         return mix(col, uFoam * vMood, foam * (1.0 - 0.35 * cloud * open));
       }`;
 
@@ -202,7 +205,7 @@ export function lowWaterMaterial(look: Look): ShaderMaterial {
         float open = smoothstep(9.0, 17.0, shore) * 2.0 - 1.0;
         float calm = (1.0 - smoothstep(1.2, 4.5, grain)) * (1.0 - smoothstep(0.6, 1.0, fog));
         vInk = vec4(
-          fract(uTime * 0.21) - dot(p, WIND) * ${ROW} - bend * ${SWELLS.bend}, 0.5 * (bend * 0.35 - 0.5 + clamp(open, 0.0, 1.0) * calm),
+          fract(uTime * 0.21) - dot(p, WIND) * ${ROW} - bend * ${SWELLS.bend}, 0.5 * (bend * 0.35 - 0.5 + clamp(open, 0.0, 1.0) * calm * (1.0 + 0.13 * uAir.y)),
           fract(uTime * 0.20) + shore * 0.19 - bend * ${(SWELLS.bend * 0.4).toFixed(2)}, 1.0 - 0.5 * (bend * 0.35 - 0.5 + clamp(-open, 0.0, 1.0) * (1.12 - smoothstep(0.6, 1.0, fog))));
         vec3 mood = moodNow(), sky = skyNow();
         float graze = 1.0 - eye.y / far;
@@ -297,7 +300,7 @@ export function lowWaterGeometry(y: number): BufferGeometry {
 }
 
 function seaMaterial(look: Look, vertexShader: string, fragmentShader: string): ShaderMaterial {
-  return new ShaderMaterial({
+  const m = new ShaderMaterial({
     fog: true,
     defines: { HAZE_PER_PIXEL: '' },
     uniforms: UniformsUtils.merge([
@@ -324,6 +327,8 @@ function seaMaterial(look: Look, vertexShader: string, fragmentShader: string): 
     vertexShader,
     fragmentShader,
   });
+  m.uniforms['uAir'] = AIR;
+  return m;
 }
 
 /**

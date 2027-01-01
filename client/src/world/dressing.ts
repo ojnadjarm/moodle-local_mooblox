@@ -8,7 +8,7 @@ import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, POST_R, swingBe
 import type { DragonSpot } from '../hub/dragon-rig';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
-import { bushes, SPECIES, type Species } from './tree';
+import { bushes, GROVE_H, sheds, SPECIES, type Species } from './tree';
 import type { PetalTree } from './petals';
 import type { Meadow } from './planting';
 import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, islet, pondLife, seaRocks, streamParts } from './land';
@@ -238,7 +238,7 @@ export interface Dressing {
   /** What a kid finds on foot off the walks. */
   readonly finds?: readonly LandFind[];
   /** Every tree of a grove: its trunk's foot and whether it is a fir. */
-  readonly trees: readonly { readonly x: number; readonly y: number; readonly z: number; readonly pine: boolean }[];
+  readonly trees: readonly { readonly x: number; readonly y: number; readonly z: number; readonly pine: boolean; readonly h: number; readonly sheds: boolean }[];
   /** Every placed hero landmark: its district theme, ground spot and top height. */
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */
@@ -430,7 +430,7 @@ class Designer {
   private frame: FrameArc[] = [];
   /** Waterline rocks of the current island's cliff, laid in `shore` once its bridges and dock are known. */
   private toes: CliffToe[] = [];
-  private readonly trees: { x: number; y: number; z: number; pine: boolean }[] = [];
+  private readonly trees: Dressing['trees'][number][] = [];
   private readonly landmarks: { theme: string; x: number; z: number; y: number; reach: number; top: number }[] = [];
   private readonly stairs: Stair[] = [];
   private readonly lookouts: { kind: Lookout['kind'] | null; x: number; z: number; y: number; stair: { x: number; z: number } }[] = [];
@@ -1280,7 +1280,7 @@ class Designer {
   private grove(species: Species, x: number, y: number, z: number): { x: number; z: number }[] {
     this.reserve(x, z, 3);
     const trunks = plantGrove(this.district, species, x, y, z);
-    this.trees.push(...trunks.map((t) => ({ x: t.x, y, z: t.z, pine: species === 'fir' })));
+    this.trees.push(...trunks.map((t, i) => ({ x: t.x, y, z: t.z, pine: species === 'fir', h: GROVE_H[i]!, sheds: sheds(species) })));
     if (y < LEVEL_MIN) this.obstacles.push(...trunks.map((t) => ({ ...t, r: 0.45 })));
     return trunks;
   }

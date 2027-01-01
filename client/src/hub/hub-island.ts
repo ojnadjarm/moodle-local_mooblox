@@ -18,7 +18,7 @@ import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
 import { machineFar, sewingMachine } from '../world/trades/sewing-machine';
 import { shipFar, shipYard } from '../world/trades/ship-yard';
-import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
+import { BLOSSOMS, blossomTree, BLOSSOM_TREE, GROVE_H, sheds } from '../world/tree';
 import { eggGuard, type Tally } from './dragon-egg';
 import { dragonTower, dragonWay, PAVED } from './dragon-tower';
 import { kettle, kettleFar, SPOUT, storyFar, storyHouse, weatherFar, weatherHouse, WHEEL_GUARD } from './hub-houses';
@@ -87,6 +87,8 @@ class Town {
   private readonly random = seededRandom(0x40b15e);
   private readonly world: (q: UV) => { x: number; z: number };
   private readonly trunks: (UV & { x: number; z: number })[] = [];
+  /** The groves' trees, whose leaves come down. */
+  private readonly leafy: Dressing['trees'][number][] = [];
   private readonly beds: (UV & { r: number; colour: number })[] = [];
   private district!: District;
   private keep: StairBox[] = [];
@@ -143,7 +145,7 @@ class Town {
       fishing: this.stands,
       finds: this.finds,
       dragon: { ...this.world(TIERS[0]!), y: TIERS[0]!.y, yaw: this.port.yaw, tally: this.tally, onHatch: this.onHatch },
-      trees: [],
+      trees: this.leafy,
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [],
       stairs: hill.stairs,
@@ -468,7 +470,11 @@ class Town {
       }
     };
     plant(BLOSSOM, (x, y, z) => plantTrees(this.district, blossomTree(7), x, y, z));
-    for (const g of GROVES) plant(g, (x, y, z) => plantGrove(this.district, g.kind ?? 'oak', x, y, z));
+    for (const g of GROVES) plant(g, (x, y, z) => {
+      const [kind, stand] = [g.kind ?? 'oak', plantGrove(this.district, g.kind ?? 'oak', x, y, z)] as const;
+      this.leafy.push(...stand.map((t, i) => ({ ...t, y, pine: kind === 'fir', h: GROVE_H[i]!, sheds: sheds(kind) })));
+      return stand;
+    });
   }
 
   /** Flower beds either side of every house's door, and the shops' ways, a colour to each. */

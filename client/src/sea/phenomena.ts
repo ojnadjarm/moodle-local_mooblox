@@ -7,7 +7,8 @@ import { StormCell } from './storm-cell';
 import { SwellField, type SeaMesh } from './swell';
 import { Waterspout } from './waterspout';
 import { view, type Weather, type WeatherWorld } from './weather';
-import { PHENOMENA, placePhenomenon, type PhenomenonKind, type PhenomenonSpot, type WeatherPlan } from './weather-plan';
+import { climate } from '../world/climate';
+import { fitsClimate, PHENOMENA, placePhenomenon, type PhenomenonKind, type PhenomenonSpot, type WeatherPlan } from './weather-plan';
 
 /** Seconds a phenomenon fades in and out; the slowest boat a new one waits for (m/s). */
 const FADE_S = 3;
@@ -117,7 +118,7 @@ export class Phenomena implements SeaSystem {
     this.was.z = b.z;
     if (!this.spot) {
       const busy = ctx.quiet || b.speed < MOVING || !this.env.pacer.may(ctx.quiet);
-      const fresh = this.plan.stepSea({ afloat: ctx.afloat, busy, moved, boat: b, target: this.world.target(), islands: this.world.islands, ports: this.world.ports, half: view(ctx) });
+      const fresh = this.plan.stepSea({ afloat: ctx.afloat, busy, moved, boat: b, target: this.world.target(), islands: this.world.islands, ports: this.world.ports, half: view(ctx), fits: (k) => fitsClimate(k, climate) });
       if (fresh) {
         this.forced = false;
         this.env.pacer.begin(`sea:${fresh.kind}`);
@@ -130,7 +131,7 @@ export class Phenomena implements SeaSystem {
       this.t += dt;
       const fade0 = Math.min(1, this.t / FADE_S, Math.max(0, 1 - this.out / FADE_S));
       const alive = art.update(ctx, dt, fade0, this.t);
-      if (this.out === 0 && (!alive || !ctx.afloat || this.t > s.seconds - FADE_S)) this.out = 0.001;
+      if (this.out === 0 && (!alive || !ctx.afloat || (!this.forced && !fitsClimate(s.kind, climate)) || this.t > s.seconds - FADE_S)) this.out = 0.001;
       if (this.out > 0) this.out += dt;
       if (this.out >= FADE_S) this.stop();
     }

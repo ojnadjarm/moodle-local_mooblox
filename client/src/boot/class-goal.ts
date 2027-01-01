@@ -80,7 +80,7 @@ export function startClassGoal(view: WorldView, store: RewardsStore, courseId: n
     builtFor = key;
     clear();
     if (!site || !goal) return;
-    solid = new Mesh(monumentGeometry(site, lit, goal.reached), view.kit.plastic);
+    solid = new Mesh(monumentGeometry(site, lit, goal.reached), view.kit.bare);
     solid.name = 'monument';
     solid.userData['reached'] = goal.reached;
     // xhigh already draws it twice (the GTAO normal pass): a shadow too would break the draw budget.

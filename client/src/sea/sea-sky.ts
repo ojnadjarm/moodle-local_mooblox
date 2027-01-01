@@ -1,3 +1,4 @@
+import { climate } from '../world/climate';
 import type { BoatHooks } from './phenomenon';
 import { Phenomena } from './phenomena';
 import { DEMO_FLAG, SeaDemo } from './sea-demo';
@@ -25,13 +26,16 @@ export class SeaSky {
     // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
     const saved = o.store?.getItem(PREFERENCE);
     const calm = saved ? saved === 'calm' : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.weather = new Weather(env, world, calm ? 'calm' : 'lots', o.seed, { sun: lights.sun, hemi: lights.hemi });
+    climate.calm = calm;
+    climate.open(o.store);
+    this.weather = new Weather(env, world, calm ? 'calm' : 'lots', o.seed, lights);
     this.phenomena = new Phenomena(env, this.weather.plan, world, this.weather, hooks, water);
     this.demo = new URLSearchParams(location.search).get(DEMO_FLAG) === '1' ? new SeaDemo(root, this.phenomena, this.weather, env.pacer) : null;
     this.choice = {
       level: () => this.weather.level,
       set: (level) => {
         this.weather.level = level;
+        climate.calm = level === 'calm';
         o.store?.setItem(PREFERENCE, level);
       },
     };

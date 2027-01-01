@@ -208,10 +208,10 @@ export class RingLight {
   private readonly rest: number;
   private first = true;
 
-  constructor(port: Harbour, t: Tally, kit: { readonly plastic: Material; readonly glow: Material }) {
+  constructor(port: Harbour, t: Tally, kit: { readonly bare: Material; readonly glow: Material }) {
     const { solid, glow } = ringHead(t, GEM_LIGHT / (kit.glow as MeshBasicMaterial).color.r);
     this.group.name = 'ring-light';
-    this.group.add(new Mesh(solid, kit.plastic), new Mesh(glow, kit.glow));
+    this.group.add(new Mesh(solid, kit.bare), new Mesh(glow, kit.glow));
     this.group.position.set(port.light.x, port.light.y, port.light.z);
     this.rest = port.yaw + WALK_SIDE * DEG;
   }

@@ -1,4 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, type PerspectiveCamera } from 'three';
+import { BufferGeometry, SRGBColorSpace, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type DirectionalLight, type HemisphereLight, type PerspectiveCamera } from 'three';
+import { climate, smooth } from '../world/climate';
+import { DAYLIGHT, LIGHT_AT, paintSky, SKY_KEYS, srgb, type SkyNow } from '../world/climate-look';
 import { WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import { seededRandom } from '../world/random';
@@ -6,26 +8,28 @@ import { SKY_UNIFORMS } from '../world/sky';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 import { rainbowGeometry } from './squall';
 import { boltGeometry, curtains, freeAll, litCloud, opacity, puffRing, shaftGeometry, unlit, type Puff } from './weather-art';
-import { FEATURES, halfView, hides, skyTint, WeatherPlan, type WeatherKind, type WeatherLevel, type WeatherSpot } from './weather-plan';
+import { FEATURES, fitsClimate, halfView, hides, skyTint, WeatherPlan, type WeatherKind, type WeatherLevel, type WeatherSpot } from './weather-plan';
 
 /** Seconds a mood takes to fade in and out; the share of a shower's time it rains; when its rainbow comes out (s). */
 const FADE_S = 3.5;
 const RAIN_SHARE = 0.5;
 const BOW_AT = 4;
+type Tint = Readonly<Partial<Record<(typeof SKY_KEYS)[number], number>>>;
 /** How strong the sky tint gets at its peak (0..1 of the way to the tint), and how fast a held tint eases (1/s). */
 const TINT_MAX = 0.6;
 const TINT_EASE = 0.5;
 /** The tints, in sRGB: golden afternoon, rosy evening, fresh morning (horizon, glow, upper sky, horizon line, far sea). */
-const TINTS = [
-  { skyHorizon: 0xffd8a0, skyGlow: 0xffbf6e, skyUpper: 0x9cc6ea, skyLine: 0xffe2b6, skySeaHorizon: 0xc2d8e2 },
-  { skyHorizon: 0xffc8c2, skyGlow: 0xffa99e, skyUpper: 0xa9bfee, skyLine: 0xffd6cf, skySeaHorizon: 0xc6d2ea },
-  { skyHorizon: 0xe2f3ff, skyGlow: 0xfff0d0, skyUpper: 0x8cc4f4, skyLine: 0xe8f6ff, skySeaHorizon: 0xb2e0f0 },
-] as const;
+const TINTS: readonly Tint[] = [
+  { horizon: 0xffd8a0, glow: 0xffbf6e, upper: 0x9cc6ea, line: 0xffe2b6, seaHorizon: 0xc2d8e2 },
+  { horizon: 0xffc8c2, glow: 0xffa99e, upper: 0xa9bfee, line: 0xffd6cf, seaHorizon: 0xc6d2ea },
+  { horizon: 0xe2f3ff, glow: 0xfff0d0, upper: 0x8cc4f4, line: 0xe8f6ff, seaHorizon: 0xb2e0f0 },
+];
 /** A storm's sky: slate horizon and far sea, no warm glow. */
-const STORM = { skyHorizon: 0x8794a6, skyGlow: 0x8f98a8, skyUpper: 0x5d6b80, skyLine: 0x9aa5b4, skySeaHorizon: 0x6f7f92 } as const;
+const STORM: Tint = { horizon: 0x8794a6, glow: 0x8f98a8, upper: 0x5d6b80, line: 0x9aa5b4, seaHorizon: 0x6f7f92 };
 /** The darkest a storm takes the sun and the sky light (share kept), and a lightning flash's lift. */
 const STORM_LIGHT = 0.5;
-type TintKey = keyof (typeof TINTS)[number];
+/** The sky's uniform of each colour. */
+const UNIFORM = { zenith: 'skyZenith', upper: 'skyUpper', horizon: 'skyHorizon', glow: 'skyGlow', line: 'skyLine', seaHorizon: 'skySeaHorizon', sea: 'skySea' } as const;
 export const TINT_NAMES = ['Golden afternoon', 'Rosy evening', 'Fresh morning'] as const;
 
 /** What the weather needs to keep off the way: islands, port mouths, the next target and whether the sky is taken. */
@@ -36,10 +40,10 @@ export interface WeatherWorld {
   busy(): boolean;
 }
 
-/** The scene's two lights, dimmed under a storm and lifted by a flash. */
+/** The scene's two lights: the climate colours them, a storm dims and a flash lifts them. */
 export interface SkyLights {
-  readonly sun: { intensity: number };
-  readonly hemi: { intensity: number };
+  readonly sun: DirectionalLight;
+  readonly hemi: HemisphereLight;
 }
 
 /** One mood's art: placed at a spot, shown at a fade level (0..1) `t` seconds in. */
@@ -50,7 +54,7 @@ interface Art {
 }
 
 /**
- * The sky: one mood at a time (a shower with its rainbow, a fog bank, a thunderhead, sun rays) standing in the camera's view
+ * The sky: the climate's colours and light (`paintSky`), and out at sea one mood at a time (a shower with its rainbow, a fog bank, a thunderhead, sun rays) standing in the camera's view
  * but never in front of the next port, a slow time-of-day tint, and the storm's dark sky and flashes when the sea asks
  * (`darken`, `flash`). Never touches control or the HUD; `calm` (reduce effects) makes it rarer and plainer.
  */
@@ -59,11 +63,11 @@ export class Weather implements SeaSystem {
   /** The Demo runs: no journal lines. */
   silent = false;
   private readonly arts: Record<WeatherKind, Art>;
-  private readonly base = new Map<TintKey, { x: number; y: number; z: number }>();
-  private readonly light: { sun: number; hemi: number } | null;
+  private readonly now: SkyNow = new Float64Array(32);
   private spot: WeatherSpot | null = null;
   private t = 0;
   private out = 0;
+  private forced = false;
   private held = -1;
   private heldW = 0;
   private storm = 0;
@@ -84,8 +88,6 @@ export class Weather implements SeaSystem {
       a.group.name = `weather-${k}`;
       env.add(a.group);
     }
-    for (const k of Object.keys(TINTS[0]) as TintKey[]) this.base.set(k, { ...SKY_UNIFORMS[k].value });
-    this.light = lights ? { sun: lights.sun.intensity, hemi: lights.hemi.intensity } : null;
   }
 
   get level(): WeatherLevel {
@@ -139,6 +141,7 @@ export class Weather implements SeaSystem {
     const a = b.yaw + half * 0.45;
     const d = (f.near + f.far) / 2;
     this.begin({ kind: k, x: b.x + Math.sin(a) * d, z: b.z + Math.cos(a) * d, yaw: a + Math.PI / 2, seconds: f.seconds }, ctx);
+    this.forced = true;
   }
 
   update(ctx: SeaContext, dt: number): void {
@@ -147,15 +150,15 @@ export class Weather implements SeaSystem {
     this.was.z = ctx.boat.z;
     this.sky(ctx.time, dt);
     const target = this.world.target();
-    const fresh = this.plan.step(dt, { afloat: ctx.afloat, busy: this.world.busy() || ctx.quiet || this.storm > 0.05, moved, boat: ctx.boat, target, islands: this.world.islands, ports: this.world.ports, half: view(ctx) });
+    const fresh = this.plan.step(dt, { afloat: ctx.afloat, busy: this.world.busy() || ctx.quiet || this.storm > 0.05, moved, boat: ctx.boat, target, islands: this.world.islands, ports: this.world.ports, half: view(ctx), fits: (k) => fitsClimate(k, climate) });
     this.storm = 0;
     if (fresh) this.begin(fresh, ctx);
     const s = this.spot;
     if (!s) return;
     const art = this.arts[s.kind];
     this.t += dt;
-    // Landing, the calm toggle, or the mood drifting in front of the next port: fade out early.
-    if (this.out === 0 && (!ctx.afloat || hides(art.group.position, FEATURES[s.kind].radius, ctx.boat, target) || this.t > s.seconds - FADE_S)) this.out = 0.001;
+    // Landing, the calm toggle, weather it has no place in, or the mood drifting in front of the next port: fade out early.
+    if (this.out === 0 && (!ctx.afloat || (!this.forced && !fitsClimate(s.kind, climate)) || hides(art.group.position, FEATURES[s.kind].radius, ctx.boat, target) || this.t > s.seconds - FADE_S)) this.out = 0.001;
     if (this.out > 0) this.out += dt;
     const fade = Math.min(1, this.t / FADE_S, Math.max(0, 1 - this.out / FADE_S));
     const drift = FEATURES[s.kind].drift * dt;
@@ -170,11 +173,6 @@ export class Weather implements SeaSystem {
   }
 
   dispose(): void {
-    for (const [k, v] of this.base) Object.assign(SKY_UNIFORMS[k].value, v);
-    if (this.lights && this.light) {
-      this.lights.sun.intensity = this.light.sun;
-      this.lights.hemi.intensity = this.light.hemi;
-    }
     for (const a of Object.values(this.arts)) {
       a.group.removeFromParent();
       freeAll(a.group);
@@ -185,6 +183,7 @@ export class Weather implements SeaSystem {
     if (this.spot) this.arts[this.spot.kind].group.visible = false;
     this.plan.running = spot;
     this.spot = spot;
+    this.forced = false;
     this.t = 0;
     this.out = 0;
     const art = this.arts[spot.kind];
@@ -194,31 +193,38 @@ export class Weather implements SeaSystem {
     if (!this.silent) this.env.events.emit({ kind: 'spot', what: FEATURES[spot.kind].name, x: spot.x, z: spot.z });
   }
 
-  /** Eases the shared sky colours toward this moment's tint, then toward the storm's slate; dims and flashes the lights. */
+  /** Paints the shared sky: the climate's, towards this moment's tint while it is clear, then towards the storm's slate; lights the scene to match. */
   private sky(time: number, dt: number): void {
+    const now = paintSky(climate, this.now);
     const auto = skyTint(time, this.plan.level);
     this.heldW += ((this.held >= 0 ? 1 : 0) - this.heldW) * Math.min(1, dt * TINT_EASE * 2);
     const index = this.held >= 0 || this.heldW > 0.02 ? Math.max(0, this.held) : auto.index;
-    const w = Math.max(auto.weight, this.heldW) * TINT_MAX;
+    const w = Math.max(auto.weight, this.heldW) * TINT_MAX * (1 - smooth(climate.now.cloud));
     const to = TINTS[index % TINTS.length]!;
     const storm = this.storm * (this.plan.level === 'calm' ? 0.6 : 0.85);
     const flash = this.flashK;
-    for (const [k, b] of this.base) {
-      const c = srgb(to[k]);
-      const s = srgb(STORM[k]);
-      const x = b.x + (c.x - b.x) * w;
-      const y = b.y + (c.y - b.y) * w;
-      const z = b.z + (c.z - b.z) * w;
-      const f = flash * 0.5;
-      const v = SKY_UNIFORMS[k].value;
-      v.x = Math.min(1, x + (s.x - x) * storm + f);
-      v.y = Math.min(1, y + (s.y - y) * storm + f);
-      v.z = Math.min(1, z + (s.z - z) * storm + f * 1.1);
-    }
-    if (this.lights && this.light) {
-      const keep = 1 - (1 - STORM_LIGHT) * storm;
-      this.lights.sun.intensity = this.light.sun * keep * (1 + flash * 0.6);
-      this.lights.hemi.intensity = this.light.hemi * keep * (1 + flash * 1.4);
+    SKY_KEYS.forEach((key, i) => {
+      const v = SKY_UNIFORMS[UNIFORM[key]].value;
+      const [tint, slate] = [to[key], STORM[key]];
+      const part = (k: 0 | 1 | 2): number => {
+        let x = now[i * 3 + k]!;
+        if (tint !== undefined) x += (srgb(tint)[k] - x) * w;
+        if (slate !== undefined) x += (srgb(slate)[k] - x) * storm;
+        return Math.min(1, x + (slate !== undefined ? flash * (k === 2 ? 0.55 : 0.5) : 0));
+      };
+      v.x = part(0);
+      v.y = part(1);
+      v.z = part(2);
+    });
+    const keep = 1 - (1 - STORM_LIGHT) * storm;
+    DAYLIGHT.value = keep * (1 - 0.1 * smooth(climate.now.cloud));
+    if (this.lights) {
+      const { sun, hemi } = this.lights;
+      sun.color.setRGB(now[LIGHT_AT.sun]!, now[LIGHT_AT.sun + 1]!, now[LIGHT_AT.sun + 2]!, SRGBColorSpace);
+      hemi.color.setRGB(now[LIGHT_AT.hemi]!, now[LIGHT_AT.hemi + 1]!, now[LIGHT_AT.hemi + 2]!, SRGBColorSpace);
+      hemi.groundColor.setRGB(now[LIGHT_AT.ground]!, now[LIGHT_AT.ground + 1]!, now[LIGHT_AT.ground + 2]!, SRGBColorSpace);
+      sun.intensity = now[LIGHT_AT.sunK]! * keep * (1 + flash * 0.6);
+      hemi.intensity = now[LIGHT_AT.hemiK]! * keep * (1 + flash * 1.4);
     }
     this.flashK = Math.max(0, this.flashK - dt * 6);
   }
@@ -228,17 +234,6 @@ export class Weather implements SeaSystem {
 export function view(ctx: SeaContext): number {
   const c = ctx.camera as PerspectiveCamera;
   return c.isPerspectiveCamera ? halfView(c.fov, c.aspect) : 0.7;
-}
-
-const srgbCache = new Map<number, { x: number; y: number; z: number }>();
-function srgb(hex: number): { x: number; y: number; z: number } {
-  let v = srgbCache.get(hex);
-  if (!v) {
-    const c = new Color(hex).getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
-    v = { x: c.r, y: c.g, z: c.b };
-    srgbCache.set(hex, v);
-  }
-  return v;
 }
 
 /** A rain shower: a big grey-bottomed cloud trailing slanted curtains of rain to the sea, then a rainbow arching beside it. */

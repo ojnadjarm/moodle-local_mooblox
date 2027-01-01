@@ -1,5 +1,5 @@
 import { Matrix4, SphereGeometry, Vector3, type BufferGeometry } from 'three';
-import type { WeatherKind } from '../sea/weather-plan';
+import type { Sky } from '../world/climate';
 import { BRASS, INK, LIT, nowAndThen, type Drive, type Part, type WorksSpot } from '../world/clockwork';
 import { as, door, front, porthole, standing } from '../world/home-houses';
 import { alternate, bakeAo, box, card, disc, facet, gore, lathe, plaque, prism, without } from '../world/landmarks/shapes';
@@ -148,9 +148,9 @@ function flat(rim: readonly P3[], mid: P3, colour: number): BufferGeometry {
   return facet(g, colour);
 }
 
-/** The sky wheel's middle and radius, and what is on it, a quarter each, in the order they come up as it turns. */
+/** The sky wheel's middle and radius, and what is on it, a slice each, in the order they come up as it turns. */
 const WHEEL = { y: 5.6, z: 3.0, r: 2.3 } as const;
-export const SIGNS: readonly WeatherKind[] = ['rays', 'fog', 'shower', 'thunderhead'];
+export const SIGNS: readonly Sky[] = ['fair', 'clouds', 'wind', 'rain', 'snow'];
 /** What the camera and a jump meet in place of the wheel. */
 export const WHEEL_GUARD = { size: [4.8, 4.8, 0.9], at: [0, WHEEL.y, WHEEL.z] } as const;
 const VANE = { y: 11.05 } as const;
@@ -197,23 +197,27 @@ export function weatherFar(p: LookPalette): BufferGeometry[] {
   return plain(out);
 }
 
-/** The wheel: four quarters of sky in a brass rim, each with a mood of the game's own weather. */
+/** The wheel: five slices of sky in a brass rim, each with the sign of what the weather can do. */
 function skyWheel(): BufferGeometry[] {
   const { r } = WHEEL;
-  const sky = [0x5bb8ee, 0xa9bccf, 0xdcebfa, 0x2b3566];
-  const out: BufferGeometry[] = [disc(r + 0.2, 0.22, 24, BRASS.mid, 0, 0, -0.08)];
-  const rim = (i: number): P3 => [Math.cos((i / 24) * Math.PI * 2 + Math.PI / 4) * r, Math.sin((i / 24) * Math.PI * 2 + Math.PI / 4) * r, 0.05];
+  const sky = [0x5bb8ee, 0xa9bccf, 0x7fd0c4, 0x55688f, 0xbfd9f2];
+  const n = sky.length;
+  const out: BufferGeometry[] = [plaque(r + 0.2, 0.22, 24, BRASS.mid, 0, 0, -0.08)];
+  const rim = (i: number): P3 => [Math.sin(((0.5 - i / 5) / n) * Math.PI * 2) * r, Math.cos(((0.5 - i / 5) / n) * Math.PI * 2) * r, 0.05];
   sky.forEach((colour, q) => {
-    const pos = Array.from({ length: 6 }, (_, k) => [0, 0, 0.05, ...rim(q * 6 + k), ...rim(q * 6 + k + 1)]).flat();
+    const pos = Array.from({ length: 5 }, (_, k) => [0, 0, 0.05, ...rim(q * 5 + k), ...rim(q * 5 + k + 1)]).flat();
     out.push(facet(painted(pos, pos), colour));
   });
-  const sign = (q: number, parts: BufferGeometry[]): void => void out.push(...parts.map((g) => g.translate(0, r * 0.62, 0.05).rotateZ((q * Math.PI) / 2)));
-  const cloud = (colour: number, y = 0): BufferGeometry[] => [plaque(0.32, 0.2, 9, colour, -0.42, y, 0), plaque(0.45, 0.28, 9, colour, 0.02, y + 0.14, 0), plaque(0.3, 0.2, 9, colour, 0.46, y, 0)];
+  const sign = (q: number, parts: BufferGeometry[]): void => void out.push(...parts.map((g) => g.translate(0, r * 0.64, 0.05).rotateZ((q / n) * Math.PI * 2)));
+  const cloud = (colour: number, y = 0): BufferGeometry[] => [plaque(0.32, 0.2, 7, colour, -0.42, y, 0), plaque(0.45, 0.28, 9, colour, 0.02, y + 0.14, 0), plaque(0.3, 0.2, 7, colour, 0.46, y, 0)];
   const spike = (a: P3, b: P3, c: P3, colour: number): BufferGeometry => without(plate([a, b, c], 0.14, colour), 0, 0, -1);
+  const flake = (x: number, y: number): BufferGeometry[] => [0, 1, 2].map((k) => card(0.36, 0.085, 0xffffff, 0, 0, 0.13 + k * 0.004).rotateZ((k * Math.PI) / 3).translate(x, y, 0));
   sign(0, [plaque(0.44, 0.2, 12, 0xffd23c), ...Array.from({ length: 8 }, (_, k) => spike([-0.14, 0.53, 0], [0.14, 0.53, 0], [0, 0.84, 0], 0xf6c445).rotateZ((k / 8) * Math.PI * 2))]);
-  sign(1, [...cloud(0xffffff, 0.22), front(1.5, 0.13, 0.2, 0xf1f5f9, 0.1, -0.24, 0), front(1.3, 0.13, 0.2, 0xf1f5f9, -0.12, -0.5, 0), front(0.8, 0.13, 0.2, 0xf1f5f9, 0.08, -0.76, 0)]);
-  sign(2, [...cloud(0x8fa3bb, 0.22), ...[[-0.42, -0.42], [0.04, -0.6], [0.46, -0.4]].flatMap(([x, y]) => [plaque(0.11, 0.2, 7, 0x2f7fe0, x, y, 0), spike([x! - 0.1, y! + 0.05, 0], [x! + 0.1, y! + 0.05, 0], [x!, y! + 0.34, 0], 0x2f7fe0)])]);
-  sign(3, [...cloud(0xc3cbe0, 0.26), spike([-0.02, 0.0, 0.02], [0.3, 0.0, 0.02], [-0.12, -0.5, 0.02], 0xffd23c), spike([-0.06, -0.34, 0.03], [0.28, -0.34, 0.03], [-0.1, -0.92, 0.03], 0xffd23c)]);
+  sign(1, [...cloud(0xffffff, 0.1), ...cloud(0xdfe7ef, -0.3).slice(1).map((g) => g.scale(0.8, 0.8, 1.1).translate(0.16, 0, 0))]);
+  // Gusts that curl at their end, and a leaf they carry.
+  sign(2, [...([[1.4, 0.2, -0.1, 0.19], [1.1, -0.26, 0, 0.17]] as const).flatMap(([w, y, x, c]) => [front(w, 0.11, 0.2, 0xffffff, x, y, 0), plaque(c, 0.2, 8, 0xffffff, x + w / 2, y + c - 0.01, 0), plaque(c - 0.09, 0.23, 5, 0x7fd0c4, x + w / 2, y + c - 0.01, 0)]), plate([[-0.34, 0.52, 0.1], [-0.02, 0.44, 0.1], [0.2, 0.62, 0.1], [-0.12, 0.72, 0.1]], 0.12, 0xf07a2e)]);
+  sign(3, [...cloud(0xc3cfdd, 0.22), ...[[-0.42, -0.42], [0.04, -0.6], [0.46, -0.4]].flatMap(([x, y]) => [plaque(0.11, 0.2, 5, 0x63b4ff, x, y, 0), spike([x! - 0.1, y! + 0.05, 0], [x! + 0.1, y! + 0.05, 0], [x!, y! + 0.34, 0], 0x63b4ff)])]);
+  sign(4, [...cloud(0x8fa9c6, 0.26), ...flake(-0.44, -0.28), ...flake(0.04, -0.5), ...flake(0.46, -0.24)]);
   return out;
 }
 
@@ -301,13 +305,13 @@ export function harbourParts(): Part[] {
   ];
 }
 
-/** The angle nearest `from` that brings quarter `k` of the wheel up. */
-export function quarterUp(k: number, from: number): number {
-  const at = (-k * Math.PI) / 2;
+/** The angle nearest `from` that brings slice `k` of the wheel up. */
+export function sliceUp(k: number, from: number): number {
+  const at = (-k * 2 * Math.PI) / SIGNS.length;
   return at + Math.round((from - at) / (2 * Math.PI)) * 2 * Math.PI;
 }
 
-/** The wind moves the bookmark, vane and cups; the wheel turns to the sky's next mood; now and then the lid rattles. */
+/** The wind moves the bookmark, vane and cups; the wheel turns to the weather that comes next; now and then the lid rattles. */
 export function harbourDrive(at: WorksSpot): Drive {
   let wheel: number | null = null;
   let spin = 0;
@@ -318,8 +322,8 @@ export function harbourDrive(at: WorksSpot): Drive {
     const gust = gustAt(at.x, at.z, t);
     rig.turn(0, 'X', -0.03 - gust * 0.22 - Math.sin(t * 1.3) * 0.02);
     const k = SIGNS.indexOf(works.forecast());
-    wheel ??= quarterUp(k, 0);
-    wheel += (quarterUp(k, wheel) - wheel) * Math.min(1, dt * 0.9);
+    wheel ??= sliceUp(k, 0);
+    wheel += (sliceUp(k, wheel) - wheel) * Math.min(1, dt * 0.9);
     rig.turn(1, 'Z', wheel + Math.sin(t * 0.6) * 0.015);
     rig.turn(2, 'Y', upwind + Math.sin(t * 0.7) * 0.1 + gust * 0.25);
     spin = (spin + dt * (0.7 + gust * 5)) % (2 * Math.PI);

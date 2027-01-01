@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Group, PerspectiveCamera, type Object3D } from 'three';
+import { DirectionalLight, Group, HemisphereLight, PerspectiveCamera, type Object3D } from 'three';
 import { seededRandom } from '../../src/world/random';
 import { boatAt, sail, Sail, type BoatState, type SailEvents } from '../../src/sea/boat-motion';
 import { Logbook } from '../../src/sea/logbook';
@@ -194,10 +194,12 @@ describe('sea phenomena (FLAWS4 #15, T2683)', { timeout: 60_000 }, () => {
   });
 
   it('storm cell: darkens the sky, heavies the swell, then passes', () => {
-    const lights = { sun: { intensity: 2.8 }, hemi: { intensity: 1.45 } };
+    const lights = { sun: new DirectionalLight(), hemi: new HemisphereLight() };
     const s = sea();
     const w = new Weather({ ...({} as SeaEnv), events: s.events, add: () => undefined } as SeaEnv, { islands, ports, target: () => null, busy: () => false }, 'lots', 30, lights);
     const ph = new Phenomena({ kit: {} as SeaEnv['kit'], tier: 'medium', events: s.events, pacer: s.pacer, add: () => undefined, splash: () => undefined, sparkle: () => undefined, play: () => undefined } as SeaEnv, w.plan, { islands, ports, target: () => null, busy: () => false }, w, { boat: s.boat, spin: () => undefined }, null);
+    w.update(s.ctx, DT);
+    const fair = lights.sun.intensity;
     ph.force('storm', s.ctx);
     let dark = 1;
     let swell = 0;
@@ -207,7 +209,7 @@ describe('sea phenomena (FLAWS4 #15, T2683)', { timeout: 60_000 }, () => {
       sail(s.boat, Math.sin(0.6), Math.cos(0.6), false, false, DT, [], ev);
       ph.update(s.ctx, DT);
       w.update(s.ctx, DT);
-      dark = Math.min(dark, lights.sun.intensity / 2.8);
+      dark = Math.min(dark, lights.sun.intensity / fair);
       swell = Math.max(swell, ph.swell.amp);
     }
     expect(ph.running).toBeNull();
@@ -217,7 +219,7 @@ describe('sea phenomena (FLAWS4 #15, T2683)', { timeout: 60_000 }, () => {
       ph.update(s.ctx, DT);
       w.update(s.ctx, DT);
     }
-    expect(lights.sun.intensity).toBeCloseTo(2.8, 3);
+    expect(lights.sun.intensity).toBeCloseTo(fair, 3);
     expect(ph.swell.amp).toBe(0);
   });
 

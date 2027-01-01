@@ -6,7 +6,7 @@ import { toPort } from '../../src/sea/harbour';
 import { hubIsland } from '../../src/hub/hub-island';
 import { groundY, onIsland, PLAZA, STREETS, STREET_HALF, type UV } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HOUSES, HUB_ISLAND_R, HUB_WORLD, hubSpots, SHOPS, shopDiscs, shopDoor } from '../../src/hub/hub-layout';
-import { kettleFar, storyFar, weatherFar, harbourParts, kettle, SIGNS, quarterUp, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
+import { kettleFar, storyFar, weatherFar, harbourParts, kettle, SIGNS, sliceUp, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import type { ShopParts } from '../../src/hub/hub-shops';
 import { machineFar, masterTailorParts, sewingMachine } from '../../src/world/trades/sewing-machine';
 import { masterBuilderParts, shipFar, shipYard } from '../../src/world/trades/ship-yard';
@@ -95,9 +95,9 @@ describe('the hub shops (T2809)', () => {
 
   it('turns the sign of the next mood up to the pointer the short way', () => {
     SIGNS.forEach((_, k) => {
-      const a = quarterUp(k, 7);
+      const a = sliceUp(k, 7);
       expect(Math.abs(a - 7)).toBeLessThanOrEqual(Math.PI + 1e-9);
-      expect(Math.cos((k * Math.PI) / 2 + a)).toBeCloseTo(1);
+      expect(Math.cos((k * 2 * Math.PI) / SIGNS.length + a)).toBeCloseTo(1);
     });
   });
 

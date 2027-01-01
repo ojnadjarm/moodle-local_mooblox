@@ -1,5 +1,6 @@
 import { Mesh, MeshLambertMaterial, type BufferGeometry, type Object3D } from 'three';
 import { WATER_Y } from '../world/dressing';
+import { GROUND_UNIFORMS, SNOW_RGB } from '../world/climate-look';
 import { shadeIsles, type Haze } from '../world/haze';
 import type { IsleShape } from './isle-shapes';
 import { WALL, type Harbour } from './ports';
@@ -145,8 +146,8 @@ function shapeMesh(geometry: BufferGeometry, { gone, pale }: Pick<Slot, 'gone' |
   const material = new MeshLambertMaterial({ vertexColors: true, transparent: true });
   material.defines = { ISLE_SHAPE: '' };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uGone: gone, uShut: pale });
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float foam;\nvarying float vFoam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFoam = foam;');
+    Object.assign(shader.uniforms, { uGone: gone, uShut: pale, uLie: GROUND_UNIFORMS.uLie });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float foam;\nvarying float vFoam;\nuniform vec2 uLie;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFoam = foam;\nvColor.xyz = mix(vColor.xyz, ${SNOW_RGB}, 0.8 * uLie.x * smoothstep(0.3, 0.8, objectNormal.y));`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFoam;\nuniform float uGone;').replace('#include <fog_fragment>', /* glsl */ `#include <fog_fragment>
       if (vFoam > 0.5) gl_FragColor.rgb = mix(linearToOutputTexel(vec4(vec3(0.93, 0.97, 1.0), 1.0)).rgb, linearToOutputTexel(vec4(vHazeSky, 1.0)).rgb, 0.2 + 0.8 * smoothstep(280.0, 380.0, length(vHazeWorld.xz - hazeCentre.xz)));
       gl_FragColor.a = (1.0 - uGone) * (vFoam > 0.5 ? 1.0 - vIsle.y : 1.0);

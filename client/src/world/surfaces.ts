@@ -6,6 +6,9 @@ export const Surface = {
   sand: 10, paving: 11, meadow: 12, cliff: 13, bark: 14, hedge: 15, floor: 16, cloth: 17,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
+/** Added to a surface id: leaves that take the season's colour (foliage does by itself), or leaves that stay as they are. */
+export const TURNS = 0.25;
+export const EVERGREEN = 0.5;
 
 /** Per atlas layer (index = surface id): metres one tile covers and how strongly it marks the vertex colour. */
 export const ATLAS_LAYERS: readonly { readonly metres: number; readonly strength: number }[] = [

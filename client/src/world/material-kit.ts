@@ -13,9 +13,10 @@ import {
   type Material,
   type Texture,
 } from 'three';
+import { BARE_UNIFORMS, GROUND_UNIFORMS, SEASON_GLSL, SNOW_RGB } from './climate-look';
 import { plantMaterial } from './planting';
 import { surfaceAtlas } from './surface-atlas';
-import { ATLAS_LAYERS, GRAIN, LAWN_TONE, Surface } from './surfaces';
+import { ATLAS_LAYERS, EVERGREEN, GRAIN, LAWN_TONE, Surface, TURNS } from './surfaces';
 import { BROOK_FRAGMENT, BROOK_VERTEX, WATER_CODE, WATER_FRAGMENT, WATER_PARS, WATER_VERTEX } from './water-motion';
 import { GUST_GLSL, WIND } from './wind';
 
@@ -24,8 +25,10 @@ export type MaterialTier = 'standard' | 'low';
 
 /** Flyweight: the few shared materials of the whole world; parts carry colour as vertex colours. */
 export class MaterialKit {
-  /** Smooth plastic for every part. */
+  /** Smooth plastic for every part of the land: the season colours it and snow lies on it. */
   readonly plastic: Material;
+  /** The same plastic out of the season's reach, for activities, boats and keepers: they stand out from snow and leaves. */
+  readonly bare: Material;
   /** Plastic with the stud normal map, for baseplate tops (uv in studs). */
   readonly studs: Material;
   /** Unlit, over-bright vertex colour for lamps and lanterns (bloom source on the high tier). */
@@ -34,7 +37,9 @@ export class MaterialKit {
   readonly glowInstanced: Material;
   /** Kit-model dressing: vertex colours plus a wind sway in the vertex shader, weighted by the `sway` attribute. */
   readonly scenery: Material;
-  /** The scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
+  /** Scenery out of the season's reach: what swims and what is found. */
+  readonly sceneryBare: Material;
+  /** The bare scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
   readonly sceneryInstanced: Material;
   /** Plastic for the moving parts of buildings (`clockwork.ts`), a program of its own: they are skinned. */
   readonly jointed: Material;
@@ -49,16 +54,20 @@ export class MaterialKit {
     this.atlas = { value: typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined' ? null : surfaceAtlas(tier === 'low' ? 256 : 512, tier === 'low') };
     this.plastic = plasticMaterial(tier, null);
     withAtlas(this.plastic, this.atlas, 'mooblox-plastic');
+    this.bare = plasticMaterial(tier, null);
+    withAtlas(this.bare, this.atlas, 'mooblox-plastic', BARE_UNIFORMS);
     this.studs = plasticMaterial(tier, studNormalMap());
     withAtlas(this.studs, this.atlas, 'mooblox-plastic');
     this.glow = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(tier === 'low' ? 1 : 2.5) });
     this.glowInstanced = this.glow.clone();
     this.scenery = swayMaterial(tier, this.time);
     withAtlas(this.scenery, this.atlas, 'mooblox-sway');
+    this.sceneryBare = swayMaterial(tier, this.time);
+    withAtlas(this.sceneryBare, this.atlas, 'mooblox-sway', BARE_UNIFORMS);
     this.sceneryInstanced = swayMaterial(tier, this.time);
-    withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway');
+    withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway', BARE_UNIFORMS);
     this.jointed = plasticMaterial(tier, null);
-    withAtlas(this.jointed, this.atlas, 'mooblox-plastic');
+    withAtlas(this.jointed, this.atlas, 'mooblox-plastic', BARE_UNIFORMS);
     this.plants = plantMaterial(this.time, tier === 'low');
   }
 
@@ -164,13 +173,14 @@ const glslFloats = (k: 'metres' | 'strength'): string =>
  * it, else from its colour and slope; brick facing up is paving), maps it by the dominant axis of the object-space normal (`GRAIN` tops along
  * their tilted normal) and fades it with distance;
  * the fragment does one fetch that multiplies the vertex colour (alpha accents replace it), lawns a second for broad tone swathes and clumps. No extra draws.
+ * The climate works here too: leaves and lawn take the season's colours, rain darkens what faces up, snow lies on it in drifts.
  */
-function withAtlas(m: Material, atlas: { value: DataArrayTexture | null }, key: string): void {
+function withAtlas(m: Material, atlas: { value: DataArrayTexture | null }, key: string, climate: typeof GROUND_UNIFORMS = GROUND_UNIFORMS): void {
   if (!atlas.value) return;
   const before = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms['uAtlas'] = atlas;
+    Object.assign(shader.uniforms, { uAtlas: atlas }, climate);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -181,6 +191,8 @@ varying vec2 vAtlasUv;
 varying float vAtlasK;
 varying float vAtlasFade;
 varying vec2 vLawnUv;
+varying float vSnow;
+${SEASON_GLSL}
 const float ATLAS_SCALE[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('metres')});
 const float ATLAS_STRENGTH[${ATLAS_LAYERS.length}] = float[${ATLAS_LAYERS.length}](${glslFloats('strength')});
 float atlasLayer(vec3 lin, float ny) { // twin: colourLayer (surfaces.ts)
@@ -206,6 +218,8 @@ float atlasLayer(vec3 lin, float ny) { // twin: colourLayer (surfaces.ts)
         `#include <begin_vertex>
 bool atlasGrain = surface > ${GRAIN - 0.5};
 float atlasS = atlasGrain ? surface - ${GRAIN}.0 : surface;
+float atlasRole = fract(atlasS);
+atlasS -= atlasRole;
 vAtlasLayer = atlasS > 0.5 ? atlasS : atlasLayer(color.rgb, normalize(objectNormal).y);
 if (abs(vAtlasLayer - ${Surface.brick}.0) < 0.5 && normalize(objectNormal).y > 0.7) vAtlasLayer = ${Surface.floor}.0;
 int atlasI = int(vAtlasLayer + 0.5);
@@ -216,7 +230,14 @@ vAtlasUv = (atlasN.y >= max(atlasN.x, atlasN.z) ? atlasTop : (atlasN.x >= atlasN
 vAtlasK = ATLAS_STRENGTH[atlasI];
 vec3 atlasW = (modelMatrix * vec4(position, 1.0)).xyz;
 vLawnUv = mat2(0.8, 0.6, -0.6, 0.8) * atlasW.xz * ${(1 / LAWN_TONE.metres).toFixed(5)};
-vColor.xyz *= 1.0 + 0.07 * sin(atlasW.x * 0.13 + atlasW.z * 0.07) * cos(atlasW.z * 0.11 - atlasW.x * 0.05);`,
+vColor.xyz *= 1.0 + 0.07 * sin(atlasW.x * 0.13 + atlasW.z * 0.07) * cos(atlasW.z * 0.11 - atlasW.x * 0.05);
+float atlasUp = normalize(objectNormal).y;
+if (atlasRole > 0.1 ? atlasRole < ${((TURNS + EVERGREEN) / 2).toFixed(3)} : atlasS > 0.5 && atlasI == ${Surface.foliage} && atlasW.y > 0.02) vColor.xyz = climateLeaf(vColor.xyz, atlasW.xz);
+else if (atlasS > 0.5 && (atlasI == ${Surface.grass} || atlasI == ${Surface.meadow})) vColor.xyz = climateLawn(vColor.xyz);
+float atlasOpen = openSky(atlasW) * smoothstep(-0.9, -0.1, atlasW.y)${key === 'mooblox-sway' ? ` * step(sway, ${WATER_CODE.toFixed(2)})` : ''};
+vColor.xyz *= 1.0 - 0.22 * uLie.y * atlasOpen * max(atlasUp, 0.0);
+bool atlasWalk = atlasI == ${Surface.brick} || atlasI == ${Surface.ground} || atlasI == ${Surface.paving} || atlasI == ${Surface.floor};
+vSnow = uLie.x * atlasOpen * smoothstep(0.4, 0.8, atlasUp) * (atlasWalk ? 0.48 : 1.0);`,
       )
       .replace(
         '#include <project_vertex>',
@@ -233,7 +254,8 @@ flat varying float vAtlasLayer;
 varying vec2 vAtlasUv;
 varying float vAtlasK;
 varying float vAtlasFade;
-varying vec2 vLawnUv;`,
+varying vec2 vLawnUv;
+varying float vSnow;`,
       )
       .replace(
         '#include <color_fragment>',
@@ -246,7 +268,11 @@ if (abs(vAtlasLayer - ${Surface.grass}.0) < 0.5 || abs(vAtlasLayer - ${Surface.m
   atlasK *= mix(${LAWN_TONE.blades.map((v) => v.toFixed(2)).join(', ')}, lawn.y + 0.5);
 }
 diffuseColor.rgb *= 1.0 + (atlasT.r - 0.5) * 2.0 * atlasK;
-diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);`,
+diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAtlasFade);
+if (vSnow > 0.0) {
+  float drift = texture(uAtlas, vec3(vLawnUv * 2.6, ${Surface.grass}.0)).g - 0.5;
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_RGB}, 0.95 * smoothstep(0.3, 0.62, vSnow + drift * 0.7));
+}`,
       );
   };
   const prior = m.customProgramCacheKey.bind(m);

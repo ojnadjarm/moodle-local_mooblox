@@ -1,3 +1,4 @@
+import type { Climate } from '../world/climate';
 import type { Circle } from '../world/layout';
 
 /** The sky's moods, one at a time, only to look at. */
@@ -131,6 +132,18 @@ export interface PlanNow {
   readonly ports: readonly Point[];
   /** Half the horizontal view (rad). */
   readonly half?: number;
+  /** What the world's weather allows out at sea; absent: everything. */
+  readonly fits?: (kind: WeatherKind | PhenomenonKind) => boolean;
+}
+
+/** What the sea may show under the weather over the islands, so that they never say two things: no sun rays or warm showers in the cold, no blue-sky moods under closed clouds. */
+export function fitsClimate(kind: WeatherKind | PhenomenonKind, c: Pick<Climate, 'now' | 'cold' | 'season'>): boolean {
+  const { cloud, wind } = c.now;
+  if (kind === 'rays') return !c.cold && cloud < 0.5;
+  if (kind === 'shower') return c.season !== 'winter' && !c.cold && cloud < 0.6;
+  if (kind === 'thunderhead') return c.season !== 'winter' && !c.cold && (cloud >= 0.2 || c.season === 'summer');
+  if (kind === 'fog') return wind < 0.75;
+  return kind !== 'storm' || (c.season !== 'winter' && !c.cold);
 }
 
 const SKY_KINDS: readonly WeatherKind[] = ['shower', 'fog', 'rays', 'thunderhead'];
@@ -149,30 +162,20 @@ export class WeatherPlan {
   private seaWait: number = WEATHER.seaFirstM;
   private last: WeatherKind | null = null;
   private bag: PhenomenonKind[] = [];
-  private drawn: WeatherKind | null = null;
 
   constructor(
     private readonly rand: () => number,
     public level: WeatherLevel = 'lots',
   ) {}
 
-  /** The mood that comes next: drawn ahead, so that a forecast can show it. */
-  get next(): WeatherKind {
-    if (!this.drawn || (this.level === 'calm' && this.drawn === 'thunderhead')) {
-      const kinds = SKY_KINDS.filter((k) => k !== this.last && (this.level === 'lots' || k !== 'thunderhead'));
-      this.drawn = kinds[Math.floor(this.rand() * kinds.length)]!;
-    }
-    return this.drawn;
-  }
-
   /** Sky: advances one frame; returns a mood to start now, or null. */
   step(_dt: number, now: PlanNow): WeatherSpot | null {
     if (this.demo || this.running || !now.afloat) return null;
     this.wait -= now.moved;
     if (this.wait > 0 || now.busy) return null;
-    const kind = this.next;
-    this.drawn = null;
-    const spot = placeFeature(kind, now.boat, now.target, now.islands, now.ports, this.rand, now.half);
+    const kinds = SKY_KINDS.filter((k) => k !== this.last && (this.level === 'lots' || k !== 'thunderhead') && (now.fits?.(k) ?? true));
+    const kind = kinds[Math.floor(this.rand() * kinds.length)];
+    const spot = kind && placeFeature(kind, now.boat, now.target, now.islands, now.ports, this.rand, now.half);
     if (!spot) {
       this.wait = WEATHER.retryM;
       return null;
@@ -195,9 +198,11 @@ export class WeatherPlan {
     if (this.seaWait > 0 || now.busy) return null;
     if (!this.bag.length) this.bag = shuffle([...SEA_KINDS], this.rand);
     const kind = this.bag[this.bag.length - 1]!;
-    const spot = placePhenomenon(kind, now.boat, now.target, now.islands, now.ports, this.rand, now.half);
+    const spot = (now.fits?.(kind) ?? true) && placePhenomenon(kind, now.boat, now.target, now.islands, now.ports, this.rand, now.half);
     if (!spot) {
       this.seaWait = WEATHER.retryM;
+      // One the weather has no room for lets the others go first.
+      if (now.fits?.(kind) === false) this.bag.unshift(this.bag.pop()!);
       return null;
     }
     this.bag.pop();

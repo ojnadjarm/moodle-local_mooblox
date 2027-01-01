@@ -38,6 +38,9 @@ import { unpackGeometry } from '../world/geometry-pack';
 import { BEASTS, PLAZA_BEAST, WATER_Y, type Dressing, type Redesign } from '../world/dressing';
 import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
+import { climate } from '../world/climate';
+import { GROUND_UNIFORMS, showClimate } from '../world/climate-look';
+import { Falling } from '../world/falling';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
 import { Haze, installHaze, keepClear } from '../world/haze';
@@ -100,7 +103,9 @@ import { ballHit, Pointing, type Lead, type PointTarget } from '../interaction/p
 import { HARBOUR_DISC, keeperPoint, landingOf, PORT, portPoint, seaRoute, WALL, type Harbour, type Pose } from '../sea/ports';
 import { Hop } from '../travel/hop';
 import { HopRainbow } from '../sea/hop-rainbow';
+import { H, HALL } from '../hub/dragon-tower';
 import { reducedMotion } from '../hub/portal';
+import { TOWER_Z } from '../hub/tower-dragon';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { MarkLight, markSpot, type LightAt } from '../sea/mark-light';
@@ -188,11 +193,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const settings = QUALITY[tier];
   installHaze();
   const kit = new MaterialKit(settings.materials);
-  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
+  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
   // The light over the student's own mark, and the way to it, which the ground and the sea themselves show.
   const markLight = new MarkLight();
   const way = new Way(markLight);
-  for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.plants]) way.onGround(m);
+  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.plants]) way.onGround(m);
   const look = CAMPUS;
   const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
@@ -376,6 +381,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const effects = new SeaEffects((o) => stage.add(o), tier);
   const { splashes, sparkles } = effects;
   const fireworks = (x: number, z: number): void => effects.fireworks(x, z);
+  const falling = new Falling(tier === 'low', (x, z) => groundAt(collider, x, z, stage.camera.position.y + 1) ?? WATER_Y);
+  stage.add(falling.group);
+  falling.grow(dressing.trees.filter((t) => t.sheds));
 
   // The boat.
   let boatLook: BoatLook = decodeBoat(deps.boat);
@@ -489,6 +497,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // Compiled now: the first storm costs no long frame.
   const bigWaves = phenomena.swell.drawnWith();
   if (bigWaves) warmup.compile(bigWaves, stage.camera, stage.scene, settings.post);
+  // The one roof a kid walks under: the dragon's hall.
+  const hall = dressing.dragon;
+  if (hall) GROUND_UNIFORMS.uDry.value.set(hall.x + TOWER_Z * Math.sin(hall.yaw), hall.z + TOWER_Z * Math.cos(hall.yaw), HALL.r, hall.y + H.eaves);
+  else GROUND_UNIFORMS.uDry.value.set(0, 0, 0, 0);
+  showClimate(climate);
+  warmup.compile(falling.group, stage.camera, stage.scene, settings.post);
   const hopLight = new HopRainbow();
   stage.add(hopLight.mesh);
   warmup.compile(hopLight.mesh, stage.camera, stage.scene, settings.post);
@@ -537,7 +551,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     Object.assign(state, boatAt(h.berth.x, h.berth.z, h.berth.yaw));
   };
   // The rainbow keepers: one on every quay, hopping the kid to any island of the course, the boat along.
-  const teleporter = await Teleporter.create(avatars, ports, kit.plastic, (k) => {
+  const teleporter = await Teleporter.create(avatars, ports, kit.bare, (k) => {
     k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
     stage.add(k.avatar.root);
   });
@@ -952,7 +966,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const start = { x: startAt.x, z: startAt.z, face: startFace };
   let viewDressing = { ...dressing, start };
   const works = new HomeWorks();
-  works.forecast = () => weather.plan.next;
+  works.forecast = () => climate.forecast;
   /** Rings the Timekeeper's bell for a section finished since the last look, here or on Moodle's own pages. */
   const ringFor = (w: WorldData): void => {
     if (!deps.home && save.ring(w.sections.filter((s) => tracked(s) > 0 && finished(s)).map((s) => s.id))) works.call();
@@ -1094,6 +1108,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const kept = was.districts;
     dressing = { ...mergeDressing(dressing, d, near), districts: d.districts.map((x, i) => (fresh.includes(i) ? x : (kept[i] ?? x))), draws: d.draws, occupancy: { hits: (x, z, r) => (near(x, z) ? d : was).occupancy.hits(x, z, r) } };
     viewDressing = { ...dressing, start };
+    falling.grow(dressing.trees.filter((t) => t.sheds));
     const parts = islandBuilder.zoneParts(next, l, fresh);
     for (const i of fresh) {
       const b = builds[i];
@@ -1136,7 +1151,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       pickupSets.push(finds);
       sightSets.push(sights);
       systems.push(finds, sights);
-      void teleporter.more(avatars, newPorts, kit.plastic, (k) => {
+      void teleporter.more(avatars, newPorts, kit.bare, (k) => {
         k.avatar.root.traverse((o) => (o.castShadow = settings.shadows && tier !== 'low'));
         stage.add(k.avatar.root);
       });
@@ -1187,6 +1202,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     budget.begin();
     ctx.time += dt;
     kit.time.value = ctx.time;
+    climate.step(dt, corner.busy());
+    const loose = showClimate(climate);
     water.uniforms['uTime']!.value = ctx.time;
     const afloat = mode !== 'walk';
     ctx.afloat = afloat;
@@ -1463,6 +1480,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       );
     }
     stage.focusShadow(focus.x, focus.z, 30);
+    falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, dt);
     stage.render();
     budget.end();
     frames++;

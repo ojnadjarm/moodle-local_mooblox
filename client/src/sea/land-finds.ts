@@ -18,7 +18,7 @@ export class LandFinds implements SeaSystem {
   constructor(private readonly env: SeaEnv, finds: readonly LandFind[], private readonly kid: { readonly x: number; readonly y: number; readonly z: number }, taken: (id: number) => boolean) {
     const shape = (f: LandFind): BufferGeometry => (f.what === 'star' ? collectibleGeometry('star').translate(0, 0.34, 0) : f.what === 'chest' ? chestGeometry() : bottleGeometry());
     this.meshes = finds.map((f) => {
-      const mesh = new Mesh(shape(f), f.what === 'star' ? env.kit.glow : env.kit.scenery);
+      const mesh = new Mesh(shape(f), f.what === 'star' ? env.kit.glow : env.kit.sceneryBare);
       mesh.name = 'land-find';
       mesh.position.set(f.x, f.y, f.z);
       mesh.rotation.y = f.yaw;

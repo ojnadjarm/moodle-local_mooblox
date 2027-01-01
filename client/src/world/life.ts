@@ -44,6 +44,7 @@ import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './cl
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
+import { climate, smooth } from './climate';
 import { GpuWarmup } from './gpu-warmup';
 import { petalCount, petalGeometry, Petals, type PetalTree } from './petals';
 import { QUALITY } from '../perf/quality';
@@ -328,7 +329,7 @@ function groundAreas(view: WorldView, list: readonly Critter[], reach: number): 
   return { area: new Float64Array(out), from };
 }
 
-/** Butterflies: two flapping two-sided wings per instance (scenery material, no extra shader), round flower beds and fountains; they scatter up from the player. */
+/** Butterflies: two flapping two-sided wings per instance (scenery material, no extra shader), round flower beds and fountains; they scatter up from the player and are gone while it rains or snows. */
 function butterflies(view: WorldView, list: readonly Critter[], teardown: (() => void)[]): Mover {
   const per = 2;
   const flat = new BufferGeometry();
@@ -352,8 +353,10 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
   const calm = calmCritters(list, tune);
   const m = new Object3D();
   return (t, dt) => {
+    const { rain, snow, lying } = climate.now;
+    const out = 1 - smooth(Math.max(rain, snow, lying));
     let n = 0;
-    for (let i = 0; i < list.length; i++) {
+    for (let i = 0; out > 0 && i < list.length; i++) {
       const c = list[i]!;
       if (!view.sees(c.x, c.z)) continue;
       const asleep = calm.asleep(i, c);
@@ -372,7 +375,7 @@ function butterflies(view: WorldView, list: readonly Critter[], teardown: (() =>
           m.position.set(bx + state[o + C.ox]!, bob + rise(state, j, tune), bz + state[o + C.oz]!);
         }
         m.rotation.set(0, -a, 0);
-        m.scale.set(Math.abs(Math.sin(t * 14 + p)) * 0.9 + 0.1, 1, 1);
+        m.scale.set((Math.abs(Math.sin(t * 14 + p)) * 0.9 + 0.1) * out, out, out);
         m.updateMatrix();
         mesh.setMatrixAt(n++, m.matrix);
       }

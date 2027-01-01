@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { puffAt, Smoke, WIND, type Puff, type SmokeSource } from '../../src/world/smoke';
+import { puffAt, Smoke, type Puff, type SmokeSource } from '../../src/world/smoke';
+import { WIND } from '../../src/world/wind';
 
 const puff = (): Puff => ({ dx: 0, dy: 0, dz: 0, size: 0, alpha: 0 });
 
@@ -17,7 +18,7 @@ describe('smoke puffs', () => {
       expect(ps[20]!.alpha).toBe(0);
       expect(Math.max(...ps.map((p) => p.alpha))).toBeLessThanOrEqual(1);
       const end = ps[20]!;
-      expect(end.dx * WIND.x + end.dz * WIND.z).toBeGreaterThan(0);
+      expect(end.dx * WIND.value.x + end.dz * WIND.value.y).toBeGreaterThan(0);
       expect(end.size / ps[0]!.size).toBeGreaterThan(3);
     });
   }

@@ -25,7 +25,7 @@ const gunwale = (type: BoatType) => PLANS[type].frames.flatMap(([z, beam, rim]) 
 async function makeBoat(type: BoatType) {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
   const { Boat } = await import('../../src/sea/boat');
-  return new Boat({ plastic: new MeshBasicMaterial(), glow: new MeshBasicMaterial(), textured: () => new MeshBasicMaterial() } as never, { ...DEFAULT_BOAT, type });
+  return new Boat({ bare: new MeshBasicMaterial(), glow: new MeshBasicMaterial(), textured: () => new MeshBasicMaterial() } as never, { ...DEFAULT_BOAT, type });
 }
 
 describe('the sea never shows inside the boat (FLAWS4 #14)', () => {

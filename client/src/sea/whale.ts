@@ -26,7 +26,7 @@ export class Whale implements Surprise {
   private readonly at = { x: 0, z: 0, yaw: 0 };
 
   constructor(private readonly env: SeaEnv) {
-    this.mesh = new Mesh(whaleGeometry(), env.kit.scenery);
+    this.mesh = new Mesh(whaleGeometry(), env.kit.sceneryBare);
     this.mesh.visible = false;
     env.add(this.mesh);
   }

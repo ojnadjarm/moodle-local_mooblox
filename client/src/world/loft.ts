@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Surface, type SurfaceId } from './surfaces';
+import { Surface } from './surfaces';
 
 /** One cut through a body: its centre, half width and half height; `c` is how much of each corner is cut away (0..1). */
 export interface Cut {
@@ -106,7 +106,7 @@ export function painted(pos: readonly number[], col: readonly number[]): BufferG
 }
 
 /** Tags every vertex with one painted surface (`Surface.metal` = plain colour). */
-export function tag(g: BufferGeometry, s: SurfaceId): BufferGeometry {
+export function tag(g: BufferGeometry, s: number): BufferGeometry {
   g.setAttribute('surface', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(s), 1));
   return g;
 }

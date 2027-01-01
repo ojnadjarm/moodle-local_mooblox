@@ -1,6 +1,7 @@
 import { inFrom, type Island } from './coast';
 import { onDeck, type Dressing } from './dressing';
-import { BRIDGE, landReach } from './land-plan';
+import { segmentDistance } from './island-layout';
+import { BRIDGE, landReach, WALK_HALF } from './land-plan';
 import type { WorldLayout } from './layout';
 
 const PLAYER = 0.5;
@@ -11,15 +12,19 @@ const OUT = 12;
 const BANK = 0.25;
 const FEET = [4, 3] as const;
 const LANE = 0.4;
+/** Half the middle of a brick walk (m), a cell clear of its kerbs. */
+const BRICK = WALK_HALF - CELL;
 
 /** What of a dressing a walk grid reads. */
-type Ground = Pick<Dressing, 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams' | 'decks'>>;
+type Ground = Pick<Dressing, 'obstacles'> & Partial<Pick<Dressing, 'start' | 'landings' | 'streams' | 'decks' | 'paths'>>;
 
 /** Cells the player's centre can stand on (island discs minus solid footprints) and those reached from the start. */
 export class WalkGrid {
   readonly grid: Uint8Array;
   /** Cells in a stream's water: walkable, but a walk goes round by the bridge when that is near. */
   readonly wet: Uint8Array;
+  /** Cells on a brick walk, which covers a stream it crosses. */
+  readonly brick: Uint8Array;
   /** Cells by a stream's bridge and along the middle of its deck: a walk needs no margin there, between lamps and parapets. */
   readonly near: Uint8Array;
   readonly w: number;
@@ -41,6 +46,7 @@ export class WalkGrid {
     this.h = Math.ceil((Math.max(...islands.map((c) => c.z + c.radius)) + OUT - this.minZ) / CELL);
     this.grid = new Uint8Array(this.w * this.h);
     this.wet = new Uint8Array(this.w * this.h);
+    this.brick = new Uint8Array(this.w * this.h);
     this.near = new Uint8Array(this.w * this.h);
     for (const c of islands) {
       const r = c.radius + OUT;
@@ -57,6 +63,10 @@ export class WalkGrid {
     for (const o of dressing.obstacles) {
       const r = o.r + PLAYER;
       this.paint(o.x - r, o.z - r, o.x + r, o.z + r, (x, z) => Math.hypot(x - o.x, z - o.z) < r, 0);
+    }
+    for (const s of dressing.paths ?? []) {
+      const r = BRICK;
+      this.paint(Math.min(s.ax, s.bx) - r, Math.min(s.az, s.bz) - r, Math.max(s.ax, s.bx) + r, Math.max(s.az, s.bz) + r, (x, z) => segmentDistance(x, z, s) <= BRICK, 1, this.brick);
     }
     for (const { water, bridge: b } of dressing.streams ?? []) {
       for (let k = 1; k < water.length; k++) {
@@ -81,6 +91,7 @@ export class WalkGrid {
       along(this.near, BRIDGE.wide, 1, 0);
       along(this.near, LANE, 1, 1);
     }
+    for (let c = 0; c < this.wet.length; c++) if (this.brick[c]) this.wet[c] = 0;
   }
 
   /** Grid index of the cell nearest (x, z). */

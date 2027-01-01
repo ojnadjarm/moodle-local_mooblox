@@ -1069,6 +1069,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const hill = zone ? zoneFrame(zone).at(...beastSpot(zone.plots.length, zone.radius, 0, 0, kind === 'whale')) : circles[from]!;
     const { x, z, yaw } = ports[to]!;
     finish.island = to === from ? null : to;
+    // Finished without ever landing there: it has its colours all the same.
+    wakeNow(from);
     paused.frozen = true;
     if (mouse) mouse.still = true;
     works.call();

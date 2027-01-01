@@ -240,7 +240,15 @@ if ($options['reset-path']) {
     }
     cache::make('core', 'completion')->purge();
     cache::make('core', 'coursecompletion')->purge();
-    (new \local_flow\path\lock_enrolment())->sync_path((int) $path->id);
+    // A course that opened stays open: the path starts over only for who is not in it.
+    $lock = new \local_flow\path\lock_enrolment();
+    foreach ($pathcourses as $course) {
+        $instance = $lock->instance((int) $course->id, (int) $path->id);
+        if ($instance && $DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $learner])) {
+            enrol_get_plugin('self')->unenrol_user($instance, $learner);
+        }
+    }
+    $lock->sync_path((int) $path->id);
     cli_writeln('agent-fx-path: no path course finished');
 }
 // A course that changes shape (T2806): an open section "Bonus bay" with one page added to Voyage 1, or taken away.

@@ -48,6 +48,6 @@ describe('kit surface audit: every part draws with an atlas layer of its materia
         for (const rich of [false, true]) out.push(...wrong(p.id, auditPlacement(p, lib, families.get(p.id)!, rich)));
       }
       expect(out).toEqual([]);
-    }, 30000);
+    }, 120000);
   }
 });

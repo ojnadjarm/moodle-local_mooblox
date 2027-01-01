@@ -172,7 +172,7 @@ async function rig(name) {
   const sailed = await page.evaluate(() => ({ mode: window.mooblox.mode, x: window.mooblox.boat.x, z: window.mooblox.boat.z }));
   await shot(page, '3-sail');
   const metres = Math.hypot(sailed.x - cast.x, sailed.z - cast.z);
-  check('boards at the hub port and sails', cast.mode === 'sail' && metres > 5, `${cast.mode}, ${metres.toFixed(1)} m under sail; step ${step.x.toFixed(0)},${step.z.toFixed(0)}`);
+  check('boards at the hub port and sails', sailed.mode === 'sail' && metres > 5, `${sailed.mode}, ${metres.toFixed(1)} m under sail; step ${step.x.toFixed(0)},${step.z.toFixed(0)}`);
   const target = await page.evaluate(() => {
     const m = window.mooblox;
     const i = m.islands.findIndex((s) => s.section && s.section.number > 0 && s.section.available && !s.awake);
@@ -215,7 +215,7 @@ async function rig(name) {
   const picked = await page.evaluate(() => {
     const sw = document.querySelector('.mooblox-yard .mooblox-swatch[data-part="hull"][aria-pressed="false"]');
     sw?.click();
-    return sw?.dataset.option ?? '';
+    return sw ? Number(sw.dataset.option).toString(16).padStart(6, '0') : '';
   });
   await shot(page, '7-yard');
   await page.keyboard.press('Escape');
@@ -240,7 +240,7 @@ async function rig(name) {
   const memo = sea[`mooblox-sea-${course}`] ?? {};
   const book = sea[`mooblox-sea-log-${course}`] ?? {};
   const docked = (book.entries ?? []).some((e) => e.kind === 'arrive' && e.name === target.name);
-  check('reload keeps progress (island awake, docked port in the log, boat)', kept.awake && (memo.awake ?? []).includes(target.section) && docked && kept.boat.includes((picked.split(' ').pop() ?? '#').replace('#', '')), `awake ${kept.awake}, log ${(book.entries ?? []).length}, boat ${kept.boat.slice(0, 24)}`);
+  check('reload keeps progress (island awake, docked port in the log, boat)', kept.awake && (memo.awake ?? []).includes(target.section) && docked && kept.boat.includes(picked), `awake ${kept.awake}, log ${(book.entries ?? []).length}, boat ${kept.boat.slice(0, 24)}`);
 
   // 7. The Demo.
   await page.goto(`${play}&seademo=1`);

@@ -253,7 +253,13 @@ try {
   const lobby = (await state()).course;
   if (rig !== 'keys' && part !== 'course') {
     await calm('in the Lobby');
-    // The board stands beside the start: a press on the board itself.
+    // The start faces the town: the kid turns to the board beside it, then presses the board itself.
+    await page.evaluate(() => {
+      const { player, pointing } = window.mooblox;
+      const p = player.body.position, t = pointing.target('fixture:Departure board');
+      player.teleport(p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z));
+    });
+    await wait(1200);
     const board = await page.evaluate(() => {
       const m = window.mooblox;
       const t = m.pointing.target('fixture:Departure board');

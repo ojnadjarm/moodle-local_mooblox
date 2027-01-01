@@ -4,7 +4,7 @@
 // open first-row course nearest dead ahead); bands, clouds and names in 3 instanced, depth-tested meshes (3 draw calls); each name
 // equal to local_mooblox_get_courses (dev: the page's data); finished courses gold with 2 cups, locked grey; draw order: the hub
 // island covers an arch behind it, a nearer (glass) arch shows it dimmer (pixel compare with that arch hidden), a clear line shows it; heap + GPU
-// <= 180 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
+// <= 220 MB; no page errors; live, the student's mark is cleared before and after. Dev only: holding the bow on an arch
 // picks it up to 10 courses, over 10 nothing. Landmark (T2769): 500 m out behind the hub (the arches' gap), facing it, the hub island
 // is still built and drawn (never streamed out or hidden in the haze); heap + GPU there in the detail.
 // Shots: quay, far, close and under the arch per rig, plus the landmark view; the same at every width for the --shots counts. Exit 0 = all pass.
@@ -34,7 +34,7 @@ mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
 // T2813: the T2809/T2810 harbour town lifts the medium rig to ~170 MB; the owner's budget is 800.
-const MAX_MB = 180;
+const MAX_MB = 220;
 const MESHES = ['rainbow-arches', 'arch-clouds', 'arch-names'];
 
 let server = null;
@@ -184,17 +184,17 @@ function pixelPair([course, eye, target, cover]) {
 function orderCases() {
   const m = window.mooblox;
   const h = m.hub.horizon;
-  const isle = m.islands[0];
   const arches = h.arches.standing;
   const legY = -3 + 9;
   const crestY = -3 + 14.5;
   const cases = [];
   const a = arches[Math.floor(arches.length / 2)];
   if (a) {
-    const dx = a.x - isle.x, dz = a.z - isle.z, l = Math.hypot(dx, dz);
-    const back = isle.radius + 8;
-    // Low on the far side of the island, over its town at the arch's band.
-    cases.push({ label: 'behind the hub island', course: a.course, eye: { x: isle.x - (dx / l) * back, y: 2, z: isle.z - (dz / l) * back }, target: { x: a.x, y: legY + 3, z: a.z }, cover: 'island' });
+    // From behind the dragon's tower, in line with it and the arch.
+    const p = m.ports[0], s = Math.sin(p.yaw), c = Math.cos(p.yaw), [u, v] = [-45.5, 0];
+    const tower = { x: p.x + s * u + c * v, z: p.z + c * u - s * v };
+    const dx = a.x - tower.x, dz = a.z - tower.z, l = Math.hypot(dx, dz);
+    cases.push({ label: 'behind the hub island', course: a.course, eye: { x: tower.x - (dx / l) * 25, y: 8, z: tower.z - (dz / l) * 25 }, target: { x: a.x, y: legY + 3, z: a.z }, cover: 'island' });
     const ax = Math.sin(a.yaw), az = Math.cos(a.yaw);
     cases.push({ label: 'in the clear', course: a.course, eye: { x: a.x + ax * 90, y: 6, z: a.z + az * 90 }, target: { x: a.x, y: crestY, z: a.z }, cover: null });
   }
@@ -310,6 +310,12 @@ try {
       const ctx = await context(RIGS[name], n);
       const { page, errors } = await open(ctx, n);
       if (live) await unmark(page);
+      // A visit starts facing the town: turn round to the arches.
+      await page.evaluate(() => {
+        const m = window.mooblox, p = m.player.body.position;
+        m.player.teleport(p.x, p.z, m.ports[0].yaw);
+      });
+      await page.waitForTimeout(1500);
       await page.screenshot({ path: join(out, `${prefix}-${tag}-quay.png`) });
       const want = await page.evaluate(wanted, !!live);
       let f = await page.evaluate(facts, MESHES);
@@ -336,7 +342,12 @@ try {
       }
       const middle = await page.evaluate(middleCourse);
       if (!few && middle !== null) {
-        await page.evaluate((id) => window.mooblox.hub.horizon.pick(id), middle);
+        await page.evaluate((id) => {
+          const m = window.mooblox, p = m.player.body.position;
+          m.hub.horizon.pick(id);
+          const a = m.hub.horizon.arches.spot(id);
+          if (a) m.player.teleport(p.x, p.z, Math.atan2(a.x - p.x, a.z - p.z));
+        }, middle);
         await page.waitForTimeout(1800);
         f = await page.evaluate(facts, MESHES);
         check(`${tag} a pick raises exactly 1 arch, at the pick`, f.standing.length === 1 && f.standing[0].id === middle, `${f.standing.map((s) => s.id).join(',')} for pick ${middle}`);

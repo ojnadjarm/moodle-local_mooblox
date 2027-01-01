@@ -89,7 +89,7 @@ function devTrophies(n: number): RewardsDto['trophies'] {
   return Array.from({ length: n }, (_, i) => {
     const c = BADGE_COLOURS[i % BADGE_COLOURS.length]!;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="${c}"/><path d="M50 16l9 22 24 2-18 16 6 24-21-13-21 13 6-24-18-16 24-2z" fill="#fff"/><text x="50" y="62" font-size="22" font-family="sans-serif" font-weight="900" text-anchor="middle" fill="${c}">${i + 1}</text></svg>`;
-    return { badgeid: i + 1, name: BADGE_NAMES[i % BADGE_NAMES.length]!, image: `data:image/svg+xml,${encodeURIComponent(svg)}`, timeissued: 1792847382 + i * 3600 };
+    return { badgeid: i + 1, name: BADGE_NAMES[i % BADGE_NAMES.length]!, image: `data:image/svg+xml,${encodeURIComponent(svg)}`, timeissued: Math.floor(Date.now() / 1000) - (n - i) * 3600 };
   });
 }
 

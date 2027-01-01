@@ -205,7 +205,8 @@ async function inCourse(rig) {
   }
   const after = await pref(page);
   s = await until(page, (x) => x.lights === 0 && !x.goes);
-  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && s.lights === 0 && !s.way && !s.goes && !s.pin && after === '', `${JSON.stringify(s)} pref '${after}'`);
+  // With the mark gone the guide leads again, so in a guided course the pin is the guide's.
+  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && s.lights === 0 && !s.way && !s.goes && (!s.pin || !!plan.guide?.next) && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
@@ -336,6 +337,8 @@ async function inHub(rig) {
   // The hub marked from the course: its arch; the hop back clears it.
   await offer(page, { dest: { kind: 'hub' }, name: 'Hub', locked: '' });
   s = await until(page, (x) => x.to === 'hub');
+  // The save may still be on its way to Moodle.
+  for (let i = 0; i < 20 && (await pref(page)) !== '{"kind":"hub"}'; i++) await settle(page, 250);
   check(`${t}: in the voyage, marking the hub raises its arch`, s.gate === 1 && s.to === 'hub' && (await pref(page)) === '{"kind":"hub"}', JSON.stringify(s));
   await page.evaluate(() => window.moobloxShell.travel({ kind: 'hub', foot: true }));
   await page.waitForFunction(() => window.mooblox?.place === 'hub' && document.querySelector('#mooblox-root')?.dataset['ready'] === '1', null, { timeout: 120000 });

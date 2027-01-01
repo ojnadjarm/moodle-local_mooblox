@@ -180,7 +180,9 @@ async function rig(name) {
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.mooblox.gate.autopilot());
   await page.waitForFunction(ready, `course:${course}`, { timeout: 40000 });
-  await page.waitForTimeout(2000);
+  // The voyage ends ashore: the boat is free once the kid stands on the quay.
+  await page.waitForFunction(() => window.mooblox.mode === 'walk', null, { timeout: 60000 });
+  await page.waitForTimeout(500);
   const ports = await page.evaluate(() => window.mooblox.ports.map((p) => ({ x: p.mouth.x, z: p.mouth.z, yaw: p.mouth.yaw })));
   const p0 = ports[0];
   const p1 = ports[1] ?? { x: p0.x + Math.sin(p0.yaw) * 200, z: p0.z + Math.cos(p0.yaw) * 200 };
@@ -191,8 +193,14 @@ async function rig(name) {
   await page.screenshot({ path: join(out, `midlane-${name}.png`) });
 
   // 3 min straight at a sight, stepped at cruise (10 m/s): it stays >= 360 m off, no dock prompt.
-  const aim = f.standing.find((s) => s.kind === 'reader');
-  const yaw = Math.atan2(aim.x - f.boat.x, aim.z - f.boat.z);
+  // The sight whose line keeps clearest of every island: a boat that meets a harbour docks.
+  const yaw = await page.evaluate(([sights, boat]) => {
+    const clear = (yaw) => Math.min(...window.mooblox.islands.map((i) => {
+      const dx = i.x - boat.x, dz = i.z - boat.z, along = Math.max(0, dx * Math.sin(yaw) + dz * Math.cos(yaw));
+      return Math.hypot(dx - Math.sin(yaw) * along, dz - Math.cos(yaw) * along) - i.radius;
+    }));
+    return sights.map((s) => Math.atan2(s.x - boat.x, s.z - boat.z)).sort((a, b) => clear(b) - clear(a))[0];
+  }, [f.standing.filter((s) => s.kind !== 'balloon'), f.boat]);
   const run = await page.evaluate(async (yaw) => {
     const m = window.mooblox;
     const place = Object.getPrototypeOf(m).place;

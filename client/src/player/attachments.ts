@@ -9,10 +9,10 @@ import { toCharacter } from './look';
 type Clothes = Pick<CharacterLook, 'top' | 'topc' | 'bottom' | 'bottomc' | 'shoes' | 'shoesc'>;
 
 /** What an outfit goes without: it shows as it was made. */
-const PLAIN = { print: 'none', printc: DEFAULT_LOOK.printc, socks: 'none', socksc: DEFAULT_LOOK.socksc, shoescb: 'same' } as const;
+const PLAIN = { suit: 'none', print: 'none', printc: DEFAULT_LOOK.printc, socks: 'none', socksc: DEFAULT_LOOK.socksc, shoescb: 'same' } as const;
 
 /** The fields an outfit covers. */
-const CLOTHES: ReadonlySet<string> = new Set(['top', 'topc', 'bottom', 'bottomc', 'shoes', 'shoesc', ...Object.keys(PLAIN)]);
+const CLOTHES: ReadonlySet<string> = new Set(['top', 'topc', 'bottom', 'bottomc', 'shoes', 'shoesc', 'suitc', ...Object.keys(PLAIN)]);
 
 /** Each outfit item as a set of clothes (style and colour from the character catalogue). */
 export const OUTFITS: Readonly<Record<string, Clothes>> = {
@@ -30,11 +30,11 @@ export const OUTFITS: Readonly<Record<string, Clothes>> = {
 /** Catalog items worn over the face instead of on top of the head. */
 const FACE_ITEMS = new Set(['hat-glasses', 'hat-sunglasses']);
 
-/** `worn` without what would hide a pick in `field`: an outfit over clothes, a hat over what is on the head. */
+/** `worn` without what would hide a pick in `field`: an outfit over clothes, a hat over what is on the head or a suit's hood. */
 export function uncover(worn: Look, field: string): Look {
-  if (worn.outfit && CLOTHES.has(field)) return { ...worn, outfit: null };
-  if (worn.hat && !FACE_ITEMS.has(worn.hat) && (field === 'head' || field === 'headc')) return { ...worn, hat: null };
-  return worn;
+  const outfit = CLOTHES.has(field) ? null : worn.outfit;
+  const hat = worn.hat && !FACE_ITEMS.has(worn.hat) && ['head', 'headc', 'suit'].includes(field) ? null : worn.hat;
+  return outfit === worn.outfit && hat === worn.hat ? worn : { ...worn, outfit, hat };
 }
 
 /** `look` in the clothes of `outfit` (unchanged without one). */

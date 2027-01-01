@@ -6,25 +6,33 @@ import { confetti } from './confetti';
 import { fill } from './hud-model';
 import { injectStyle, UI_FONT } from './style';
 
-/** Level-up texts; `{level}` and `{item}` are filled in. */
+/** Level-up texts; `{level}`, `{item}` and `{n}` are filled in. */
 export interface LevelUpStrings {
   readonly levelup_title: string;
   readonly levelup_unlocked: string;
+  readonly levelup_more: string;
   readonly levelup_tailor: string;
   readonly levelup_boatyard: string;
+  readonly levelup_tailor_all: string;
+  readonly levelup_boatyard_all: string;
   readonly levelup_skip: string;
 }
 
 export const DEFAULT_LEVELUP_STRINGS: LevelUpStrings = {
   levelup_title: 'Level {level}!',
   levelup_unlocked: 'You unlocked: {item}',
+  levelup_more: '{item} and {n} more',
   levelup_tailor: 'It is waiting for you at the Tailor.',
   levelup_boatyard: 'It is waiting for you at the Boatyard.',
+  levelup_tailor_all: 'They are waiting for you at the Tailor.',
+  levelup_boatyard_all: 'They are waiting for you at the Boatyard.',
   levelup_skip: 'Tap or press any key to go on',
 };
 
 const CONFETTI_MS = 2500;
 const SHOW_MS = 6000;
+/** Names on one line of the card. */
+const NAMED = 2;
 
 const CSS = `
 .mooblox-levelup { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
@@ -93,18 +101,23 @@ export class LevelUpMoment {
     el.querySelector('.mooblox-levelup-title')!.textContent = fill(s.levelup_title, { level: up.level });
     const skip = el.querySelector('.mooblox-levelup-skip')!;
     skip.textContent = s.levelup_skip;
-    // A boat part comes first: it is the rare one.
-    const isBoat = (id: string): boolean => COSMETICS[id]?.slot === 'boat';
-    const first = [up.items.find(isBoat), up.items.find((id) => !isBoat(id))].filter((id) => id !== undefined);
-    for (const id of first) {
-      const line = (name: string, text: string): void => {
-        const p = document.createElement('p');
-        p.className = `mooblox-levelup-${name}`;
-        p.textContent = text;
-        skip.before(p);
-      };
-      line('item', fill(s.levelup_unlocked, { item: itemName(id, s) }));
-      line('tailor', isBoat(id) ? s.levelup_boatyard : s.levelup_tailor);
+    const line = (name: string, text: string): void => {
+      const p = document.createElement('p');
+      p.className = `mooblox-levelup-${name}`;
+      p.textContent = text;
+      skip.before(p);
+    };
+    // One line for each shop, the boatyard first and the showpieces before the prizes: they are the rare ones.
+    const slot = (id: string): string | undefined => COSMETICS[id]?.slot;
+    const boats = up.items.filter((id) => slot(id) === 'boat').reverse();
+    const kids = up.items.filter((id) => slot(id) === 'kid').reverse();
+    const prizes = up.items.filter((id) => slot(id) !== 'boat' && slot(id) !== 'kid');
+    for (const [shop, items] of [['boatyard', boats], ['tailor', [...kids, ...prizes]]] as const) {
+      if (!items.length) continue;
+      const names = items.slice(0, NAMED).map((id) => itemName(id, s)).join(', ');
+      const item = items.length > NAMED ? fill(s.levelup_more, { item: names, n: items.length - NAMED }) : names;
+      line('item', fill(s.levelup_unlocked, { item }));
+      line('tailor', items.length > 1 ? s[`levelup_${shop}_all`] : s[`levelup_${shop}`]);
     }
     el.addEventListener('pointerdown', () => this.close());
     this.host.appendChild(el);

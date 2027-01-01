@@ -1,8 +1,16 @@
-/** Bones of the Kenney blocky rig, in skin-index order. */
-export const BONES = ['root', 'leg-left', 'leg-right', 'torso', 'arm-left', 'arm-right', 'head'] as const;
+/** Bones of the Kenney blocky rig, then ours for what swings on the back, in skin-index order. */
+export const BONES = ['root', 'leg-left', 'leg-right', 'torso', 'arm-left', 'arm-right', 'head', 'cape', 'tail', 'wing-left', 'wing-right'] as const;
 export type BoneName = (typeof BONES)[number];
 
 export type Vec3 = readonly [number, number, number];
+
+/** Our own bones: what each hangs from and where it turns, in bind space. */
+export const JOINTS: Readonly<Partial<Record<BoneName, { readonly on: BoneName; readonly at: Vec3 }>>> = {
+  cape: { on: 'torso', at: [0, 1.84, -0.34] },
+  tail: { on: 'root', at: [0, 0.98, -0.3] },
+  'wing-left': { on: 'torso', at: [0.16, 1.66, -0.42] },
+  'wing-right': { on: 'torso', at: [-0.16, 1.66, -0.42] },
+};
 
 /** Under a hat: `crown` = hair a hat hides, `underhat` = hair shown only then. */
 export type HatTag = 'crown' | 'underhat';
@@ -41,6 +49,8 @@ export interface QuadPart {
   readonly colour: number;
   readonly mirror?: boolean;
   readonly behind?: boolean;
+  /** How far its foot stands out from its top along z (m), on cloth that hangs at a slant. */
+  readonly lean?: number;
 }
 
 /** A designed model (a hat from `cosmetics/hats.glb`): flat-shaded triangles with linear vertex colours, in bind space. */

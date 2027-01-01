@@ -29,9 +29,9 @@ function layout(): Record<string, TileRect> {
     }
   };
   const named = (kind: string, shapes: readonly string[]) => shapes.filter((s) => s !== 'none').map((s) => `${kind}-${s}`);
-  place(named('brow', OPTIONS.brows), 64, 26);
   place(['blush', ...named('mouth', OPTIONS.mouth)], 64, 32);
-  place(['solid', ...named('eye', OPTIONS.eyes), ...named('hl', OPTIONS.eyes)], 64, 64);
+  place(named('brow', OPTIONS.brows), 64, 26);
+  place(['solid', 'star', ...named('eye', OPTIONS.eyes), ...named('hl', OPTIONS.eyes)], 64, 64);
   place(named('glasses', OPTIONS.glasses), 192, 72);
   place(NUMBERS, 56, 72);
   place(['drawing'], DRAWING_W, DRAWING_H);
@@ -39,7 +39,7 @@ function layout(): Record<string, TileRect> {
   return tiles;
 }
 
-/** Every tile of the atlas by id (`solid`, `blush`, `eye-<shape>`, `hl-<shape>`, `brow-*`, `mouth-*`, `glasses-*`, `freckles`, `paint-*`, `n1`.. and `drawing`). */
+/** Every tile of the atlas by id (`solid`, `star`, `blush`, `eye-<shape>`, `hl-<shape>`, `brow-*`, `mouth-*`, `glasses-*`, `freckles`, `paint-*`, `n1`.. and `drawing`). */
 export const TILES: Readonly<Record<string, TileRect>> = layout();
 
 /** UV rectangle [u0, v0, u1, v1] of a tile for a flipY texture (v up). */
@@ -66,6 +66,11 @@ export function paintAtlas(ctx: CanvasRenderingContext2D): void {
     if (kind === 'solid') {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, w, h);
+    } else if (kind === 'star') {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      star(ctx, 32, 34, 31);
+      ctx.fill();
     } else if (kind === 'blush') ellipse(ctx, 32, 16, 29, 13, '#fff');
     else if (kind === 'eye') eye(ctx, shape);
     else if (kind === 'hl') highlight(ctx, shape);
@@ -78,6 +83,16 @@ export function paintAtlas(ctx: CanvasRenderingContext2D): void {
     ctx.restore();
   }
   paintDrawing(ctx, DEFAULT_BOAT.flag);
+}
+
+/** A five-pointed star as the path to fill. */
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const d = i % 2 ? r * 0.45 : r;
+    ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  ctx.closePath();
 }
 
 function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string): void {
@@ -293,8 +308,16 @@ function glasses(ctx: CanvasRenderingContext2D, shape: string): void {
 /** Paint over both cheeks and the nose (192 x 80); the mask leaves the eyes to be drawn on top. */
 function facePaint(ctx: CanvasRenderingContext2D, shape: string): void {
   ctx.fillStyle = '#fff';
+  if (shape === 'whiskers') {
+    for (const s of [-1, 1]) for (const [y, to] of [[26, 16], [42, 41], [58, 66]] as const) line(ctx, 6, '#fff', 96 + s * 44, y, 96 + s * 66, (y + to) / 2 - 3, 96 + s * 90, to);
+    return;
+  }
   ctx.beginPath();
-  if (shape === 'band') ctx.roundRect(4, 28, 184, 22, 5);
+  if (shape === 'starry') {
+    star(ctx, 162, 42, 27);
+    star(ctx, 124, 62, 12);
+    star(ctx, 34, 52, 14);
+  } else if (shape === 'band') ctx.roundRect(4, 28, 184, 22, 5);
   else if (shape === 'mask') {
     ctx.moveTo(96, 14);
     ctx.quadraticCurveTo(140, -6, 190, 6);

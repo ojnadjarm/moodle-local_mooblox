@@ -1,4 +1,4 @@
-import type { BoatPartDto, CollectibleDto, GoalDto, LookDto, QuestDto, RewardsDto, TrophyDto, WeeksDto } from './rewards-dto';
+import type { CollectibleDto, EarnedPartDto, GoalDto, LookDto, QuestDto, RewardsDto, TrophyDto, WeeksDto } from './rewards-dto';
 import type { Collectible, CollectibleKind, Look, Quest, QuestKind, Rewards, Trophy } from './rewards';
 
 type Field = 'string' | 'number' | 'boolean';
@@ -10,7 +10,7 @@ const COLLECTIBLE: Record<keyof CollectibleDto, Field> = {
   key: 'string', kind: 'string', sectionid: 'number', cmid: 'number', unlocked: 'boolean', found: 'boolean',
 };
 const LOOK: Record<keyof LookDto, Field> = { hat: 'string', outfit: 'string', pet: 'string' };
-const BOAT: Record<keyof BoatPartDto, Field> = { part: 'string', owned: 'boolean', left: 'number' };
+const EARNED: Record<keyof EarnedPartDto, Field> = { part: 'string', owned: 'boolean', left: 'number' };
 const TROPHY: Record<keyof TrophyDto, Field> = { badgeid: 'number', name: 'string', image: 'string', timeissued: 'number' };
 const WEEKS: Record<keyof WeeksDto, Field> = { weeks: 'number', welcomeback: 'boolean' };
 const GOAL: Record<keyof GoalDto, Field> = { week: 'number', target: 'number', progress: 'number', reached: 'boolean', timereached: 'number' };
@@ -20,7 +20,7 @@ const COLLECTIBLE_KINDS = new Set<string>(['gem', 'crystal', 'star']);
 
 /** Throws unless the value has exactly the get_rewards wire shape (no missing, extra or mistyped fields). */
 export function assertRewardsDto(value: unknown): asserts value is RewardsDto {
-  const lists = { quests: QUEST, collectibles: COLLECTIBLE, trophies: TROPHY, boats: BOAT };
+  const lists = { quests: QUEST, collectibles: COLLECTIBLE, trophies: TROPHY, boats: EARNED, kids: EARNED };
   const o = record(value, 'rewards', [...Object.keys(SCALARS), ...Object.keys(lists), 'unlocks', 'look', 'weeks', 'goal']);
   for (const [k, t] of Object.entries(SCALARS)) {
     field(o[k], t, k);
@@ -47,6 +47,7 @@ export function toRewards(dto: RewardsDto): Rewards {
     collectibles: dto.collectibles.map(toCollectible),
     unlocks: [...dto.unlocks],
     boats: dto.boats.map((b) => ({ ...b })),
+    kids: dto.kids.map((k) => ({ ...k })),
     look: toLook(dto.look),
     trophies: dto.trophies.map(toTrophy),
     weeks: { count: dto.weeks.weeks, welcomeBack: dto.weeks.welcomeback },

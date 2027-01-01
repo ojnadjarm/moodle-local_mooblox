@@ -52,7 +52,7 @@ const MARK = 'mooblox-dev-mark';
 // `?path=N`: the first N courses are a course path, in site order (the chart's route).
 const pathN = Math.min(n, Number(params.get('path') ?? 0));
 const paths = pathN ? [{ id: 1, name: 'Path', steps: courses.slice(0, pathN).map((c, i) => ({ courseid: c.id, name: c.fullname, order: i, state: 'open', reason: '', enforced: false, enter: true, progress: 0 })), links: courses.slice(1, pathN).map((c, i) => ({ from: courses[i]!.id, to: c.id })) }] : [];
-const hub: HubData = { courses, paths, badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), boats: [], mark: localStorage.getItem(MARK) ?? '' };
+const hub: HubData = { courses, paths, badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), boats: [], kids: [], mark: localStorage.getItem(MARK) ?? '' };
 const world = async (id: number) => {
   const w = toWorld(fixture);
   // No Moodle here to serve the activity icons.

@@ -17,7 +17,7 @@
 namespace local_mooblox\rewards;
 
 /**
- * The cosmetics a user wears: hat, outfit and pet, each one the user has unlocked.
+ * The cosmetics a user wears: hat, outfit and pet, each one unlocked, or free where rewards are off.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -46,16 +46,18 @@ final class wardrobe {
      *
      * @param int $userid user id
      * @param array $look hat, outfit, pet
+     * @param bool $free whether every item is free where rewards are off
      * @return array the saved look
      * @throws \moodle_exception when an item is not of its slot or not unlocked
      */
-    public static function set_look(int $userid, array $look): array {
+    public static function set_look(int $userid, array $look, bool $free = catalog::FREE_WITHOUT_REWARDS): array {
         global $DB;
         $slots = ['hat' => catalog::HATS, 'outfit' => catalog::OUTFITS, 'pet' => catalog::PETS];
         $owned = $DB->get_fieldset('local_mooblox_unlock', 'itemkey', ['userid' => $userid]);
+        $free = $free && showpieces::without_rewards($userid);
         $look = array_intersect_key($look, self::EMPTY_LOOK) + self::EMPTY_LOOK;
         foreach ($look as $slot => $item) {
-            if ($item !== '' && (!in_array($item, $slots[$slot], true) || !in_array($item, $owned, true))) {
+            if ($item !== '' && (!in_array($item, $slots[$slot], true) || !($free || in_array($item, $owned, true)))) {
                 throw new \moodle_exception('itemlocked', 'local_mooblox');
             }
         }

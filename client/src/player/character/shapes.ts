@@ -125,3 +125,26 @@ export function dots(bone: BoneName, at: readonly { readonly p: P3; readonly out
 
 /** `part` on another bone. */
 export const onBone = (bone: BoneName, part: MeshPart): MeshPart => ({ ...part, bone });
+
+/** Cloth through rows of points, from the top, seen from both sides: `paint` a colour per cell on the side that faces away from the kid, `lining` on the other. */
+export function sheet(bone: BoneName, rows: readonly (readonly P3[])[], paint: (row: number, cell: number) => number, lining: (row: number) => number): MeshPart {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const [u, v] = [new Vector3(), new Vector3()];
+  const tri = (a: P3, b: P3, c: P3, hex: number): void => {
+    u.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(v.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+    if (u.lengthSq() < 1e-12) return;
+    pos.push(...a, ...b, ...c);
+    col.push(...tinted(3, hex));
+  };
+  for (let r = 0; r + 1 < rows.length; r++) {
+    for (let i = 0; i + 1 < rows[r]!.length; i++) {
+      const [a, b, c, d] = [rows[r]![i]!, rows[r]![i + 1]!, rows[r + 1]![i + 1]!, rows[r + 1]![i]!];
+      const away = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < 0;
+      const [out, inside] = [paint(r, i), lining(r)];
+      tri(a, b, c, away ? out : inside), tri(a, c, d, away ? out : inside);
+      tri(c, b, a, away ? inside : out), tri(d, c, a, away ? inside : out);
+    }
+  }
+  return mesh(painted(pos, col), undefined, bone);
+}

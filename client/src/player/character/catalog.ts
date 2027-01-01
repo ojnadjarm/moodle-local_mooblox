@@ -13,6 +13,16 @@ export const OPTIONS: Readonly<Record<Field, readonly string[]>> = Object.fromEn
 
 export const FIELDS = Object.keys(OPTIONS) as Field[];
 
+/** What a child earns by levelling up (`showpieces.php`), by field. */
+export const EARNED: Partial<Record<Field, readonly string[]>> = {
+  paint: ['starry', 'whiskers'],
+  suit: ['fox', 'dragon', 'shark'],
+  top: ['stormcoat', 'flyer'],
+  bottom: ['starskirt'],
+  head: ['goggles'],
+  back: ['cape', 'drawcape', 'trekpack', 'wings'],
+};
+
 /** Skin tones, light to deep (sRGB hex). */
 export const SKIN: Readonly<Record<string, number>> = {
   s1: 0xffe0cc,
@@ -125,4 +135,11 @@ const LABELS: Readonly<Record<string, string>> = {
   leggings: 'Striped leggings',
   pleats: 'Pleated skirt',
   longskirt: 'Long skirt',
+  starry: 'Stars',
+  stormcoat: 'Storm coat',
+  flyer: 'Flyer jacket',
+  starskirt: 'Star skirt',
+  goggles: 'Flyer goggles',
+  drawcape: 'Cape with my drawing',
+  trekpack: 'Trek pack with my drawing',
 };

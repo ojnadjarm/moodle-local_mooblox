@@ -99,13 +99,13 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
   let pets: Promise<PetLibrary> | null = null;
   const petLibrary = (): Promise<PetLibrary> => (pets ??= PetLibrary.load(deps.assets));
   let shownPet = '';
-  /** Walks the worn pet in the world (shadow on high and xhigh); on low only the HUD badge shows it. */
+  /** Walks the worn pet in the world (shadow on high and xhigh); on low only the HUD badge shows it, where there is a HUD. */
   const syncPet = async (): Promise<void> => {
     const tier = view.quality.tier;
     const key = `${worn.pet ?? ''}|${tier}`;
     if (key === shownPet) return;
     shownPet = key;
-    const low = tier === 'low';
+    const low = tier === 'low' && hud !== null;
     hud?.showPet(worn.pet && low ? itemName(worn.pet, deps.strings) : null);
     if (!worn.pet || low) {
       pet.wear(null);
@@ -127,7 +127,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     deps.player.setAvatar(await deps.outfitter.create(deps.picker.current)).dispose();
     view.gate.invalidate();
   };
-  /** First enabled read: loads the hat models, wears the saved look and adds the Wardrobe tab. */
+  /** First read with something to wear: loads the hat models, wears the saved look and adds the Wardrobe tab. */
   const dress = async (look: Look): Promise<void> => {
     deps.outfitter.hats = await HatLibrary.load(deps.assets);
     worn = look;
@@ -167,7 +167,7 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
   deps.course.subscribe(() => store.rewards && showHud(store.rewards));
   store.subscribe((next, previous) => {
     showHud(next);
-    if (next.enabled && !dressing) dressing = dress(next.look).catch((e: unknown) => console.error('mooblox: loading the wardrobe failed', e));
+    if ((next.enabled || next.unlocks.length) && !dressing) dressing = dress(next.look).catch((e: unknown) => console.error('mooblox: loading the wardrobe failed', e));
     if (next.enabled && !collectibles) {
       collectibles = startCollectibles(view, deps.player, store, deps.gateway, deps.courseId, deps.strings);
       addRewardsPages(interaction.book, store, () => view.world, deps.strings);

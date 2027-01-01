@@ -41,13 +41,14 @@ describe('uncover', () => {
     expect(uncover(worn, 'head')).toEqual({ ...worn, hat: null });
     for (const field of ['hair', 'eyes', 'back', 'glasses']) expect(uncover(worn, field), field).toBe(worn);
     expect(uncover({ ...worn, hat: 'hat-glasses' }, 'head').hat).toBe('hat-glasses');
+    expect(uncover(worn, 'suit')).toEqual({ ...worn, hat: null, outfit: null });
   });
 });
 
 describe('outfits', () => {
   it('show as they were made, without the prints and socks picked under them', () => {
     const plain = withOutfit(DEFAULT_LOOK, 'outfit-lava');
-    expect(withOutfit({ ...DEFAULT_LOOK, print: 'n7', printc: 'pink', socks: 'striped', shoescb: 'blue' }, 'outfit-lava')).toEqual(plain);
+    expect(withOutfit({ ...DEFAULT_LOOK, print: 'n7', printc: 'pink', socks: 'striped', suit: 'fox', shoescb: 'blue' }, 'outfit-lava')).toEqual(plain);
   });
 
   it('dress every outfit item in allowed clothes', () => {

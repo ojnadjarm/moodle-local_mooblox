@@ -8,6 +8,7 @@ import { CompletionTracking, isDone, type WorldData } from '../domain/types';
 import type { HubData, HubRow } from '../hub/courses';
 import type { AjaxGateway } from '../moodle/ajax-gateway';
 import { FakeGateway } from '../moodle/fake-gateway';
+import { COSMETICS } from '../rewards/catalog';
 import { celebratedKey } from '../rewards/new-badges';
 import { WorldShell } from '../shell/world-shell';
 import { readConfig } from './config';
@@ -122,11 +123,14 @@ async function boot(): Promise<void> {
     rewards.look[slot] = item;
     rewards.unlocks.push(item);
   }
+  // `?earned=N`: the clothes to earn, the first N the child's.
+  const mine = Number(params.get('earned') ?? NaN);
+  if (mine >= 0) rewards.kids = Object.keys(COSMETICS).filter((id) => COSMETICS[id]!.slot === 'kid').map((id, i) => ({ part: id.slice(4), owned: i < mine, left: i < mine ? 0 : i - mine + 1 }));
   if (params.has('trophies')) rewards.trophies = devTrophies(Number(params.get('trophies')));
   if (params.has('weeks')) rewards.weeks.weeks = Number(params.get('weeks'));
   const fake = new DevRewardsGateway(dto, rewards, Number(params.get('xp') ?? rewards.xp), params.get('collect') === 'all', devGoal(params.get('goal')), shaped);
   const here = { id: courseid, fullname: (await fake.getWorld(courseid)).courseName, summary: '', image: '', progress: 0, completed: false, lastaccess: 0, url: '', xp: 0, level: 0, gems: 0, gemstotal: 0, crystals: 0, stars: 0, trophies: [], state: 'open', reason: '' } satisfies HubRow;
-  const hub: HubData = { courses: [here], paths: [], badges: [], boats: [], mark: '' };
+  const hub: HubData = { courses: [here], paths: [], badges: [], boats: [], kids: [], mark: '' };
   const gateway = Object.assign(fake, { getHub: async () => hub });
   // The page's badges count as celebrated (`?fresh`: a first visit); `?earn` hands out "Island champion" 2.5 s after the start.
   if (!params.has('fresh')) localStorage.setItem(celebratedKey(0, courseid), JSON.stringify(rewards.trophies.map((t) => t.badgeid)));

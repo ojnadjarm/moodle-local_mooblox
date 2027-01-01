@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { plan as horizon } from '../../src/hub/horizon-plan';
-import { centre, covers, HALF, HORIZON, sectorOf, settle, type Far, type Spot } from '../../src/sea/far-isles-plan';
+import { centre, covers, HALF, HORIZON, sectorOf, settle, TALL, type Far, type Spot } from '../../src/sea/far-isles-plan';
 import { FAR_KINDS, farGeometry, type FarKind } from '../../src/sea/far-shapes';
 
 const DEG = Math.PI / 180;
@@ -25,6 +25,7 @@ describe('the horizon', () => {
       g.computeBoundingBox();
       const b = g.boundingBox!;
       expect(Math.max(-b.min.x, b.max.x), kind).toBeLessThanOrEqual(HALF[kind]);
+      expect(b.max.y, kind).toBeLessThanOrEqual(TALL);
       total += (g.getAttribute('position').count / 3) * HORIZON.filter((f) => f.kind === kind).length;
       g.dispose();
     }

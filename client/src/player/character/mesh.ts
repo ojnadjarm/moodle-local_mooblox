@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three';
 import { tileUv } from './atlas';
-import { BONES, type Part, type Vec3 } from './parts';
+import { BONES, type BoxPart, type Part, type Vec3 } from './parts';
 
 /** Growable attribute arrays of one merged, skinned character mesh. */
 class Buffers {
@@ -62,7 +62,7 @@ export function buildGeometry(parts: readonly Part[]): BufferGeometry {
     if (part.kind === 'box' && part.bevel) addBlock(b, part.min, part.max, part.bevel, colour, bone);
     else if (part.kind === 'box') addBox(b, part.min, part.max, colour, bone);
     else if (part.kind === 'spike') addSpike(b, part.min, part.max, part.apex, colour, bone);
-    else addQuad(b, part.centre, part.width, part.height, tileUv(part.tile), part.mirror ?? false, part.behind ? -1 : 1, colour, bone);
+    else addQuad(b, part.centre, part.width, part.height, tileUv(part.tile), part.mirror ?? false, part.behind ? -1 : 1, colour, bone, part.lean ?? 0);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(b.position, 3));
@@ -71,8 +71,73 @@ export function buildGeometry(parts: readonly Part[]): BufferGeometry {
   g.setAttribute('uv', new Float32BufferAttribute(b.uv, 2));
   g.setAttribute('skinIndex', new Uint16BufferAttribute(b.skinIndex, 4));
   g.setAttribute('skinWeight', new Float32BufferAttribute(b.skinIndex.map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
-  g.setIndex(b.index);
+  g.setIndex(inSight(b, parts));
   return g;
+}
+
+/** How far before a face to look for what covers it (m). */
+const AHEAD = 0.002;
+
+/** A solid part without hollows: its bounds, and its faces as planes (normal, distance), four numbers each. */
+interface Solid {
+  readonly min: Vec3;
+  readonly max: Vec3;
+  readonly planes: readonly number[];
+}
+
+/** The triangles of `b` that can be seen: those that lie whole inside a solid part on the same bone are left out. */
+function inSight(b: Buffers, parts: readonly Part[]): number[] {
+  const solids: Solid[][] = BONES.map(() => []);
+  for (const part of parts) {
+    const solid = part.kind === 'box' ? boxSolid(part) : part.kind === 'mesh' ? meshSolid(part.positions) : null;
+    if (solid) solids[BONES.indexOf(part.bone)]!.push(solid);
+  }
+  const { position: p, normal: n, index } = b;
+  const at = new Float64Array(9);
+  const out: number[] = [];
+  for (let t = 0; t < index.length; t += 3) {
+    for (let c = 0; c < 9; c++) {
+      const v = index[t + ((c / 3) | 0)]! * 3 + (c % 3);
+      at[c] = p[v]! + n[v]! * AHEAD;
+    }
+    if (!solids[b.skinIndex[index[t]! * 4]!]!.some((s) => holds(s, at))) out.push(index[t]!, index[t + 1]!, index[t + 2]!);
+  }
+  return out;
+}
+
+/** Whether the three points `at` (x, y, z each) all lie in `s`. */
+function holds({ min, max, planes }: Solid, at: Float64Array): boolean {
+  for (let c = 0; c < 9; c++) if (at[c]! < min[c % 3]! || at[c]! > max[c % 3]!) return false;
+  for (let i = 0; i < planes.length; i += 4) {
+    for (let c = 0; c < 9; c += 3) if (planes[i]! * at[c]! + planes[i + 1]! * at[c + 1]! + planes[i + 2]! * at[c + 2]! > planes[i + 3]!) return false;
+  }
+  return true;
+}
+
+function boxSolid({ min, max, bevel = 0 }: BoxPart): Solid {
+  const k = Math.min(bevel, (max[0] - min[0]) / 2, (max[2] - min[2]) / 2);
+  const planes = k ? [[1, max[0], 1, max[2]], [1, max[0], -1, -min[2]], [-1, -min[0], 1, max[2]], [-1, -min[0], -1, -min[2]]].flatMap(([sx, x, sz, z]) => [sx!, 0, sz!, x! + z! - k]) : [];
+  return { min, max, planes };
+}
+
+/** A mesh as a solid, or null when it has a hollow: a corner outside one of its faces. */
+function meshSolid(p: Float32Array): Solid | null {
+  const [min, max] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]] as [[number, number, number], [number, number, number]];
+  for (let i = 0; i < p.length; i++) {
+    if (p[i]! < min[i % 3]!) min[i % 3] = p[i]!;
+    if (p[i]! > max[i % 3]!) max[i % 3] = p[i]!;
+  }
+  const planes: number[] = [];
+  for (let t = 0; t < p.length; t += 9) {
+    const [ax, ay, az] = [p[t + 3]! - p[t]!, p[t + 4]! - p[t + 1]!, p[t + 5]! - p[t + 2]!];
+    const [bx, by, bz] = [p[t + 6]! - p[t]!, p[t + 7]! - p[t + 1]!, p[t + 8]! - p[t + 2]!];
+    const [x, y, z] = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+    const len = Math.sqrt(x * x + y * y + z * z) || 1;
+    const d = (x * p[t]! + y * p[t + 1]! + z * p[t + 2]!) / len;
+    for (let i = 0; i < p.length; i += 3) if (x * p[i]! + y * p[i + 1]! + z * p[i + 2]! > (d + 1e-4) * len) return null;
+    planes.push(x / len, y / len, z / len, d);
+  }
+  return { min, max, planes };
 }
 
 /** Box faces: normal axis, sign, and the two in-plane axes in counter-clockwise order seen from outside. */
@@ -157,14 +222,14 @@ function addSpike(b: Buffers, min: Vec3, max: Vec3, apex: Vec3, c: Color, bone: 
   b.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-function addQuad(b: Buffers, centre: Vec3, w: number, h: number, uv: readonly number[], mirror: boolean, side: 1 | -1, c: Color, bone: number): void {
+function addQuad(b: Buffers, centre: Vec3, w: number, h: number, uv: readonly number[], mirror: boolean, side: 1 | -1, c: Color, bone: number, lean: number): void {
   const [u0, v0, u1, v1] = uv as [number, number, number, number];
   const [ul, ur] = mirror ? [u1, u0] : [u0, u1];
   const [x, y, z] = centre;
   const base = b.count;
   const half = (side * w) / 2;
-  b.vertex([x - half, y - h / 2, z], [0, 0, side], c, ul, v0, bone);
-  b.vertex([x + half, y - h / 2, z], [0, 0, side], c, ur, v0, bone);
+  b.vertex([x - half, y - h / 2, z + lean], [0, 0, side], c, ul, v0, bone);
+  b.vertex([x + half, y - h / 2, z + lean], [0, 0, side], c, ur, v0, bone);
   b.vertex([x + half, y + h / 2, z], [0, 0, side], c, ur, v1, bone);
   b.vertex([x - half, y + h / 2, z], [0, 0, side], c, ul, v1, bone);
   b.index.push(base, base + 1, base + 2, base, base + 2, base + 3);

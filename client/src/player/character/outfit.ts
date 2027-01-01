@@ -119,11 +119,16 @@ export function lowerBody(w: Lower, skin: number): Part[] {
     } else if (hem < 1.0) out.push(block(bone, l.min[0], l.max[0], hem, 1.0, l.min[2], l.max[2], colour, BEVEL.leg));
     if (bottom === 'shorts' || (running && bottom === 'trousers')) out.push(block(bone, l.min[0] - PROUD, l.max[0] + PROUD, hem, hem + 0.05, l.min[2] - PROUD, l.max[2] + PROUD, shade(colour, 0.82), BEVEL.leg + PROUD));
     if (rolled) out.push(block(bone, l.min[0] - 0.02, l.max[0] + 0.02, hem, hem + 0.08, l.min[2] - 0.02, l.max[2] + 0.02, accent(colour), BEVEL.leg));
-    if (bottom === 'pleats' || (bottom === 'skirt' && w.under)) {
+    if (bottom === 'pleats' || (w.under && (bottom === 'skirt' || bottom === 'starskirt'))) {
       const [hem, x, z] = w.under ? [0.36, 0.47, 0.38] : [0.66, 0.48, 0.4];
       const fold = bottom === 'pleats' ? 0.84 : undefined;
       out.push(drape(s, [[1.0, w.under ? 0.36 : 0.39, w.under ? 0.2 : 0.25], [hem, x, z]], colour, lining, fold && shade(colour, fold)));
       if (fold) out.push(drape(s, [[hem + 0.04, x + 0.005, z + 0.005], [hem - 0.005, x + 0.013, z + 0.013]], accent(colour), lining, shade(accent(colour), fold), 0.01));
+    }
+    if (bottom === 'starskirt' && !w.under) {
+      out.push(drape(s, [[1.0, 0.39, 0.25], [0.64, 0.58, 0.48]], colour, lining));
+      out.push(drape(s, [[0.69, 0.57, 0.47], [0.62, 0.6, 0.5]], accent(colour), lining, undefined, 0.01));
+      for (const x of [0.11, 0.38]) for (const behind of [false, true]) out.push({ kind: 'quad', bone, centre: [s * x, 0.83 - x * 0.1, behind ? -0.375 : 0.375], width: 0.18, height: 0.18, tile: 'star', colour: 0xf6c445, behind, lean: behind ? -0.055 : 0.055 });
     }
     if (bottom === 'longskirt') {
       out.push(drape(s, [[1.0, 0.39, 0.25], [0.62, 0.45, 0.37], [longHem, 0.5, 0.42]], colour, lining));
@@ -136,7 +141,7 @@ export function lowerBody(w: Lower, skin: number): Part[] {
     legs.push(block('root', -0.42, 0.42, 0.86, 1.06, -0.33, 0.33, colour, BEVEL.skirt));
     legs.push(block('root', -0.46, 0.46, 0.68, 0.86, -0.38, 0.38, shade(colour, 0.92), BEVEL.skirt));
   }
-  if (bottom === 'pleats' || bottom === 'longskirt') legs.push(w.loose ? block('root', -0.41, 0.41, 0.94, 0.98, -0.31, 0.31, shade(colour, 0.76), BEVEL.skirt) : block('root', -0.43, 0.43, 0.94, 1.07, -0.35, 0.35, shade(colour, 0.76), BEVEL.skirt));
+  if (bottom === 'pleats' || bottom === 'longskirt' || bottom === 'starskirt') legs.push(w.loose ? block('root', -0.41, 0.41, 0.94, 0.98, -0.31, 0.31, shade(colour, 0.76), BEVEL.skirt) : block('root', -0.43, 0.43, 0.94, 1.07, -0.35, 0.35, shade(colour, 0.76), BEVEL.skirt));
   return legs;
 }
 

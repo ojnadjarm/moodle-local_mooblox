@@ -3,6 +3,7 @@ import { limb, skin } from '../../world/loft';
 import { CLOTH } from './catalog';
 import { hairParts } from './hair';
 import { accent, block, box, mirrored, shade, type MeshPart, type Part, type QuadPart } from './parts';
+import { grandBack, straps } from './on-the-back';
 import { ball, chunk, lock, mesh, onBone, strand } from './shapes';
 
 const GOLD = 0xf6c445;
@@ -60,7 +61,7 @@ function arch(path: readonly (readonly [number, number])[], colour: number): Mes
   return mesh(skin(rings, colour));
 }
 
-/** A bandana or headphones over hairstyle `hair`. */
+/** A bandana, goggles or headphones over hairstyle `hair`. */
 export function headParts(kind: string, colour: number, hair: string): Part[] {
   if (kind === 'none') return [];
   const room = roomOf(hair);
@@ -75,6 +76,17 @@ export function headParts(kind: string, colour: number, hair: string): Part[] {
       lock([x + 0.03, 2.5, 0], [x + 0.1, 2.34, -0.04], [x + 0.17, 2.1, -0.08], 0.08, shade(colour, 0.85)),
     ];
   }
+  if (kind === 'goggles') {
+    const [x, front, back] = [room.side + 0.014, room.front + 0.014, room.back + 0.014];
+    return [
+      block('head', -x, x, 2.49, 2.59, -back, front, shade(CLOTH['brown']!, 0.7), 0.08),
+      box('head', -0.07, 0.07, 2.515, 2.575, front, front + 0.06, shade(colour, 0.8)),
+      ...mirrored((s) => [
+        mesh(limb([[s * 0.2, 2.55, front - 0.02, 0.17], [s * 0.2, 2.56, front + 0.1, 0.165]], colour, 8)),
+        mesh(limb([[s * 0.2, 2.56, front + 0.08, 0.12], [s * 0.2, 2.56, front + 0.112, 0.12]], 0x7fe3ff, 8)),
+      ]),
+    ];
+  }
   const [x, top] = [Math.max(0.5, room.ears + 0.03, room.side + 0.03), room.top + 0.06];
   return [
     arch([[-x - 0.05, 2.28], [-x - 0.04, top - 0.26], [-x * 0.6, top], [x * 0.6, top], [x + 0.04, top - 0.26], [x + 0.05, 2.28]], INK),
@@ -87,9 +99,11 @@ export function headParts(kind: string, colour: number, hair: string): Part[] {
   ];
 }
 
-/** A satchel or backpack over a top that stands `thick` off the body. */
+/** A bag, cape or wings over a top that stands `thick` off the body. */
 export function backParts(kind: string, colour: number, thick: number): Part[] {
   if (kind === 'none') return [];
+  const grand = grandBack(kind, colour, thick);
+  if (grand) return grand;
   const [front, back] = [0.3 + thick, -0.3 - thick];
   const dark = shade(colour, 0.76);
   if (kind === 'satchel') {
@@ -116,10 +130,6 @@ export function backParts(kind: string, colour: number, thick: number): Part[] {
     onBone('torso', strand([[-0.1, 1.74, back - 0.12, 0.025], [-0.08, 1.84, back - 0.12, 0.025], [0.08, 1.84, back - 0.12, 0.025], [0.1, 1.74, back - 0.12, 0.025]], INK)),
     onBone('torso', mesh(limb([[-0.4, 1.06, back - 0.18, 0.08], [-0.4, 1.36, back - 0.18, 0.08]], CLOTH['teal']!, 6))),
     onBone('torso', mesh(limb([[-0.4, 1.36, back - 0.18, 0.05], [-0.4, 1.43, back - 0.18, 0.05]], CLOTH['white']!, 6))),
-    ...mirrored((s) => [
-      box('torso', s * 0.31 - 0.05, s * 0.31 + 0.05, 1.12, 1.9, front - 0.01, front + 0.03, dark),
-      box('torso', s * 0.31 - 0.055, s * 0.31 + 0.055, 1.34, 1.39, front, front + 0.04, GOLD),
-      box('torso', s > 0 ? 0.3 : -0.42 - thick, s > 0 ? 0.42 + thick : -0.3, 1.1, 1.18, back, front + 0.025, dark),
-    ]),
+    ...straps(front, back, 0.42 + thick, dark),
   ];
 }

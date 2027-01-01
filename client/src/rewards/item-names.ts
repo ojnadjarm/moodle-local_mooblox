@@ -38,6 +38,19 @@ const NAMES: Readonly<Record<string, string>> = {
   'boat-narwhal': 'Narwhal boat',
   'boat-trail': 'Rainbow trail',
   'boat-skyboat': 'Sky boat',
+  'kid-starry': 'Star face paint',
+  'kid-goggles': 'Flyer goggles',
+  'kid-stormcoat': 'Storm coat',
+  'kid-whiskers': 'Whisker face paint',
+  'kid-cape': 'Cape',
+  'kid-starskirt': 'Star skirt',
+  'kid-fox': 'Fox suit',
+  'kid-flyer': 'Flyer jacket',
+  'kid-dragon': 'Dragon suit',
+  'kid-trekpack': 'Trek pack',
+  'kid-shark': 'Shark suit',
+  'kid-drawcape': 'Cape with your drawing',
+  'kid-wings': 'Wings',
 };
 
 /** Lang key of an item name (`hat-cap` → `item_hat_cap`). */

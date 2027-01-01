@@ -66,8 +66,7 @@ describe('the hub island plan', () => {
 describe('the hub town', () => {
   it('is one district with every model on the island', () => {
     expect(town.districts).toHaveLength(1);
-    // The boulders at the beach's ends stand in the water's edge.
-    for (const p of placements) expect(coastIn(toPort(port, p.x, p.z))).toBeGreaterThan(p.id.startsWith('nature/rock_') ? -3.5 : 0);
+    for (const p of placements) expect(coastIn(toPort(port, p.x, p.z))).toBeGreaterThan(0);
   });
 
   it("leaves the dragon's ground and the air over it free, no crown reaching in", () => {
@@ -88,7 +87,7 @@ describe('the hub town', () => {
     expect(placements.filter((p) => /^suburb\/|stall-red|stall-green|town\/cart|banner/.test(p.id))).toEqual([]);
     expect(count('town/stall-stool')).toBe(2);
     expect(count('nature/crops_dirtRow')).toBe(3);
-    expect(count('nature/tent_smallOpen')).toBe(1);
+    expect(town.districts[0]!.terrain.some((t) => t.place === 'camp')).toBe(true);
     expect(town.hangouts.filter((h) => h.kind === 'play').length).toBeGreaterThanOrEqual(3);
   });
 

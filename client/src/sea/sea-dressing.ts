@@ -20,7 +20,7 @@ export function seaDressing(designed: Dressing, arts: readonly PortArt[], circle
     const c = circles[i]!;
     const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + ISLET_REACH && !inHarbour(p.x, p.z));
     const terrain = d.terrain.filter((t) => !t.islet || !inHarbour(t.islet.x, t.islet.z));
-    islets.push(...terrain.flatMap((t) => t.islet ?? []));
+    islets.push(...new Set(terrain.flatMap((t) => t.islet ?? [])));
     return { ...d, placements: [...near, ...art.placements], terrain: [...terrain, ...art.terrain], glow: [...d.glow, ...art.glow], blockers: [...d.blockers, ...art.blockers] };
   });
   const life = [...designed.life.filter((l) => !inHarbour(l.x, l.z)), ...arts.flatMap((a) => a.life)];

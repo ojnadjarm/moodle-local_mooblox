@@ -38,8 +38,8 @@ function sea(shape: string): { d: Dressing; bvh: MeshBVH } {
   return { d, bvh: new MeshBVH(gb) };
 }
 
-/** Shore kit laid in the shallows on purpose (toe rocks, reeds, lilies) and the sea islets, which are their own land. */
-const SHORE = /^nature\/(rock|grass|lily)|^pirate\/(rocks-|grass-plant)/;
+/** Shore kit laid in the shallows on purpose (reeds, lilies). */
+const SHORE = /^nature\/(grass|lily)/;
 const FLOATS = /lily/;
 
 /** Trees and props without dry land under their foot, and shore kit out over open water (no shelf under it). */
@@ -49,8 +49,7 @@ function wet(shape: string): string[] {
   for (const dd of d.districts) {
     for (const p of dd.placements) {
       const hit = bvh.raycastFirst(new Ray(new Vector3(p.x, p.y + 0.3, p.z), new Vector3(0, -1, 0)), DoubleSide);
-      const islet = /^pirate\/(rocks-|grass-plant)/.test(p.id);
-      if (SHORE.test(p.id) ? !hit && !islet && !FLOATS.test(p.id) : !hit || hit.point.y < WATER_Y + 0.05) bad.push(`${p.id} @${p.x.toFixed(1)},${p.z.toFixed(1)} ground ${hit ? hit.point.y.toFixed(2) : 'none'}`);
+      if (SHORE.test(p.id) ? !hit && !FLOATS.test(p.id) : !hit || hit.point.y < WATER_Y + 0.05) bad.push(`${p.id} @${p.x.toFixed(1)},${p.z.toFixed(1)} ground ${hit ? hit.point.y.toFixed(2) : 'none'}`);
     }
   }
   return bad;

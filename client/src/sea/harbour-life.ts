@@ -1,6 +1,11 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, LineBasicMaterial, LineSegments, Mesh, PlaneGeometry, SRGBColorSpace, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, LineBasicMaterial, LineSegments, Mesh, PlaneGeometry, SRGBColorSpace, type Material } from 'three';
 import { UI_FONT } from '../ui/style';
-import { DECK_Y, paintPlace, WATER_Y } from '../world/dressing';
+import { DECK_Y, WATER_Y } from '../world/dressing';
+import { bands, box, lathe } from '../world/landmarks/shapes';
+import { limb, tag } from '../world/loft';
+import type { Lamp } from '../world/night';
+import { PropColour } from '../world/props/prop-shapes';
+import { Surface } from '../world/surfaces';
 import { mergeParts } from './creatures';
 import { ARCH, BOLLARD, gateLift } from './port-art';
 import { PORT, portPoint, type Harbour } from './ports';
@@ -34,8 +39,8 @@ export class HarbourLife implements SeaSystem {
     textured: (t: CanvasTexture) => Material,
     private readonly shows: (island: number) => boolean,
   ) {
-    this.red = new Herd(mergeParts(buoyParts('red').map((b) => b.geometry)), env.kit.sceneryInstanced, ports.length);
-    this.green = new Herd(mergeParts(buoyParts('green').map((b) => b.geometry)), env.kit.sceneryInstanced, ports.length);
+    this.red = new Herd(mergeParts(buoyParts('red').map((b) => tag(b.geometry, Surface.metal))), env.kit.sceneryInstanced, ports.length);
+    this.green = new Herd(mergeParts(buoyParts('green').map((b) => tag(b.geometry, Surface.metal))), env.kit.sceneryInstanced, ports.length);
     env.add(this.red.mesh);
     env.add(this.green.mesh);
     for (const h of ports) {
@@ -115,18 +120,30 @@ export class HarbourLife implements SeaSystem {
   }
 }
 
-/** Channel buoy parts in their own frame (y 0 = float bottom): a wide float, a white band standing proud of it, the body, a
- * pole with the topmark (red can, green cone) and a lamp. The band and pole keep it from reading as a tree or a rock. */
+/** The red and the green light of port `h`'s channel buoys, on their own paint and the water round them. */
+export const buoyLamps = (h: Harbour): Lamp[] => (h.kind === 'walled' ? [] : [[-1, [1, 0.16, 0.08]], [1, [0.08, 0.85, 0.3]]] as const).map(([side, light]) => {
+  const p = portPoint(h, BUOY[h.kind as 'lobby'], side * BUOY.v);
+  return { x: p.x, y: BUOY_Y + 1.9, z: p.z, reach: 6.5, light, first: 30 };
+});
+
+/** Channel buoy parts in their own frame (y 0 = float bottom): a round hull, a white fender standing proud of it, the body (red a
+ * drum, green a cone) with its ladder, and on the pole the lantern under its topmark, the body's shape again. */
 export function buoyParts(kind: 'red' | 'green'): { geometry: BufferGeometry; role: 'float' | 'band' | 'body' | 'pole' | 'mark' }[] {
-  const colour = kind === 'red' ? 0xe2473a : 0x2fae5a;
-  const mark = kind === 'red' ? new CylinderGeometry(0.24, 0.24, 0.42, 8) : new ConeGeometry(0.3, 0.5, 8);
+  const red = kind === 'red';
+  const [colour, dark] = red ? [0xe2473a, 0xa82c2a] : [0x2fae5a, 0x1d7a44];
+  const body = red ? [[0.5, 0.55], [0.5, 0.78], [0.55, 0.8], [0.55, 0.86], [0.5, 0.88], [0.5, 1.3], [0.55, 1.32], [0.55, 1.4], [0.42, 1.44], [0, 1.44]] : [[0.58, 0.55], [0.49, 0.8], [0.53, 0.82], [0.51, 0.88], [0.46, 0.9], [0.29, 1.34], [0.33, 1.36], [0.3, 1.44], [0, 1.46]];
+  const slope = red ? 0 : 0.3;
+  const spin = (profile: readonly (readonly number[])[], c: number, y = 0, sides = 10): BufferGeometry => lathe(profile as [number, number][], sides, c, 0, y, 0, false);
   return [
-    { geometry: paintPlace(new CylinderGeometry(0.7, 0.8, 0.45, 10), colour, 0, 0.225, 0, 0), role: 'float' },
-    { geometry: paintPlace(new CylinderGeometry(0.76, 0.76, 0.16, 10), 0xfdfaf2, 0, 0.53, 0, 0), role: 'band' },
-    { geometry: paintPlace(new CylinderGeometry(0.38, 0.5, 0.8, 8), colour, 0, 1.01, 0, 0), role: 'body' },
-    { geometry: paintPlace(new CylinderGeometry(0.05, 0.05, 0.75, 5), 0x2f3440, 0, 1.78, 0, 0), role: 'pole' },
-    { geometry: paintPlace(mark, colour, 0, kind === 'red' ? 2.36 : 2.4, 0, 0), role: 'mark' },
-    { geometry: paintPlace(new CylinderGeometry(0.09, 0.09, 0.16, 6), 0xfff3b0, 0, 2.76, 0, 0), role: 'mark' },
+    { geometry: bands(spin([[0.5, 0], [0.75, 0.2], [0.8, 0.34], [0.78, 0.5], [0.6, 0.56], [0, 0.56]], colour, 0, 12), [[0.2, 0x3f5a4a]]), role: 'float' },
+    { geometry: spin([[0.78, 0.38], [0.89, 0.43], [0.89, 0.52], [0.78, 0.57]], 0xfdfaf2, 0, 12), role: 'band' },
+    { geometry: bands(spin(body, colour), [[0.775, colour], [0.895, 0xfdfaf2]]), role: 'body' },
+    ...[0, 1, 2].map((i) => ({ geometry: box(0.3, 0.035, 0.05, dark, 0, 0.98 + i * 0.14, 0.53 - slope * (0.43 + i * 0.14)), role: 'body' as const })),
+    { geometry: limb([[0, 1.4, 0, 0.055], [0, 2.62, 0, 0.04]], 0x3a4250, 6), role: 'pole' },
+    { geometry: spin([[0, 1.62], [0.2, 1.62], [0.22, 1.67], [0.1, 1.68]], dark, 0, 8), role: 'mark' },
+    { geometry: spin([[0.12, 1.68], [0.155, 1.74], [0.155, 1.9], [0.12, 1.95]], PropColour.lamp, 0, 8), role: 'mark' },
+    { geometry: spin([[0, 1.94], [0.22, 1.95], [0.08, 2.08], [0, 2.1]], dark, 0, 8), role: 'mark' },
+    { geometry: red ? spin([[0, 2.24], [0.24, 2.24], [0.24, 2.66], [0, 2.66]], colour) : spin([[0, 2.2], [0.3, 2.2], [0.02, 2.74], [0, 2.74]], colour), role: 'mark' },
   ];
 }
 

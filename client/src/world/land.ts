@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, IcosahedronGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, OctahedronGeometry, Shape, Vector3 } from 'three';
 import { WATER_Y } from './dressing';
 import { facet, rock } from './landmarks/shapes';
 import { beachAt, BRIDGE, headland, HEADLANDS, HILL, seaArch, seaArchFeet, type Frame, type Stream } from './land-plan';
@@ -7,6 +7,7 @@ import type { Circle } from './layout';
 import { join, limb, painted, plate, skin, tag, type Paint } from './loft';
 import type { LookPalette } from './look';
 import { seededRandom } from './random';
+import { seaStone } from './stones';
 import { Surface, type SurfaceId } from './surfaces';
 import { brookCode, codeEach, LIP, SPRAY } from './water-motion';
 
@@ -366,18 +367,24 @@ export function seaRocks(f: Frame, p: LookPalette): BufferGeometry[] {
       const a = b + i * 0.045;
       const q = R + headland(a, R) + o + i * 0.9;
       const at = f.at(Math.cos(a) * q, Math.sin(a) * q);
-      out.push(tag(rock((i ? 0.6 : 1.25) * (0.8 + rand() * 0.4), i ? p.rock : p.cliffLow, 0, WATER_Y + 0.15, 0, 0.7).rotateY(i).translate(at.x, 0, at.z), Surface.rock));
+      const r = (i ? 0.6 : 1.25) * (0.8 + rand() * 0.4);
+      out.push(seaStone(p, r, r * 1.05, Math.round(r * 9000), { sides: i ? 5 : 6, wet: 0.4, plain: i > 0 }).translate(at.x, WATER_Y, at.z));
     }
   }
   return out;
 }
 
-/** A rocky islet of the open sea about the origin (the waterline at 0): one tall stone, two leaning on it, one awash. */
-export function islet(p: LookPalette, random: () => number): BufferGeometry {
+/** A rocky islet of the open sea about the origin (the waterline at 0): a stack with a green head and one leaning on it, some with a low one as `detail`; its head is `top` m up. */
+export function islet(p: LookPalette, random: () => number): { readonly stack: BufferGeometry; readonly detail: BufferGeometry | null; readonly top: number } {
   const turn = random() * 6;
   const size = 0.9 + random() * 0.3;
-  const stones = [[1.5, 0, 0.5, 0, 1.15, p.cliffLow], [1.05, 1.35, 0.15, 0.5, 0.95, p.rock], [0.85, -0.9, 0.1, 1.15, 0.9, p.cliffLow], [0.6, -1.9, -0.05, -0.9, 0.6, p.rock]] as const;
-  return tag(join(stones.map(([r, x, y, z, tall, colour], i) => facet(new IcosahedronGeometry(r, 0).scale(1, tall, 1).rotateY(i), colour, x, y, z))).scale(size, size, size).rotateY(turn), Surface.rock);
+  const seed = Math.round(turn * 1000);
+  const set = (g: BufferGeometry): BufferGeometry => g.scale(size, size, size).rotateY(turn);
+  return {
+    stack: set(join([seaStone(p, 1.35, 2.5, seed, { sides: 6, wet: 0.66, turf: true }), seaStone(p, 0.85, 1.3, seed + 1, { sides: 5, wet: 0.62, lean: 0.3, plain: true }).translate(1.45, 0, 0.55)])),
+    detail: size < 1.05 ? null : set(seaStone(p, 0.75, 0.8, seed + 2, { sides: 5, wet: 0.4, plain: true }).translate(-0.85, 0, 1.3)),
+    top: 2.62 * size,
+  };
 }
 
 /** A flat walk along part of a circle about the origin (x = r cos a, z = r sin a), its top at `h`. */

@@ -1,10 +1,13 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector3, type Material } from 'three';
 import { CompletionTracking, isDone, type WorldData } from '../domain/types';
 import { ARCH } from '../sea/port-art';
 import { ARM_HALF, landingOf, PORT, portPoint, type Harbour } from '../sea/ports';
 import { ARM_POSTS, armSide } from '../sea/rainbow-landing';
 import { DECK_Y } from '../world/dressing';
 import { mergeParts } from '../sea/creatures';
+import { facet, lathe } from '../world/landmarks/shapes';
+import { join, limb, tag } from '../world/loft';
+import { Surface } from '../world/surfaces';
 
 /** Pennants per bunting line (two lines), lanterns per walk out (the pier, the rainbow's arm). */
 export const PORT_DRESS = { pennants: 9, lanterns: 3 } as const;
@@ -17,7 +20,23 @@ const POP_S = 0.35;
 /** How far a pennant turns off its rope (radians). */
 const TWIST = 0.8;
 const LIT = new Color(0xffd36a);
-const UNLIT = new Color(0x4a4d58);
+const UNLIT = new Color(0x6f7f86);
+const BRASS = 0xb98a3c;
+
+/** How high (m) on its post a lantern's glass stands. */
+const GLASS = 1.6;
+const WOOD = 0x8a5636;
+
+/** A lantern's post with its frame and its roof, without the glass. */
+function lanternPost(): BufferGeometry {
+  const ring = (profile: [number, number][], colour: number): BufferGeometry => lathe(profile, 6, colour, 0, 0, 0, false);
+  return join([
+    tag(limb([[0, 0, 0, 0.085], [0, 1.52, 0, 0.055]], WOOD, 6), Surface.wood),
+    ring([[0.15, 0], [0.08, 0.14]], BRASS), ring([[0.05, 1.42], [0.2, 1.57], [0, 1.6]], BRASS),
+    ...[0, 1, 2].map((i) => i * 2.0944).map((a) => limb([[Math.cos(a) * 0.17, 1.58, Math.sin(a) * 0.17, 0.018], [Math.cos(a) * 0.215, 1.98, Math.sin(a) * 0.215, 0.018]], BRASS, 3)),
+    ring([[0, 1.98], [0.3, 1.97], [0.1, 2.18], [0.05, 2.28], [0, 2.3]], 0x1f7a78),
+  ]);
+}
 
 /** Tracked activities of the course the student has done, and how many are tracked. */
 export function courseProgress(world: Pick<WorldData, 'sections'>): { done: number; total: number } {
@@ -80,10 +99,9 @@ export class GrowingPort {
   private clock = 0;
   private readonly born: number[] = [];
 
-  constructor(h: Harbour, share: number) {
+  constructor(h: Harbour, share: number, wood: Material) {
     this.group.name = 'growing-port';
     const rope = new MeshLambertMaterial({ color: 0xd9c38f, flatShading: true });
-    const wood = new MeshLambertMaterial({ color: 0x6b4a2e, flatShading: true });
     const ropeParts: BufferGeometry[] = [];
     const steps = 10;
     for (const side of [-1, 1]) {
@@ -110,7 +128,7 @@ export class GrowingPort {
     const posts: BufferGeometry[] = [];
     for (const side of [-1, 1]) {
       const p = portPoint(h, MAST.u, side * MAST.v);
-      posts.push(new CylinderGeometry(0.09, 0.13, MAST.h, 6).translate(p.x, PORT.stageY + MAST.h / 2, p.z));
+      posts.push(tag(limb([[p.x, PORT.stageY, p.z, 0.13], [p.x, PORT.stageY + MAST.h, p.z, 0.09]], WOOD, 6), Surface.wood), facet(new OctahedronGeometry(0.15), 0xf6c445, p.x, PORT.stageY + MAST.h + 0.08, p.z));
     }
     const landing = landingOf(h);
     for (let k = 0; k < PORT_DRESS.lanterns; k++) {
@@ -118,19 +136,19 @@ export class GrowingPort {
         // On the arm the lanterns stand in line with its rope posts.
         const q = side < 0 ? armSide(landing, ARM_POSTS[k]!, ARM_HALF - 0.02) : null;
         const p = portPoint(h, q ? q.z : PORT.stageEnd + 1.2 + k * 2.2, q ? q.x : side * (PORT.finger - PORT.fingerHalf + 0.2));
-        posts.push(new CylinderGeometry(0.07, 0.09, 1.7, 5).translate(p.x, PORT.stageY + 0.85, p.z));
-        posts.push(new BoxGeometry(0.5, 0.08, 0.5).translate(p.x, PORT.stageY + 1.95, p.z));
-        this.lampAt.push(new Vector3(p.x, PORT.stageY + 1.7, p.z));
+        posts.push(lanternPost().translate(p.x, PORT.stageY, p.z));
+        this.lampAt.push(new Vector3(p.x, PORT.stageY + GLASS, p.z));
       }
     }
     const ropeMesh = new Mesh(mergeParts(ropeParts), rope);
     const postMesh = new Mesh(mergeParts(posts), wood);
+    postMesh.receiveShadow = true;
     const flagMat = new MeshLambertMaterial({ side: DoubleSide, flatShading: true });
     const flagGeo = pennant();
     this.flags = new InstancedMesh(flagGeo, flagMat, this.spots.length);
     this.flags.name = 'port-pennants';
     const lampMat = new MeshBasicMaterial();
-    const lampGeo = new SphereGeometry(0.26, 8, 6);
+    const lampGeo = lathe([[0.1, 0], [0.16, 0.06], [0.19, 0.34], [0.12, 0.4]], 6, 0xffffff, 0, 0, 0, false);
     this.lamps = new InstancedMesh(lampGeo, lampMat, this.lampAt.length);
     this.lamps.name = 'port-lanterns';
     this.spots.forEach((_, i) => this.flags.setColorAt(i, new Color(COLOURS[i % COLOURS.length]!)));
@@ -140,7 +158,7 @@ export class GrowingPort {
     });
     for (const m of [this.flags, this.lamps]) m.frustumCulled = false;
     this.group.add(ropeMesh, postMesh, this.flags, this.lamps);
-    this.owned.push(rope, wood, ropeMesh.geometry, postMesh.geometry, flagMat, flagGeo, lampMat, lampGeo);
+    this.owned.push(rope, ropeMesh.geometry, postMesh.geometry, flagMat, flagGeo, lampMat, lampGeo);
     for (const g of [...ropeParts, ...posts]) g.dispose();
     this.set(share);
     this.shown = this.want.pennants;

@@ -13,6 +13,7 @@ import { Occupancy } from '../world/occupancy';
 import type { Meadow } from '../world/planting';
 import { QUARTERS } from '../world/home-plan';
 import { seededRandom } from '../world/random';
+import { seaStone, type StoneLook } from '../world/stones';
 import type { SmokeSource } from '../world/smoke';
 import { inBox, stairBoxes, type StairBox } from '../world/stair';
 import { SWING_BED } from '../world/swings';
@@ -29,13 +30,13 @@ import { APRON, BEACH, BLOSSOM, BOTTLE, CAMP, CASTLE, CENTRE, coastIn, DOOR_HALF
 import { dragonGuards, DRAGON_DISCS, TOWER_Z } from './tower-dragon';
 import { rowR, THEATRE, theatreFar, theatreParts } from './hub-theatre';
 import { anglerFar, anglerHut, MOUTH_GUARD, wharfFar, wharfParts } from './hub-wharf';
+import { campTent } from './camp-tent';
 import { castleParts, stumpDiscs, stumpParts, STUMP_SIZE } from './hub-finds';
 import { HEART, mazeDiscs, mazeParts, WAYS } from './hub-maze';
 import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, { readonly h: number; readonly r: number }>>;
 const DEG = Math.PI / 180;
-const ROCK_TINT = 0xf0e2f4;
 /** The walks' lamps: the walk and the corner of it each stands by. */
 const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 4], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
 /** Benches beyond the town, and what each looks at: the lagoon from before its light, the sea from the back and from the wood, the maze across the walk. */
@@ -398,7 +399,9 @@ class Town {
   private camp(): void {
     const { fire, tent, beached, boat } = CAMP;
     const toFire = Math.atan2(fire.v - tent.v, fire.u - tent.u);
-    this.model('nature/tent_smallOpen', tent, 1.5, toFire, { solid: true, detail: true });
+    const canvas = campTent();
+    this.raise('camp', this.stand({ ...tent, turn: toFire }, canvas.solid), this.stand({ ...tent, turn: toFire }, canvas.trim));
+    this.take(tent, 1.3, true);
     this.model('nature/campfire_stones', fire, 0.22, 0, { detail: true, reach: 0.8 });
     const f = this.world(fire);
     this.smoke.push({ x: f.x, y: 0, z: f.z, kind: 'campfire' });
@@ -450,13 +453,20 @@ class Town {
 
   /** Rock groups on the bare coast: the arm's head and back, the back lawn, behind the hill, the left side. */
   private rocks(): void {
+    const put = (q: UV, y: number, r: number, h: number, look: StoneLook, detail = true): void => {
+      const w = this.world(q);
+      this.terrain.push({ geometry: seaStone(this.p, r, h, Math.round(this.random() * 6000), look).translate(w.x, y, w.z), solid: true, detail });
+    };
     // Boulders where the cliff ends in the beach's sand.
-    for (const [end, sea] of [[BEACH.from, 1], [BEACH.to, -2.4]] as const) for (const [id, turn, d, h] of [['tallA', 0.5, 0.7, 2.9], ['tallB', -0.4, 1.4, 1.7], ['largeC', 0.1, 2.4, 0.7]] as const) this.model(`nature/rock_${id}`, at(end, sea + turn, d), h, turn * 3, { tint: ROCK_TINT, y: -3.1, reach: 0.3 });
+    for (const [end, sea] of [[BEACH.from, 1], [BEACH.to, -2.4]] as const) for (const [turn, d, h] of [[0.5, 0.7, 2.9], [-0.4, 1.4, 1.7], [0.1, 2.4, 0.7]] as const) put(at(end, sea + turn, d), WATER_Y, h * 0.5, h, { wet: 0.35, plain: h < 1 }, false);
+    // On the grass one with a green head, two small ones at its foot.
     for (const q of ROCKS) {
-      const big = this.random() < 0.5 ? 'nature/rock_tallA' : 'nature/rock_tallB';
-      this.model(big, q, 1.4 + this.random() * 0.8, this.random() * 6, { solid: true, detail: true, tint: ROCK_TINT });
+      const w = this.world(q);
+      if (this.occ.hits(w.x, w.z, 0.9)) continue;
+      this.take(q, 0.9, true);
+      put(q, groundY(q), 0.85, 1.3 + this.random() * 0.6, { turf: true, lean: 0.15 });
       const turn = this.random() * 6;
-      for (const k of [0, 2.2]) this.model(this.random() < 0.5 ? 'nature/rock_largeA' : 'nature/rock_largeC', at(q, turn + k, 1.5 + this.random() * 0.4), 0.5 + this.random() * 0.3, this.random() * 6, { detail: true, tint: ROCK_TINT, minor: true });
+      for (const k of [0, 2.2]) put(at(q, turn + k, 1.15 + this.random() * 0.3), groundY(q), 0.36 + this.random() * 0.14, 0.34 + this.random() * 0.2, { sides: 5, plain: true });
     }
   }
 
@@ -547,7 +557,7 @@ class Town {
       const q = fromPolar(t, frontRadius(t) - 1.4);
       const w = this.world(q);
       this.take(q, 0.4, true);
-      this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
+      this.life.push({ kind: 'flag', id: '', x: w.x, y: 0.07, z: w.z, yaw: this.port.yaw, height: 3.4 });
     }
   }
 

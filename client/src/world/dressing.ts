@@ -33,6 +33,7 @@ import { quayBack, quayHalf } from './quay-edge';
 import { lookoutParts, lookoutReach, lookouts, type Lookout, type Recipe } from './lookouts';
 import { boxSamples, inBox, makeStair, STAIR, stairBoxes, stairFlight, stairPier, type Stair, type StairBox, type StairColours } from './stair';
 import type { SmokeSource } from './smoke';
+import { seaStone } from './stones';
 import { SWING_BED } from './swings';
 import { ARCH, BEDS, GROVES, type Guard, HALL, homePoint, homeYaw, HOUSES, MARKET, PARK, QUARTERS, SHELF_NEAR, SHOPS, shopDoor, shopPoint, SIDE_WALKS, type HomeSpot } from './home-plan';
 import { musicHouse, spyglassHouse } from './home-houses';
@@ -110,9 +111,10 @@ export interface Segment {
   readonly bz: number;
 }
 
-/** A moving model for the life layer: a flag that waves, a boat or a buoy that bobs. */
+/** A moving model for the life layer: a flag that waves, a boat that bobs. */
 export interface LifeSpot {
-  readonly kind: 'flag' | 'boat' | 'buoy';
+  readonly kind: 'flag' | 'boat';
+  /** Its kit model; a flag has none. */
   readonly id: string;
   readonly x: number;
   readonly y: number;
@@ -340,11 +342,6 @@ interface Footprint {
 
 const FOOT = FOOTPRINTS as Readonly<Record<string, Footprint>>;
 
-const SHORE_ROCKS = ['nature/rock_largeA', 'nature/rock_largeC', 'nature/rock_smallA', 'nature/rock_smallC'];
-const ROCKS = ['nature/rock_largeA', 'nature/rock_largeB', 'nature/rock_largeC', 'nature/rock_tallA', 'nature/rock_tallB'];
-/** Warm lavender over the kit's grey rocks (the bible's rock colour, never neutral grey). */
-const ROCK_TINT = 0xf0e2f4;
-
 /** Every kit model the designer may place (the loader fetches exactly these). */
 export function modelIds(): string[] {
   return [
@@ -354,13 +351,10 @@ export function modelIds(): string[] {
       'nature/crop_pumpkin',
       'nature/crop_carrot',
       'nature/crops_cornStageC',
-      ...SHORE_ROCKS,
-      ...ROCKS,
       'town/stall-bench',
       'town/fountain-round-detail',
       'suburb/building-type-a',
       'suburb/building-type-h',
-      'pirate/flag-pennant',
       'pirate/boat-row-small',
       'town/lantern',
       'town/stall-red',
@@ -371,13 +365,11 @@ export function modelIds(): string[] {
       'town/banner-green',
       'pirate/barrel',
       'pirate/crate',
-      'pirate/grass-plant',
       'pirate/ship-small',
       'nature/crops_dirtRow',
       'nature/fence_simple',
       'nature/pot_large',
       'nature/log',
-      'nature/tent_smallOpen',
       'nature/campfire_stones',
       'nature/sign',
       'nature/lily_large',
@@ -1427,10 +1419,6 @@ class Designer {
     return (f.r * height) / f.h;
   }
 
-  private pick<T>(list: readonly T[]): T {
-    return list[Math.floor(this.random() * list.length)]!;
-  }
-
   /**
    * Places a model. Solid ones below terrace height (unless walked on, `ground`) claim their footprint (or `wall`, the
    * half length of an abutting wall piece) in the occupancy grid and are skipped, returning false, when it is taken.
@@ -1508,7 +1496,7 @@ class Designer {
     for (const g of lm.glow) this.district.glow.push(g.applyMatrix4(m));
     if (lm.flag) {
       const f = new Vector3(lm.flag.x, lm.flag.y, lm.flag.z).applyMatrix4(m);
-      this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: f.x, y: f.y, z: f.z, yaw: face, height: lm.flag.h * scale });
+      this.life.push({ kind: 'flag', id: '', x: f.x, y: f.y, z: f.z, yaw: face, height: lm.flag.h * scale });
     }
   }
 
@@ -1556,7 +1544,7 @@ class Designer {
     this.hangouts.push(stools === 2 ? { kind: 'sit', x: hx, z: hz, face: face + Math.PI, seat: 0.45 } : { kind: 'sit', x: hx, z: hz, face: face + Math.PI });
   }
 
-  /** Shore dressing in groups (art bible section 6): rock groups and one sheltered reed-and-lily cove on a sand crescent; a duck and a buoy offshore. */
+  /** Shore dressing in groups (art bible section 6): rock groups and one sheltered reed-and-lily cove on a sand crescent; a duck offshore. */
   private shore(c: Circle): void {
     for (const t of this.toes) {
       const x = c.x + t.x;
@@ -1586,12 +1574,12 @@ class Designer {
       this.reserve(x, z, 2.5);
       break;
     }
+    // A spot kept free offshore: without these draws every prop after it would move.
     for (let tries = 0; tries < 12; tries++) {
       const a = this.random() * 2 * Math.PI;
       const x = c.x + Math.cos(a) * (c.radius + land(a) + 8);
       const z = c.z + Math.sin(a) * (c.radius + land(a) + 8);
       if (this.nearBridge(x, z, 5) || this.occ.hits(x, z, 1) || this.otherIsland(c, x, z, 3)) continue;
-      this.life.push({ kind: 'buoy', id: 'buoy', x, y: WATER_Y, z, yaw: 0, height: 1 });
       this.reserve(x, z, 1);
       break;
     }
@@ -1605,7 +1593,9 @@ class Designer {
       const aa = a + (t * 1.5) / c.radius;
       const out = c.radius + 0.5 + this.random() * 0.8;
       const big = Math.abs(t) < 0.6;
-      this.model(this.pick(big ? ROCKS : SHORE_ROCKS), c.x + Math.cos(aa) * out, WATER_Y - 0.25, c.z + Math.sin(aa) * out, this.random() * 6, big ? 1.4 + this.random() * 0.4 : 0.6 + this.random() * 0.4, { solid: true, ground: true, detail: true, tint: ROCK_TINT });
+      const seed = Math.round(this.random() * 6000 + this.random() * 600);
+      const h = big ? 1.4 + this.random() * 0.4 : 0.6 + this.random() * 0.4;
+      this.district.terrain.push({ geometry: seaStone(this.p, h * 0.6, h, seed, { sides: big ? 7 : 5, wet: 0.35, plain: !big }).translate(c.x + Math.cos(aa) * out, WATER_Y, c.z + Math.sin(aa) * out), solid: true, detail: true });
     }
   }
 
@@ -1663,9 +1653,12 @@ class Designer {
       this.reserve(x, z, 4);
       const home = islands.reduce((best, c, i) => (Math.hypot(x - c.x, z - c.z) < Math.hypot(x - islands[best]!.x, z - islands[best]!.z) ? i : best), 0);
       this.district = districts[home]!;
-      this.district.terrain.push({ geometry: islet(this.p, this.random).translate(x, WATER_Y, z), solid: false, detail: false, islet: { x, z, radius: 3 } });
-      this.model('pirate/grass-plant', x + 0.4, WATER_Y + 1.2, z - 0.3, this.random() * 6, 0.8, { sway: true, detail: true, minor: true });
-      if (placed.length === 1) this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x, y: WATER_Y + 1.4, z, yaw: 0, height: 2.2 });
+      const { stack, detail, top } = islet(this.p, this.random);
+      const spot = { solid: false, islet: { x, z, radius: 3 } };
+      this.district.terrain.push({ ...spot, geometry: stack.translate(x, WATER_Y, z), detail: false });
+      if (detail) this.district.terrain.push({ ...spot, geometry: detail.translate(x, WATER_Y, z), detail: true });
+      this.random(); // keeps the draws after it where they were
+      if (placed.length === 1) this.life.push({ kind: 'flag', id: '', x, y: WATER_Y + top, z, yaw: 0, height: 2.2 });
     }
   }
 

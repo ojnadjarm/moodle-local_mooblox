@@ -12,6 +12,8 @@ import { type Dressing, type Placement } from '../../src/world/dressing';
 import { seaWorld } from '../helpers/sea-world';
 import type { WorldLayout } from '../../src/world/layout';
 import { boxSamples, makeStair, STAIR, stairBoxes, stairFlight, stairSteps, type Stair } from '../../src/world/stair';
+import { CAMPUS } from '../../src/world/look';
+import { seaStone } from '../../src/world/stones';
 import { bakeKit } from '../../tools/kit-bake';
 
 const kit = await bakeKit(new URL('../../public/assets/kit.glb', import.meta.url).pathname);
@@ -203,24 +205,27 @@ function sink(c: BvhCollider, at: Vector3): number {
 }
 
 describe('the kid never ends up inside a stair or a rock', () => {
+  it('walking into a shore rock stops at its surface', () => {
+    const ground = new PlaneGeometry(20, 20).rotateX(-Math.PI / 2);
+    const inside: string[] = [];
+    for (let seed = 0; seed < 24; seed++) {
+      const h = 0.6 + (seed / 24) * 1.2;
+      const rock = seaStone(CAMPUS.palette, h * 0.6, h, seed, { sides: seed % 2 ? 7 : 5 });
+      const body = bvh([rock]);
+      for (const a of [0, 2.1, 4.2]) {
+        const end = walk(bvh([ground, rock]).c, { x: Math.sin(a) * 4, y: 0, z: Math.cos(a) * 4 }, { x: 0, z: 0 });
+        const depth = sink(body.c, end);
+        if (depth > 0.1) inside.push(`seed ${seed} h${h.toFixed(2)} sinks ${depth.toFixed(2)}`);
+      }
+    }
+    expect(inside).toEqual([]);
+  });
+
   for (const [name, world] of WORLDS.slice(0, 3)) {
-    it(`${name}: walking into every stair side and every rock over ankle height stops at its surface`, () => {
+    it(`${name}: walking into every stair side stops at its surface`, () => {
       const w = world();
       const d = seaWorld(w).dressing;
       const inside: string[] = [];
-      const rocks = d.districts.flatMap((x) => x.placements).filter((p) => p.id.startsWith('nature/rock_') && p.height > 0.3);
-      expect(rocks.length).toBeGreaterThan(0);
-      for (const p of rocks) {
-        const body = bvh([placed(p)]);
-        const r = body.mesh.geometry.boundingBox!;
-        const reach = Math.max(r.max.x - r.min.x, r.max.z - r.min.z) / 2 + Physics.radius + 1.5;
-        for (const a of [0, 2.1, 4.2]) {
-          const from = { x: p.x + Math.sin(a) * reach, y: 0, z: p.z + Math.cos(a) * reach };
-          const end = walk(colliderNear(d, p).c, from, { x: p.x, z: p.z });
-          const depth = sink(body.c, end);
-          if (depth > 0.1) inside.push(`${p.id} (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) h${p.height.toFixed(2)} sinks ${depth.toFixed(2)}`);
-        }
-      }
       d.stairs.forEach((s, i) => {
         const body = bvh([stairFlight(s, { tread: 0, riser: 0, side: 0 })]);
         const ux = Math.sin(s.face);

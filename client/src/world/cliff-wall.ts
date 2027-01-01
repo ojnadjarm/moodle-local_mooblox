@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LookPalette } from './look';
-import { bakeAo, facet, paint } from './landmarks/shapes';
+import { bakeAo, paint } from './landmarks/shapes';
+import { seaStone } from './stones';
 import { Surface, type SurfaceId } from './surfaces';
 
 /** Sizes of a designed cliff: column widths, block heights and offsets, chances of notches, strata, moss and toe rocks. */
@@ -195,14 +196,9 @@ export function cliffWall(
       const x = Math.cos(mid) * d;
       const z = Math.sin(mid) * d;
       const r = col.toe.r;
-      const rock = new IcosahedronGeometry(1, 0).scale(r, r * 0.65, r * 0.85).rotateY(random() * Math.PI * 2);
-      const colour = new Color(p.rock).offsetHSL(0, 0, (random() - 0.5) * 0.06).getHex();
-      const pieces = [surfaced(bakeAo(facet(rock, colour, x, waterY - 0.1, z), waterY - 0.3, 0.5, 0.35), Surface.rock)];
-      if (col.toe.bush) {
-        const b = r * 0.55;
-        pieces.push(surfaced(facet(new IcosahedronGeometry(b, 0).scale(1, 0.8, 1), p.leaves[random() < 0.5 ? 0 : 1] ?? p.grass, x - Math.cos(mid) * r * 0.25, waterY - 0.1 + r * 0.6, z - Math.sin(mid) * r * 0.25), Surface.plain));
-      }
-      toes.push({ x, z, r, geometry: pieces.length > 1 ? merge(pieces) : pieces[0]! });
+      const seed = Math.round(random() * 3000 + random() * 3000 + (col.toe.bush ? random() : 0));
+      const stone = seaStone(p, r * 0.92, r * 0.8, seed, { sides: 5, wet: waterY < 0 ? r * 0.38 : 0, plain: true, turf: col.toe.bush }).translate(x, waterY, z);
+      toes.push({ x, z, r, geometry: bakeAo(stone, waterY - 0.3, 0.5, 0.35) });
     }
   }
   return { wall: merge(parts), toes };

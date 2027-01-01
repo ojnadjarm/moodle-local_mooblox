@@ -1,11 +1,8 @@
 import { inFrom, type Island } from './coast';
 import {
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
   DoubleSide,
   Frustum,
   InstancedMesh,
@@ -18,7 +15,6 @@ import {
   type Camera,
   type Material,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldView } from '../boot/app';
 import type { Avatar } from '../player/avatar';
 import type { AvatarFactory } from '../player/avatar-kit';
@@ -28,9 +24,8 @@ import { focus } from '../player/attention';
 import { hash01 } from '../player/motion';
 import { animalGeometry } from './critter-models';
 import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } from './critter-react';
-import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
+import { type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
-import { clothWeights } from './flag-cloth';
 import { DragonRig, type DragonSpot } from '../hub/dragon-rig';
 import { TOWER_Z } from '../hub/tower-dragon';
 import { Townsfolk } from '../hub/people/townsfolk';
@@ -48,6 +43,7 @@ import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
 import { climate, smooth } from './climate';
+import { pennant } from './pennant';
 import { petalCount, petalGeometry, Petals, type PetalTree } from './petals';
 import { Smoke, type SmokeSource } from './smoke';
 import { sceneryGeometry, singleModel } from './scenery';
@@ -78,7 +74,7 @@ const SIGHTS: Readonly<Record<string, { readonly r: number; readonly up: number 
   'town/fountain-round-detail': { r: 1.6, up: -0.9 },
 };
 
-/** Ambient life: flags, boats, buoys, ducks, cats, dogs, butterflies, smoke, gulls and NPC kids. */
+/** Ambient life: flags, boats, ducks, cats, dogs, butterflies, smoke, gulls and NPC kids. */
 export async function startLife(view: WorldView, lib: ModelLibrary, avatars: AvatarFactory | null): Promise<void> {
   const movers: Mover[] = [];
   let teardown: (() => void)[] = [];
@@ -90,12 +86,8 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     const d = view.dressing;
     for (const kind of ['flag', 'boat'] as const) {
       const spots = d.life.filter((s) => s.kind === kind);
-      if (!spots.length) continue;
-      const geometry = singleModel(lib, spots[0]!.id, 1);
-      movers.push(instanced(view, kind === 'flag' ? clothWeights(geometry) : geometry, spots, view.kit.sceneryInstanced, teardown));
+      if (spots.length) movers.push(instanced(view, kind === 'flag' ? pennant() : singleModel(lib, spots[0]!.id, 1), spots, view.kit.sceneryInstanced, teardown));
     }
-    const buoys = d.life.filter((s) => s.kind === 'buoy');
-    if (buoys.length) movers.push(instanced(view, buoyGeometry(), buoys, view.kit.sceneryInstanced, teardown));
     if (minor) {
       for (const kind of ['duck', 'cat', 'dog'] as const) {
         const list = d.critters.filter((c) => c.kind === kind);
@@ -194,7 +186,7 @@ function instanced(view: WorldView, geometry: BufferGeometry, spots: readonly Li
         m.rotation.set(0, s.yaw + Math.sin(t * 0.7 + phase) * 0.2, 0);
       } else {
         m.position.y = s.y + Math.sin(t * 1.3 + phase) * 0.08;
-        m.rotation.set(Math.sin(t * 1.1 + phase) * 0.06, s.yaw + t * (s.kind === 'buoy' ? 0.2 : 0), Math.sin(t * 0.9 + phase) * 0.06);
+        m.rotation.set(Math.sin(t * 1.1 + phase) * 0.06, s.yaw, Math.sin(t * 0.9 + phase) * 0.06);
       }
       m.updateMatrix();
       mesh.setMatrixAt(n++, m.matrix);
@@ -202,17 +194,6 @@ function instanced(view: WorldView, geometry: BufferGeometry, spots: readonly Li
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
   };
-}
-
-/** A red and white buoy with a light on top, floating at y = 0. */
-function buoyGeometry(): BufferGeometry {
-  const parts = [
-    paintPlace(new CylinderGeometry(0.45, 0.55, 0.6, 10), 0xe8604c, 0, 0.1, 0, 0),
-    paintPlace(new CylinderGeometry(0.3, 0.45, 0.5, 10), 0xffffff, 0, 0.65, 0, 0),
-    paintPlace(new ConeGeometry(0.3, 0.5, 10), 0xe8604c, 0, 1.15, 0, 0),
-    paintPlace(new BoxGeometry(0.16, 0.16, 0.16), 0xffe08a, 0, 1.45, 0, 0),
-  ];
-  return sceneryGeometry(mergeGeometries(parts, false)!);
 }
 
 /** One instanced mesh per animal kind; each wanders its circle (ducks paddle, pets pause and trot) and reacts to the player (`critter-react.ts`). */

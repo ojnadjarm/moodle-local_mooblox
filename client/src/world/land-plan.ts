@@ -198,6 +198,13 @@ export function landReach(c: Circle & { readonly angle?: number }, x: number, z:
 /** How far (m) the beach runs out past the land at bearing `d`. */
 export const beachAt = (d: number): number => 1.7 + 3.4 * (bump(d, 0.98, 0.17) + bump(d, 2.15, 0.3) + bump(d, -2.4, 0.3));
 
+/** How far (m) the sand of island `c` runs from its middle towards (x, z). */
+export function sandReach(c: Circle & { readonly angle?: number }, x: number, z: number): number {
+  return landReach(c, x, z) + (c.angle === undefined ? PLAZA_SAND : beachAt(wrap(c.angle + Math.PI - Math.atan2(z - c.z, x - c.x))) + 0.9);
+}
+/** How far (m) a plaza's round beach runs out past its rim. */
+const PLAZA_SAND = 4;
+
 /** The sea arch off the right headland: its middle and its scale. */
 export function seaArch(radius: number): { readonly at: UV; readonly k: number; readonly turn: number } {
   const k = Math.min(1, radius / 26);

@@ -87,19 +87,19 @@ import { Gulls } from '../sea/gulls';
 import { flagsOf, Guardians, plazaFlags, type Guard } from '../sea/guardians';
 import { LandFinds } from '../sea/land-finds';
 import { laneEnds, Pickups, type Lane } from '../sea/pickups';
-import { SeaGarden } from '../sea/sea-garden';
+import { CLUMP, SeaGarden } from '../sea/sea-garden';
 import { PADLOCK, SeaHud } from '../sea/sea-hud';
 import { bloomLevel, SeaEvents, type SeaContext, type SeaEnv, type SeaIsland, type SeaSystem } from '../sea/sea-life';
 import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
 import type { ThemeId } from '../world/landmarks/themes';
 import { headlandDiscs, headlandSolids } from '../world/land';
-import { beastSpot, zoneFrame, type Frame } from '../world/land-plan';
+import { beastSpot, sandReach, zoneFrame, type Frame } from '../world/land-plan';
 import { setWaterIslands } from '../world/water';
 import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
 import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
-import { HarbourLife } from '../sea/harbour-life';
+import { buoyLamps, HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
 import { ARCH, gateLift } from '../sea/port-art';
 import { courseDressing, courseThemes } from '../sea/course-dressing';
@@ -290,7 +290,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   dressing.districts.forEach(districtLamps);
   plotLamps(world, layout);
-  const landingLamps = (): void => lamps.set('landings', ports.map(keeperPoint).map((k) => landingLamp(k.land.x, k.y, k.land.z)));
+  const landingLamps = (): void => lamps.set('landings', [...ports.map(keeperPoint).map((k) => landingLamp(k.land.x, k.y, k.land.z)), ...ports.flatMap(buoyLamps)]);
   landingLamps();
   let builds: DistrictBuild<BvhCollider>[] = dressing.districts.map(districtBuild);
   const scenery = new Group();
@@ -654,8 +654,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return { x: c.x, z: c.z, port: ports[i]!, shape: { radius: c.radius, count: zone ? zone.plots.length : null, theme, main: i === 0, guard: theme ? BEASTS[theme] : PLAZA_BEAST, trees: treesOf(c, ports[i]!, dressing.trees) } };
   };
   shadows?.lay(new Map(circles.map((_, i) => [i, isleOf(i)])));
+  const gardens: SeaGarden[] = [];
   const reefClear = (x: number, z: number): boolean =>
-    !inAnyHarbour(ports, x, z) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius)) && !dressing.dens?.some((d) => d.kind === 'whale' && Math.hypot(x - d.x, z - d.z) < d.r + 2.5);
+    !inAnyHarbour(ports, x, z) && [...islets, ...gardens.flatMap((g) => g.spots.map((s) => ({ ...s, radius: CLUMP })))].every((c) => Math.hypot(x - c.x, z - c.z) > c.radius + CLUMP) && circles.every((c, i) => (c.coast ? -inFrom(c, x, z) : Math.hypot(x - c.x, z - c.z) - sandReach(layout.zones[i - layout.hubs.length] ?? c, x, z)) > CLUMP) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius)) && !dressing.dens?.some((d) => d.kind === 'whale' && Math.hypot(x - d.x, z - d.z) < d.r + 2.5);
+  gardens.push(new SeaGarden(env, seaIslands, reefClear));
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -667,7 +669,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ...sightSets,
     ...guardianSets,
     treasureRings,
-    new SeaGarden(env, seaIslands, reefClear),
+    ...gardens,
     harbourLife,
     berthGuide,
     ...(demo ? [demo] : []),
@@ -1521,9 +1523,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         guards.push(guardOf(i));
         sky.addPort(ports[i]!.mouth);
       }
+      const garden = new SeaGarden(env, seaIslands.slice(-added.length), reefClear);
+      gardens.push(garden);
       const more = new Guardians(env, guards.slice(-added.length), landShows, isLit, lightReady);
       guardianSets.push(more);
-      systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
+      systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), garden);
       const newLanes = added.map((i) => laneTo(Math.max(0, l.hubs.indexOf(l.zones[i - hubs]!.anchor)), i));
       const finds = new Pickups(env, newLanes, world.courseId, isTaken, lanes.length);
       pickupSets.push(finds);

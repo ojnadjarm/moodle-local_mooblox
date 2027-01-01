@@ -247,7 +247,7 @@ export class CoursePlace implements Place {
     sea.finish.ready = () => !rewards.busy && gate === null && out.clear && !picker.isOpen && unlock.probe.shown === null;
     view.onFrame(() => unlock.step());
     // The growing port: pennants and lit lanterns on the central port, as many as the student has done of the course.
-    const dress = new GrowingPort(sea.ports[0]!, courseShare(store.world!));
+    const dress = new GrowingPort(sea.ports[0]!, courseShare(store.world!), view.kit.scenery);
     view.stage.add(dress.group);
     scope.defer(() => dress.dispose());
     scope.defer(store.subscribe((w) => dress.set(courseShare(w))));

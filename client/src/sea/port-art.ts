@@ -1,11 +1,14 @@
-import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { gullPerched } from '../world/animals';
 import type { BeastKind } from '../world/beasts';
 import { DECK_Y, paintPlace, PLAZA_BEAST, type District, type LifeSpot, type Placement, type TerrainPart } from '../world/dressing';
-import { join } from '../world/loft';
+import { lathe } from '../world/landmarks/shapes';
+import { block, join, painted, tag } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
+import { Surface } from '../world/surfaces';
+import { bushes } from '../world/tree';
 import { RAINBOW } from '../travel/keeper';
 import { landingOf, PIER_HEAD, PORT, portPoint, type Harbour } from './ports';
 import { wallParts } from './harbour-wall';
@@ -17,7 +20,7 @@ import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-a
 export const ARCH = { u: 0.15, half: 2.45, beam: 5.0, board: { w: 3.9, h: 0.82, y: 4.41 } } as const;
 /** Least height (m) of anything overhead on a walk: the tallest avatar (head top 2.7, wizard hat 0.9) and a margin. */
 export const HEADROOM = 3.9;
-const IRON = 0x2f3440;
+const STEEL = 0x56616f;
 const ROPE = 0xd9c38f;
 const LAMP_RED = 0xff5a4a;
 
@@ -64,8 +67,10 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   place(gulls.map(([u, v, y, turn]) => gullPerched().scale(1.25, 1.25, 1.25).rotateY(turn).translate(v, y, u)), false, true);
   // Bollards on the landing for the boat's ropes, and on the quay front.
   const bollard = (u: number, v: number, y: number): void => {
-    part(new CylinderGeometry(0.18, 0.24, 0.46, 8), IRON, u, y + 0.23, v, true);
-    part(new CylinderGeometry(0.29, 0.29, 0.1, 8), IRON, u, y + 0.48, v, false);
+    const turned = (profile: [number, number][], colour: number): BufferGeometry => lathe(profile, 7, colour, v, y, u, false);
+    place([turned([[0.3, 0], [0.17, 0.12], [0.16, 0.36], [0.31, 0.44], [0.26, 0.54], [0, 0.58]], STEEL)], true);
+    // Old rope round its neck.
+    place([turned([[0.17, 0.13], [0.24, 0.21], [0.17, 0.29]], ROPE)], false, true);
   };
   for (const side of [-1, 1]) {
     bollard(PORT.stageEnd - 0.35, side * BOLLARD, PORT.stageY);
@@ -111,7 +116,12 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   put('pirate/crate', 1.8, cargo * (half - 2.1), top, 0.95, true, 0.2);
   put('pirate/crate', 1.85, cargo * (half - 2.1), top + 0.95, 0.7, false, 0.7);
   if (!market) put('town/stall-bench', 3.0, -5.6, top, 0.95, true);
-  for (const side of [-1, 1]) planter(part, p, -0.9, side * (half - 1.1), top, rand);
+  for (const side of [-1, 1]) {
+    const { box, shrub, bloom } = planter(p, side < 0 ? [RAINBOW[0], 0xfff3f6] : [RAINBOW[2], RAINBOW[6]], rand());
+    place([box.translate(side * (half - 1.1), top, -0.9)], true);
+    place([shrub.translate(side * (half - 1.1), top, -0.9)], false);
+    place([bloom.translate(side * (half - 1.1), top, -0.9)], false, h.kind !== 'lobby');
+  }
   // The boat's pier: a lamp on its head for the way in at night, a coil of its rope at the foot.
   put('town/lantern', PIER_HEAD.u + 0.7, PIER_HEAD.v + 0.7, PORT.stageY, 2.7, true);
   for (const [r, y] of [[0.42, 0.08], [0.4, 0.2], [0.36, 0.32]] as const) part(new TorusGeometry(r, 0.075, 5, 12).rotateX(Math.PI / 2), ROPE, PIER_HEAD.u - 0.5, PORT.stageY + y, PIER_HEAD.v + 1.1, false);
@@ -121,7 +131,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
   }
   if (h.big) {
     const f = at(PORT.quay - 0.9, half - 2.2);
-    life.push({ kind: 'flag', id: 'pirate/flag-pennant', x: f.x, y: top, z: f.z, yaw: h.yaw, height: 3.4 });
+    life.push({ kind: 'flag', id: '', x: f.x, y: top, z: f.z, yaw: h.yaw, height: 3.4 });
   }
 
   const centre = at(h.reach / 2, -2);
@@ -135,14 +145,28 @@ export const gateLift = (h: Pick<Harbour, 'kind'>): number => (h.kind === 'lobby
 /** How much higher (m) a gate without a board stands: the name on the gateway behind it shows through. */
 const TALL = 1.6;
 
-type PortPart = (g: BufferGeometry, c: number, u: number, y: number, v: number, solid: boolean, yaw?: number) => void;
+/** A planter on the quay about its foot: a box of planks between four posts, and out of it a shrub; `bloom`: its flowers, seen from near. */
+function planter(p: LookPalette, colours: readonly number[], turn: number): { readonly box: BufferGeometry; readonly shrub: BufferGeometry; readonly bloom: BufferGeometry } {
+  const planks = [p.woodDark, p.wood].map((c, row) => tag(block(0.88, 0.2, 0.88, c, 0, 0.13 + row * 0.215, 0), Surface.wood));
+  const posts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => tag(block(0.14, 0.52, 0.14, p.woodDark, x! * 0.42, 0.26, z! * 0.42), Surface.wood));
+  // Flowers open all over it, none hidden under another.
+  const flowers = Array.from({ length: 6 }, (_, i) => {
+    const [a, up] = [turn * 6 + i * 2.4, 0.97 - i * 0.12];
+    const out = Math.sqrt(1 - up * up);
+    return blossom(new Vector3(Math.cos(a) * out, up, Math.sin(a) * out), colours[i % 2]!).translate(Math.cos(a) * out * 0.4, 0.65 + up * 0.3, Math.sin(a) * out * 0.4);
+  });
+  return { box: join([...planks, ...posts, block(0.78, 0.04, 0.78, 0x5d4030, 0, 0.44, 0)]), shrub: bushes([{ c: new Vector3(0, 0.66, 0), r: 0.4 }], Math.round(turn * 900)), bloom: join(flowers) };
+}
 
-/** A wooden planter on the quay with a low-poly shrub and a few flowers. */
-function planter(part: PortPart, p: LookPalette, u: number, v: number, top: number, rand: () => number): void {
-  part(new BoxGeometry(0.9, 0.42, 0.9), p.woodDark, u, top + 0.21, v, true);
-  part(new BoxGeometry(0.98, 0.06, 0.98), p.wood, u, top + 0.45, v, false);
-  part(new IcosahedronGeometry(0.46, 0).scale(1, 0.8, 1).rotateY(rand() * 6), p.leaves[0] ?? p.grass, u, top + 0.75, v, false);
-  for (const [du, dv, c] of [[0.2, 0.18, RAINBOW[0]], [-0.15, 0.25, RAINBOW[2]], [0.05, -0.28, RAINBOW[6]]] as const) {
-    part(new IcosahedronGeometry(0.09, 0), c, u + du, top + 1.02, v + dv, false);
+/** An open flower that looks along `n`: five petals round a golden eye. */
+function blossom(n: Vector3, colour: number): BufferGeometry {
+  const [pos, col]: [number[], number[]] = [[], []];
+  const [petal, eye] = [new Color(colour), new Color(0xffd24a)];
+  const rim = (i: number, r: number, y: number): number[] => [Math.cos(i * 0.6283) * r, y, -Math.sin(i * 0.6283) * r];
+  const tri = (k: Color, ...p: number[][]): void => p.forEach((q) => (pos.push(...q), col.push(k.r, k.g, k.b)));
+  for (let i = 0; i < 10; i += 2) {
+    tri(petal, [0, 0, 0], rim(i - 0.6, 0.12, 0.055), rim(i, 0.15, 0.03)), tri(petal, [0, 0, 0], rim(i, 0.15, 0.03), rim(i + 0.6, 0.12, 0.055));
+    tri(eye, [0, 0.075, 0], rim(i, 0.045, 0.03), rim(i + 2, 0.045, 0.03));
   }
+  return painted(pos, col).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), n));
 }

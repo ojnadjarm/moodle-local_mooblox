@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { toPort } from '../../src/sea/harbour';
-import { harbours, portPoint, portSites, WHARF } from '../../src/sea/ports';
+import { harbours, LIGHT, portPoint, portSites, WHARF } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { hubIsland } from '../../src/hub/hub-island';
-import { BLOSSOM, CAMP, coastIn, DOOR_HALF, DOOR_WALKS, groundY, GROVES, HEADS, hubShape, lawnIn, LIGHTHOUSE, onIsland, OUTLINE, PLACES, PLAZA, STAGE, STREETS, STREET_HALF, TIERS, WALK, WALKS, type UV } from '../../src/hub/hub-island-plan';
+import { BEACH, BLOSSOM, CAMP, coastIn, DOOR_HALF, DOOR_WALKS, groundY, GROVES, HEADS, hubShape, lawnIn, MAZE, onIsland, OUTLINE, PLAZA, STAGE, STREETS, STREET_HALF, TIERS, WALK, WALKS, type UV } from '../../src/hub/hub-island-plan';
+import { GATES, RINGS } from '../../src/hub/hub-maze';
 import { FIXTURES, HUB_WORLD } from '../../src/hub/hub-layout';
 import { withHome } from '../../src/world/coast';
 import { IslandLayout } from '../../src/world/island-layout';
@@ -40,14 +41,14 @@ describe('the hub island plan', () => {
     expect(coastIn({ u: 15, v: 22 })).toBeLessThan(-6);
   });
 
-  it('keeps the hill terraces on the island, stepping up to the lighthouse', () => {
+  it("keeps the dragon's ground on the island, raised over the town", () => {
     TIERS.forEach((t) => {
       for (let i = 0; i < 32; i++) {
         const phi = (i / 32) * 2 * Math.PI;
         expect(onIsland({ u: t.u + Math.cos(phi) * t.r, v: t.v + Math.sin(phi) * t.r }, 2)).toBe(true);
       }
     });
-    expect(groundY(LIGHTHOUSE)).toBe(TIERS[TIERS.length - 1]!.y);
+    expect(groundY(TIERS[0]!)).toBeGreaterThan(1);
   });
 });
 
@@ -58,10 +59,17 @@ describe('the hub town', () => {
     for (const p of placements) expect(coastIn(toPort(port, p.x, p.z))).toBeGreaterThan(p.id.startsWith('nature/rock_') ? -3.5 : 0);
   });
 
-  it('raises the lighthouse over everything as the landmark seen from the sea', () => {
-    const [light] = town.landmarks;
-    expect(light!.top).toBeGreaterThan(20);
-    for (const p of placements) expect(p.y + p.height).toBeLessThan(light!.top);
+  it("leaves the dragon's ground and the air over it free, no crown reaching in", () => {
+    const from = (q: UV): number => Math.hypot(q.u - TIERS[0]!.u, q.v - TIERS[0]!.v);
+    for (const p of placements) expect(from(toPort(port, p.x, p.z)), p.id).toBeGreaterThan(TIERS[0]!.r);
+    for (const g of GROVES) expect(from(g), `${g.u},${g.v}`).toBeGreaterThan(TIERS[0]!.r + 3);
+    expect(town.focus).toEqual(portPoint(port, TIERS[0]!.u, TIERS[0]!.v));
+  });
+
+  it('keeps a light on the arm for the beam to the marked course', () => {
+    const q = toPort(port, port.light.x, port.light.z);
+    expect([q.u, q.v].map(Math.round)).toEqual([LIGHT.u, LIGHT.v]);
+    expect(onIsland(LIGHT, 1)).toBe(true);
   });
 
   it('builds the garden, the beach camp and the playground, no market and no kit house', () => {
@@ -73,12 +81,12 @@ describe('the hub town', () => {
     expect(town.hangouts.filter((h) => h.kind === 'play').length).toBeGreaterThanOrEqual(3);
   });
 
-  it('plants its lawn and both terraces, nothing on the walks, the plaza, the sand or before a door', () => {
-    const [lawn, low, high] = town.districts[0]!.meadows!;
-    expect([lawn!.y, low!.y, high!.y]).toEqual([0, TIERS[0]!.y, TIERS[1]!.y]);
+  it("plants its lawn and the dragon's ground, nothing on the walks, the plaza, the sand or before a door", () => {
+    const { meadows } = town.districts[0]!;
+    expect(meadows!.map((m) => m.y)).toEqual([0, TIERS[0]!.y]);
     const ways = [...STREETS.map((l) => [l, STREET_HALF] as const), ...DOOR_WALKS.map((l) => [l, DOOR_HALF] as const), ...WALKS.map((l) => [l, WALK.half] as const)];
     const onWay = (q: UV): boolean => ways.some(([line, half]) => line.some((a, k) => k + 1 < line.length && off(q, a, line[k + 1]!) <= half));
-    for (const m of [lawn!, low!, high!]) {
+    for (const m of meadows!) {
       const cells = plantZone(m);
       expect(cells.length).toBeGreaterThan(0);
       const wrong: UV[] = [];
@@ -90,18 +98,19 @@ describe('the hub town', () => {
     }
   });
 
-  it('keeps the crowns off the streets and the way up from the quay to the lighthouse', () => {
+  it('keeps the crowns off the streets and the view from the quay to the dragon', () => {
     for (const g of [...GROVES, BLOSSOM]) {
       for (const [a, b] of STREETS) expect(off(g, a, b)).toBeGreaterThan(STREET_HALF + 2);
-      expect(off(g, { u: 0, v: 0 }, LIGHTHOUSE)).toBeGreaterThan(5);
+      expect(off(g, { u: 0, v: 0 }, TIERS[0]!)).toBeGreaterThan(5);
     }
     expect(town.petals).toMatchObject({ y: 0 });
   });
 
-  it('starts the kid on the quay facing out to sea', () => {
+  it('starts the kid on the quay facing the island', () => {
     const q = toPort(port, town.start.x, town.start.z);
     expect(q.u).toBeGreaterThan(-4);
     expect(Math.abs(q.v)).toBeLessThan(1);
+    expect(Math.cos(town.start.face - port.yaw)).toBeCloseTo(-1);
   });
 });
 
@@ -129,18 +138,19 @@ describe('the land beyond the town', () => {
     for (const s of town.fishing!) expect(grid.reachable(s.x, s.z)).toBe(true);
   });
 
-  it('keeps the places of what comes next clear, level and reachable', () => {
-    for (const [name, c] of Object.entries(PLACES)) {
-      for (let a = 0; a < 16; a++) for (const r of [0, c.r / 2, c.r]) {
-        const q = { u: c.u + Math.cos((a * Math.PI) / 8) * r, v: c.v + Math.sin((a * Math.PI) / 8) * r };
-        expect(reach(q), `${name} ${q.u},${q.v}`).toBe(true);
-        expect(groundY(q)).toBe(0);
-      }
-      for (const p of placements) {
-        const q = toPort(port, p.x, p.z);
-        expect(Math.hypot(q.u - c.u, q.v - c.v), `${name} ${p.id}`).toBeGreaterThan(c.r);
-      }
-    }
+  it('lets a kid walk up to every find, and into the maze by both its gates', () => {
+    expect(town.finds!.map((f) => f.what).sort()).toEqual(['bottle', 'chest', 'star']);
+    for (const f of town.finds!) expect(Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).some((a) => grid.reachable(f.x + Math.cos(a) * 1.3, f.z + Math.sin(a) * 1.3)), f.what).toBe(true);
+    const gate = (a: number, r: number): UV => ({ u: MAZE.u + Math.cos((a * Math.PI) / 180) * r, v: MAZE.v + Math.sin((a * Math.PI) / 180) * r });
+    for (const a of GATES) for (const r of [8.6, RINGS.outer, 6.2]) expect(reach(gate(a, r)), `gate ${a} ${r}`).toBe(true);
+    for (const a of [0, 84, 200, 300]) expect(reach(gate(a, RINGS.outer)), `hedge ${a}`).toBe(false);
+  });
+
+  it('lays the bottle on dry sand', () => {
+    const bottle = town.finds!.find((f) => f.what === 'bottle')!;
+    const q = toPort(port, bottle.x, bottle.z);
+    expect(coastIn(q)).toBeGreaterThan(BEACH.shelf + 0.5);
+    expect(lawnIn(q)).toBeLessThan(0);
   });
 
   it('has no ground cut off from the quay but slivers between footprints', () => {
@@ -151,17 +161,18 @@ describe('the land beyond the town', () => {
 });
 
 describe('the departure board (T2764)', () => {
-  // The kid starts on the quay (sea.ts QUAY_START) facing out to sea, the camera 10 m behind.
-  const eye = { u: -10.6, v: -2.4 };
+  // The kid starts on the quay (sea.ts QUAY_START) facing the island, the camera 10 m behind.
+  const kid = { u: -3, v: 0 };
+  const eye = { u: 7, v: 0 };
   const b = FIXTURES.board;
 
-  it('stands on the promenade beside the quay, in the start view out to sea', () => {
+  it('stands on the promenade beside the quay, in the start view of the island', () => {
     expect(onIsland(b, 0.5)).toBe(true);
-    expect(Math.abs(Math.atan2(b.v - eye.v, b.u - eye.u))).toBeLessThan(0.65);
+    expect(Math.abs(Math.atan2(b.v - eye.v, eye.u - b.u))).toBeLessThan(0.65);
   });
 
   it('faces the kid at the start', () => {
-    const d = Math.hypot(eye.u - b.u, eye.v - b.v);
-    expect(Math.cos(b.turn) * ((eye.u - b.u) / d) + Math.sin(b.turn) * ((eye.v - b.v) / d)).toBeGreaterThan(Math.cos(0.3));
+    const d = Math.hypot(kid.u - b.u, kid.v - b.v);
+    expect(Math.cos(b.turn) * ((kid.u - b.u) / d) + Math.sin(b.turn) * ((kid.v - b.v) / d)).toBeGreaterThan(Math.cos(0.3));
   });
 });

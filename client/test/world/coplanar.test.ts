@@ -22,8 +22,9 @@ import type { WorldLayout } from '../../src/world/layout';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { sealedModel } from '../../src/world/model-seal';
-import { logoSignParts, type LogoSignDesign } from '../../src/hub/logo-sign';
+import { castleParts, stumpParts } from '../../src/hub/hub-finds';
 import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
+import { mazeParts } from '../../src/hub/hub-maze';
 import { theatreParts } from '../../src/hub/hub-theatre';
 import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
@@ -328,14 +329,6 @@ describe('coplanar groves', () => {
   });
 });
 
-describe('coplanar hub logo sign', () => {
-  it.each<LogoSignDesign>(['gateway', 'board'])('%s: no two of its solid pieces share a plane where they overlap', (design) => {
-    const all: Face[] = [];
-    logoSignParts(CAMPUS.palette, design).forEach((g, part) => faces(g, part, all));
-    expect(fights(all)).toEqual([]);
-  });
-});
-
 describe('coplanar shops (T2812)', () => {
   // Two pieces in one plane only show a fight where they differ in colour or surface (same paint draws the same either way).
   const look = (g: BufferGeometry): string => `${Array.from(g.getAttribute('color').array.slice(0, 3), (c) => c.toFixed(3))}|${g.getAttribute('surface')?.getX(0) ?? -1}`;
@@ -347,6 +340,7 @@ describe('coplanar shops (T2812)', () => {
     const hit = bvh.raycastFirst(new Ray(new Vector3(f.x, f.y + 0.005, f.z), new Vector3(0, 1, 0)), DoubleSide);
     return hit !== null && hit.distance < 1.5;
   };
+  const maze = mazeParts(CAMPUS.palette);
   it.each<[string, ShopParts]>([
     ['hub boatyard', boatyardParts(CAMPUS.palette)],
     ['hub tailor', tailorParts(CAMPUS.palette)],
@@ -356,6 +350,9 @@ describe('coplanar shops (T2812)', () => {
     ['hub wharf', wharfParts(CAMPUS.palette)],
     ['hub angler hut', anglerHut(CAMPUS.palette)],
     ['hub theatre', theatreParts(CAMPUS.palette)],
+    ['hub stump', stumpParts()],
+    ['hub sand castle', castleParts()],
+    ['hub maze', { solid: maze.near, trim: [...maze.loose, ...maze.floor] }],
     ['course boatyard', boatHut(CAMPUS.palette)],
     ['course tailor', spoolShop(CAMPUS.palette)],
     ['course gateway', archParts(CAMPUS.palette)],

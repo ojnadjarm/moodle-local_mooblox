@@ -165,6 +165,19 @@ describe('FollowCamera', () => {
     expect(cam.position.z).toBeCloseTo(10, 5);
   });
 
+  it('a house it would end up in pulls it in, though the line beside it is clear', () => {
+    const house = BvhCollider.fromMeshes([6, 7, 8, 9, 10, 11].map((z) => new Mesh(new BoxGeometry(1.2, 20, 0.5).translate(0, 0, z))));
+    for (const steps of [0, 90]) {
+      const cam = new PerspectiveCamera();
+      let built = steps === 0;
+      const f = new FollowCamera(cam, canvas, { resolve: (a, b, r) => (built ? house.resolve(a, b, r) : new Vector3()) });
+      f.follow(new Vector3(), 0, true);
+      built = true;
+      for (let i = 0; i < steps; i++) f.follow(new Vector3(), 1 / 60);
+      expect(cam.position.z).toBeLessThan(5.7);
+    }
+  });
+
   it('between sight-line probes, slides off a post it would touch', () => {
     const cam = new PerspectiveCamera();
     const post = BvhCollider.fromMeshes([new Mesh(new BoxGeometry(0.4, 20, 0.4).translate(0.3, 0, 10))]);

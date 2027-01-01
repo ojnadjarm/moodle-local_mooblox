@@ -230,6 +230,8 @@ export interface Dressing {
   readonly decks?: readonly Deck[];
   /** Where a kid can fish on foot, and the yaw the line goes out. */
   readonly fishing?: readonly { readonly x: number; readonly z: number; readonly yaw: number }[];
+  /** What a kid finds on foot off the walks. */
+  readonly finds?: readonly LandFind[];
   /** Every placed hero landmark: its district theme, ground spot and top height. */
   readonly landmarks: readonly { readonly theme: string; readonly x: number; readonly z: number; readonly y: number; readonly reach: number; readonly top: number }[];
   /** Every flight of steps, low walkable level to high. */
@@ -256,6 +258,16 @@ export interface Dressing {
   readonly home?: HomeFixtures;
   /** How many random numbers were drawn before each zone, so that `Redesign` lays a zone out as the whole design would. */
   readonly draws: readonly number[];
+}
+
+/** One of the sea's finds on land; `id` is what the sea memory keeps once it is taken, below zero so it never meets a lane's own. */
+export interface LandFind {
+  readonly id: number;
+  readonly what: 'star' | 'chest' | 'bottle';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
 }
 
 /** Part of a world to design again: the zones to lay out (the other districts come back empty) and the first design's `draws`. */

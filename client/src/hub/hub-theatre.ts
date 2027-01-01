@@ -1,4 +1,4 @@
-import { SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { CircleGeometry, PlaneGeometry, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { WATER_Y } from '../world/dressing';
 import { INK, LIT } from '../world/clockwork';
 import { as, standing } from '../world/home-houses';
@@ -68,6 +68,24 @@ export function theatreParts(p: LookPalette): ShopParts & { readonly banners: Bu
     banners.push(swing(tag(skin([cut(3.92, 0.98), cut(3.2, 0.98), cut(2.5, 0.98), cut(1.95, 0.5)], (c) => (c.y < 3.2 && c.y > 2.6 ? CREAM : s > 0 ? CORAL : TEAL)), Surface.cloth), 3.92, 1.1));
   }
   return { solid: plain(solid), trim: plain(trim), banners, shell: shell.faces, lining: shell.lining };
+}
+
+/** The theatre from far, all but its shell: the drum, a step to each row of seats, the pearl, the banners' poles. */
+export function theatreFar(p: LookPalette): BufferGeometry[] {
+  const { r, y } = THEATRE;
+  const out = as(Surface.rock, prism(r + 0.1, r + 0.34, y - 0.5 - WATER_Y + 0.9, 20, p.trimShade, 0, WATER_Y - 0.9, 0, true), prism(r + 0.3, r + 0.3, 0.42, 20, p.trim, 0, 0.12, 0, true));
+  out.push(...as(Surface.wood, facet(new CircleGeometry(r + 0.3, 20).rotateX(-Math.PI / 2), p.wood, 0, y, 0)), ...as(Surface.rock, standing(box(2.6, 0.4, 0.9, p.trim, 0, 0, r + 0.5)), standing(box(3.4, 0.2, 0.9, p.trimShade, 0, 0, r + 0.95)), facet(new PlaneGeometry(1.5, 5.4).rotateX(-Math.PI / 2), p.trimShade, 0, 0.05, 8.6)));
+  for (let k = 0; k < THEATRE.rows; k++) for (const s of [-1, 1]) {
+    const [mid, high] = [rowR(k), THEATRE.low + k * THEATRE.rise];
+    const a0 = Math.asin(THEATRE.aisle / (mid - 0.6));
+    out.push(...as(Surface.rock, skin(Array.from({ length: 5 + k }, (_, i) => {
+      const a = s * (a0 + ((THEATRE.end - a0) * i) / (4 + k));
+      return [[mid - 0.57, -0.3], [mid - 0.6, high], [mid + 0.62, high], [mid + 0.6, -0.3]].map(([q, h]) => new Vector3(Math.sin(a) * q!, h!, Math.cos(a) * q!));
+    }), (_, n) => (n.y > 0.5 ? p.trim : 0xc7b08c))));
+  }
+  out.push(...scallop().ears, facet(new SphereGeometry(0.72, 7, 5), LIT, 0, y + 0.74, SHELL.z - 0.35));
+  for (const s of [-1, 1]) out.push(...as(Surface.wood, limb([[s * 1.55, 0, rowR(2) + 0.95, 0.12], [s * 1.55, 4.5, rowR(2) + 0.95, 0.07]], p.woodDark, 4)));
+  return plain(out);
 }
 
 const plain = (g: BufferGeometry[]): BufferGeometry[] => g.map((x) => (x.getAttribute('surface') ? x : tag(x, Surface.metal)));

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, LatheGeometry, SphereGeometry, Vector2, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, LatheGeometry, PlaneGeometry, SphereGeometry, Vector2, type BufferGeometry } from 'three';
 
 /** Shadow tint of the art bible: baked AO and shade lean towards it, never towards black. */
 export const SHADOW_TINT = 0x4b5a8c;
@@ -81,6 +81,9 @@ export const rock = (r: number, colour: number, x = 0, y = 0, z = 0, sy = 0.7): 
 /** A flat disc or panel facing +z (clock faces, windows), centred on (x, y, z). */
 export const disc = (r: number, depth: number, sides: number, colour: number, x = 0, y = 0, z = 0): BufferGeometry =>
   facet(new CylinderGeometry(r, r, depth, sides).rotateX(Math.PI / 2), colour, x, y, z);
+
+/** One flat face looking along +z, its middle at (x, y, z): a window or a door seen from far. */
+export const card = (w: number, h: number, colour: number, x: number, y: number, z: number): BufferGeometry => facet(new PlaneGeometry(w, h), colour, x, y, z);
 
 /** Non-indexed `g` without its faces that look along (x, y, z): what a wall or the ground behind them hides. */
 export function without(g: BufferGeometry, x: number, y: number, z: number): BufferGeometry {

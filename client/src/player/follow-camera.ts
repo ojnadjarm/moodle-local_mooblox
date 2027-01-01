@@ -243,7 +243,7 @@ export class FollowCamera {
     const centre = this.lineClear(d, 0);
     if (centre >= d) {
       this.release(0);
-    } else if (centre >= (d * (PROBES - 1)) / PROBES) {
+    } else if (centre >= (d * (PROBES - 1)) / PROBES || !this.spotFree(d)) {
       this.clear = Math.max(NEAREST, centre);
     } else {
       this.centre = centre;
@@ -287,8 +287,14 @@ export class FollowCamera {
     if (!this.collider) return distance;
     const centre = this.lineClear(distance, 0);
     if (centre >= distance) return distance;
-    const thin = centre < (distance * (PROBES - 1)) / PROBES && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance);
+    const thin = centre < (distance * (PROBES - 1)) / PROBES && this.spotFree(distance) && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance);
     return thin ? distance : Math.max(NEAREST, centre);
+  }
+
+  /** Whether nothing solid stands where the camera would. */
+  private spotFree(distance: number): boolean {
+    const p = this.probe.set(this.look.x + this.leadX + Math.sin(this.yaw) * distance, this.look.y + this.pitch * distance - LOOK_HEIGHT, this.look.z + this.leadZ + Math.cos(this.yaw) * distance);
+    return this.collider!.resolve(p, p, CLEARANCE).lengthSq() <= 1e-6;
   }
 
   /** How far out the line from the look point (led along the run) to the camera spot, shifted `side` metres sideways, is clear. */

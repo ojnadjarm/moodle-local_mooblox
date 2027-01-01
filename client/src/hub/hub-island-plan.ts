@@ -143,13 +143,13 @@ export function shoreDiscs(): Disc[] {
 export const PLAZA: Disc = { u: -15, v: 0, r: 9 };
 /** The paved waterfront: along the coast from `from` to `to` (bearings), `depth` metres deep from the coast's lip. */
 export const PROMENADE = { from: -38 * DEG, to: 44 * DEG, depth: 6.5, lip: 0.6 } as const;
-/** Paved streets: plaza to the stair's apron either side of the hall, to the beach, to the park. */
+/** Paved streets: from the plaza to the beach and to the garden, and the two short lanes to the Weather House and to the hall. */
 export const STREET_HALF = 1.2;
 export const STREETS: readonly (readonly [UV, UV])[] = [
-  [{ u: -22.3, v: -5.6 }, { u: -34.5, v: -5.4 }],
-  [{ u: -22.3, v: 5.6 }, { u: -34.5, v: 5.4 }],
-  [{ u: -20, v: 8 }, { u: -24.5, v: 21 }],
-  [{ u: -21, v: -6.5 }, { u: -38, v: -17 }],
+  [{ u: -19, v: 8.5 }, { u: -18.2, v: 24.6 }],
+  [{ u: -19, v: -8.5 }, { u: -16.4, v: -27.2 }],
+  [{ u: -21.4, v: 6.8 }, { u: -26.3, v: 11.2 }],
+  [{ u: -21.4, v: -6.8 }, { u: -25.4, v: -10.4 }],
 ];
 /** Paved ways from the plaza's rim to each shop's door, `DOOR_HALF` wide to each side. */
 export const DOOR_HALF = 0.95;
@@ -159,16 +159,11 @@ export const DOOR_WALKS: readonly (readonly [UV, UV])[] = Object.values(SHOPS).m
   const at = (k: number): UV => ({ u: PLAZA.u + ((door.u - PLAZA.u) * k) / d, v: PLAZA.v + ((door.v - PLAZA.v) * k) / d });
   return [at(PLAZA.r + 0.2), at(d - 0.3)] as const;
 });
-/** Paved apron at the foot of the grand stair (u from..to, v ±half). */
-export const APRON = { u0: -38.6, u1: -34, half: 6.6 } as const;
+/** Paved apron from the plaza to the foot of the stair (u from..to, v ±half). */
+export const APRON = { u0: -27.6, u1: -23.2, half: 3.3 } as const;
 
-/** The hill's terraces, low to high: centre, radius and walking height. */
-export const TIERS: readonly (Disc & { readonly y: number })[] = [
-  { u: -52, v: 0, r: 13.5, y: 1.5 },
-  { u: -55, v: -4, r: 7.8, y: 3.0 },
-];
-/** The great lighthouse on the top terrace: base radius and its lantern's height (m) over the town's ground. */
-export const LIGHTHOUSE = { u: TIERS[1]!.u, v: TIERS[1]!.v, r: 3, lantern: 18.1 } as const;
+/** The dragon's ground behind the plaza: centre, radius and walking height of its raised lawn. The air over it stays clear for her. */
+export const TIERS: readonly (Disc & { readonly y: number })[] = [{ u: -45.5, v: 0, r: 17, y: 1.5 }];
 
 /** A flight up to terrace `tier` from the level below: its top edge on the terrace's edge at bearing `phi` (down the flight), its width. */
 export interface HillStair {
@@ -177,11 +172,8 @@ export interface HillStair {
   readonly width: number;
 }
 
-/** The grand stair on the harbour axis up to the logo gateway, and the side stair up to the lighthouse. */
-export const STAIRS: readonly HillStair[] = [
-  { tier: 0, phi: 0, width: 4 },
-  { tier: 1, phi: -0.35, width: 2.4 },
-];
+/** The stair on the harbour axis up to the dragon's ground. */
+export const STAIRS: readonly HillStair[] = [{ tier: 0, phi: 0, width: 5 }];
 
 /** Where a stair's top edge meets its terrace. */
 export function stairTop(s: HillStair): UV {
@@ -196,40 +188,40 @@ export function groundY(p: UV): number {
 
 /** The beach camp: campfire ring, its logs, a tent, a rowboat drawn up on the sand, and another on the lagoon. */
 export const CAMP = { fire: { u: -5.6, v: 38.7 }, tent: { u: -1.2, v: 41 }, beached: { u: 4.2, v: 39.3 }, boat: { u: 3, v: 28.5 } } as const;
-/** The park by the left inlet: its centre and radius (a swing and a slide, flower beds, a sign, benches, a ring of trees). */
-export const PARK: Disc = { u: -41, v: -20, r: 6 };
-/** The vegetable garden at the hill's left foot: three crop rows behind a fence. */
-export const GARDEN: Disc = { u: -50, v: -20, r: 2.8 };
+/** The swings' green between the Weather House and the back lawn. */
+export const PARK: Disc = { u: -41, v: 23.4, r: 5 };
+/** The Kettle's vegetable garden: three crop rows behind a fence. */
+export const GARDEN: Disc = { u: -32.6, v: -25.4, r: 2.8 };
 
-/** The old tree in blossom on the green between the market street and the hall: seen from the plaza, the Kettle and the streets. */
-export const BLOSSOM: UV = { u: -33.4, v: -9.9 };
+/** The old tree in blossom where the beach street meets the walks. */
+export const BLOSSOM: UV = { u: -27, v: 28.8 };
 
-/** Groves of three: round the town behind what stands in front of them, along the lagoon's arm, on the back lawn, and the wood behind the hill. */
-export const GROVES: readonly UV[] = [
-  { u: -24.6, v: -23.4 },
-  { u: -15.5, v: 22.6 },
-  { u: -30.5, v: -26 },
-  { u: -51, v: 19 },
-  { u: -58.5, v: -15.5 },
-  { u: -58, v: 8.6 },
-  { u: 27, v: 39 },
-  { u: -26, v: 38 },
-  { u: -35, v: 37 },
-  { u: -48, v: 34 },
-  { u: -70.2, v: 16 },
-  { u: -74.4, v: 5 },
-  { u: -74.4, v: -7 },
-  { u: -69.6, v: -20.5 },
-  { u: -62, v: -31.5 },
-  { u: -23, v: -39.6 },
+/** Groves of three: along the walks, and the wood behind the dragon's ground, where firs and birches stand among the oaks. */
+export const GROVES: readonly (UV & { readonly kind?: 'fir' | 'birch' })[] = [
+  { u: -19.5, v: -37.5 },
+  { u: -31, v: -40.5 },
+  { u: 28, v: 39.6 },
+  { u: -31, v: 40 },
+  { u: -44.5, v: 36.4 },
+  { u: -57, v: 28.6 },
+  { u: -66.6, v: 21.4, kind: 'fir' },
+  { u: -73.6, v: 13, kind: 'birch' },
+  { u: -75, v: 4.4, kind: 'fir' },
+  { u: -75.2, v: -5 },
+  { u: -73, v: -14, kind: 'fir' },
+  { u: -61.6, v: -31, kind: 'fir' },
+  { u: -65, v: 7.6 },
+  { u: -65.2, v: -4.4, kind: 'fir' },
+  { u: -56.4, v: -17.4 },
+  { u: -59.4, v: 15.2, kind: 'birch' },
 ];
 
 /** Half a walk of the new land without its cream trim, and the trim (m). */
 export const WALK = { half: 1.5, trim: 0.3 } as const;
-/** The walks beyond the town: out along the lagoon's arm to its light, over the back lawn, round behind the hill, and back to the waterfront's left end. */
+/** The walks beyond the town: from the beach street out along the lagoon's arm to its light, and over the back lawn, through the wood and past the maze to the waterfront's left end. */
 export const WALKS: readonly (readonly UV[])[] = [
-  spline([[-24.3, 20.4], [-22.6, 29], [-16.8, 37.8], [-4, 44.4], [8, 46.8], [17, 48], [27, 45], [38, 35.8], [45.4, 27]], 2.6),
-  spline([[-22.3, 29.4], [-34, 32], [-47, 28.5], [-59, 21.5], [-66, 13.5], [-69.3, 3], [-69.3, -6], [-65.5, -15.5], [-58.5, -23.5], [-50.5, -26.4], [-41.5, -27], [-34, -32.6], [-25, -32], [-15, -27], [-10.4, -23.4]], 2.6),
+  spline([[-18.2, 24.2], [-18.2, 31], [-14, 38.6], [-4, 44.4], [8, 46.8], [17, 48], [27, 45], [38, 35.8], [45.4, 27]], 2.6),
+  spline([[-18.4, 31.4], [-28, 34.6], [-38, 33.2], [-49, 28.4], [-59, 21.5], [-66, 13.5], [-69.3, 3], [-69.3, -6], [-65.5, -15.5], [-58.5, -23.5], [-50.5, -26.4], [-41.5, -27.2], [-35.5, -32.8], [-26.5, -35.2], [-17.4, -31.2], [-11, -24.6]], 2.6),
 ];
 /** The walks' round paved ends: the harbour light on the arm's head, and the waterfront's left end. */
 export const HEADS: readonly Disc[] = [{ u: 47.5, v: 24.5, r: 4.2 }, { u: -9.8, v: -24, r: 2.6 }];
@@ -237,11 +229,12 @@ export const HEADS: readonly Disc[] = [{ u: 47.5, v: 24.5, r: 4.2 }, { u: -9.8, 
 /** The middle of the sea theatre's stage, its front to the walk on the lagoon's arm. */
 export const STAGE = { u: 16, v: 35.2, turn: Math.PI / 2 } as const;
 
-/** Ground kept clear and level for what the harbour town gets next. */
-export const PLACES = {
-  maze: { u: -44, v: -36.5, r: 7.6 },
-  dragon: { u: -16, v: -34.6, r: 3.6 },
-} as const satisfies Record<string, Disc>;
+/** The hedge maze by the walk, and the old hollow stump in the wood, its way in turned to the walk (bearing). */
+export const MAZE: Disc = { u: -45.4, v: -37.4, r: 7.6 };
+export const STUMP = { u: -67.5, v: -20.5, turn: 0.72 } as const;
+/** The sand castle at the beach's town end, its gate to who comes down from the walk, and where a bottle washed in at the far end. */
+export const CASTLE = { u: -10.6, v: 35, turn: -2.6 } as const;
+export const BOTTLE: UV = { u: 8.3, v: 40.1 };
 
 /** Angles wrapped to (-π, π]. */
 export function wrap(a: number): number {

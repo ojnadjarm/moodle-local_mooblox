@@ -2,7 +2,7 @@ import { Matrix4, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import type { WeatherKind } from '../sea/weather-plan';
 import { BRASS, INK, LIT, nowAndThen, type Drive, type Part, type WorksSpot } from '../world/clockwork';
 import { as, door, front, porthole, standing } from '../world/home-houses';
-import { alternate, bakeAo, box, disc, facet, gore, lathe, plaque, prism, without } from '../world/landmarks/shapes';
+import { alternate, bakeAo, box, card, disc, facet, gore, lathe, plaque, prism, without } from '../world/landmarks/shapes';
 import { block, join, limb, painted, plate, skin, tag, type Paint } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { PropColour } from '../world/props/prop-shapes';
@@ -25,6 +25,8 @@ function windowAt(p: LookPalette, x: number, y: number, z: number, w = 0.95, h =
     front(w, h, 0.2, LIT, x, y - h / 2, z),
   ];
 }
+/** A window from far: its frame and its glass. */
+const pane = (p: LookPalette, x: number, y: number, z: number, w = 0.95, h = 1.05): BufferGeometry[] => [card(w + 0.3, h + 0.3, p.woodDark, x, y, z + 0.05), card(w, h, LIT, x, y, z + 0.12)];
 /** A house door without what its step and its arch hide. */
 const entrance = (...a: Parameters<typeof door>): BufferGeometry[] => door(...a).map((g, i) => (i === 0 || i === 2 ? without(standing(g), 0, 1, 0) : g));
 /** Pieces of a front turned to another wall. */
@@ -105,6 +107,29 @@ export function storyHouse(p: LookPalette): ShopParts {
   return { solid: plain(solid), trim: plain(trim) };
 }
 
+/** The Story House from far. */
+export function storyFar(p: LookPalette): BufferGeometry[] {
+  const out = walls(p, 5, 4.2, 2.6);
+  for (const z of [-1.95, 1.95]) out.push(...as(Surface.plaster, plate([[-2.5, 3.0, z], [2.5, 3.0, z], [2.5, 3.95, z], [0, 5.45, z], [-2.5, 3.95, z]], 0.3, CREAM)));
+  for (const s of [-1, 1]) {
+    out.push(sheet([[0, BOOK.ridge - 0.5], [s * BOOK.bend, BOOK.crown - 0.5], [s * 3.95, 3.1]], 5.5, 0.8, (_, n) => (Math.abs(n.z) > 0.9 ? PAGE_LO : PAGE)));
+    out.push(...as(Surface.cloth, sheet([[0, BOOK.ridge + 0.04], [s * BOOK.bend, BOOK.crown + 0.06], [s * BOOK.x, BOOK.eave]], BOOK.half * 2, 0.22, (c) => (Math.abs(c.x) > BOOK.bend ? BLUE : BLUE_HI))));
+    const [x, y, slope] = [s * (BOOK.bend + (BOOK.x - BOOK.bend) * 0.47), BOOK.crown + (BOOK.eave - BOOK.crown) * 0.47 + 0.3, (BOOK.eave - BOOK.crown) / (BOOK.x - BOOK.bend)];
+    const star = Array.from({ length: 10 }, (_, k): P3 => {
+      const [a, r] = [(k / 10) * Math.PI * 2, k % 2 ? 0.42 : 1];
+      return [x + Math.cos(a) * r * 0.86, y + s * Math.cos(a) * r * 0.86 * slope, Math.sin(a) * r * 1.12];
+    });
+    out.push(flat(star, [x, y, 0], BRASS.hi));
+  }
+  out.push(...as(Surface.cloth, limb([[0, BOOK.ridge, -3.12, 0.5, 0.75], [0, BOOK.ridge, 3.12, 0.5, 0.75]], BLUE_LO, 6)));
+  out.push(card(1.5, 2.3, p.trim, 0, 1.45, 2.16), card(1.1, 2.0, RED, 0, 1.3, 2.22), ...pane(p, -1.65, 1.65, 2.1, 0.85), ...pane(p, 1.65, 1.65, 2.1, 0.85));
+  out.push(...turned(Math.PI, [...pane(p, -1.2, 1.65, 2.1, 1.3), ...pane(p, 1.2, 1.65, 2.1, 1.3)]), ...turned(-Math.PI / 2, pane(p, 0, 1.75, 2.5, 1.5)));
+  // The shelves on the lane side: a board, two rows of books in three colours.
+  const shelf = as(Surface.wood, standing(front(2.7, 2.15, 0.7, p.woodDark, 0, 0.3, 2.6)));
+  for (const row of [0, 1]) [RED, PropColour.sun, BLUE_HI].forEach((colour, k) => shelf.push(card(0.74, 0.56, colour, (k - 1) * (row ? -0.78 : 0.78), 1.0 + row * 0.92, 2.97)));
+  return plain([...out, ...turned(Math.PI / 2, shelf)]);
+}
+
 /** A closed book lying flat: two covers, the pages between them, the spine at the back. */
 function book(w: number, h: number, d: number, colour: number, x: number, y: number, z: number): BufferGeometry[] {
   const c = 0.06;
@@ -158,6 +183,18 @@ export function weatherHouse(p: LookPalette): ShopParts {
   hut.push(front(0.24, 0.6, 0.94, 0xfffdf5, 0, 1.12, 0), front(0.07, 0.42, 0.98, RED, 0, 1.2, 0), plaque(0.08, 0.98, 6, RED, 0, 1.22, 0));
   solid.push(...hut.map((g) => g.rotateY(0.35).translate(2.9, 0, -1.7)));
   return { solid: plain(solid), trim: plain(trim) };
+}
+
+/** The Weather House from far. */
+export function weatherFar(p: LookPalette): BufferGeometry[] {
+  const out = [...walls(p, 3.9, 3.7, 5.2), ...as(Surface.wood, box(4.2, 0.22, 4.0, p.woodDark, 0, 2.95, 0))];
+  out.push(...as(Surface.roof, alternate(lathe([[3.1, 0], [1.5, 2.6], [0.06, 5.7]], 8, 0xf6b73c, 0, 5.35, 0, false, Math.PI / 8), 0xe79a2c, gore(3))), prism(3.1, 2.5, 0.12, 8, p.woodDark, 0, 5.24, 0).rotateY(Math.PI / 8));
+  out.push(card(1.4, 2.2, p.trim, 0, 1.4, 1.91), card(1.0, 1.95, 0x2f7fe0, 0, 1.27, 1.97), ...pane(p, -1.32, 1.65, 1.85, 0.6, 0.95), ...pane(p, 1.32, 1.65, 1.85, 0.6, 0.95));
+  for (const a of [-1, 1]) out.push(...turned((a * Math.PI) / 2, [...pane(p, 0, 1.65, 1.95, 1.2), ...pane(p, 0, 4.2, 1.95, 0.9)]));
+  out.push(...turned(Math.PI, [...pane(p, 0.6, 1.65, 1.85, 1.2), ...pane(p, 0, 4.2, 1.85, 0.8, 0.8)]));
+  for (const [x, y, k] of [[-2.3, 4.0, 0.74], [-1.2, 4.1, 1.02], [0.1, 3.95, 1.15], [1.35, 4.15, 0.98], [2.4, 3.95, 0.7]] as const) out.push(facet(new SphereGeometry(k, 6, 4).scale(1, 0.85, 0.5), 0xffffff, x, y, 3.5));
+  out.push(...as(Surface.wood, standing(prism(0.42, 0.46, 1.0, 6, p.wood, -1.7, 0, -2.6))), standing(box(1.05, 0.95, 0.85, 0xfffdf5, 0, 1.0, 0)).rotateY(0.35).translate(2.9, 0, -1.7), standing(box(0.7, 1.0, 0.5, 0xb9c3cf)).rotateY(0.35).translate(2.9, 0, -1.7));
+  return plain(out);
 }
 
 /** The wheel: four quarters of sky in a brass rim, each with a mood of the game's own weather. */
@@ -226,6 +263,20 @@ export function kettle(p: LookPalette): ShopParts & { readonly glow: BufferGeome
   solid.push(...turned(-2.35, logs.map(([x, y]) => alternate(disc(0.2, 1.1, 7, 0x8a5f42, x, y, 3.45), 0xe6c08f, 14))));
   trim.push(...turned(-Math.PI / 2, porthole(0.5, 0, 1.75, 3.24)));
   return { solid: plain(solid), trim: plain(trim), glow };
+}
+
+/** The Kettle from far. */
+export function kettleFar(p: LookPalette): BufferGeometry[] {
+  const out = as(Surface.rock, standing(alternate(prism(3.2, 3.42, 0.8, 16, p.trimShade), p.stoneDark, 2)));
+  for (const a of [-2.2, -1.35, 1.35, 2.2]) out.push(card(0.62, 0.55, INK, 0, 0.38, 3.42).rotateY(a));
+  out.push(lathe([[2.85, 0.8], [3.28, 2.4], [2.95, 3.45], [1.5, 4.55]], 14, COPPER.hi, 0, 0, 0, false), prism(3.36, 3.36, 0.26, 14, COPPER.green, 0, 2.62, 0, true), prism(1.55, 1.75, 0.2, 14, COPPER.lo, 0, 4.46, 0, true));
+  out.push(limb([[2.5, 2.1, 0, 0.92], [3.85, 3.1, 0, 0.6], [4.35, 4.4, 0, 0.44], [4.9, 5.15, 0, 0.4]], (_, n) => (n.y < -0.2 ? COPPER.lo : COPPER.hi), 6), limb([[4.82, 5.02, 0, 0.5], [5.02, 5.32, 0, 0.5]], COPPER.green, 6));
+  out.push(limb(Array.from({ length: 7 }, (_, k) => [Math.cos((Math.PI * k) / 6) * 2.45, 3.75 + Math.sin((Math.PI * k) / 6) * 3.3, 0, k > 1 && k < 5 ? 0.26 : 0.17] as const), (c) => (c.y > 6.2 ? p.woodDark : COPPER.lo), 4));
+  out.push(...as(Surface.wood, box(2.9, 1.7, 1.1, p.woodDark, 0, 1.2, 2.85), box(3.2, 0.14, 0.95, p.wood, 0, 1.24, 3.72)), card(2.35, 1.2, LIT, 0, 2.08, 3.45));
+  for (let k = 0; k < 6; k++) out.push(...as(Surface.cloth, plate([[-1.74 + k * 0.58, 3.45, 3.1], [-1.16 + k * 0.58, 3.45, 3.1], [-1.16 + k * 0.58, 2.9, 4.5], [-1.74 + k * 0.58, 2.9, 4.5]], 0.09, k % 2 ? PAGE : RED)));
+  out.push(...turned(Math.PI, [...as(Surface.wood, box(1.7, 2.35, 0.8, p.woodDark, 0, 0.75, 2.7)), card(1.3, 2.0, p.trim, 0, 1.85, 3.16), card(0.95, 1.8, COPPER.green, 0, 1.75, 3.22), ...as(Surface.rock, standing(box(1.8, 0.85, 0.7, p.trim, 0, 0, 3.3)), standing(box(1.86, 0.4, 0.9, p.trimShade, 0, 0, 4.05)))]));
+  out.push(...turned(-2.35, [standing(plate([[-0.62, 0, 3.45], [0.62, 0, 3.45], [0.2, 1.12, 3.45], [-0.2, 1.12, 3.45]], 1.1, 0xb07f52))]), ...turned(-Math.PI / 2, pane(p, 0, 1.75, 3.24, 0.8, 0.8)));
+  return plain(out);
 }
 
 /** The way a house's own frame stands in the port's: x is `v`, z is `u`. */

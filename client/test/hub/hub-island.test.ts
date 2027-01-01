@@ -14,7 +14,7 @@ const layout = new SeaLayout(new IslandLayout({ ...CAMPUS.size, hubRadius: HUB_I
 const ports = harbours(layout, portSites(layout));
 const port = ports[0]!;
 const spots = hubSpots(port);
-const all = [spots.board, spots.tailor, spots.boatyard, spots.hall, spots.logo, spots.globe, ...spots.treasury];
+const all = [spots.board, spots.tailor, spots.boatyard, spots.hall, spots.globe, ...spots.treasury];
 const local = (s: { x: number; z: number }) => toPort(port, s.x, s.z);
 
 describe('the hub island', () => {
@@ -33,7 +33,7 @@ describe('the hub island', () => {
   });
 
   it('keeps the walk from the quay to the globe free', () => {
-    for (const s of all.filter((x) => x !== spots.globe && x !== spots.hall && x !== spots.logo)) {
+    for (const s of all.filter((x) => x !== spots.globe && x !== spots.hall)) {
       const q = local(s);
       if (q.u > PLAZA.u) expect(Math.abs(q.v)).toBeGreaterThan(3);
     }
@@ -45,13 +45,12 @@ describe('the hub island', () => {
     expect(Math.hypot(q.u + 0.6, q.v + 2.4) / MOTION.walkSpeed).toBeLessThan(10);
   });
 
-  it('stands the logo gateway on the hill and the town fixtures on level 0', () => {
-    expect(groundY(local(spots.logo))).toBeGreaterThan(0);
-    for (const s of all.filter((x) => x !== spots.logo)) expect(groundY(local(s))).toBe(0);
+  it('stands every fixture on level 0', () => {
+    for (const s of all) expect(groundY(local(s))).toBe(0);
   });
 
   it('gives each fixture its own ground', () => {
-    const own = [spots.board, spots.tailor, spots.boatyard, spots.logo, spots.globe];
+    const own = [spots.board, spots.tailor, spots.boatyard, spots.globe];
     for (const [i, a] of own.entries()) for (const b of [...own.slice(i + 1), ...spots.treasury]) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(3);
     for (const s of all.filter((x) => x !== spots.hall)) expect(Math.hypot(s.x - spots.hall.x, s.z - spots.hall.z)).toBeGreaterThan(HALL_R + 1);
   });
@@ -59,8 +58,8 @@ describe('the hub island', () => {
   it("clears the designer's props off each fixture's ground", () => {
     const circles = clearGround(port);
     const shops = Object.values(SHOPS).reduce((n, s) => n + s.discs.length + 1, 0);
-    expect(circles).toHaveLength(Object.keys(FIXTURES).length - 2 + FIXTURES.treasury.length + 2 + shops);
-    for (const s of all.filter((x) => x !== spots.logo)) expect(circles.some((c) => Math.hypot(s.x - c.x, s.z - c.z) < 0.01)).toBe(true);
+    expect(circles).toHaveLength(Object.keys(FIXTURES).length - 1 + FIXTURES.treasury.length + shops);
+    for (const s of all) expect(circles.some((c) => Math.hypot(s.x - c.x, s.z - c.z) < 0.01)).toBe(true);
     const at = (x: number, z: number) => ({ x, z, id: 'tree', yaw: 0, scale: 1 });
     const d = { districts: [{ placements: [at(spots.board.x, spots.board.z), at(0, 0)] }], life: [{ x: spots.hall.x, z: spots.hall.z }, { x: 1, z: 1 }] } as unknown as Dressing;
     const kept = clearDressing(d, circles);

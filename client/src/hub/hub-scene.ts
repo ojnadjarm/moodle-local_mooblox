@@ -4,9 +4,8 @@ import { box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
 import type { LookPalette } from '../world/look';
 import { SIGN_CELLS, signCell, SignAtlas } from './hub-signs';
-import { LOGO_SCALE, type HubSpots, type Spot } from './hub-layout';
+import type { HubSpots, Spot } from './hub-layout';
 import { boatyardParts, tailorParts, TAILOR_NAME, YARD_NAME, type NameBoard } from './hub-shops';
-import { logoSignParts } from './logo-sign';
 
 /** Sign cells: the board's four course cards and its title, the treasury's four plaques, the tailor's and the boatyard's names. */
 export const CELL = { cards: 0, title: 4, treasury: 5, tailor: 9, boatyard: 10 } as const;
@@ -19,7 +18,7 @@ export const PLINTH = { r: 0.8, h: 1.05 } as const;
 const PLAQUE = { w: 2.2, h: 1.1, y: 0.62 } as const;
 const AWNING = THEMES.arts;
 /** The plaza's globe: pedestal, brass stand, the world (radius, tilt) and its course pins. */
-const GLOBE = { base: 0.95, plinth: 1.0, stand: 0.45, r: 1.35, tilt: 0.41 } as const;
+const GLOBE = { base: 0.95, plinth: 0.55, stand: 0.36, r: 1, tilt: 0.41 } as const;
 const BRASS = 0xd9a441;
 
 /** The hub's own fixtures: a solid mesh for each place they stand at, light trim of its own for each shop, the sign atlas they show, and the meshes the kid collides with. */
@@ -32,7 +31,7 @@ export interface HubScene {
   dispose(): void;
 }
 
-/** Builds the departure board, the treasury plinths, the tailor's shop, the boatyard and the logo gateway at `spots`, on ground `y` per spot. */
+/** Builds the departure board, the treasury plinths, the tailor's shop and the boatyard at `spots`, on ground `y` per spot. */
 export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot) => number, plastic: Material): HubScene {
   // A mesh for each place, so that a view draws and shades only the ones it holds.
   const solids: Mesh[] = [];
@@ -57,7 +56,6 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
   const [tailor, yard] = [tailorParts(p), boatyardParts(p)];
   put([tailor.solid, spots.shops.tailor]);
   put([yard.solid, spots.shops.boatyard]);
-  put([logoSignParts(p).map((g) => g.scale(LOGO_SCALE, LOGO_SCALE, LOGO_SCALE)), spots.logo]);
   const trim = [mesh('hub-trim', [[tailor.trim, spots.shops.tailor]]), mesh('hub-trim', [[yard.trim, spots.shops.boatyard]])];
 
   const signs = new SignAtlas();

@@ -3,7 +3,7 @@ import { WHARF } from '../sea/ports';
 import { WATER_Y } from '../world/dressing';
 import { INK, LIT } from '../world/clockwork';
 import { as, door, porthole, standing } from '../world/home-houses';
-import { box, cone, facet, plaque, prism, without } from '../world/landmarks/shapes';
+import { box, card, cone, facet, plaque, prism, without } from '../world/landmarks/shapes';
 import { block, limb, loft, plate, tag, type Paint } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import { PropColour } from '../world/props/prop-shapes';
@@ -26,6 +26,14 @@ const POSTS = [-7.2, -2.6, 2.6, 7.7, 12.8, 17.9, 22.6];
 const RAIL = 0.92;
 /** How high what stops a kid at the ropes stands: over a jump. */
 const FENCE = 1.7;
+
+/** Where the pier's rails turn, from the shore: round the end to the hut, and from the shore to the hut's near side. */
+const [RIGHT, LEFT] = [WHARF.v + WHARF.half - 0.12, WHARF.v - WHARF.half + 0.12];
+const [WIDE_R, WIDE_L] = [WHARF.v + WHARF.end.half - 0.14, WHARF.v - WHARF.end.half + 0.14];
+const RAILS: readonly (readonly (readonly [number, number])[])[] = (({ v, half, to, end, hut }) => [
+  [...POSTS.map((z) => [RIGHT, z] as const), [WIDE_R, end.from + 0.2], [WIDE_R, to - 0.2], [WIDE_L, to - 0.2], [WIDE_L, end.from + 0.2], [LEFT, 22.6], [LEFT, 17.9], [LEFT, 12.8], [LEFT, hut.u + hut.half + 0.2], [v - half - 0.2, hut.u + hut.half - 0.2], [hut.back + 0.2, hut.u + hut.half - 0.2], [hut.back + 0.2, hut.u + 2.75]],
+  [[LEFT, -7.2], [LEFT, -2.6], [v - half - 0.2, hut.u - hut.half + 0.2], [hut.back + 0.2, hut.u - hut.half + 0.2], [hut.back + 0.2, hut.u - 2.75]],
+])(WHARF);
 
 /** The wharf in the port's frame (x is `v`, z is `u`): planks on beams and piles, a rope rail, and at its end what fishing takes. `guards` is what stops a kid at the ropes. */
 export function wharfParts(p: LookPalette): ShopParts & { readonly guards: BufferGeometry[] } {
@@ -65,35 +73,50 @@ export function wharfParts(p: LookPalette): ShopParts & { readonly guards: Buffe
     trim.push(limb([q(0), q(0.3), q(0.7), q(1)], ROPE, 3));
     guards.push(box(0.12, FENCE + Math.max(wharfY(z), wharfY(b[1])) - y, Math.hypot(x - b[0], z - b[1]), 0, 0, 0, 0).rotateY(Math.atan2(x - b[0], z - b[1])).translate((x + b[0]) / 2, y, (z + b[1]) / 2));
   });
-  const [right, left] = [v + half - 0.12, v - half + 0.12];
-  const [wideR, wideL] = [v + end.half - 0.14, v - end.half + 0.14];
-  rail([...POSTS.map((z) => [right, z] as const), [wideR, end.from + 0.2], [wideR, to - 0.2], [wideL, to - 0.2], [wideL, end.from + 0.2], [left, 22.6], [left, 17.9], [left, 12.8], [left, hut.u + hut.half + 0.2], [v - half - 0.2, hut.u + hut.half - 0.2], [hut.back + 0.2, hut.u + hut.half - 0.2], [hut.back + 0.2, hut.u + 2.75]]);
-  rail([[left, -7.2], [left, -2.6], [v - half - 0.2, hut.u - hut.half + 0.2], [hut.back + 0.2, hut.u - hut.half + 0.2], [hut.back + 0.2, hut.u - 2.75]]);
+  RAILS.forEach(rail);
   for (const [x, z] of [[-29.4, 1.6], [-29.4, 6.4], [hut.back + 0.3, 1.6], [hut.back + 0.3, 6.4]] as const) pile(x, z, -0.2);
   // Beams along both edges, where the boat's kid sees them.
-  for (const x of [left - 0.05, right + 0.05]) solid.push(tag(block(0.18, 0.28, end.from - ramp, p.woodDark, x, y - 0.33, (end.from + ramp) / 2), Surface.wood));
+  for (const x of [LEFT - 0.05, RIGHT + 0.05]) solid.push(tag(block(0.18, 0.28, end.from - ramp, p.woodDark, x, y - 0.33, (end.from + ramp) / 2), Surface.wood));
 
   // The end: a rack of rods, a bucket with the day's catch, a tub to sit on, and a rule on the rail to measure a fish by.
   const e: BufferGeometry[] = [];
-  const [ex, ez] = [wideL + 0.35, 25.4];
+  const [ex, ez] = [WIDE_L + 0.35, 25.4];
   for (const z of [-1, 1]) e.push(...as(Surface.wood, limb([[ex, y, ez + z, 0.09], [ex, y + 1.5, ez + z, 0.08]], p.woodDark, 5)));
   for (const h of [0.5, 1.35]) e.push(...as(Surface.wood, block(0.24, 0.12, 2.3, p.wood, ex, y + h, ez)));
   [PropColour.coral, PropColour.sun, FIN].forEach((colour, k) => {
     const z = ez - 0.65 + k * 0.65;
     e.push(limb([[ex + 0.42, y + 0.02, z, 0.06], [ex + 0.2, y + 0.9, z, 0.055]], INK, 5), limb([[ex + 0.2, y + 0.9, z, 0.045], [ex - 0.32, y + 3.1 + k * 0.15, z, 0.02]], colour, 5), prism(0.13, 0.13, 0.1, 7, IVORY).rotateZ(Math.PI / 2).translate(ex + 0.42, y + 0.75, z));
   });
-  const [bx, bz] = [wideR - 0.75, 24.1];
+  const [bx, bz] = [WIDE_R - 0.75, 24.1];
   e.push(prism(0.42, 0.32, 0.62, 9, 0x8fa6b8, bx, y, bz), prism(0.45, 0.45, 0.07, 9, 0x6f8798, bx, y + 0.56, bz), prism(0.36, 0.36, 0.03, 9, 0x4f9fd8, bx, y + 0.61, bz));
   for (const [a, colour] of [[0.3, PropColour.coral], [2.3, PropColour.sun], [4.4, DEEP_HI]] as const) {
     const [fx, fz] = [bx + Math.sin(a) * 0.16, bz + Math.cos(a) * 0.16];
     e.push(limb([[fx, y + 0.55, fz, 0.13, 0.6], [fx + Math.sin(a) * 0.12, y + 0.92, fz + Math.cos(a) * 0.12, 0.05]], colour, 5), plate([[fx + Math.sin(a) * 0.1, y + 0.86, fz + Math.cos(a) * 0.1], [fx + Math.sin(a) * 0.2 - 0.17, y + 1.2, fz + Math.cos(a) * 0.2], [fx + Math.sin(a) * 0.2 + 0.17, y + 1.2, fz + Math.cos(a) * 0.2]], 0.05, colour));
   }
-  e.push(...as(Surface.wood, prism(0.5, 0.42, 0.62, 9, p.wood, wideL + 0.8, y, 27.3)), prism(0.52, 0.52, 0.08, 9, PropColour.coral, wideL + 0.8, y + 0.62, 27.3), prism(0.475, 0.455, 0.08, 9, 0x7f93a8, wideL + 0.8, y + 0.24, 27.3, true));
+  e.push(...as(Surface.wood, prism(0.5, 0.42, 0.62, 9, p.wood, WIDE_L + 0.8, y, 27.3)), prism(0.52, 0.52, 0.08, 9, PropColour.coral, WIDE_L + 0.8, y + 0.62, 27.3), prism(0.475, 0.455, 0.08, 9, 0x7f93a8, WIDE_L + 0.8, y + 0.24, 27.3, true));
   // The rule: a white board under the seaward rope, a mark at every step, its fish at the zero.
   const rule = [block(3.2, 0.34, 0.08, IVORY, 0, 0, 0), ...Array.from({ length: 9 }, (_, k) => block(0.05, k % 2 ? 0.14 : 0.24, 0.12, k % 2 ? INK : PropColour.coral, -1.2 + k * 0.33, k % 2 ? 0.08 : 0.04, 0))];
   e.push(...rule.map((g) => g.translate(v, y + 0.64, to - 0.3)));
   solid.push(...e);
   return { solid: plain(solid), trim: plain(trim), guards };
+}
+
+/** The wharf from far: its floor in four pieces, its piles and its ropes. */
+export function wharfFar(p: LookPalette): BufferGeometry[] {
+  const { v, half, from, ramp, to, end, hut, y } = WHARF;
+  const out: BufferGeometry[] = [];
+  const floor = (z0: number, z1: number, x0: number, x1: number, rise = 0): void => {
+    const d = Math.hypot(z1 - z0, rise);
+    out.push(...as(Surface.wood, block(x1 - x0, 0.2, d, (_, n) => (n.y > 0.5 ? 0xbd8850 : p.woodDark), 0, -0.1, 0).rotateX(Math.atan2(rise, z1 - z0)).translate((x0 + x1) / 2, y + rise / 2, (z0 + z1) / 2)));
+  };
+  floor(from, ramp, v - half, v + half, -y), floor(ramp, end.from, v - half, v + half), floor(end.from, to, v - end.half, v + end.half), floor(hut.u - hut.half, hut.u + hut.half, hut.back, v - half);
+  for (const line of RAILS) line.forEach(([x, z], k) => {
+    out.push(...as(Surface.wood, prism(0.21, 0.29, 1.08 + wharfY(z) - WATER_Y + 1.2, 4, p.woodDark, x, WATER_Y - 1.2, z)));
+    const b = line[k - 1];
+    if (b) out.push(limb([[b[0], wharfY(b[1]) + RAIL, b[1], 0.06], [x, wharfY(z) + RAIL, z, 0.06]], ROPE, 3));
+  });
+  [PropColour.coral, PropColour.sun, FIN].forEach((colour, k) => out.push(limb([[WIDE_L + 0.55, y + 0.9, 24.75 + k * 0.65, 0.05], [WIDE_L + 0.03, y + 3.1 + k * 0.15, 24.75 + k * 0.65, 0.03]], colour, 3)));
+  return plain(out);
 }
 
 const plain = (g: BufferGeometry[]): BufferGeometry[] => g.map((x) => (x.getAttribute('surface') ? x : tag(x, Surface.metal)));
@@ -167,6 +190,25 @@ export function anglerHut(p: LookPalette): ShopParts & { readonly lure: BufferGe
   const [x, y, z] = TIP;
   const lure = [limb([[x, y + 0.02, z, 0.04], [x, y - HANG + 0.5, z, 0.04]], ROPE, 4), prism(0.1, 0.34, 0.24, 7, FIN, x, y - HANG + 0.4, z), facet(new SphereGeometry(0.52, 10, 7), LIT, x, y - HANG, z), ...[0, 1, 2].map((k) => plate([[0, -0.4, 0], [0.13, -0.62, 0], [0, -1.02, 0], [-0.13, -0.62, 0]], 0.05, k ? FIN_LO : FIN).rotateX(0.35).rotateY((k * Math.PI * 2) / 3).translate(x, y - HANG, z))];
   return { solid: plain(solid), trim: plain(trim), lure: plain(lure).map((g) => swing(g, y, 1.5)) };
+}
+
+/** The angler from far; `lure` sways as the near one does. */
+export function anglerFar(p: LookPalette): { readonly body: BufferGeometry[]; readonly lure: BufferGeometry[] } {
+  const body = [loft([{ z: -5.4, y: 2.75, w: 0.32, h: 0.6 }, { z: -3.6, y: 2.6, w: 1.5, h: 1.6 }, { z: -1.8, y: 2.62, w: 2.45, h: 2.26 }, { z: 0.8, y: 2.72, w: 3.0, h: 2.58 }], (_, m) => (m.z > 0.9 ? THROAT : m.y < -0.35 ? BELLY : DEEP))];
+  body.push(loft([{ z: 0.6, y: 4.35, w: 2.96, h: 1.0 }, { z: 3.05, y: 4.12, w: 2.2, h: 0.55 }], (_, m) => (m.y > 0.6 ? DEEP_HI : DEEP)), loft([{ z: 0.6, y: 0.6, w: 2.98, h: 0.56 }, { z: 3.25, y: 0.7, w: 2.3, h: 0.4 }], (_, m) => (m.y > 0.6 ? THROAT : BELLY)));
+  body.push(block(4.7, 0.12, 1.5, p.wood, 0, 1.22, 1.95), card(3.2, 1.4, LIT, 0, 2.3, 0.95));
+  for (let k = 0; k < 7; k++) body.push(cone(0.2, k % 3 ? 0.5 : 0.78, 3, IVORY).rotateX(Math.PI).translate(-2.1 + k * 0.7, 3.5, Math.abs(k - 3) > 2 ? 2.75 : 3.1));
+  for (const s of [-1, 1]) {
+    body.push(facet(new SphereGeometry(0.82, 7, 5), IVORY, s * 2.15, 5.0, 1.55), facet(new SphereGeometry(0.9, 7, 2, 0, Math.PI * 2, 0, Math.PI * 0.42).rotateX(-0.35).rotateZ(-s * 0.2), DEEP_LO, s * 2.15, 5.02, 1.55), facet(new IcosahedronGeometry(0.43, 0), INK, s * 2.3, 4.93, 2.05));
+    body.push(plate([[s * 2.1, 2.1, -2.5], [s * 4.0, 3.1, -4.0], [s * 2.9, 1.0, -3.9]], 0.18, FIN), ...as(Surface.wood, limb([[s * 1.375, WATER_Y - WHARF.y - 1.2, -3.4, 0.28], [s * 1.1, 1.35, -3.4, 0.22]], p.woodDark, 4)));
+    body.push(...as(Surface.wood, limb([[4.35, 0, -0.35 + s * 1.15, 0.09], [4.35, 2.2, -0.35 + s * 1.15, 0.08]], p.woodDark, 3)));
+  }
+  body.push(plate([[0, 4.9, -0.6], [0, 6.5, -1.5], [0, 4.75, -1.7]], 0.2, FIN), plate([[0, 4.8, -1.6], [0, 6.2, -2.6], [0, 4.4, -2.7]], 0.2, FIN_LO), plate([[0, 4.5, -2.6], [0, 5.6, -3.5], [0, 4.0, -3.7]], 0.2, FIN), plate([[0, 2.7, -4.9], [0, 5.5, -7.3], [0, 3.7, -6.7]], 0.2, FIN), plate([[0, 2.7, -4.9], [0, 3.7, -6.7], [0, 2.0, -6.7]], 0.2, FIN_LO), plate([[0, 2.7, -4.9], [0, 2.0, -6.7], [0, 0.5, -7.1]], 0.2, FIN));
+  body.push(...[box(1.75, 2.55, 0.9, p.woodDark, -0.55, 0, 2.6), card(1.05, 2.0, FIN_LO, -0.55, 1.05, 3.1), block(2.1, 0.14, 1.2, PropColour.coral, -0.55, 2.62, 2.72)].map((g) => g.rotateY(-Math.PI / 2)), card(1.1, 1.1, LIT, 0.85, 2.7, 3.0).rotateY(Math.PI / 2));
+  body.push(limb([[0, 5.0, 1.3, 0.26], [0, 6.7, 2.0, 0.19], [0, 7.7, 3.5, 0.14], [0, 7.75, 4.9, 0.1], [...TIP, 0.07]], DEEP_LO, 4));
+  const [x, y, z] = TIP;
+  const lure = [limb([[x, y + 0.02, z, 0.04], [x, y - HANG + 0.5, z, 0.04]], ROPE, 3), prism(0.1, 0.34, 0.24, 5, FIN, x, y - HANG + 0.4, z), facet(new SphereGeometry(0.52, 7, 5), LIT, x, y - HANG, z)];
+  return { body: plain(body), lure: plain(lure).map((g) => swing(g, y, 1.5)) };
 }
 
 /** A fish of the catch, lying on its side along x. */

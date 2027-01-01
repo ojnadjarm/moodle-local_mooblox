@@ -19,7 +19,7 @@ import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
 import type { SeaIsland } from '../sea/sea-life';
 import { toPort } from '../sea/harbour';
-import { portPoint, type Harbour, type Pose } from '../sea/ports';
+import type { Harbour, Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
 import type { Place, PlaceContext, TravelTo } from '../shell/place';
 import { PlaceLoader, type EntryGateway } from '../shell/place-loader';
@@ -39,7 +39,7 @@ import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
-import { groundY, LIGHTHOUSE, TIERS } from './hub-island-plan';
+import { groundY } from './hub-island-plan';
 import { MarkBeam } from './mark-beam';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
@@ -357,9 +357,8 @@ function startHorizon(
     },
   });
   view.stage.add(arches.group);
-  // The great lighthouse lights the way to the marked course's arch.
-  const lamp = portPoint(sea.ports[0]!, LIGHTHOUSE.u, LIGHTHOUSE.v);
-  const beam = new MarkBeam({ x: lamp.x, y: TIERS[1]!.y + LIGHTHOUSE.lantern, z: lamp.z });
+  // The harbour light on the lagoon's arm lights the way to the marked course's arch.
+  const beam = new MarkBeam(sea.ports[0]!.light);
   view.stage.add(beam.group);
   // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
   const far = new FarBeam();

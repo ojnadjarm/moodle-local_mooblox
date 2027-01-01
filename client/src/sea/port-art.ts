@@ -81,7 +81,8 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
 
   // The gate at the quay's root: two posts, the upturned boat over them, the name board under it.
   const { u: gate, half: post } = ARCH;
-  const beam = ARCH.beam + (board ? 0 : TALL);
+  const lift = gateLift(h);
+  const beam = ARCH.beam + (board ? lift : TALL);
   for (const side of [-1, 1]) {
     part(new CylinderGeometry(0.22, 0.27, beam + 0.2, 7), p.woodDark, gate, top + (beam + 0.2) / 2, side * post, true);
     part(new CylinderGeometry(0.42, 0.5, 0.36, 7), p.stone, gate, top + 0.18, side * post, true);
@@ -91,9 +92,9 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     const b = ARCH.board;
     // The view from behind a kid on the plaza stops before the board, not in it.
     const mid = at(gate, 0);
-    blockers.push(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.6).rotateY(h.yaw).translate(mid.x, top + b.y, mid.z));
-    part(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.1), p.woodDark, gate, top + b.y, 0, false);
-    for (const side of [-1, 1]) part(new BoxGeometry(0.05, beam - b.y - b.h / 2, 0.05), ROPE, gate, top + (beam + b.y + b.h / 2) / 2, side * (b.w / 2 - 0.3), false);
+    blockers.push(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.6).rotateY(h.yaw).translate(mid.x, top + lift + b.y, mid.z));
+    part(new BoxGeometry(b.w + 0.16, b.h + 0.16, 0.1), p.woodDark, gate, top + lift + b.y, 0, false);
+    for (const side of [-1, 1]) part(new BoxGeometry(0.05, beam - lift - b.y - b.h / 2, 0.05), ROPE, gate, top + (beam + lift + b.y + b.h / 2) / 2, side * (b.w / 2 - 0.3), false);
   }
   place(gateParts(post, top + beam + 0.35, LAMP_RED, p).map((g) => g.translate(0, 0, gate)), false);
 
@@ -130,6 +131,8 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
 
 /** The landing's mooring bollards: metres either side of the slip. */
 export const BOLLARD = 2.8;
+/** How much higher (m) the Lobby's gate stands: the dragon's ground shows whole under its name. */
+export const gateLift = (h: Pick<Harbour, 'kind'>): number => (h.kind === 'lobby' ? 2.3 : 0);
 /** How much higher (m) a gate without a board stands: the name on the gateway behind it shows through. */
 const TALL = 1.6;
 

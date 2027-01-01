@@ -76,6 +76,7 @@ import { FishSchools } from '../sea/fish-schools';
 import { FishingView } from '../sea/fishing-view';
 import { Gulls } from '../sea/gulls';
 import { flagsOf, Guardians, plazaFlags, type Guard } from '../sea/guardians';
+import { LandFinds } from '../sea/land-finds';
 import { laneEnds, Pickups, type Lane } from '../sea/pickups';
 import { SeaGarden } from '../sea/sea-garden';
 import { PADLOCK, SeaHud } from '../sea/sea-hud';
@@ -91,7 +92,7 @@ import { BerthGuide } from '../sea/berth-guide';
 import { BOARD_REACH, boardDistance, DOCK_REACH, dockDistance, Offer } from '../sea/dock-reach';
 import { HarbourLife } from '../sea/harbour-life';
 import { Pacer, PACE } from '../sea/pacer';
-import { ARCH } from '../sea/port-art';
+import { ARCH, gateLift } from '../sea/port-art';
 import { courseDressing, courseThemes } from '../sea/course-dressing';
 import { clearGround, inAnyHarbour, LANDING_IN, seaDressing } from '../sea/sea-dressing';
 import { ashoreLead, departureRoute, onLand, quayLead, spotRoute } from '../sea/ashore';
@@ -151,8 +152,8 @@ const FISH_STAND = 2.2;
 const PORT_ROOM = 40;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
 const START_OUT = 11;
-/** Where a quay start stands in the home port's frame (`ports.ts`): on the quay's inland edge beside the keeper, the arch and the sea ahead. */
-const QUAY_START = { u: -0.6, v: -2.4 } as const;
+/** Where a quay start stands in the home port's frame (`ports.ts`): just through the gate, the town and the dragon's ground ahead, the gate round the picture. */
+const QUAY_START = { u: -3, v: 0 } as const;
 /** Mouse travel (px) a quay start tilts the camera up by: over the keeper's umbrella, low enough that the course arches on the horizon show whole. */
 const QUAY_TILT = 0.07;
 const WAKE_SPEED = 26;
@@ -342,7 +343,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const keeperLand = landed >= 0 ? keeperPoint(ports[landed]!).land : null;
   const stayAt = stayed >= 0 ? { x: circles[stayed]!.x + deps.stay!.dx, z: circles[stayed]!.z + deps.stay!.dz } : null;
   const startAt = keeperLand ? { x: keeperLand.x, z: keeperLand.z } : stayAt ? stayAt : resumed > 0 ? { ...ports[resumed]!.step } : deps.quay ? portPoint(ports[0]!, QUAY_START.u, QUAY_START.v) : { x: hub0.x + Math.sin(out) * START_OUT, z: hub0.z + Math.cos(out) * START_OUT };
-  const startFace = keeperLand ? keeperLand.yaw : stayAt ? deps.stay!.yaw : resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : deps.quay ? ports[0]!.yaw : out;
+  const startFace = keeperLand ? keeperLand.yaw : stayAt ? deps.stay!.yaw : resumed > 0 ? wrap(ports[resumed]!.yaw + Math.PI) : deps.quay ? wrap(ports[0]!.yaw + Math.PI) : out;
   const spawn = new Vector3(startAt.x, resumed > 0 || keeperLand || stayAt ? PORT.stageY + 0.3 : 2, startAt.z);
   sea.update(spawn.x, spawn.z, false);
   if (resumed > 0) sea.current = resumed;
@@ -558,6 +559,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     surprises,
     new Turtles(env),
     ...pickupSets,
+    ...(dressing.finds ? [new LandFinds(env, dressing.finds, player.body.position, isTaken)] : []),
     ...sightSets,
     ...guardianSets,
     treasureRings,
@@ -595,7 +597,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         else tellFind(false, 'Gem', seaWords.sea_found);
       } else if (e.what === 'chest') {
         bump('chest');
-        save.add('hauled', e.payload.sectionId!);
+        if (e.payload.sectionId !== undefined) save.add('hauled', e.payload.sectionId);
         tellFind(logbook.note('find', 'Treasure chest'), 'Treasure chest', seaWords.sea_found);
         fireworks(e.x, e.z);
       } else if (e.what === 'bottle') tellFind(logbook.note('find', 'Message in a bottle'), 'Message in a bottle', seaWords.sea_found);
@@ -811,7 +813,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     busy: () => guided.active || departing !== null,
     signs: () => {
       const eye = stage.camera.position;
-      const boards = ports.filter((h) => boardOf(h.island)).map((h) => ({ x: h.x, y: PORT.stageY + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
+      const boards = ports.filter((h) => boardOf(h.island)).map((h) => ({ x: h.x, y: PORT.stageY + gateLift(h) + ARCH.board.y, z: h.z, w: ARCH.board.w, h: ARCH.board.h }));
       const name = homeSigns && dressing.home ? [{ x: dressing.home.arch.x, y: HOME_ARCH.board.y, z: dressing.home.arch.z, w: HOME_ARCH.board.w, h: HOME_ARCH.board.h }] : [];
       return [...name, ...boards].filter((s) => Math.hypot(s.x - eye.x, s.z - eye.z) < SIGN_NEAR);
     },

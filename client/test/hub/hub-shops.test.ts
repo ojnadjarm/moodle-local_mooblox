@@ -6,10 +6,10 @@ import { toPort } from '../../src/sea/harbour';
 import { hubIsland } from '../../src/hub/hub-island';
 import { groundY, onIsland, PLAZA, STREETS, STREET_HALF, type UV } from '../../src/hub/hub-island-plan';
 import { FIXTURES, HOUSES, HUB_ISLAND_R, HUB_WORLD, hubSpots, SHOPS, shopDiscs, shopDoor } from '../../src/hub/hub-layout';
-import { harbourParts, kettle, SIGNS, quarterUp, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
+import { kettleFar, storyFar, weatherFar, harbourParts, kettle, SIGNS, quarterUp, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import { boatyardParts, tailorParts, type ShopParts } from '../../src/hub/hub-shops';
-import { theatreParts } from '../../src/hub/hub-theatre';
-import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
+import { theatreFar, theatreParts } from '../../src/hub/hub-theatre';
+import { anglerFar, wharfFar, anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
 import { WalkGrid } from '../../src/world/walk-grid';
@@ -82,6 +82,13 @@ describe('the hub shops (T2809)', () => {
     expect(count(harbourParts().map((p) => p.geometry))).toBeLessThan(1000);
     const [wharf, hut, stage] = [wharfParts(CAMPUS.palette), anglerHut(CAMPUS.palette), theatreParts(CAMPUS.palette)];
     for (const [id, g] of Object.entries({ wharf: [...wharf.solid, ...wharf.trim], hut: [...hut.solid, ...hut.trim, ...hut.lure], theatre: [...stage.solid, ...stage.trim, ...stage.banners, stage.shell, stage.lining] })) expect(count(g), id).toBeLessThan(2600);
+  });
+
+  it('has a far version of each big thing, under 650 triangles', () => {
+    const count = (g: readonly { getAttribute(name: 'position'): { count: number } }[]): number => g.reduce((n, x) => n + x.getAttribute('position').count / 3, 0);
+    const p = CAMPUS.palette;
+    const hut = anglerFar(p);
+    for (const [id, g] of Object.entries({ story: storyFar(p), weather: weatherFar(p), kettle: kettleFar(p), wharf: wharfFar(p), hut: [...hut.body, ...hut.lure], theatre: theatreFar(p) })) expect(count(g), id).toBeLessThan(650);
   });
 
   it('turns the sign of the next mood up to the pointer the short way', () => {

@@ -1061,7 +1061,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return save.data.rare?.read ?? 0;
     },
   });
-  stage.add(reader.group);
   const still = new StillSea({
     climate,
     camera,
@@ -1089,8 +1088,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     samples: settings.antialias ? 4 : 0,
     still: reducedMotion(),
   });
-  stage.add(still.mirror.mesh);
-  stage.add(still.whale.group);
+  if (!deps.home) for (const o of [reader.group, still.mirror.mesh, still.whale.group]) stage.add(o);
   pointing.add(() => (reader.spot && mode === 'walk' ? [{ key: 'reader', name: '', ...reader.spot, y: WATER_Y + 12, r: 22, up: 90, run: () => player.emote(WAVE) }] : []));
   const rare = new RareMoments(deps.home ? [] : [reader, still], {
     get: () => save.data.rare!,

@@ -14,6 +14,8 @@ const DRAW = { rich: 44, low: 34, more: 4 } as const;
 const GROW = { near: 26, take: 0.7 } as const;
 /** A game waits for a child who is this near (m), and who has stopped this long (s) or comes closer than `close`. */
 const WATCH = { far: 24, close: 11, stop: 1.2 } as const;
+/** Every family is drawn this many frames deep under the sea (m) as the world opens: its buffers and its shadow's program are ready before it is met. */
+const WARM = { frames: 3, deep: 300 } as const;
 /** The land's pacer knows the animals' games by this name. */
 export const ANIMALS = 'animals';
 
@@ -38,11 +40,12 @@ export class Fauna {
   family: Family | null = null;
   private readonly kid: Visitor = { near: false, x: 0, z: 0, v: 0 };
   private stopped = 0;
+  private warm: number = WARM.frames;
 
   constructor(private readonly dens: readonly Den[], material: Material, private readonly low: boolean, private readonly pacer: LandPacer | undefined, private readonly ground: Ground) {
     this.rigs = new Map([...new Set(dens.map((d) => d.kind))].map((k) => [k, new FamilyRig(material, BREEDS[k](), this.count(k))]));
     // The probes find the running family by its mesh.
-    for (const r of this.rigs.values()) r.mesh.visible = false, r.mesh.userData = { fauna: this };
+    for (const r of this.rigs.values()) r.mesh.userData = { fauna: this }, r.mesh.matrix.makeTranslation(0, -WARM.deep, 0);
   }
 
   private count(k: BeastKind): number {
@@ -62,6 +65,10 @@ export class Fauna {
 
   /** One frame: the eye, and the child on foot (`near` false when there is none). */
   step(dt: number, eye: { readonly x: number; readonly z: number }, child: Visitor): void {
+    if (this.warm > 0) {
+      if (--this.warm === 0) for (const r of this.rigs.values()) r.mesh.visible = false;
+      return;
+    }
     let [den, far]: [Den | null, number] = [null, Infinity];
     for (const d of this.dens) {
       const f = Math.hypot(d.x - eye.x, d.z - eye.z) - (d === this.family?.den ? DRAW.more : 0);

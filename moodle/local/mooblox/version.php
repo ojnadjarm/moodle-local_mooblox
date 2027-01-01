@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.131 (activity names can be read from the bridge on a phone)';
-$plugin->version = 2027010130;
+$plugin->release = '0.3.132 (each island has the young of its own beast: they play, hunt, sleep and shelter)';
+$plugin->version = 2027010131;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

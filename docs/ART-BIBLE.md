@@ -115,6 +115,9 @@ saturated things in a view; everything else sits a step calmer.
 4. **Warm key, cool-violet bounce** (by day; at night a blue moonlight and the warm lamps): sun `#FFE6BF` from about 38 degrees, hemisphere sky `#DCE8F8` over a violet bounce
    `#8A7290`, so faces turned from the sun stay warm-violet, never grey. Neutral tone mapping keeps the palette's hue.
 5. **Life in every view**: gulls wheel over the player's island, waves roll with the wind, flags and trees sway.
+6. **Each section island has the young of its beast** (`world/fauna/`): fox cubs, owls, bear cubs, young dragons, whale calves. One small family,
+   one home, short grass round it. Few planes, big head, ink eyes with one light, a pale muzzle or belly, one colour no other family has.
+   Whatever they do answers the hour, the weather, the child or each other; they stay off the walks, and games come minutes apart.
 
 ## 5. Shape language and landmarks
 

@@ -40,6 +40,9 @@ new work is told in its commit message).
 - **The night is one number.** `climate.dark` drives sky, sea and lamps (`world/night.ts`); no three.js lights, so nothing recompiles. A new lit
   material goes through `withNight`, an unlit one through `ofTheDay`; whatever wears `PropColour.lamp` shines. `UNLIT` and `PAPER` are shared
   colours: never `.set` them.
+- **One pacer on land.** Who wants to stage something round a child on foot asks `view.pacer` (`world/land-pacer.ts`): `may`, `begin(name)`, `end(name)`;
+  one with its own reason begins unasked and holds back the rest. The islands' animals (`world/fauna/`): a den per section island (`den.ts`),
+  games as data (`scenes.ts`), one draw a family; a new game must end with the animals apart (`family.test.ts`).
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

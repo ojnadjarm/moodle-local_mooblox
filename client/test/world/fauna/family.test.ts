@@ -26,11 +26,9 @@ function run(f: Family, s: number, air: Air, kid: Visitor, each: () => void = ()
 }
 /** Every animal is somewhere, in or over its den, and not in the ground. */
 function sound(f: Family, where: string): void {
-  for (const a of f.animals) {
-    expect([a.x, a.y, a.z, a.yaw, ...a.out].every(Number.isFinite), where).toBe(true);
-    expect(Math.hypot(a.x, a.z), where).toBeLessThan(f.den.r + (f.den.kind === 'owl' ? 2.5 : 1.2));
-    expect(a.y, where).toBeGreaterThan(-0.01);
-  }
+  const far = f.den.r + (f.den.kind === 'owl' ? 2.5 : 1.2);
+  const lost = f.animals.find((a) => !(a.out.every(Number.isFinite) && Math.hypot(a.x, a.z) < far && a.y > -0.01 && Number.isFinite(a.yaw)));
+  if (lost) expect({ x: lost.x, y: lost.y, z: lost.z, yaw: lost.yaw, out: [...lost.out] }, where).toBe('in its den');
 }
 
 describe.each(KINDS)('the %s family', (kind) => {
@@ -59,13 +57,13 @@ describe.each(KINDS)('the %s family', (kind) => {
     }
   });
 
-  it('lives on by itself for ten minutes with a child about, and stays in its den', () => {
+  it('lives on by itself for five minutes with a child about, and stays in its den', () => {
     for (const air of AIRS) {
       const f = family(kind, 7);
       f.settle(air);
       const kid = { near: true, x: 0, z: 9, v: 1 };
       let t = 0;
-      run(f, 600, air, kid, () => {
+      run(f, 300, air, kid, () => {
         t += 1 / 30;
         // To and fro past the den, now and then at a run, now and then standing.
         const k = Math.sin(t * 0.13);

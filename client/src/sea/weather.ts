@@ -196,11 +196,11 @@ export class Weather implements SeaSystem {
   /** Paints the shared sky: the climate's, towards this moment's tint while it is clear, then towards the storm's slate; lights the scene to match. */
   private sky(time: number, dt: number): void {
     const now = paintSky(climate, this.now);
-    const night = smooth(climate.now.dark);
+    const night = smooth(climate.seen.dark);
     const auto = skyTint(time, this.plan.level);
     this.heldW += ((this.held >= 0 ? 1 : 0) - this.heldW) * Math.min(1, dt * TINT_EASE * 2);
     const index = this.held >= 0 || this.heldW > 0.02 ? Math.max(0, this.held) : auto.index;
-    const w = Math.max(auto.weight, this.heldW) * TINT_MAX * (1 - smooth(climate.now.cloud)) * (1 - night);
+    const w = Math.max(auto.weight, this.heldW) * TINT_MAX * (1 - smooth(climate.seen.cloud)) * (1 - night);
     const to = TINTS[index % TINTS.length]!;
     const storm = this.storm * (this.plan.level === 'calm' ? 0.6 : 0.85);
     const flash = this.flashK;
@@ -218,8 +218,8 @@ export class Weather implements SeaSystem {
       v.z = part(2);
     });
     const keep = 1 - (1 - STORM_LIGHT) * storm;
-    DAYLIGHT.value = keep * (1 - 0.1 * smooth(climate.now.cloud)) * (1 - 0.5 * night);
-    const up = discHeight(climate.now.dark);
+    DAYLIGHT.value = keep * (1 - 0.1 * smooth(climate.seen.cloud)) * (1 - 0.5 * night);
+    const up = discHeight(climate.seen.dark);
     const disc = SKY_UNIFORMS.skySun.value;
     const flat = Math.cos(up) / Math.hypot(disc.x, disc.z);
     Object.assign(disc, { x: disc.x * flat, y: Math.sin(up), z: disc.z * flat });

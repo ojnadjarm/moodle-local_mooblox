@@ -48,7 +48,7 @@ export function paintSky(c: Climate, out: SkyNow): SkyNow {
   const { from, k } = c.turning;
   out.set(FAIR[from]);
   mix(out, FAIR[c.season], k);
-  const { cloud, snow, dark } = c.now;
+  const { cloud, snow, dark } = c.seen;
   mix(out, CLOUDED, smooth(cloud) * 0.94);
   mix(out, SNOWING, smooth(snow / 0.6) * 0.9);
   const closed = smooth(cloud);
@@ -115,14 +115,14 @@ export function showClimate(c: Climate): number {
   const { from, k } = c.turning;
   const [a, b] = [GROWTH[from], GROWTH[c.season]];
   const u = GROUND_UNIFORMS;
-  const { cloud, wind, lying, wet } = c.now;
+  const { cloud, wind, lying, wet } = c.seen;
   u.uLeafA.value.lerpColors(a.leaves[0], b.leaves[0], k);
   u.uLeafB.value.lerpColors(a.leaves[1], b.leaves[1], k);
   u.uLawn.value.lerpColors(a.lawn, b.lawn, k);
   u.uSeason.value.set(a.turned + (b.turned - a.turned) * k, a.dry + (b.dry - a.dry) * k);
   u.uLie.value.set(smooth(lying), smooth(wet));
   WIND.value.z = wind;
-  const { dark } = c.now;
+  const { dark } = c.seen;
   NIGHT_NOW.value.set(smooth(dark), smooth((dark - 0.25) / 0.35), smooth((dark - 0.6) / 0.3) * (1 - smooth(cloud * 1.3)), dark > 0.5 ? 1 : 0);
   UNLIT.lerpColors(WHITE, DIM, smooth(dark));
   PAPER.lerpColors(WHITE, PAPER_DIM, smooth(dark));

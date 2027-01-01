@@ -206,7 +206,7 @@ export class Falling {
   /** `loose`: how many leaves come down (0..1); `px`: the canvas's height in pixels; `near`: the player. */
   update(c: Climate, loose: number, camera: PerspectiveCamera, px: number, near: { readonly x: number; readonly z: number }, dt: number): void {
     const scale = (px / 2) * camera.projectionMatrix.elements[5]!;
-    const { snow, rain } = c.now;
+    const { snow, rain } = c.seen;
     const { x: wx, y: wz, z: wind } = WIND.value;
     const show = (p: Points<BufferGeometry, ShaderMaterial>, many: number): boolean => {
       p.visible = many > 0.005;

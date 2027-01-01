@@ -118,6 +118,18 @@ export interface OwnAim {
 }
 
 /** The running sea, exposed on `window.mooblox` for the headless checks. */
+/** The finish show as the course sees it: what else answers a finished section waits for it. */
+export interface SeaFinish {
+  /** One is waiting for its moment or running. */
+  readonly pending: boolean;
+  /** The one running and where it has got to (probes). */
+  readonly show: { readonly t: number; readonly at: Readonly<Record<string, number>>; readonly on: boolean; readonly from?: number; readonly to?: number } | null;
+  /** Whether the course has room for one now: no card, no reward, no crossing. */
+  ready: () => boolean;
+  /** The island the last show opened, or null. */
+  island: number | null;
+}
+
 export interface SeaView {
   readonly stage: Stage;
   readonly hallway: HallwayLog;
@@ -194,6 +206,7 @@ export interface SeaView {
   readonly home: HomeFixtures | null;
   /** The chart (probes). */
   readonly chart: SeaMap;
+  readonly finish: SeaFinish;
   /** The far isles, null under `?farisles=0` (probes). */
   readonly far: FarIsles | null;
 }

@@ -65,6 +65,9 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export class Climate {
   /** The player asked for calm: rarer and gentler. */
   calm = false;
+  /** A show's own night over the weather: how dark it is and how much northern light there is; never kept. */
+  readonly veil = { dark: 0, aurora: 0 };
+  private readonly veiled: State = { ...START };
   private at: State = { ...START };
   private store: Store | null = null;
   private saved = 0;
@@ -119,6 +122,15 @@ export class Climate {
 
   get now(): Readonly<State> {
     return this.at;
+  }
+
+  /** The weather as the sky shows it: clear and dark under a show's night. */
+  get seen(): Readonly<State> {
+    const { dark, aurora } = this.veil;
+    if (!dark && !aurora) return this.at;
+    const s = this.at;
+    const dry = 1 - dark;
+    return Object.assign(this.veiled, s, { dark: Math.max(s.dark, dark), aurora: Math.max(s.aurora, aurora), cloud: s.cloud * dry, rain: s.rain * dry, snow: s.snow * dry });
   }
 
   get season(): Season {

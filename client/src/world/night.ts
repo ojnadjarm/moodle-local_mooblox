@@ -270,16 +270,16 @@ export function northernLights(): Mesh<BufferGeometry, ShaderMaterial> {
   const g = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
   g.setIndex(index);
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...SKY_UNIFORMS, uTime: { value: 0 }, uShow: { value: 0 } },
+    uniforms: { ...SKY_UNIFORMS, uTime: { value: 0 }, uShow: { value: 0 }, uTurn: { value: 0 } },
     transparent: true, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
       uniform vec3 skySun;
-      uniform float uTime;
+      uniform float uTime, uTurn;
       varying vec3 vAt;
       void main() {
         vAt = position;
         float s = position.x, c = position.z;
-        float a = atan(-skySun.x, -skySun.z) + (s - 0.5) * (3.3 - 1.1 * c) + 0.35 * c + 0.045 * sin(s * 21.0 + uTime * 0.10 + c * 2.0);
+        float a = atan(-skySun.x, -skySun.z) + uTurn + (s - 0.5) * (3.3 - 1.1 * c) + 0.35 * c + 0.045 * sin(s * 21.0 + uTime * 0.10 + c * 2.0);
         float e = 0.20 + 0.16 * c + 0.07 * sin(s * 6.0 + c * 2.4 + uTime * 0.05) + 0.03 * sin(s * 17.0 - uTime * 0.11) + position.y * (0.36 + 0.10 * sin(s * 11.0 + c + uTime * 0.07));
         gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)) * 780.0, 1.0);
       }`,

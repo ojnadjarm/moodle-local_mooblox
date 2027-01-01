@@ -22,7 +22,7 @@ const BOARD_PX = { w: 512, h: 112 } as const;
 export class HarbourLife implements SeaSystem {
   private readonly red: Herd;
   private readonly green: Herd;
-  private readonly boards: Mesh[][] = [];
+  readonly boards: Mesh[][] = [];
   private readonly ropes: LineSegments;
   private readonly rope = new Float32Array(12);
   private moored: Harbour | null = null;

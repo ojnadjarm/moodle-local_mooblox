@@ -242,6 +242,10 @@ export class CoursePlace implements Place {
     // Unlocks: an island or a voyage that opened since the last look (this visit or the last) is told once, played on the chart.
     const unlock = new UnlockCard(root, { ...DEFAULT_UNLOCK_STRINGS, ...strings }, (kind) => kind !== 'arrive' && audio.engine.play('fanfare'));
     scope.defer(() => unlock.dispose());
+    // A finish show goes first: it waits for the rewards, the arrival and a card on the screen, and the new cards wait for it.
+    unlock.held = () => sea.finish.pending;
+    sea.finish.ready = () => !rewards.busy && gate === null && out.clear && !picker.isOpen && unlock.probe.shown === null;
+    view.onFrame(() => unlock.step());
     // The growing port: pennants and lit lanterns on the central port, as many as the student has done of the course.
     const dress = new GrowingPort(sea.ports[0]!, courseShare(store.world!));
     view.stage.add(dress.group);
@@ -267,7 +271,7 @@ export class CoursePlace implements Place {
         kind: 'island',
         name: o.name,
         shown: () => {
-          sea.celebrate(sea.islands[i]!.x, sea.islands[i]!.z);
+          if (sea.finish.island !== i) sea.celebrate(sea.islands[i]!.x, sea.islands[i]!.z);
           sea.chart.reveal({ kind: 'island', island: i });
         },
         go: () => {

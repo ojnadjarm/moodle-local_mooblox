@@ -58,6 +58,8 @@ export interface RewardsRuntime {
   readonly hall: TrophyHallRuntime | null;
   /** The class goal monument and its fireworks; null while rewards are off. */
   readonly goal: ClassGoalRuntime | null;
+  /** A read is under way, or a moment it brought is on the screen. */
+  readonly busy: boolean;
   /** Re-reads the rewards from Moodle. */
   refresh(): Promise<void>;
 }
@@ -184,11 +186,15 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     else if (earned.length) afterFirstGesture(celebrate);
     else if (up) moment.play(up);
   });
+  let reading = 0;
   const refresh = async (): Promise<void> => {
+    reading++;
     try {
       store.set(await deps.gateway.getRewards(deps.courseId));
     } catch (e) {
       console.error('mooblox: loading rewards failed', e);
+    } finally {
+      reading--;
     }
   };
   await refresh();
@@ -198,6 +204,9 @@ export async function startRewards(view: WorldView, interaction: Activities, dep
     store,
     levelUp: moment,
     badges,
+    get busy() {
+      return reading > 0 || moment.isOpen || badges.isOpen;
+    },
     get worn() {
       return worn;
     },

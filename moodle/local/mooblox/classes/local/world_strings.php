@@ -48,7 +48,7 @@ final class world_strings {
             'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
             'key_cheer', 'key_close', 'key_faster', 'key_jump', 'key_move', 'key_no', 'key_stretch', 'key_use', 'key_wave',
             'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn', 'sea_found', 'sea_gem', 'sea_spotted',
-            'sea_sticker',
+            'sea_sticker', 'show_skip',
         ];
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');

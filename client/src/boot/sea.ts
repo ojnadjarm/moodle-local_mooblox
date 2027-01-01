@@ -44,6 +44,9 @@ import { Falling } from '../world/falling';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
 import { Haze, installHaze, keepClear } from '../world/haze';
+import { SKY_UNIFORMS } from '../world/sky';
+import { pickIslands, type Due, type Part } from '../sea/finish/memory';
+import { FinishShow } from '../sea/finish/show';
 import { IslandBuilder } from '../world/island-builder';
 import { IslandLayout } from '../world/island-layout';
 import { setWakes, withWake, type Sleeper } from '../world/island-wake';
@@ -62,7 +65,7 @@ import { DistrictStreamer } from '../world/district-streamer';
 import { Stage } from '../world/stage';
 import type { PlayerRig, WorldView } from './app';
 import { bootTier, startMouseLook, walkGridOf, walkToPlot } from './app';
-import type { GateSkip, OwnAim, SeaDeps, SeaRig, SeaView } from './sea-rig';
+import type { GateSkip, OwnAim, SeaDeps, SeaFinish, SeaRig, SeaView } from './sea-rig';
 import { PortPlan } from '../sea/port-plan';
 import { SailCamera } from '../sea/sail-camera';
 import { SeaEffects } from '../sea/sea-effects';
@@ -89,7 +92,7 @@ import { SeaLayout } from '../sea/sea-layout';
 import { ghostZones, keepSea, mergeDressing, sameZone } from '../sea/sea-keep';
 import type { ThemeId } from '../world/landmarks/themes';
 import { headlandDiscs, headlandSolids } from '../world/land';
-import { zoneFrame, type Frame } from '../world/land-plan';
+import { beastSpot, zoneFrame, type Frame } from '../world/land-plan';
 import { setWaterIslands } from '../world/water';
 import { castOffGlide, dockRun, glideAt, type Glide } from '../sea/harbour';
 import { BerthGuide } from '../sea/berth-guide';
@@ -149,11 +152,15 @@ const YARD_KEY = 'KeyY';
 const SAVE_DELAY_MS = 800;
 const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
+/** How far off (m) a finish show still sees the activities: across the whole island from before its dock. */
+const SHOW_PROPS = 130;
 const PROP_LOD = { low: { near: 20, sign: 40, far: 50 }, medium: { near: 30, sign: 40, far: 70 }, high: { near: 50, sign: 50, far: 140 }, xhigh: { near: 70, sign: 70, far: 200 } } as const;
 const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
 /** Reach (m) to be offered fishing and the slowest boat it waits for (m/s); docking and boarding reach: `dock-reach.ts`. */
 const REACH = { fish: 15, fishSlow: 2.2 } as const;
 const HOP_S = 0.7;
+/** Seconds the child is free and in view of the world before a finish show begins. */
+const CALM = 2.5;
 /** The way down a rainbow: the share of it spent sitting, and how far (rad) the view starts to its side. */
 const RIDE_SIT = 0.84;
 const RIDE_SIDE = 1;
@@ -343,7 +350,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   if (sharedPrep()) while (!startUnit.step() && !startUnit.busy);
   // A keeper's hop builds its destination island while the umbrella twirls, and keeps it until the kid lands.
   let hop: Hop | null = null;
-  const metric = (u: unknown, i: number, x: number, z: number): number => (sunk.has(i) ? Infinity : hop?.pinning && hop.to === i ? 0 : sea.metric(u, i, x, z));
+  /** The islands a finish show goes between, built ahead and kept for it. */
+  let showing: { readonly from: number; readonly to: number } | null = null;
+  const metric = (u: unknown, i: number, x: number, z: number): number => (sunk.has(i) ? Infinity : (hop?.pinning && hop.to === i) || showing?.from === i || showing?.to === i ? 0 : sea.metric(u, i, x, z));
   const streamer = new DistrictStreamer(units, { sliceMs: SLICE_MS[tier], keep: policy.keep, drop: policy.drop }, undefined, metric, budget);
   const haze = new Haze(stage.scene.fog as Fog, HAZE_BAND);
   // Its port fixtures stand past the rim; the water round it stays hazed (a course sea keeps nothing clear).
@@ -351,9 +360,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** Keeps the haze off the harbour the kid is in: its wall and guardians stay clear from the dock. Let go at sea, inside the boat's own clear water. */
   const clearHarbour = (x: number, z: number, afloat: boolean): void => {
     if (sea.landmark !== null) return;
-    const h = ports[afloat ? port.island : sea.current]!;
+    const far = finale.afield && showing ? finale.plan!.harbour(finale.t) : null;
+    const h = ports[far?.there ? showing!.to : afloat ? port.island : sea.current]!;
     const c = portPoint(h, HARBOUR_DISC.u, HARBOUR_DISC.v);
-    keepClear(c.x, c.z, h.kind === 'walled' && (!afloat || Math.hypot(c.x - x, c.z - z) < HARBOUR_DISC.r) ? HARBOUR_DISC.r : 0, WATER_Y - 2);
+    keepClear(c.x, c.z, h.kind === 'walled' && (far?.there || !afloat || Math.hypot(c.x - x, c.z - z) < HARBOUR_DISC.r) ? HARBOUR_DISC.r * (far?.k ?? 1) : 0, WATER_Y - 2);
   };
   const signs = new CanvasSignPainter(() => undefined, true);
   let props = new PropsLayer(createProp, { kit, signs }).build(world, layout);
@@ -535,6 +545,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   stars.visible = aurora.visible = glimmers.visible = false;
   stage.scene.add(stars, aurora, glimmers);
   for (const o of [stars, aurora, glimmers]) warmup.compile(o, stage.camera, stage.scene, settings.post);
+  const finale = new FinishShow(root, tier === 'low', { skip: words.show_skip });
+  stage.add(finale.group);
+  warmup.compile(finale.group, stage.camera, stage.scene, settings.post);
   warmup.compile(falling.group, stage.camera, stage.scene, settings.post);
   const hopLight = new HopRainbow();
   stage.add(hopLight.mesh);
@@ -571,6 +584,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   /** The harbour mouths' guardians: the first set, then one per batch of islands that came into the course. */
   const guardianSets = [new Guardians(env, [...guards], landShows, isLit, lightReady)];
   const harbourLife = new HarbourLife(env, [...ports], circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows);
+  // A finish show flies past both at once: they cost it no long frame.
+  for (const o of [effects.splashes.mesh, harbourLife.boards.flat()[0]]) if (o) warmup.compile(o, stage.camera, stage.scene, settings.post);
   /** Ties the boat up at `h`, its sails folded, or lets it go with null. */
   const moor = (h: Harbour | null): void => {
     harbourLife.moor(h);
@@ -1001,12 +1016,86 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let viewDressing = { ...dressing, start };
   const works = new HomeWorks();
   works.forecast = () => climate.forecast;
-  /** Rings the Timekeeper's bell for a section finished since the last look, here or on Moodle's own pages. */
-  const ringFor = (w: WorldData): void => {
-    if (!deps.home && save.ring(w.sections.filter((s) => tracked(s) > 0 && finished(s)).map((s) => s.id))) works.call();
+  /** The sections as the finish show asks after them. */
+  const stages = (): Part[] => world.sections.map((s) => ({ id: s.id, finished: tracked(s) > 0 && finished(s), open: s.available }));
+  /** The finish show waiting for its moment, and how long that has been there. */
+  let due: Due | null = null;
+  let calm = 0;
+  /** A section finished since the last look, here or on Moodle's own pages, has its show, which the Timekeeper's bell opens; without one it rings at once. */
+  const ringFor = (): void => {
+    if (deps.home) return;
+    const now = stages();
+    due = save.show(now);
+    if (save.ring(now.filter((s) => s.finished).map((s) => s.id)) && !due) works.call();
   };
-  ringFor(world);
+  ringFor();
   const landPacer = new LandPacer();
+  const finish: SeaFinish = {
+    get pending() {
+      return due !== null || finale.on;
+    },
+    get show() {
+      return finale.plan && { t: finale.t, at: finale.plan.at, on: finale.on, ...showing };
+    },
+    ready: () => true,
+    island: null,
+  };
+  /** Starts the show that is due once the child has been free and in view of the world for a moment, and both its islands stand. */
+  const stepFinish = (dt: number): void => {
+    if (!due) {
+      if (!finale.on) landPacer.end('finish');
+      return;
+    }
+    const to = pickIslands(due, mode === 'walk' ? sea.current : -1, next, islandOfSection);
+    if (!to) {
+      due = null;
+      save.told(stages());
+      return;
+    }
+    showing = to;
+    const free = mode === 'walk' ? !guided.active && !departing && !hop && player.body.onGround : mode === 'sail';
+    const clear = free && !finale.plan && !corner.busy() && (navigator.userActivation?.hasBeenActive ?? true) && !phenomena.running && finish.ready();
+    calm = clear ? calm + dt : 0;
+    if (landPacer.running === null) landPacer.begin('finish');
+    if (calm < CALM || landPacer.running !== 'finish' || !builds[to.from]!.isBuilt || !builds[to.to]!.isBuilt) return;
+    startFinish(to);
+  };
+  const startFinish = ({ from, to }: { readonly from: number; readonly to: number }): void => {
+    due = null;
+    calm = 0;
+    save.told(stages());
+    const zone = layout.zones[from - layout.hubs.length];
+    const kind = guards[from]!.beast ?? PLAZA_BEAST;
+    const hill = zone ? zoneFrame(zone).at(...beastSpot(zone.plots.length, zone.radius, 0, 0, kind === 'whale')) : circles[from]!;
+    const { x, z, yaw } = ports[to]!;
+    finish.island = to === from ? null : to;
+    paused.frozen = true;
+    if (mouse) mouse.still = true;
+    works.call();
+    const look = stage.camera.getWorldDirection(new Vector3()).add(stage.camera.position);
+    finale.start({ from: circles[from]!, hill, to: circles[to]!, dock: { x, z, yaw }, eye: stage.camera.position.clone(), look, clear: { x: 0, z: 0, r: 0 }, aspect: stage.camera.aspect, still: reducedMotion() }, kind, {
+      landed: () => {
+        if (!seaIslands[to]!.awake) engine.play('complete');
+      },
+      done: () => {
+        wakeNow(to);
+        paused.frozen = false;
+        if (mouse) mouse.still = false;
+        landPacer.end('finish');
+      },
+    });
+    // Hung ahead of the camera as it comes to the dock, unless the night has its own up already.
+    const disc = SKY_UNIFORMS.skySun.value;
+    if (climate.now.aurora < 0.01) aurora.material.uniforms['uTurn']!.value = finale.plan!.facing - Math.atan2(-disc.x, -disc.z);
+  };
+  /** Island `i` has its colours from now on. */
+  const wakeNow = (i: number): void => {
+    const s = seaIslands[i]!;
+    if (s.awake) return;
+    (s as { awake: boolean }).awake = true;
+    if (s.section) save.add('awake', s.section.id);
+    logbook.note('wake', nameOf(i));
+  };
   const view = {
     get world() {
       return world;
@@ -1051,7 +1140,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const before = world;
       world = w;
       (ctx as { world: WorldData }).world = w;
-      ringFor(w);
       // Islands, activities or sections that come or go are built in place (T2807); only a failure there rebuilds the course.
       if (structureKey(w) !== structureKey(before)) {
         try {
@@ -1073,6 +1161,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       nextPlot = plotOf(nextAct?.id);
       nextMarker.sync(w.guide);
       (ctx as { next: number | null }).next = next;
+      ringFor();
       gate.invalidate();
     },
     travel: (plot: Plot) => travel(plot),
@@ -1248,9 +1337,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     stars.material.uniforms['uTime']!.value = ctx.time;
     glimmers.visible = NIGHT_NOW.value.y > 0;
     stars.material.uniforms['uDot']!.value = glimmers.material.uniforms['uDot']!.value = stage.renderer.getPixelRatio();
-    aurora.visible = climate.now.aurora > 0.01;
+    aurora.visible = climate.seen.aurora > 0.01;
     aurora.material.uniforms['uTime']!.value = ctx.time;
-    aurora.material.uniforms['uShow']!.value = climate.now.aurora;
+    aurora.material.uniforms['uShow']!.value = climate.seen.aurora;
+    if (!aurora.visible && !finale.plan) aurora.material.uniforms['uTurn']!.value = 0;
   };
   let frames = 0;
   let first = true;
@@ -1260,10 +1350,19 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     ctx.time += dt;
     kit.time.value = ctx.time;
     climate.step(dt, corner.busy());
+    finale.giveBack(stage.camera);
+    stepFinish(dt);
+    finale.step(dt);
+    if (!finale.plan && !due) showing = null;
+    climate.veil.dark = finale.sky.dark;
+    climate.veil.aurora = finale.sky.glow;
     const loose = showClimate(climate);
     water.uniforms['uTime']!.value = ctx.time;
     const afloat = mode !== 'walk';
     ctx.afloat = afloat;
+    // The boat lies still while the child looks on.
+    const looking = finale.on && mode === 'sail';
+    if (looking) state.speed *= Math.exp(-2 * dt);
     const raw = gated.frozen && (mode === 'sail' || mode === 'cast') ? input.read() : null;
     const was = { x: state.x, z: state.z };
     if (mode === 'walk' && hop?.down != null) rideDown(hop.down, dt);
@@ -1346,7 +1445,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       goPlot = null;
     }
     if (mode !== 'sail' || voyage) helm = null;
-    if (mode === 'sail') {
+    if (mode === 'sail' && !looking) {
       let wx = 0;
       let wz = 0;
       let boost = false;
@@ -1426,8 +1525,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       solid = true;
     }
     if (solid) solids();
-    const h = sea.hazeTarget(focus.x, focus.z);
-    haze.target(h.x, h.z, h.r, first);
+    finale.film(stage.camera, dt, (stage.renderer.domElement.height / 2) * stage.camera.projectionMatrix.elements[5]!, sea.hazeTarget(focus.x, focus.z));
+    const h = finale.clear;
+    const afield = finale.afield;
+    haze.target(h.x, h.z, h.r, first || afield);
     haze.update(dt);
     clearHarbour(focus.x, focus.z, afloat);
     warmup.step(budget);
@@ -1439,9 +1540,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       const c = circles[i]!;
       const fog = i === sea.landmark ? 0 : (shadows?.fog(i) ?? haze.fogAt(c.x, c.z, c.radius));
       const s = sea.shows(i, builds[i]!.isBuilt, fog, first);
-      builds[i]!.group.visible = s.on && builds[i]!.group.visible;
-      landParts[i]!.visible = s.on;
-      if (glow.children[i]) glow.children[i]!.visible = s.on;
+      // Left behind in the haze by a show, the child's own island is not drawn either.
+      const on = s.on && !(afield && fog >= 1);
+      builds[i]!.group.visible = on && builds[i]!.group.visible;
+      landParts[i]!.visible = on;
+      if (glow.children[i]) glow.children[i]!.visible = on;
       if (s.reveal) {
         hallway.show(i, performance.now(), s.reveal.fog);
         if (isPop(s.reveal)) pops++;
@@ -1449,7 +1552,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     if (homeSigns) homeSigns.mesh.visible = builds[0]!.isBuilt && builds[0]!.group.visible;
     for (const i of ghosts) if (!landParts[i]!.visible && !(mode === 'walk' && sea.current === i)) sink(i);
-    props.cull(eye.x, eye.z, lod.near, lod.sign, lod.far, 0);
+    props.cull(eye.x, eye.z, lod.near, lod.sign, afield ? Math.max(lod.far, SHOW_PROPS) : lod.far, 0);
     for (const p of props.all) {
       const i = propIsland.get(p.activityId);
       if (i !== undefined && !landParts[i]!.visible) p.root.visible = false;
@@ -1459,8 +1562,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
 
     // Waking islands: the colour wave runs out from the port.
     const sleepers: Sleeper[] = [];
+    const front = finale.front;
+    if (front !== null && showing) {
+      const [s, h] = [seaIslands[showing.to]!, ports[showing.to]!];
+      // Seen from above, its headlands are part of it.
+      if (!s.awake || front > 0) sleepers.push({ x: s.x, z: s.z, radius: s.radius * 1.35, fromX: h.x, fromZ: h.z, front, awake: s.awake });
+    } else if (finale.plan && showing) wakeNow(showing.to);
     for (const s of seaIslands) {
-      if (s.awake) continue;
+      if (s.awake || (front !== null && s.index === showing?.to)) continue;
       const w = waking.find((k) => k.i === s.index);
       if (w) {
         w.front += WAKE_SPEED * dt;
@@ -1537,7 +1646,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         ctx.time,
       );
     }
-    stage.focusShadow(focus.x, focus.z, 30);
+    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, 30);
     nightSky(afloat);
     falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, dt);
     stage.render();
@@ -2084,6 +2193,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     chart,
     far,
+    finish,
   };
   return { view, player: rig, sea: seaView, avatars, outfitter };
 }

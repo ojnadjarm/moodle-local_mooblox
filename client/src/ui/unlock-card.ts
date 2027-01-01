@@ -119,6 +119,9 @@ export class UnlockCard {
   private readonly badge = document.createElement('i');
   private readonly detail = document.createElement('div');
   private timer = 0;
+  private readonly later: UnlockNotice[] = [];
+  /** Whether something else has the screen: what opens meanwhile is told after it. */
+  held: () => boolean = () => false;
   private readonly told: string[] = [];
 
   constructor(
@@ -164,8 +167,17 @@ export class UnlockCard {
 
   /** Queues `n`; it shows now when nothing else is on the card. */
   add(n: UnlockNotice): void {
+    if (n.kind !== 'arrive' && this.held()) {
+      this.later.push(n);
+      return;
+    }
     if (this.queue.add(n)) this.show();
     else this.more.textContent = `+${this.queue.waiting}`;
+  }
+
+  /** One frame: tells what waited once nothing holds it back. */
+  step(): void {
+    if (this.later.length && !this.held()) for (const n of this.later.splice(0)) this.add(n);
   }
 
   /** The card now: the one shown, how many wait, and those told so far (probes). */

@@ -19,6 +19,8 @@ export class MouseLook {
   held = false;
   /** The pointer was held or let go. */
   onHeld: ((held: boolean) => void) | null = null;
+  /** The view turns by itself for a while: the mouse turns nothing, and a held pointer stays held. */
+  still = false;
   private open = false;
   private asked = false;
   /** A mouse button is down: a pointer taken now would take the click with it. */
@@ -49,7 +51,7 @@ export class MouseLook {
         this.x = free ? e.clientX : NaN;
         this.y = e.clientY;
       }
-      if (!this.open && (dx || dy)) camera.turn(dx, dy);
+      if (!this.open && !this.still && (dx || dy)) camera.turn(dx, dy);
     });
     const press = (e: PointerEvent): void => {
       if (e.pointerType !== 'mouse') return;

@@ -3,7 +3,7 @@ import type { Material } from 'three';
 /** Sleeping islands at once, at most. */
 export const WAKE_SLOTS = 8;
 
-/** Per slot: island centre x, z, radius (0 = empty) and the colour wave's reach from its origin (m). */
+/** Per slot: island centre x, z, radius (0 = empty, below 0 = awake already) and the colour wave's reach from its origin (m). */
 export const WAKE = { value: new Float32Array(WAKE_SLOTS * 4) };
 /** Per slot: where the colour wave starts (the dock). */
 export const WAKE_FROM = { value: new Float32Array(WAKE_SLOTS * 2) };
@@ -16,6 +16,8 @@ export interface Sleeper {
   readonly fromX: number;
   readonly fromZ: number;
   readonly front: number;
+  /** Awake already: only the warm band runs over it. */
+  readonly awake?: boolean;
 }
 
 export function setWakes(list: readonly Sleeper[]): void {
@@ -24,7 +26,7 @@ export function setWakes(list: readonly Sleeper[]): void {
   const n = Math.min(WAKE_SLOTS, list.length);
   for (let i = 0; i < n; i++) {
     const s = list[i]!;
-    WAKE.value.set([s.x, s.z, s.radius, s.front], i * 4);
+    WAKE.value.set([s.x, s.z, s.awake ? -s.radius : s.radius, s.front], i * 4);
     WAKE_FROM.value.set([s.fromX, s.fromZ], i * 2);
   }
 }
@@ -50,9 +52,9 @@ export function withWake(m: Material): void {
   float wakeBand = 0.0;
   for (int i = 0; i < ${WAKE_SLOTS}; i++) {
     vec4 w = uWake[i];
-    if (w.z > 0.0 && length(vHazeXZ - w.xy) < w.z) {
+    if (w.z != 0.0 && length(vHazeXZ - w.xy) < abs(w.z)) {
       float d = length(vHazeXZ - uWakeFrom[i]);
-      wakeG = smoothstep(w.w - 2.5, w.w + 2.5, d);
+      wakeG = step(0.0, w.z) * smoothstep(w.w - 2.5, w.w + 2.5, d);
       wakeBand = max(0.0, 1.0 - abs(d - w.w) / 2.5) * step(0.0, w.w);
     }
   }

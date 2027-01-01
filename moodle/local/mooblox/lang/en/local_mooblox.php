@@ -353,6 +353,7 @@ $string['sea_spotted'] = 'You spotted';
 $string['sea_sticker'] = 'New sticker!';
 $string['settings'] = 'Settings';
 $string['settings_turn'] = 'How fast the view turns';
+$string['show_skip'] = 'Skip';
 $string['sound'] = 'Sound';
 $string['sound_off'] = 'Sound off';
 $string['sound_on'] = 'Sound on';

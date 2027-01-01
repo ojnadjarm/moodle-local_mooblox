@@ -27,6 +27,7 @@ export interface ScreenStrings {
   readonly do_sail: string;
   readonly do_setsail: string;
   readonly do_skip: string;
+  readonly show_skip: string;
   readonly fullsail: string;
   readonly key_cheer: string;
   readonly key_close: string;
@@ -78,6 +79,7 @@ export const DEFAULT_SCREEN_STRINGS: ScreenStrings = {
   do_sail: 'Sail to',
   do_setsail: 'Set sail',
   do_skip: 'Skip the trip',
+  show_skip: 'Skip',
   fullsail: 'Full sail',
   key_cheer: 'Cheer',
   key_close: 'Close, or Settings',

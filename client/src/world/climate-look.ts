@@ -1,4 +1,4 @@
-import { Color, Vector2, Vector4 } from 'three';
+import { Color, Vector2, Vector4, type Material } from 'three';
 import { smooth, type Climate, type Season } from './climate';
 import { CAMPUS, type SkyScript } from './look';
 import { WIND } from './wind';
@@ -33,20 +33,46 @@ const FAIR: Readonly<Record<Season, SkyNow>> = {
 const CLOUDED = sky({ zenith: 0x7f93ae, upper: 0x9db0c6, horizon: 0xd5dce3, glow: 0xe6e0d6, line: 0xdde3e8, seaHorizon: 0x9db8c9, sea: 0x4b7ba6, sun: 0xeef0f2, hemi: 0xdfe8f2, ground: 0x8d8b9c }, 1.1, 1.75);
 const SNOWING = sky({ zenith: 0xa3b6d0, upper: 0xc3d0e0, horizon: 0xeff1f4, glow: 0xf4ece2, line: 0xeef1f4, seaHorizon: 0xb0c4d3, sea: 0x5783a8, sun: 0xfff8ec, hemi: 0xf1f4fa, ground: 0xb4b3bf }, 1.5, 2.05);
 
+/** The sky as the sun goes down, and of a night: blue and light enough to read, its horizon still warm. */
+const DUSK = sky({ zenith: 0x47567f, upper: 0x7484ad, horizon: 0xf0bfae, glow: 0xffa87c, line: 0xffd9c4, seaHorizon: 0x9fb0cc, sea: 0x4a6a98, sun: 0xffc4a0, hemi: 0xb4c2ee, ground: 0x6a6a98 }, 1.2, 1.4);
+const NIGHT = sky({ zenith: 0x16224f, upper: 0x2b3d78, horizon: 0x8079ac, glow: 0xb891ab, line: 0x8f92c4, seaHorizon: 0x465f97, sea: 0x213f78, sun: 0xb9ccff, hemi: 0x8ba0e6, ground: 0x4a4a80 }, 0.9, 1.1);
+const NIGHT_CLOSED = sky({ zenith: 0x1b2444, upper: 0x28335a, horizon: 0x4b557f, glow: 0x4f587f, line: 0x59638c, seaHorizon: 0x394c7b, sea: 0x1d3462, sun: 0xa9bbe8, hemi: 0x7e90cf, ground: 0x444672 }, 0.6, 1.25);
+
 /** Moves `out` towards `to` by `k`. */
 function mix(out: SkyNow, to: SkyNow, k: number): void {
   for (let i = 0; i < out.length; i++) out[i]! += (to[i]! - out[i]!) * k;
 }
 
-/** The sky of this moment, painted over `out` in layers: the season's fair day, then its clouds, then its snow (a night would be the next). */
+/** The sky of this moment, painted over `out` in layers: the season's fair day, then its clouds, its snow, and the dark over all of them. */
 export function paintSky(c: Climate, out: SkyNow): SkyNow {
   const { from, k } = c.turning;
   out.set(FAIR[from]);
   mix(out, FAIR[c.season], k);
-  const { cloud, snow } = c.now;
+  const { cloud, snow, dark } = c.now;
   mix(out, CLOUDED, smooth(cloud) * 0.94);
   mix(out, SNOWING, smooth(snow / 0.6) * 0.9);
+  const closed = smooth(cloud);
+  mix(out, DUSK, smooth(dark / 0.5) * (1 - 0.3 * closed));
+  const night = smooth((dark - 0.35) / 0.65);
+  mix(out, NIGHT, night);
+  mix(out, NIGHT_CLOSED, night * closed * 0.85);
   return out;
+}
+
+/** The night in every shader: how dark it is (x), how far the lamps are on (y), how many stars show (z), and whether the disc in the sky is the moon (w). */
+export const NIGHT_NOW = { value: new Vector4() };
+/** What an unlit thing of the day (foam, spray, clouds) is multiplied by; materials share this one colour. */
+export const UNLIT = new Color(1, 1, 1);
+/** Has an unlit white or vertex-coloured material darken with the night. */
+export const ofTheDay = <T extends Material & { color: Color }>(m: T): T => Object.assign(m, { color: UNLIT });
+/** The same for a painted board that must stay readable: paper in lamplight. */
+export const PAPER = new Color(1, 1, 1);
+const PAPER_DIM = new Color(0.66, 0.6, 0.55);
+const [WHITE, DIM] = [new Color(1, 1, 1), new Color(0.24, 0.3, 0.52)];
+
+/** How high (rad) the sun or the moon stands: the sun goes down as it gets dark, then the moon comes up in its place, for the one light keeps its direction. */
+export function discHeight(dark: number): number {
+  return -0.07 + 0.74 * smooth(Math.abs(1 - 2 * dark));
 }
 
 /** What a season does to leaves and lawn: two leaf colours side by side, the lawn's, how far each goes, and how many leaves come down. */
@@ -96,6 +122,10 @@ export function showClimate(c: Climate): number {
   u.uSeason.value.set(a.turned + (b.turned - a.turned) * k, a.dry + (b.dry - a.dry) * k);
   u.uLie.value.set(smooth(lying), smooth(wet));
   WIND.value.z = wind;
+  const { dark } = c.now;
+  NIGHT_NOW.value.set(smooth(dark), smooth((dark - 0.25) / 0.35), smooth((dark - 0.6) / 0.3) * (1 - smooth(cloud * 1.3)), dark > 0.5 ? 1 : 0);
+  UNLIT.lerpColors(WHITE, DIM, smooth(dark));
+  PAPER.lerpColors(WHITE, PAPER_DIM, smooth(dark));
   AIR.value.set(smooth(cloud), Math.max(0, wind - 0.4) / 0.6);
   return (a.shed + (b.shed - a.shed) * k) * Math.min(1, 0.12 + Math.max(0, wind - 0.4) * 1.9);
 }

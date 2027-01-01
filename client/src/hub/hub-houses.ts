@@ -1,5 +1,5 @@
 import { Matrix4, SphereGeometry, Vector3, type BufferGeometry } from 'three';
-import type { Sky } from '../world/climate';
+import type { Sign } from '../world/climate';
 import { BRASS, INK, LIT, nowAndThen, type Drive, type Part, type WorksSpot } from '../world/clockwork';
 import { as, door, front, porthole, standing } from '../world/home-houses';
 import { alternate, bakeAo, box, card, disc, facet, gore, lathe, plaque, prism, without } from '../world/landmarks/shapes';
@@ -150,7 +150,7 @@ function flat(rim: readonly P3[], mid: P3, colour: number): BufferGeometry {
 
 /** The sky wheel's middle and radius, and what is on it, a slice each, in the order they come up as it turns. */
 const WHEEL = { y: 5.6, z: 3.0, r: 2.3 } as const;
-export const SIGNS: readonly Sky[] = ['fair', 'clouds', 'wind', 'rain', 'snow'];
+export const SIGNS: readonly Sign[] = ['fair', 'clouds', 'wind', 'rain', 'snow', 'night'];
 /** What the camera and a jump meet in place of the wheel. */
 export const WHEEL_GUARD = { size: [4.8, 4.8, 0.9], at: [0, WHEEL.y, WHEEL.z] } as const;
 const VANE = { y: 11.05 } as const;
@@ -197,27 +197,29 @@ export function weatherFar(p: LookPalette): BufferGeometry[] {
   return plain(out);
 }
 
-/** The wheel: five slices of sky in a brass rim, each with the sign of what the weather can do. */
+/** The wheel: six slices of sky in a brass rim, each with the sign of what the weather can do. */
 function skyWheel(): BufferGeometry[] {
   const { r } = WHEEL;
-  const sky = [0x5bb8ee, 0xa9bccf, 0x7fd0c4, 0x55688f, 0xbfd9f2];
+  const sky = [0x5bb8ee, 0xa9bccf, 0x7fd0c4, 0x55688f, 0xbfd9f2, 0x22306e];
   const n = sky.length;
   const out: BufferGeometry[] = [plaque(r + 0.2, 0.22, 24, BRASS.mid, 0, 0, -0.08)];
-  const rim = (i: number): P3 => [Math.sin(((0.5 - i / 5) / n) * Math.PI * 2) * r, Math.cos(((0.5 - i / 5) / n) * Math.PI * 2) * r, 0.05];
+  const rim = (i: number): P3 => [Math.sin(((0.5 - i / 4) / n) * Math.PI * 2) * r, Math.cos(((0.5 - i / 4) / n) * Math.PI * 2) * r, 0.05];
   sky.forEach((colour, q) => {
-    const pos = Array.from({ length: 5 }, (_, k) => [0, 0, 0.05, ...rim(q * 5 + k), ...rim(q * 5 + k + 1)]).flat();
+    const pos = Array.from({ length: 4 }, (_, k) => [0, 0, 0.05, ...rim(q * 4 + k), ...rim(q * 4 + k + 1)]).flat();
     out.push(facet(painted(pos, pos), colour));
   });
   const sign = (q: number, parts: BufferGeometry[]): void => void out.push(...parts.map((g) => g.translate(0, r * 0.64, 0.05).rotateZ((q / n) * Math.PI * 2)));
-  const cloud = (colour: number, y = 0): BufferGeometry[] => [plaque(0.32, 0.2, 7, colour, -0.42, y, 0), plaque(0.45, 0.28, 9, colour, 0.02, y + 0.14, 0), plaque(0.3, 0.2, 7, colour, 0.46, y, 0)];
-  const spike = (a: P3, b: P3, c: P3, colour: number): BufferGeometry => without(plate([a, b, c], 0.14, colour), 0, 0, -1);
+  const cloud = (colour: number, y = 0): BufferGeometry[] => [plaque(0.32, 0.2, 6, colour, -0.42, y, 0), plaque(0.45, 0.28, 8, colour, 0.02, y + 0.14, 0), plaque(0.3, 0.2, 6, colour, 0.46, y, 0)];
+  const spike = (a: P3, b: P3, c: P3, colour: number): BufferGeometry => without(without(plate([a, b, c], 0.14, colour), 0, 0, -1), 0, -1, 0);
   const flake = (x: number, y: number): BufferGeometry[] => [0, 1, 2].map((k) => card(0.36, 0.085, 0xffffff, 0, 0, 0.13 + k * 0.004).rotateZ((k * Math.PI) / 3).translate(x, y, 0));
-  sign(0, [plaque(0.44, 0.2, 12, 0xffd23c), ...Array.from({ length: 8 }, (_, k) => spike([-0.14, 0.53, 0], [0.14, 0.53, 0], [0, 0.84, 0], 0xf6c445).rotateZ((k / 8) * Math.PI * 2))]);
+  sign(0, [plaque(0.44, 0.2, 10, 0xffd23c), ...Array.from({ length: 8 }, (_, k) => spike([-0.14, 0.53, 0], [0.14, 0.53, 0], [0, 0.84, 0], 0xf6c445).rotateZ((k / 8) * Math.PI * 2))]);
   sign(1, [...cloud(0xffffff, 0.1), ...cloud(0xdfe7ef, -0.3).slice(1).map((g) => g.scale(0.8, 0.8, 1.1).translate(0.16, 0, 0))]);
   // Gusts that curl at their end, and a leaf they carry.
-  sign(2, [...([[1.4, 0.2, -0.1, 0.19], [1.1, -0.26, 0, 0.17]] as const).flatMap(([w, y, x, c]) => [front(w, 0.11, 0.2, 0xffffff, x, y, 0), plaque(c, 0.2, 8, 0xffffff, x + w / 2, y + c - 0.01, 0), plaque(c - 0.09, 0.23, 5, 0x7fd0c4, x + w / 2, y + c - 0.01, 0)]), plate([[-0.34, 0.52, 0.1], [-0.02, 0.44, 0.1], [0.2, 0.62, 0.1], [-0.12, 0.72, 0.1]], 0.12, 0xf07a2e)]);
+  sign(2, [...([[1.4, 0.2, -0.1, 0.19], [1.1, -0.26, 0, 0.17]] as const).flatMap(([w, y, x, c]) => [front(w, 0.11, 0.2, 0xffffff, x, y, 0), plaque(c, 0.2, 7, 0xffffff, x + w / 2, y + c - 0.01, 0), plaque(c - 0.09, 0.23, 5, 0x7fd0c4, x + w / 2, y + c - 0.01, 0)]), plate([[-0.34, 0.52, 0.1], [-0.02, 0.44, 0.1], [0.2, 0.62, 0.1], [-0.12, 0.72, 0.1]], 0.12, 0xf07a2e)]);
   sign(3, [...cloud(0xc3cfdd, 0.22), ...[[-0.42, -0.42], [0.04, -0.6], [0.46, -0.4]].flatMap(([x, y]) => [plaque(0.11, 0.2, 5, 0x63b4ff, x, y, 0), spike([x! - 0.1, y! + 0.05, 0], [x! + 0.1, y! + 0.05, 0], [x!, y! + 0.34, 0], 0x63b4ff)])]);
   sign(4, [...cloud(0x8fa9c6, 0.26), ...flake(-0.44, -0.28), ...flake(0.04, -0.5), ...flake(0.46, -0.24)]);
+  // A crescent: the slice's own blue lies over the full moon; two stars by it.
+  sign(5, [plaque(0.52, 0.16, 11, 0xfff0c0, -0.06, 0.02, 0), plaque(0.44, 0.2, 8, 0x22306e, 0.17, 0.14, 0), ...[[0.5, 0.42], [0.42, -0.34]].map(([x, y]) => card(0.17, 0.17, 0xfff0c0, 0, 0, 0.12).rotateZ(Math.PI / 4).translate(x!, y!, 0))]);
   return out;
 }
 

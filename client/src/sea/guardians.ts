@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, Color, CylinderGeometry, InstancedMesh, MeshBasicMaterial, Object3D, type BufferGeometry } from 'three';
+import { NIGHT_NOW } from '../world/climate-look';
 import { CompletionTracking, isDone, type Section } from '../domain/types';
 import { SITTING, type BeastKind } from '../world/beasts';
 import { WATER_Y } from '../world/dressing';
@@ -148,6 +149,7 @@ export class Guardians implements SeaSystem {
     this.eyes.commit();
     this.flames.commit();
     this.beams.commit();
+    this.beamMaterial.opacity = 0.08 + 0.07 * NIGHT_NOW.value.y;
     let stale = false;
     this.at.forEach(({ guard, island }, i) => {
       const now = this.shows(island) ? guard.flags : undefined;

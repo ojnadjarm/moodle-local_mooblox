@@ -1,11 +1,12 @@
 import { AdditiveBlending, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, Vector3, type Mesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { UNLIT } from '../world/climate-look';
 import { CAMPUS } from '../world/look';
 import { seededRandom } from '../world/random';
 
-/** Unlit, see-through, unfogged material for far weather (it stands past the haze and must still read). */
-export const unlit = (opts: { colour?: number; vertex?: boolean; add?: boolean } = {}): MeshBasicMaterial =>
-  new MeshBasicMaterial({
+/** Unlit, see-through, unfogged material for far weather (it stands past the haze and must still read); what has no light of its own darkens with the night. */
+export const unlit = (opts: { colour?: number; vertex?: boolean; add?: boolean } = {}): MeshBasicMaterial => {
+  const m = new MeshBasicMaterial({
     color: opts.colour ?? 0xffffff,
     vertexColors: opts.vertex ?? false,
     transparent: true,
@@ -15,6 +16,9 @@ export const unlit = (opts: { colour?: number; vertex?: boolean; add?: boolean }
     side: DoubleSide,
     ...(opts.add ? { blending: AdditiveBlending } : {}),
   });
+  if (!opts.add && (opts.colour ?? 0xffffff) === 0xffffff) m.color = UNLIT;
+  return m;
+};
 
 export const opacity = (m: Mesh, a: number): void => {
   (m.material as MeshBasicMaterial).opacity = a;

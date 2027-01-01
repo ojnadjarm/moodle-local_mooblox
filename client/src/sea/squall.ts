@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { climate } from '../world/climate';
 import { WATER_Y } from '../world/dressing';
@@ -67,11 +68,11 @@ export class Squall implements Surprise {
   private side = 0;
 
   constructor(private readonly env: SeaEnv) {
-    this.cloud = new Mesh(cloudGeometry(), new MeshBasicMaterial({ vertexColors: true, fog: false }));
+    this.cloud = new Mesh(cloudGeometry(), ofTheDay(new MeshBasicMaterial({ vertexColors: true, fog: false })));
     this.cloud.visible = false;
     this.drops = new Float32Array(tierCount(DROPS, env.tier) * 6);
     const lines = new BufferGeometry().setAttribute('position', new BufferAttribute(this.drops, 3));
-    this.rain = new LineSegments(lines, new LineBasicMaterial({ color: 0xeef7ff, transparent: true, opacity: 0.8, fog: false }));
+    this.rain = new LineSegments(lines, ofTheDay(new LineBasicMaterial({ transparent: true, opacity: 0.8, fog: false })));
     this.rain.frustumCulled = false;
     this.rain.visible = false;
     this.bow = new Mesh(rainbowGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, fog: false }));

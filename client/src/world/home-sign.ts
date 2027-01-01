@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { PAPER } from './climate-look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { UI_FONT } from '../ui/style';
 import type { HomeFixture, HomeFixtures } from './dressing';
@@ -81,6 +82,7 @@ export class HomeSigns {
       on(quad(SPOOL_NAME.w, SPOOL_NAME.h, CELLS.tailor).translate(0, SPOOL_NAME.y, SPOOL_NAME.z), fixtures.tailor),
     ];
     this.mesh = new Mesh(mergeGeometries(quads, false)!, new MeshBasicMaterial({ map: texture, toneMapped: false }));
+    (this.mesh.material as MeshBasicMaterial).color = PAPER;
     this.mesh.name = 'home-signs';
     for (const g of quads) g.dispose();
   }

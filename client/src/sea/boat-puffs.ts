@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { limb } from '../world/loft';
 import type { BoatState } from './boat-motion';
 import { INK, LAMP, Role, type Add } from './boat-planks';
@@ -49,7 +50,7 @@ export class Puffs {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(this.rest.slice(), 3));
     g.setAttribute('color', new BufferAttribute(Float32Array.from(col), 3));
-    this.mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true }));
+    this.mesh = new Mesh(g, ofTheDay(new MeshBasicMaterial({ vertexColors: true })));
     this.mesh.name = 'puffs';
     this.mesh.frustumCulled = false;
     this.mesh.matrixWorldAutoUpdate = false;

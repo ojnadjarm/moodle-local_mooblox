@@ -1,6 +1,6 @@
-import { BufferGeometry, SRGBColorSpace, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type DirectionalLight, type HemisphereLight, type PerspectiveCamera } from 'three';
+import { BufferGeometry, Color, SRGBColorSpace, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type DirectionalLight, type HemisphereLight, type PerspectiveCamera } from 'three';
 import { climate, smooth } from '../world/climate';
-import { DAYLIGHT, LIGHT_AT, paintSky, SKY_KEYS, srgb, type SkyNow } from '../world/climate-look';
+import { DAYLIGHT, discHeight, LIGHT_AT, UNLIT, paintSky, SKY_KEYS, srgb, type SkyNow } from '../world/climate-look';
 import { WATER_Y } from '../world/dressing';
 import type { Circle } from '../world/layout';
 import { seededRandom } from '../world/random';
@@ -196,10 +196,11 @@ export class Weather implements SeaSystem {
   /** Paints the shared sky: the climate's, towards this moment's tint while it is clear, then towards the storm's slate; lights the scene to match. */
   private sky(time: number, dt: number): void {
     const now = paintSky(climate, this.now);
+    const night = smooth(climate.now.dark);
     const auto = skyTint(time, this.plan.level);
     this.heldW += ((this.held >= 0 ? 1 : 0) - this.heldW) * Math.min(1, dt * TINT_EASE * 2);
     const index = this.held >= 0 || this.heldW > 0.02 ? Math.max(0, this.held) : auto.index;
-    const w = Math.max(auto.weight, this.heldW) * TINT_MAX * (1 - smooth(climate.now.cloud));
+    const w = Math.max(auto.weight, this.heldW) * TINT_MAX * (1 - smooth(climate.now.cloud)) * (1 - night);
     const to = TINTS[index % TINTS.length]!;
     const storm = this.storm * (this.plan.level === 'calm' ? 0.6 : 0.85);
     const flash = this.flashK;
@@ -209,7 +210,7 @@ export class Weather implements SeaSystem {
       const part = (k: 0 | 1 | 2): number => {
         let x = now[i * 3 + k]!;
         if (tint !== undefined) x += (srgb(tint)[k] - x) * w;
-        if (slate !== undefined) x += (srgb(slate)[k] - x) * storm;
+        if (slate !== undefined) x += (srgb(slate)[k] * (1 - 0.6 * night) - x) * storm;
         return Math.min(1, x + (slate !== undefined ? flash * (k === 2 ? 0.55 : 0.5) : 0));
       };
       v.x = part(0);
@@ -217,7 +218,11 @@ export class Weather implements SeaSystem {
       v.z = part(2);
     });
     const keep = 1 - (1 - STORM_LIGHT) * storm;
-    DAYLIGHT.value = keep * (1 - 0.1 * smooth(climate.now.cloud));
+    DAYLIGHT.value = keep * (1 - 0.1 * smooth(climate.now.cloud)) * (1 - 0.5 * night);
+    const up = discHeight(climate.now.dark);
+    const disc = SKY_UNIFORMS.skySun.value;
+    const flat = Math.cos(up) / Math.hypot(disc.x, disc.z);
+    Object.assign(disc, { x: disc.x * flat, y: Math.sin(up), z: disc.z * flat });
     if (this.lights) {
       const { sun, hemi } = this.lights;
       sun.color.setRGB(now[LIGHT_AT.sun]!, now[LIGHT_AT.sun + 1]!, now[LIGHT_AT.sun + 2]!, SRGBColorSpace);
@@ -340,6 +345,8 @@ class Thunderhead implements Art {
   readonly group = new Group();
   private readonly tower = new Group();
   private readonly cloud: Mesh;
+  /** Its own, for lightning lights it up from inside. */
+  private readonly paint = new Color();
   private readonly shaft = new Mesh(curtains(18, 16, 20, 57, [0.42, 0.46, 0.55]), unlit({ vertex: true }));
   private readonly bolts: Mesh[];
   private next = 3;
@@ -359,6 +366,7 @@ class Thunderhead implements Art {
       ...Array.from({ length: 7 }, (_, k) => [-14 + k * 8 + (rand() - 0.5) * 4, 92 + (rand() - 0.5) * 3, (rand() - 0.5) * 18, 13 + rand() * 4, 1.7, 0.32, 1.3] as const),
     ];
     this.cloud = new Mesh(litCloud(puffs, { base: 18, top: 98, low: 0x4d5668, high: 0xf4f6fa }), unlit({ vertex: true }));
+    (this.cloud.material as MeshBasicMaterial).color = this.paint;
     this.tower.add(this.cloud);
     this.bolts = [0, 1, 2].map((k) => new Mesh(boltGeometry(seededRandom(k * 13 + 5), 20, 0.7), unlit({ colour: 0xfff6c8 })));
     this.bolts.forEach((b, k) => b.position.set((k - 1) * 12, 0, 0));
@@ -384,7 +392,7 @@ class Thunderhead implements Art {
     }
     this.glow = Math.max(0, this.glow - dt);
     const flick = this.glow > 0 ? (this.calm ? 0.3 : 0.8) * Math.abs(Math.sin(this.glow * 40)) : 0;
-    (this.cloud.material as MeshBasicMaterial).color.setScalar(1 + flick);
+    this.paint.copy(UNLIT).multiplyScalar(1 + flick);
     // It builds: the tower rises as it fades in.
     this.tower.scale.set(1, 0.7 + 0.3 * Math.min(1, t / 10), 1);
     opacity(this.cloud, 0.97 * fade);

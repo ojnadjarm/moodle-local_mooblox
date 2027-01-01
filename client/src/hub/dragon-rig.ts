@@ -1,5 +1,6 @@
 import { Bone, BufferAttribute, DetachedBindMode, Matrix4, MeshBasicMaterial, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Lamp } from '../world/night';
 import { SKINNED_DEPTH } from '../world/depth-materials';
 import type { Kid } from '../world/clockwork';
 import { DOOR_SIZE, HALL, hallShell, inHall } from './dragon-tower';
@@ -16,6 +17,13 @@ export interface DragonSpot {
   readonly tally: Tally;
   /** The egg has hatched before the child's eyes. */
   readonly onHatch?: (() => void) | undefined;
+}
+
+/** The night's two lights of the tower: the fire in her jaws, and the hall's out of its door over the steps. */
+export function dragonLamps(d: DragonSpot): Lamp[] {
+  const at = (x: number, y: number, z: number, reach: number, light: Lamp['light']): Lamp =>
+    ({ x: d.x + x * Math.cos(d.yaw) + z * Math.sin(d.yaw), y: d.y + y, z: d.z - x * Math.sin(d.yaw) + z * Math.cos(d.yaw), reach, light, first: 20 });
+  return [at(HEAD.at[0] + 0.5, HEAD.at[1] - 2, HEAD.at[2] + 2.2, 14, [1.5, 0.52, 0.1]), at(0, 3, TOWER_Z + HALL.r + 1.6, 10.5, [1.05, 0.62, 0.24])];
 }
 
 /** Her middle over the lawn and her reach (m), wings and tail with it. */

@@ -1,4 +1,5 @@
 import { Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { WATER_Y } from '../world/dressing';
 import { Herd, type SeaContext } from './sea-life';
 import { aheadOf, type PhenomenonArt, type PhenomenonDeps } from './phenomenon';
@@ -48,8 +49,8 @@ export class Geyser implements PhenomenonArt {
     // A teal core, a pale see-through sheath round it, and a white frothy crown flaring at the top (all one unit tall).
     this.tiers = [tier(1.4, 0.9, 0x3fb8c8, 0xe8fbff, 0.95, 0), tier(2.6, 1.7, 0x9fe6ee, 0xffffff, 0.45, 1), crown()].map((g) => new Mesh(g, unlit({ vertex: true })));
     this.column.add(...this.tiers);
-    this.bubbles = new Herd(new IcosahedronGeometry(0.3, 0), new MeshBasicMaterial({ color: 0xffffff }), BUBBLES);
-    this.crown = new Herd(new IcosahedronGeometry(0.28, 0), new MeshBasicMaterial({ color: 0xd8f6ff }), DROPS);
+    this.bubbles = new Herd(new IcosahedronGeometry(0.3, 0), ofTheDay(new MeshBasicMaterial()), BUBBLES);
+    this.crown = new Herd(new IcosahedronGeometry(0.28, 0), ofTheDay(new MeshBasicMaterial()), DROPS);
     this.boil.position.y = -0.2;
     this.ring.position.y = 0.14;
     this.group.add(this.boil, this.ring, this.column, this.bubbles.mesh, this.crown.mesh);

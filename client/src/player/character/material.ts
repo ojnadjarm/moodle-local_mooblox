@@ -1,4 +1,5 @@
 import { MeshLambertMaterial, type Texture } from 'three';
+import { withNight } from '../../world/night';
 
 /** How far the sun wraps past the terminator (0 = plain Lambert): soft, readable shade sides like a painted toy. */
 export const WRAP = 0.55;
@@ -15,6 +16,7 @@ export function characterMaterial(atlas: Texture): MeshLambertMaterial {
       .replace('#include <alphatest_fragment>', SCREEN_DOOR);
   };
   m.customProgramCacheKey = () => 'mooblox-character';
+  withNight(m);
   return m;
 }
 

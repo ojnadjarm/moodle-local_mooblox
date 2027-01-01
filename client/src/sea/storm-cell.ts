@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, Mesh } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { WATER_Y } from '../world/dressing';
 import { seededRandom } from '../world/random';
 import { tierCount, type SeaContext } from './sea-life';
@@ -42,7 +43,7 @@ export class StormCell implements PhenomenonArt {
   constructor(private readonly deps: PhenomenonDeps) {
     this.cell.add(this.deck, this.veil);
     this.drops = new Float32Array(tierCount(DROPS, deps.env.tier) * 6);
-    this.rain = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(this.drops, 3)), new LineBasicMaterial({ color: 0xdfe8f4, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.rain = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(this.drops, 3)), ofTheDay(new LineBasicMaterial({ transparent: true, opacity: 0, fog: false, depthWrite: false })));
     this.rain.frustumCulled = false;
     this.bolts = [0, 1, 2].map((k) => new Mesh(boltGeometry(seededRandom(k * 29 + 3), 27, 0.8), unlit({ colour: 0xfffbe0 })));
     this.group.add(this.cell, this.rain, ...this.bolts);

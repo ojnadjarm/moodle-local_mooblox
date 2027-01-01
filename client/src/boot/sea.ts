@@ -39,7 +39,7 @@ import { BEASTS, PLAZA_BEAST, WATER_Y, type Dressing, type Redesign } from '../w
 import { HomeSigns } from '../world/home-sign';
 import { ARCH as HOME_ARCH } from '../world/home-plan';
 import { climate } from '../world/climate';
-import { GROUND_UNIFORMS, showClimate } from '../world/climate-look';
+import { GROUND_UNIFORMS, NIGHT_NOW, showClimate } from '../world/climate-look';
 import { Falling } from '../world/falling';
 import { GpuWarmup } from '../world/gpu-warmup';
 import { HAZE_BAND, HallwayLog } from '../world/hallway';
@@ -106,6 +106,8 @@ import { HopRainbow } from '../sea/hop-rainbow';
 import { H, HALL } from '../hub/dragon-tower';
 import { reducedMotion } from '../hub/portal';
 import { TOWER_Z } from '../hub/tower-dragon';
+import { dragonLamps } from '../hub/dragon-rig';
+import { boatLamp, farLights, landingLamp, lampsIn, lanternLamp, NightLamps, northernLights, plotLamp, starField, withNight, type Lamp } from '../world/night';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
 import { MarkLight, markSpot, type LightAt } from '../sea/mark-light';
@@ -167,6 +169,8 @@ const QUAY_START = { u: -3, v: 0 } as const;
 /** Mouse travel (px) a quay start tilts the camera up by: over the keeper's umbrella, low enough that the course arches on the horizon show whole. */
 const QUAY_TILT = 0.07;
 const WAKE_SPEED = 26;
+/** Metres ahead of the eye the night's lamps are chosen round. */
+const LAMPS = { land: 18, sea: 42 } as const;
 /** Near a dock nothing new starts at sea (the hidden load has the stage). */
 const QUIET = 45;
 /** Seconds between the on-foot trap checks, and the kid's chest height (m) a buried check looks up from. */
@@ -193,7 +197,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const settings = QUALITY[tier];
   installHaze();
   const kit = new MaterialKit(settings.materials);
-  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
+  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.jointed, kit.plants]) {
+    withWake(m);
+    withNight(m);
+  }
+  const lamps = new NightLamps(tier === 'low');
   // The light over the student's own mark, and the way to it, which the ground and the sea themselves show.
   const markLight = new MarkLight();
   const way = new Way(markLight);
@@ -238,6 +246,21 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   sharedPrep()?.share(models.ids, models);
   const level = { minor: tier !== 'low', rich: tier === 'xhigh', detailShadows: tier === 'high' || tier === 'xhigh', minorDistance: MINOR_DISTANCE[tier], placeDetail: PLACE_DETAIL[tier], plants: { material: kit.plants, low: tier === 'low' } };
   const districtBuild = (d: Dressing['districts'][number]): DistrictBuild<BvhCollider> => new DistrictBuild(d, models, kit.scenery, DETAIL_DISTANCE[tier], level, (g) => new BvhCollider(g));
+  const districtLamps = (d: Dressing['districts'][number], i: number): void => lamps.set(`district-${i}`, [
+    ...lampsIn([...d.glow, ...d.terrain.map((t) => t.geometry)]),
+    ...d.placements.filter((p) => p.id === 'town/lantern').map((p) => lanternLamp(p.x, p.y, p.z, p.height)),
+  ]);
+  const glimmers = farLights();
+  /** Every activity's light; from afar only those of open sections show. */
+  const plotLamps = (w: WorldData, l: WorldLayout): void => {
+    const lit = (plots: readonly Plot[]): Lamp[] => plots.map((p) => plotLamp(p.x, 0, p.z, p.facing));
+    lamps.set('plots', lit(l.zones.flatMap((z) => z.plots)));
+    glimmers.show(lit(l.zones.flatMap((z) => (w.sections.find((s) => s.id === z.sectionId)?.available ? z.plots : []))));
+  };
+  dressing.districts.forEach(districtLamps);
+  plotLamps(world, layout);
+  const landingLamps = (): void => lamps.set('landings', ports.map(keeperPoint).map((k) => landingLamp(k.land.x, k.y, k.land.z)));
+  landingLamps();
   let builds: DistrictBuild<BvhCollider>[] = dressing.districts.map(districtBuild);
   const scenery = new Group();
   for (const b of builds) scenery.add(b.group);
@@ -501,7 +524,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const hall = dressing.dragon;
   if (hall) GROUND_UNIFORMS.uDry.value.set(hall.x + TOWER_Z * Math.sin(hall.yaw), hall.z + TOWER_Z * Math.cos(hall.yaw), HALL.r, hall.y + H.eaves);
   else GROUND_UNIFORMS.uDry.value.set(0, 0, 0, 0);
+  if (hall) lamps.set('dragon', dragonLamps(hall));
   showClimate(climate);
+  // Compiled now: the first night costs no long frame.
+  const stars = starField(tier === 'low');
+  const aurora = northernLights();
+  stars.visible = aurora.visible = glimmers.visible = false;
+  stage.scene.add(stars, aurora, glimmers);
+  for (const o of [stars, aurora, glimmers]) warmup.compile(o, stage.camera, stage.scene, settings.post);
   warmup.compile(falling.group, stage.camera, stage.scene, settings.post);
   const hopLight = new HopRainbow();
   stage.add(hopLight.mesh);
@@ -1123,12 +1153,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       part.visible = landParts[i]?.visible ?? false;
       swapChild(landGroup, i, part);
       islandParts[i] = landPart(part);
-      const lamps = buildGlow({ ...dressing, districts: [dressing.districts[i]!] }, kit.glow);
-      swapChild(glow, i, lamps.children[0]!);
+      const lights = buildGlow({ ...dressing, districts: [dressing.districts[i]!] }, kit.glow);
+      swapChild(glow, i, lights.children[0]!);
+      districtLamps(dressing.districts[i]!, i);
     }
     for (const i of seen) units[i]!.finish();
     void setWaterIslands(water, shores(), tier === 'low');
     props.sync(next, l);
+    plotLamps(next, l);
+    landingLamps();
     propIsland = propIslands(l);
     goPlot = goPlot && plotOf(goPlot.activityId);
     // The new islands' port life: keepers, guardians, name boards and buoys, reefs; their sea-chart entries come with them.
@@ -1194,6 +1227,23 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     next,
     quiet: false,
     sees: see,
+  };
+  const ahead = new Vector3();
+  const aboard = boatLamp();
+  lamps.set('boat', [aboard]);
+  /** The lamps round what the camera looks at, and what only a night sky shows. */
+  const nightSky = (afloat: boolean): void => {
+    Object.assign(aboard, { x: state.x - Math.sin(state.yaw) * 1.5, z: state.z - Math.cos(state.yaw) * 1.5 });
+    const eye = stage.camera.position;
+    const far = (afloat ? LAMPS.sea : LAMPS.land) / Math.max(0.4, Math.hypot(stage.camera.getWorldDirection(ahead).x, ahead.z));
+    lamps.update(eye.x + ahead.x * far, eye.z + ahead.z * far);
+    stars.visible = NIGHT_NOW.value.z > 0.01;
+    stars.material.uniforms['uTime']!.value = ctx.time;
+    glimmers.visible = NIGHT_NOW.value.y > 0;
+    stars.material.uniforms['uDot']!.value = glimmers.material.uniforms['uDot']!.value = stage.renderer.getPixelRatio();
+    aurora.visible = climate.now.aurora > 0.01;
+    aurora.material.uniforms['uTime']!.value = ctx.time;
+    aurora.material.uniforms['uShow']!.value = climate.now.aurora;
   };
   let frames = 0;
   let first = true;
@@ -1480,6 +1530,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       );
     }
     stage.focusShadow(focus.x, focus.z, 30);
+    nightSky(afloat);
     falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, dt);
     stage.render();
     budget.end();

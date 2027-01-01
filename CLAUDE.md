@@ -36,7 +36,10 @@ new work is told in its commit message).
   suggests. A locked target is refused with its reason.
 - **One weather decides.** `world/climate.ts` holds season and weather for land, sea, wind and the Weather House wheel; anything that depends
   on them reads it (`fitsClimate` for the sea's moments). What must stand out from snow and leaves uses `kit.bare`. To see one, seed
-  localStorage `mooblox-climate` before the page loads.
+  localStorage `mooblox-climate` before the page loads (every field of its state, also `night, turn, dark, aurora`).
+- **The night is one number.** `climate.dark` drives sky, sea and lamps (`world/night.ts`); no three.js lights, so nothing recompiles. A new lit
+  material goes through `withNight`, an unlit one through `ofTheDay`; whatever wears `PropColour.lamp` shines. `UNLIT` and `PAPER` are shared
+  colours: never `.set` them.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

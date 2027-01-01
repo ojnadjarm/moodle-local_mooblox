@@ -1,6 +1,6 @@
 import { Bone, BufferAttribute, DetachedBindMode, Euler, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Sky } from './climate';
+import type { Sign } from './climate';
 import { PropColour } from './props/prop-shapes';
 
 export const BRASS = { hi: 0xf0b843, mid: 0xd9a441, lo: 0xa8742c } as const;
@@ -116,7 +116,7 @@ export class HomeWorks {
   /** Whether the record has music to turn to. */
   playing = false;
   /** What the weather does next. */
-  forecast: () => Sky = () => 'fair';
+  forecast: () => Sign = () => 'fair';
   /** Seconds since the bell began to ring; past `RING` it hangs still. */
   age = Infinity;
   /** The bell's voice, once per ringing. */

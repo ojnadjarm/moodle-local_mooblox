@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { RAINBOW } from '../travel/keeper';
 import { WATER_Y } from '../world/dressing';
 import { WATER_ORDER } from '../world/water';
@@ -41,7 +42,7 @@ export class RainbowTrail {
       this.col.set([c.r, c.g, c.b], i * 4);
     }
     g.setDrawRange(0, 0);
-    this.mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2 }));
+    this.mesh = new Mesh(g, ofTheDay(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2 })));
     this.mesh.name = 'rainbow-trail';
     this.mesh.renderOrder = WATER_ORDER + 0.1;
     this.mesh.frustumCulled = false;

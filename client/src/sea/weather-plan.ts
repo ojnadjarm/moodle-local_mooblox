@@ -136,11 +136,11 @@ export interface PlanNow {
   readonly fits?: (kind: WeatherKind | PhenomenonKind) => boolean;
 }
 
-/** What the sea may show under the weather over the islands, so that they never say two things: no sun rays or warm showers in the cold, no blue-sky moods under closed clouds. */
+/** What the sea may show under the weather over the islands, so that they never say two things: no sun rays or warm showers in the cold, neither sun rays nor rainbows in the dark, no blue-sky moods under closed clouds. */
 export function fitsClimate(kind: WeatherKind | PhenomenonKind, c: Pick<Climate, 'now' | 'cold' | 'season'>): boolean {
-  const { cloud, wind } = c.now;
-  if (kind === 'rays') return !c.cold && cloud < 0.5;
-  if (kind === 'shower') return c.season !== 'winter' && !c.cold && cloud < 0.6;
+  const { cloud, wind, dark } = c.now;
+  if (kind === 'rays') return !c.cold && cloud < 0.5 && dark < 0.2;
+  if (kind === 'shower') return dark < 0.3 && c.season !== 'winter' && !c.cold && cloud < 0.6;
   if (kind === 'thunderhead') return c.season !== 'winter' && !c.cold && (cloud >= 0.2 || c.season === 'summer');
   if (kind === 'fog') return wind < 0.75;
   return kind !== 'storm' || (c.season !== 'winter' && !c.cold);

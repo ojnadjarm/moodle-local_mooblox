@@ -12,7 +12,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AIR } from './climate-look';
+import { AIR, NIGHT_NOW } from './climate-look';
 import { cloudPuffs, type CloudPuff } from './sky-data';
 import type { Look, SkyScript } from './look';
 
@@ -215,7 +215,7 @@ function domeGeometry(): BufferGeometry {
 /** The sky's one material (no fog, no tone mapping): dome = `skyColour` plus a soft sun disc, clouds = their paint. */
 function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uAir: AIR },
+    uniforms: { ...SKY_UNIFORMS, uDisc: { value: new Color(disc) }, uDrift: drift, uAir: AIR, uNight: NIGHT_NOW },
     side: DoubleSide,
     fog: false,
     toneMapped: false,
@@ -227,6 +227,7 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
       attribute float lift;
       uniform float uDrift;
       uniform vec2 uAir;
+      uniform vec4 uNight;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
@@ -242,6 +243,8 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
         vColor = dome ? pow(skyColour(normalize(position)), vec3(2.2)) : color;
         // A closing sky: clouds swell and take its grey, darker underneath.
         if (!dome) vColor = mix(vColor, pow(mix(skyUpper, skyHorizon, 0.35), vec3(2.2)) * (0.55 + 0.75 * dot(color, vec3(0.333))), uAir.x * 0.85);
+        // By night a cloud is a little lighter than the sky behind it.
+        if (!dome) vColor *= mix(vec3(1.0), 1.25 * pow(mix(skyUpper, skyHorizon, 0.5), vec3(2.2)), uNight.x);
         vec3 world = cameraPosition + position * ${DOME}.0;
         if (sky < 0.5) world = vec3(cameraPosition.x, 0.0, cameraPosition.z) + turn(position + vec3(0.0, lift * uAir.x * 0.3, 0.0), uDrift);
         // Behind everything on the horizon, just before the dome.
@@ -252,12 +255,22 @@ function skyMaterial(disc: number, drift: { value: number }): ShaderMaterial {
       uniform vec3 skySun;
       uniform vec3 uDisc;
       uniform vec2 uAir;
+      uniform vec4 uNight;
       varying vec3 vDir;
       varying vec3 vColor;
       varying float vSky;
       void main() {
-        float disc = vSky > 0.5 ? smoothstep(0.9988, 0.9993, dot(normalize(vDir), skySun)) * (1.0 - smoothstep(0.3, 0.8, uAir.x)) : 0.0;
-        gl_FragColor = vec4(mix(vColor, uDisc, disc), 1.0);
+        vec3 dir = normalize(vDir), paint = uDisc;
+        float near = dot(dir, skySun);
+        // It sets and rises behind the sea's edge.
+        float disc = vSky > 0.5 && near > 0.998 ? smoothstep(0.9988, 0.9993, near) * (1.0 - smoothstep(0.3, 0.8, uAir.x)) * smoothstep(0.0, 0.004, dir.y) : 0.0;
+        if (disc > 0.0 && uNight.w > 0.5) {
+          vec3 side = normalize(vec3(-skySun.z, 0.0, skySun.x));
+          vec2 p = vec2(dot(dir, side), dot(dir, cross(side, skySun))) / 0.049;
+          float seas = smoothstep(0.42, 0.30, length(p - vec2(-0.25, 0.28))) + smoothstep(0.34, 0.24, length(p - vec2(0.22, 0.02))) + smoothstep(0.24, 0.16, length(p - vec2(-0.20, -0.40)));
+          paint = mix(vec3(0.93, 0.92, 0.80), vec3(0.66, 0.69, 0.72), min(seas, 1.0) * 0.6);
+        }
+        gl_FragColor = vec4(mix(vColor, paint, disc), 1.0);
         #include <colorspace_fragment>
       }`,
   });

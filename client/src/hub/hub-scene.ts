@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, type Material } from 'three';
+import { PAPER } from '../world/climate-look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cone, prism } from '../world/landmarks/shapes';
 import { THEMES } from '../world/landmarks/themes';
@@ -58,6 +59,7 @@ export function buildHubScene(p: LookPalette, spots: HubSpots, ground: (s: Spot)
 
   const signs = new SignAtlas();
   const material = new MeshBasicMaterial({ map: signs.texture, alphaTest: 0.5, toneMapped: false });
+  material.color = PAPER;
   const quads: BufferGeometry[] = [];
   const on = (g: BufferGeometry, s: Spot): BufferGeometry => g.rotateY(s.yaw).translate(s.x, ground(s), s.z);
   const face = BOARD.y + BOARD.h;

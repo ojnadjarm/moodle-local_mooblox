@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { furnishHouse } from './house-detail';
 import { FAMILIES, familyOf } from './kit-materials';
+import { PropColour } from './props/prop-shapes';
 import { grainAxis, grainTops } from './surfaces';
 import { kitPools } from './water-motion';
 
@@ -31,6 +32,7 @@ export class ModelLibrary {
       const { geometry, materials } = furnishHouse(id, baked.model.geometry, baked.materials);
       const model = { ...baked.model, geometry };
       tagModel(geometry, id, materials);
+      if (id === 'town/lantern') litGlass(geometry);
       lib.models.set(id, /fountain/.test(id) ? { ...model, geometry: kitPools(model.geometry, (i) => materials[i] === 'Water') } : model);
     }
     return lib;
@@ -115,6 +117,12 @@ export class ModelLibrary {
     }
     return px;
   }
+}
+
+/** The lantern's white glass takes the lamp's colour, so that the night finds it. */
+function litGlass(g: BufferGeometry): void {
+  const [c, lamp] = [g.getAttribute('color'), new Color(PropColour.lamp)];
+  for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.9) c.setXYZ(i, lamp.r, lamp.g, lamp.b);
 }
 
 /** Tags every vertex of a kit model with its family's atlas layer (`kit-materials.ts`; source material name per vertex), grain tops along their axis. */

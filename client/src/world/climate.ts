@@ -1,6 +1,8 @@
 /** What the weather does: `fair` is the rest between two spells. */
 export type Sky = 'fair' | 'clouds' | 'wind' | 'rain' | 'snow';
 export type Spell = Exclude<Sky, 'fair'>;
+/** What the Weather House foretells: a sky, or a clear night. */
+export type Sign = Sky | 'night';
 
 /** A year in the world, in the order the seasons come. */
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
@@ -14,23 +16,28 @@ const SPELLS: Readonly<Record<Season, Readonly<Record<Spell, number>>>> = {
   winter: { clouds: 0.7, wind: 0.6, rain: 0, snow: 2.6 },
 };
 
-/** Seconds: to the first spell, between two, one lasts; a season of play, its change; away from the game to still find the same weather, and the same season. */
+/** Seconds: to the first spell, between two, one lasts; to the first dusk, from a dawn to the next dusk, from a dusk to its dawn; a season of play, its change; away from the game to still find the same weather, and the same season. */
 export const PACE = {
   first: [70, 130],
   gap: [170, 330],
   spell: [110, 190],
   calmGap: 2.5,
+  dusk: [400, 560],
+  day: [780, 960],
+  night: [440, 540],
   season: 1500,
   turn: 150,
   same: 600,
   visit: 1800,
 } as const;
 /** Seconds each part takes from nothing to full, and back. */
-const EASE = { cloud: [50, 60], wind: [35, 50], rain: [25, 25], snow: [35, 35], lying: [95, 230], wet: [25, 120] } as const;
+const EASE = { cloud: [50, 60], wind: [35, 50], rain: [25, 25], snow: [35, 35], lying: [95, 230], wet: [25, 120], dark: [200, 160], aurora: [40, 30] } as const;
 /** The cloud it takes before anything falls, the share of spells that are wild, the wind of a fair day. */
 const LOADED = 0.6;
 const WILD = 0.14;
 export const BREEZE = 0.4;
+/** How dark a night gets for a player who asked for calm. */
+const CALM_NIGHT = 0.7;
 
 /** What falls and blows at each spell's full strength. */
 const AIM: Readonly<Record<Sky, { readonly cloud: number; readonly wind: number }>> = {
@@ -42,7 +49,7 @@ const AIM: Readonly<Record<Sky, { readonly cloud: number; readonly wind: number 
 };
 
 /** All of the weather, as it is kept between two pages. */
-const START = { season: 1, age: PACE.turn as number, sky: 'fair' as Sky, next: 'clouds' as Spell, left: PACE.first[0] as number, force: 1, cloud: 0, wind: BREEZE, rain: 0, snow: 0, lying: 0, wet: 0 };
+const START = { season: 1, age: PACE.turn as number, sky: 'fair' as Sky, next: 'clouds' as Spell, left: PACE.first[0] as number, force: 1, cloud: 0, wind: BREEZE, rain: 0, snow: 0, lying: 0, wet: 0, night: false, turn: PACE.dusk[0] as number, dark: 0, aurora: 0 };
 type State = typeof START;
 
 /** localStorage key of the season and weather the player last saw. */
@@ -52,7 +59,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /**
  * The one weather of the world, over the Lobby, every island and the sea: fair most of the time, a spell of clouds, wind, rain or snow
  * every few minutes, each coming and going over about a minute. A visit has a season. Snow falls only in winter and lies until it
- * has melted. Pure: `climate-look.ts` shows it.
+ * has melted. A visit starts by day; after a good while it gets dark over minutes, and light again after a shorter while. Pure:
+ * `climate-look.ts` shows it.
  */
 export class Climate {
   /** The player asked for calm: rarer and gentler. */
@@ -76,7 +84,7 @@ export class Climate {
       return;
     }
     const season = kept ? (kept.at.season + (away < PACE.visit ? 0 : 1)) % SEASONS.length : SEASONS.indexOf('autumn');
-    this.at = { ...START, season, left: this.between(PACE.first) };
+    this.at = { ...START, season, left: this.between(PACE.first), turn: this.between(PACE.dusk) };
     this.at.next = this.draw(null);
   }
 
@@ -88,6 +96,11 @@ export class Climate {
     s.left -= dt;
     if (s.left <= 0 && s.sky !== 'fair') this.rest(s.sky);
     else if (s.left <= 0 && !busy) this.begin();
+    s.turn -= dt;
+    if (s.turn <= 0 && !busy) {
+      s.night = !s.night;
+      s.turn = s.night ? this.between(PACE.night) : this.between(PACE.day) * (this.calm ? PACE.calmGap : 1);
+    }
     const soft = this.calm ? 0.55 : 1;
     const aim = AIM[s.sky];
     const falls = (kind: Sky): number => (s.sky === kind && s.cloud > LOADED ? s.force * soft : 0);
@@ -98,6 +111,8 @@ export class Climate {
     s.wind = ease(s.wind, BREEZE + (aim.wind - BREEZE) * soft * (aim.wind > BREEZE ? s.force : 1), dt, EASE.wind);
     s.lying = ease(s.lying, s.snow > 0.1 ? 1 : 0, dt, EASE.lying);
     s.wet = ease(s.wet, s.rain > 0.1 ? 1 : 0, dt, EASE.wet);
+    s.dark = ease(s.dark, s.night ? (this.calm ? CALM_NIGHT : 1) : 0, dt, EASE.dark);
+    s.aurora = ease(s.aurora, this.season === 'winter' && s.dark > 0.65 && s.cloud < 0.3 && s.sky === 'fair' ? soft : 0, dt, EASE.aurora);
     this.saved += dt;
     if (this.saved > 5) this.save(now);
   }
@@ -115,9 +130,11 @@ export class Climate {
     return { from: SEASONS[(this.at.season + 3) % 4]!, k: smooth(this.at.age / PACE.turn) };
   }
 
-  /** What comes next: the spell drawn ahead on a fair day, fair weather during a spell. */
-  get forecast(): Sky {
-    return this.at.sky === 'fair' ? this.at.next : 'fair';
+  /** What comes next, whichever is sooner: the spell drawn ahead or the fair sky after one, nightfall or the day. */
+  get forecast(): Sign {
+    const { sky, next, left, turn, night } = this.at;
+    if (turn < left) return night ? 'fair' : 'night';
+    return sky === 'fair' ? next : night ? 'night' : 'fair';
   }
 
   /** Snow falls or still lies. */

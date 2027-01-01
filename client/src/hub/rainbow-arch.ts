@@ -1,4 +1,5 @@
 import { DoubleSide, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Sphere, Vector3, type BufferGeometry, type Camera, type Material, type Raycaster } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import type { WorldSign } from '../interaction/pointing';
 import { WATER_Y } from '../world/dressing';
 import type { Slot } from './horizon-plan';
@@ -142,7 +143,7 @@ diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + (sweep * 0.3 + vFx.y * 0.35) *
       this.fold(camera);
     };
 
-    const cloudMaterial = new MeshBasicMaterial({ vertexColors: true, fog: false });
+    const cloudMaterial = ofTheDay(new MeshBasicMaterial({ vertexColors: true, fog: false }));
     cloudMaterial.onBeforeCompile = (shader) => skyTint(shader, HAZE);
     this.clouds = this.mesh(cloudBankGeometry(), cloudMaterial, n, 'arch-clouds');
 

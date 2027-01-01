@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../src/world/random';
-import { BREEZE, Climate, PACE, type Sky } from '../../src/world/climate';
+import { BREEZE, Climate, PACE, type Sign, type Sky } from '../../src/world/climate';
 import { fitsClimate } from '../../src/sea/weather-plan';
 
 const DT = 0.25;
@@ -33,7 +33,7 @@ describe('the climate', () => {
         if (c.now.sky === 'fair') fair++;
         if (sky === 'fair' && c.now.sky !== 'fair') starts.push(t);
         sky = c.now.sky;
-        for (const k of ['cloud', 'wind', 'rain', 'snow', 'lying', 'wet'] as const) jump = Math.max(jump, Math.abs(c.now[k] - was[k]));
+        for (const k of ['cloud', 'wind', 'rain', 'snow', 'lying', 'wet', 'dark', 'aurora'] as const) jump = Math.max(jump, Math.abs(c.now[k] - was[k]));
         was = { ...c.now };
       });
       expect(jump).toBeLessThanOrEqual(DT / 24);
@@ -69,17 +69,77 @@ describe('the climate', () => {
     expect(lay).toBeGreaterThan(0);
   });
 
-  it('tells the next weather ahead and keeps its word', () => {
+  it('tells what comes next, a spell or a night, and keeps its word', () => {
     const c = opened(6);
-    let [told, sky, kept] = [c.forecast, c.now.sky, 0];
-    play(c, 200, () => {
+    const shows = (): Sign => (c.now.sky === 'fair' && c.now.night ? 'night' : c.now.sky);
+    let [told, sky, night, spells, nights] = [c.forecast, c.now.sky, c.now.night, 0, 0];
+    play(c, 400, () => {
       if (c.now.sky !== sky) {
-        expect(c.now.sky).toBe(told);
-        kept++;
+        expect(shows()).toBe(told);
+        spells++;
+      } else if (c.now.night !== night) {
+        expect(c.now.night ? 'night' : 'fair').toBe(told);
+        nights++;
       }
-      [told, sky] = [c.forecast, c.now.sky];
+      [told, sky, night] = [c.forecast, c.now.sky, c.now.night];
     });
-    expect(kept).toBeGreaterThan(20);
+    expect(spells).toBeGreaterThan(40);
+    expect(nights).toBeGreaterThan(20);
+  });
+
+  it('starts by day, turns to night over minutes after a good while, and most of it is day', () => {
+    for (const seed of [11, 12, 13]) {
+      const c = opened(seed);
+      let [first, full, dark, all] = [0, 0, 0, 0];
+      play(c, 240, (t) => {
+        all++;
+        if (c.now.dark > 0 && !first) first = t;
+        if (c.now.dark >= 1 && !full) full = t;
+        if (c.now.dark > 0.5) dark++;
+      });
+      expect(first).toBeGreaterThanOrEqual(PACE.dusk[0] - 1);
+      expect(first).toBeLessThanOrEqual(PACE.dusk[1] + 1);
+      expect(full - first).toBeGreaterThan(150);
+      expect(dark / all).toBeGreaterThan(0.25);
+      expect(dark / all).toBeLessThan(0.45);
+    }
+  });
+
+  it('starts no dusk or dawn while a menu is open', () => {
+    const c = opened(14);
+    play(c, 30, () => expect(c.now.dark).toBe(0), true);
+    play(c, 1);
+    expect(c.now.dark).toBeGreaterThan(0);
+    play(c, 30, () => expect(c.now.night).toBe(true), true);
+  });
+
+  it('gets less dark, and less often, when the player asked for calm', () => {
+    const nights = (calm: boolean): { n: number; most: number } => {
+      const c = opened(15, calm);
+      let [n, most, was] = [0, 0, false];
+      play(c, 400, () => {
+        if (c.now.night && !was) n++;
+        was = c.now.night;
+        most = Math.max(most, c.now.dark);
+      });
+      return { n, most };
+    };
+    const [lots, calm] = [nights(false), nights(true)];
+    expect(calm.n).toBeLessThan(lots.n / 1.4);
+    expect(calm.most).toBeLessThan(0.75);
+  });
+
+  it('shows the northern lights on a clear winter night only', () => {
+    const c = opened(16);
+    let seen = 0;
+    play(c, 600, () => {
+      if (c.now.aurora < 0.5) return;
+      seen++;
+      expect(c.season).toBe('winter');
+      expect(c.now.dark).toBeGreaterThan(0.5);
+      expect(c.now.snow).toBe(0);
+    });
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('is rarer and gentler when the player asked for calm', () => {
@@ -125,6 +185,7 @@ describe('the climate', () => {
     const c = opened(10);
     play(c, 300, () => {
       if (c.now.snow > 0 || c.now.lying > 0.1) for (const k of ['rays', 'shower', 'storm', 'thunderhead'] as const) expect(fitsClimate(k, c)).toBe(false);
+      if (c.now.dark > 0.5) for (const k of ['rays', 'shower'] as const) expect(fitsClimate(k, c)).toBe(false);
       if (c.now.cloud > 0.8) expect(fitsClimate('rays', c)).toBe(false);
     });
   });

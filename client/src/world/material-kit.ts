@@ -14,6 +14,7 @@ import {
   type Texture,
 } from 'three';
 import { BARE_UNIFORMS, GROUND_UNIFORMS, SEASON_GLSL, SNOW_RGB } from './climate-look';
+import { withNight } from './night';
 import { plantMaterial } from './planting';
 import { surfaceAtlas } from './surface-atlas';
 import { ATLAS_LAYERS, EVERGREEN, GRAIN, LAWN_TONE, Surface, TURNS } from './surfaces';
@@ -71,12 +72,11 @@ export class MaterialKit {
     this.plants = plantMaterial(this.time, tier === 'low');
   }
 
-  /** A material for one painted texture (signs), lit like the plastic. */
+  /** A material for one painted texture (signs), lit like the plastic; its words stay readable at night. */
   textured(map: Texture): Material {
-    if (this.tier === 'low') {
-      return new MeshLambertMaterial({ map });
-    }
-    return new MeshStandardMaterial({ map, roughness: 0.7, metalness: 0 });
+    const m = this.tier === 'low' ? new MeshLambertMaterial({ map }) : new MeshStandardMaterial({ map, roughness: 0.7, metalness: 0 });
+    withNight(m, { own: 0.45 });
+    return m;
   }
 
   /** Vertex-coloured plastic times one painted atlas (the trophy hall). */

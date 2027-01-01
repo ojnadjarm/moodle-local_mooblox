@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { ofTheDay } from '../world/climate-look';
 import { WATER_Y } from '../world/dressing';
 import { Herd, type SeaContext } from './sea-life';
 import { aheadOf, type PhenomenonArt, type PhenomenonDeps } from './phenomenon';
@@ -66,7 +67,7 @@ export class Waterspout implements PhenomenonArt {
   private spun = false;
 
   constructor(private readonly deps: PhenomenonDeps) {
-    this.spray = new Herd(new IcosahedronGeometry(0.4, 0), new MeshBasicMaterial({ color: 0xf2f8ff }), SPRAY);
+    this.spray = new Herd(new IcosahedronGeometry(0.4, 0), ofTheDay(new MeshBasicMaterial()), SPRAY);
     this.foam.position.y = 0.12;
     this.group.add(this.funnel, this.cap, this.foam, this.spray.mesh);
   }

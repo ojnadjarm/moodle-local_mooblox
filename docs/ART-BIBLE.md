@@ -57,7 +57,10 @@ layout and better colour; texture resolution is never the lever.
 
 One weather over the Lobby, every island and the sea (`world/climate.ts`, its colours in `world/climate-look.ts`). Most of the time it is a fair
 late morning: warm sun, cool teal-violet shade, sky clear blue to warm cream; golden in autumn, pale in winter. Clouds, wind, rain and snow come
-and go over about a minute, a few minutes apart. Snow is white and belongs to the winter. It is always day.
+and go over about a minute, a few minutes apart. Snow is white and belongs to the winter.
+Most of a visit is day. After a good while it goes through a warm dusk into a night that is shorter than the day, and back, each over minutes.
+Night is blue and readable, never black: moonlight on the ground, and warm light only where a child can go or do something (activities, doors,
+harbour, boat, the dragon's jaws). Under clouds it is grey-blue without stars. Northern lights are rare: a clear winter night.
 Activities, boats, keepers and animals take no season and no snow (`kit.bare`), so they stand out in every weather.
 Each colour has a lit and a shade value; the generator writes lit on up-facing and sun-facing faces, shade on the rest.
 
@@ -109,7 +112,7 @@ saturated things in a view; everything else sits a step calmer.
    Sky and clouds are one mesh, one draw, one program on every tier. Clouds are soft (round 17, the concepts' cumulus):
    billows wider than tall (about 2.5:1), bright where they face up and high in the cloud, cool blue-grey at the flat base;
    never thin faceted slabs. The overview frames three of them over the far sea at the top of the map, seen from above.
-4. **Warm key, cool-violet bounce**: sun `#FFE6BF` from about 38 degrees, hemisphere sky `#DCE8F8` over a violet bounce
+4. **Warm key, cool-violet bounce** (by day; at night a blue moonlight and the warm lamps): sun `#FFE6BF` from about 38 degrees, hemisphere sky `#DCE8F8` over a violet bounce
    `#8A7290`, so faces turned from the sun stay warm-violet, never grey. Neutral tone mapping keeps the palette's hue.
 5. **Life in every view**: gulls wheel over the player's island, waves roll with the wind, flags and trees sway.
 

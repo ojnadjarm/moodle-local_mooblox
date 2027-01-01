@@ -38,6 +38,8 @@ export interface Meadow extends Spot {
   readonly trunks: readonly Spot[];
   /** Everything else that stands on the lawn. */
   readonly stones: readonly Obstacle[];
+  /** Lawn the island's own animals keep short. */
+  readonly worn?: Obstacle;
   /** Where the kid comes in: nothing tall stands between here and an activity. */
   readonly gate: Spot;
 }
@@ -167,7 +169,7 @@ export function plantZone(m: Meadow): PlantCell[] {
       const sown = beds.length ? beds.reduce((a, b) => (gap(b, x, z) < gap(a, x, z) ? b : a)) : null;
       const planted = sown && gap(sown, x, z) < 0 ? 1 : 0;
       const most = Math.max(border, bed, bank, shade, base, swathe, brink, planted);
-      if (r1 > most) continue;
+      if (r1 > most || (m.worn && gap(m.worn, x, z) < 0.5)) continue;
       const h = planted ? 0.26 + 0.1 * r2 : most === swathe ? 0.5 + 0.42 * smooth(0, 0.5, inside) : most === bank ? 0.52 + 0.42 * n : most === shade ? 0.4 : most === base ? 0.46 : most === brink ? 0.36 : most === bed ? 0.27 : 0.24 + 0.24 * smooth(1.6, 2.6, way);
       lawnColour(CAMPUS.palette, x, z, c).lerp(TIP, 0.16 + 0.34 * n + 0.1 * r2);
       const cell = cellAt(x, z);

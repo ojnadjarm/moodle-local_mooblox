@@ -34,6 +34,8 @@ import { Controls } from '../player/controls';
 import { DEFAULT_SCREEN_STRINGS } from '../ui/screen-strings';
 import { plotRoute, STAND_OFF } from '../world/plot-route';
 import { islandGrid, WalkGrid } from '../world/walk-grid';
+import type { LandPacer } from '../world/land-pacer';
+import type { Ground } from '../world/fauna/fauna';
 import type { HomeWorks } from '../world/clockwork';
 import { Stage } from '../world/stage';
 import { HallwayLog } from '../world/hallway';
@@ -81,6 +83,10 @@ export interface WorldView {
   /** The student's bag (at sea). */
   readonly bag?: Bag;
   readonly settings?: Settings;
+  /** At sea: when something may happen round a child on foot. */
+  readonly pacer?: LandPacer;
+  /** At sea: the sea's surface (y), white puffs of water or snow, and how near the painted way runs. */
+  readonly ground?: Omit<Ground, 'seen'>;
   /** The activity of the student's own mark, when it stands on this island. */
   readonly marked?: number | null;
   /** At sea: walks to a spot on this island and runs `use` once within `reach` m of `at` (any other move lets go of it). */

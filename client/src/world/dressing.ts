@@ -13,6 +13,8 @@ import type { PetalTree } from './petals';
 import type { Meadow } from './planting';
 import { arcBand, BRIDGE_LIGHT, bridgeParts, bridgeSolids, coast, islet, pondLife, seaRocks, streamParts } from './land';
 import { BEAST_TURN, beastDiscs, beastScale, beastSpot, BRIDGE, headland, landPlan, landReach, ROW_WALK, rowPoint, seaArchFeet, streamOf, WALK_HALF, zoneFrame, type LandPlan, type Stream, type UV } from './land-plan';
+import { findDen, HOME, denPoint, type Den } from './fauna/den';
+import { home } from './fauna/homes';
 import { join } from './loft';
 import { CLIFF, cliffWall, TERRACE_CLIFF, type CliffSize, type CliffToe } from './cliff-wall';
 import { outlinePrism, shelfArcs, shelfCentre, shelfOutline, shelfSamples, shelfSite, onShelf, type Shelf } from './shelf';
@@ -222,6 +224,8 @@ export interface Dressing {
   readonly paths: readonly Segment[];
   readonly obstacles: readonly Obstacle[];
   readonly critters: readonly Critter[];
+  /** Where each section island's own animals live. */
+  readonly dens?: readonly Den[];
   readonly hangouts: readonly Hangout[];
   /** Chimney and campfire smoke sources. */
   readonly smoke: readonly SmokeSource[];
@@ -415,6 +419,7 @@ class Designer {
   private readonly walks: Segment[] = [];
   private readonly occ = new Occupancy();
   private readonly critters: Critter[] = [];
+  private readonly dens: Den[] = [];
   private readonly hangouts: Hangout[] = [];
   private readonly smoke: SmokeSource[] = [];
   private readonly works: WorksSpot[] = [];
@@ -511,7 +516,7 @@ class Designer {
     if (!part) this.sea(districts);
     return {
       districts, life: this.life, paths: this.paths, obstacles: this.obstacles, streams: this.streams,
-      critters: this.critters, hangouts: this.hangouts, smoke: this.smoke, works: this.works, focus: this.focus, trees: this.trees, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
+      critters: this.critters, dens: this.dens, hangouts: this.hangouts, smoke: this.smoke, works: this.works, focus: this.focus, trees: this.trees, landmarks: this.landmarks, stairs: this.stairs, lookouts: this.lookouts, kerbs: this.kerbPieces,
       start: this.start ?? { x: this.layout.spawn.x, z: this.layout.spawn.z, face: 0 },
       occupancy: this.occ,
       hall: this.hall,
@@ -1304,6 +1309,7 @@ class Designer {
       trunks.push(...this.grove(SPECIES[this.theme.id as ThemeId], x, 0, zz));
       placed++;
     }
+    const den = this.den(z, (x, zz) => !open(x, zz, 1.3), stones);
     const f = zoneFrame(z);
     const plan = this.plan(z);
     const st = this.stream(z);
@@ -1318,7 +1324,34 @@ class Designer {
       water: st.line.map(([u, v, r]) => ({ ...flat([u, v]), r })),
       bridge: line([st.bridge - BRIDGE.half, 0], [st.bridge + BRIDGE.half, 0]),
       gate: flat([z.radius, 0]),
+      ...(den ? { worn: { x: den.x, z: den.z, r: den.r } } : {}),
     }];
+  }
+
+  /** The den of the island's own animals, on lawn nothing else needs, with their home at its back. */
+  private den(z: Zone, hides: (x: number, z: number) => boolean, stones: Obstacle[]): Den | null {
+    const kind = BEASTS[this.theme.id as ThemeId];
+    const close = (x: number, zz: number, r: number): boolean => Math.hypot(x - z.x, zz - z.z) < z.radius + r;
+    const walks = this.paths.filter((s) => close(s.ax, s.az, 4));
+    const discs = [...this.obstacles.filter((o) => close(o.x, o.z, 2)), ...this.critters.filter((c) => close(c.x, c.z, 0)).map((c) => ({ ...c, r: c.r + 0.7 })), ...z.plots.map((p) => ({ x: p.x, z: p.z, r: 3.1 }))];
+    const room = (x: number, zz: number): number => Math.min(
+      ...discs.map((o) => Math.hypot(o.x - x, o.z - zz) - o.r - 0.3),
+      ...walks.map((s) => segmentDistance(x, zz, s) - WALK_HALF - 0.35),
+      ...this.stream(z).line.map(([u, v, w]) => { const q = zoneFrame(z).at(u, v); return Math.hypot(q.x - x, q.z - zz) - w - 0.25; }),
+    );
+    const den = findDen(z, kind, this.stream(z), room, hides);
+    if (!den) return null;
+    this.dens.push(den);
+    this.reserve(den.x, den.z, kind === 'whale' ? den.r + 2 : den.r);
+    const g = home(kind);
+    if (!g) return den;
+    const p = denPoint(den, 0, -den.r * HOME.back);
+    this.district.terrain.push({ geometry: g.rotateY(den.yaw).translate(p.x, 0, p.z), solid: true, detail: true });
+    const foot = { ...p, r: HOME.r[kind] };
+    this.reserve(p.x, p.z, foot.r);
+    this.obstacles.push(foot);
+    stones.push(foot);
+    return den;
   }
 
   private stamp(rec: Recipe, x: number, y: number, z: number, face: number): void {

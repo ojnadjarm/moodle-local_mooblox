@@ -50,6 +50,7 @@ import { setWakes, withWake, type Sleeper } from '../world/island-wake';
 import { inFrom, withHome, type Island } from '../world/coast';
 import type { Circle, WorldLayout } from '../world/layout';
 import { HomeWorks } from '../world/clockwork';
+import { LandPacer } from '../world/land-pacer';
 import { startLife } from '../world/life';
 import { CAMPUS } from '../world/look';
 import { MaterialKit } from '../world/material-kit';
@@ -160,6 +161,8 @@ const RIDE_SIDE = 1;
 const FISH_STAND = 2.2;
 /** Metres past an island's rim its port and reefs reach (dressing laid there belongs to the island). */
 const PORT_ROOM = 40;
+/** Nothing happens on land this near (m) to the boat's port. */
+const PORT_QUIET = 9;
 /** Metres past the clear water an island is drawn while afloat: a little further than it takes over from its shadow. */
 const DRAWN = 120;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
@@ -1002,6 +1005,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!deps.home && save.ring(w.sections.filter((s) => tracked(s) > 0 && finished(s)).map((s) => s.id))) works.call();
   };
   ringFor(world);
+  const landPacer = new LandPacer();
   const view = {
     get world() {
       return world;
@@ -1017,6 +1021,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     kit,
     works,
+    pacer: landPacer,
+    ground: { water: WATER_Y, puff: (x: number, y: number, z: number, n: number, s: number) => splashes.kick(x, y, z, n, s), way: (x: number, z: number, at: { x: number; z: number }) => way.near(x, z, at) },
     quality: { tier },
     get dressing() {
       return viewDressing;
@@ -1406,6 +1412,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     const focus = mode === 'walk' ? player.body.position : state;
     pacer.step(dt, Math.hypot(state.x - was.x, state.z - was.z), afloat);
+    landPacer.step(dt, mode === 'walk', corner.busy(), Math.hypot(focus.x - ports[sea.current]!.x, focus.z - ports[sea.current]!.z) < PORT_QUIET, climate.calm);
     const portNear = ports.reduce((best, h) => Math.min(best, Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z)), Infinity);
     ctx.quiet = portNear < QUIET;
 

@@ -178,6 +178,16 @@ export class Way {
     return this.line !== null;
   }
 
+  /** How near (m) the way on land runs to (x, z), its nearest point written to `at`; Infinity without one. */
+  near(x: number, z: number, at: { x: number; z: number }): number {
+    let best = Infinity;
+    for (const p of this.line && !this.line.sea ? this.line.pts : []) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < best) best = d, at.x = p.x, at.z = p.z;
+    }
+    return best;
+  }
+
   /** The arrows on show, by tip and how far each woke (probes). */
   get arrows(): { readonly x: number; readonly z: number; readonly y: number; readonly woke: number }[] {
     return Array.from({ length: this.uniforms.uWayN.value }, (_, i) => ({ x: this.tips[i * 4]!, z: this.tips[i * 4 + 1]!, y: this.lit[i * 4]!, woke: this.lit[i * 4 + 2]! }));

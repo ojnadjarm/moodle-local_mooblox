@@ -40,7 +40,9 @@ import { masterTailorDrive, masterTailorParts } from './trades/sewing-machine';
 import { masterBuilderDrive, masterBuilderParts } from './trades/ship-yard';
 import { tailorDrive, tailorParts } from './trades/spool-shop';
 import { timekeeperDrive, timekeeperParts } from './landmarks/timekeeper';
+import type { Den } from './fauna/den';
 import { Rig, type Drive, type HomeWorks, type Part, type WorksSpot } from './clockwork';
+import { Fauna } from './fauna/fauna';
 import type { ModelLibrary } from './model-library';
 import { hop, routeAt, strollRoute, walkerRoute, type Route, type RoutePose, type Sight } from './npc-schedule';
 import { Campfires } from './campfire';
@@ -110,6 +112,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     if (view.works) for (const w of d.works ?? []) movers.push(clockwork(view, view.works, w, teardown));
     if (d.petals) movers.push(petals(view, d.petals, teardown));
     if (d.dragon) movers.push(dragon(view, d.dragon, teardown));
+    if (d.dens?.length && view.ground) movers.push(fauna(view, d.dens, view.ground, teardown));
   };
   build();
   view.onRebuild(build);
@@ -452,6 +455,24 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
     if (!rig.hatched) return;
     at.tally.egg = 'hatched';
     at.onHatch?.();
+  };
+}
+
+/** Each section island's own animals in their den (`fauna/fauna.ts`). */
+function fauna(view: WorldView, dens: readonly Den[], ground: NonNullable<WorldView['ground']>, teardown: (() => void)[]): Mover {
+  const low = view.quality.tier === 'low';
+  const all = new Fauna(dens, view.kit.jointed, low, view.pacer, { ...ground, seen: inView });
+  for (const { mesh } of all.rigs.values()) {
+    view.stage.add(mesh);
+    precompile(view, mesh);
+  }
+  teardown.push(() => all.dispose());
+  const child = { near: false, x: 0, z: 0, v: 0 };
+  return (_, dt) => {
+    viewFrustum(view.stage.camera);
+    child.near = PLAYER.near && !view.afloat;
+    child.x = PLAYER.x, child.z = PLAYER.z, child.v = PLAYER.v;
+    all.step(dt, view.stage.camera.position, child);
   };
 }
 

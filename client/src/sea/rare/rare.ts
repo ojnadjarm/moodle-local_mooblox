@@ -71,6 +71,7 @@ export class RareMoments {
   private quiet = 0;
   private menu = 0;
   private told = false;
+  private gone = false;
 
   constructor(
     private readonly moments: readonly RareMoment[],
@@ -95,7 +96,8 @@ export class RareMoments {
     // Landing lets go of the sea's pacer.
     this.sea.running = one.id;
     this.menu = now.busy ? this.menu + dt : 0;
-    const on = one.step(dt, now.port || now.taken || this.menu > RARE.menu);
+    const on = one.step(dt, now.port || now.taken || this.menu > RARE.menu || this.gone);
+    this.gone = false;
     if (one.met && !this.told) {
       this.told = true;
       this.visit.take();
@@ -108,6 +110,11 @@ export class RareMoments {
   force(id: string): void {
     const one = this.moments.find((m) => m.id === id);
     if (one && !this.running) this.begin(one);
+  }
+
+  /** The child comes back after `seconds` in an activity or another tab, in which the world stood still: what ran comes to its end. */
+  back(seconds: number): void {
+    this.gone = this.running !== null && seconds > RARE.menu;
   }
 
   /** The place is left. */

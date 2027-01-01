@@ -143,3 +143,18 @@ describe('a rare moment that is due', () => {
     expect(sea.may(false)).toBe(true);
   });
 });
+
+describe('coming back from an activity', () => {
+  it('lets what ran go after a while away, not after a glance', () => {
+    const left: boolean[] = [];
+    const moment = { id: 'x', met: false, cause: () => true, begin: () => undefined, step: (_: number, leave: boolean) => (left.push(leave), true), drop: () => undefined };
+    const rare = new RareMoments([moment], { get: () => ({ wait: 0, visit: 1, seen: {} }), set: () => undefined }, { had: () => false, take: () => undefined }, new LandPacer(), new Pacer(PACE.medium));
+    const free = { busy: false, port: false, taken: false };
+    rare.force('x');
+    rare.back(1);
+    rare.step(0.1, free);
+    rare.back(60);
+    rare.step(0.1, free);
+    expect(left).toEqual([false, true]);
+  });
+});

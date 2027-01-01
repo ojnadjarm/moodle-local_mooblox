@@ -1102,6 +1102,8 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       storage()?.setItem(visitKey, String(climate.visit));
     },
   }, landPacer, pacer);
+  let pausedAt = 0;
+  gate.onPause((p) => (p ? (pausedAt = Date.now()) : rare.back((Date.now() - pausedAt) / 1000)));
   const finish: SeaFinish = {
     get pending() {
       return due !== null || finale.on;

@@ -157,11 +157,13 @@ async function inCourse(rig) {
     const isl = (sec) => v.islands.findIndex((i) => i.section?.id === sec);
     const open = w.sections.filter((s) => s.available && s.id !== here && isl(s.id) >= 0);
     // Not the guide's Next: the arrival shot shows the student's own mark gone, not the guide's.
-    const own = (x) => x.available && x.id !== w.guide?.next;
+    const todo = (x) => x.available && x.completion.tracking && ![1, 2].includes(x.completion.state) && !x.completion.done;
+    const next = w.guide?.source === 'sequence' ? w.sections.flatMap((x) => x.activities).find(todo)?.id : w.guide?.next;
+    const own = (x) => x.available && x.id !== next;
     const a = open.find((s) => s.activities.some(own));
     const act = a?.activities.find(own);
     const b = open.find((s) => s.id !== a?.id) ?? null;
-    return a && act ? { course: w.courseId, act: { id: act.id, name: act.name, section: a.id, island: isl(a.id) }, island: b ? { id: b.id, name: b.name, island: isl(b.id) } : null, guide: w.guide ?? null, here } : null;
+    return a && act ? { course: w.courseId, act: { id: act.id, name: act.name, section: a.id, island: isl(a.id) }, island: b ? { id: b.id, name: b.name, island: isl(b.id) } : null, guide: next ? { next } : null, here } : null;
   });
   check(`${t}: an open activity on another island`, !!plan, JSON.stringify(plan));
   if (!plan) return ctx.close();
@@ -203,14 +205,15 @@ async function inCourse(rig) {
     await shot(page, 'arrived', rig);
   }
   const after = await pref(page);
-  s = await until(page, (x) => (x.lights === 0 || !!plan.guide?.next) && !x.goes);
   // With the mark gone the guide leads again, so in a guided course the light is the guide's.
-  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && (s.lights === 0 || !!plan.guide?.next) && !s.way && !s.goes && after === '', `${JSON.stringify(s)} pref '${after}'`);
+  const left = plan.guide ? 1 : 0;
+  s = await until(page, (x) => x.lights === left && !x.goes);
+  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && s.lights === left && !s.way && !s.goes && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
   s = await page.evaluate(signs);
-  check(`${t}: still no mark after a reload`, s.mark === null && s.lights === 0 && (await pref(page)) === '', JSON.stringify(s.mark));
+  check(`${t}: still no mark after a reload`, s.mark === null && s.lights === left && (await pref(page)) === '', JSON.stringify(s.mark));
   // Holding E on the pad underfoot (T2745): the mark stays while standing there; walking away and back clears it.
   if (live) {
     await page.evaluate((p) => window.mooblox.player.teleport(p.x + Math.sin(p.facing) * 1.4, p.z + Math.cos(p.facing) * 1.4, p.facing + Math.PI), pad);
@@ -225,8 +228,8 @@ async function inCourse(rig) {
     s = await page.evaluate(signs);
     const kept = s.mark?.activity === plan.act.id;
     await page.evaluate((p) => window.mooblox.player.teleport(p.x + Math.sin(p.facing) * 1.4, p.z + Math.cos(p.facing) * 1.4, p.facing + Math.PI), pad);
-    s = await until(page, (x) => x.mark === null && x.lights === 0);
-    check(`${t}: walking away keeps it, coming back clears it`, kept && s.mark === null && s.lights === 0, `kept ${kept}, ${JSON.stringify(s.mark)}`);
+    s = await until(page, (x) => x.mark === null && x.lights === left);
+    check(`${t}: walking away keeps it, coming back clears it`, kept && s.mark === null && s.lights === left, `kept ${kept}, ${JSON.stringify(s.mark)}`);
   }
   check(`${t}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();

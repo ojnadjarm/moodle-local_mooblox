@@ -1,30 +1,49 @@
-import { AdditiveBlending, BufferAttribute, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
+import { Color, CustomBlending, CylinderGeometry, DoubleSide, Group, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three';
 
-/** The teal of the lighthouse's beam to the marked arch. */
-const TEAL = 0x2fa39a;
+/** The beam's light: warm in its heart, the lighthouse's teal where it thins out. */
+const HEART = 0xffe9b0;
+const EDGE = 0x5fd0c4;
 
-/** The beam's cone: radius at the lamp and at the far end (m), and how bright its outer cone and core are at the lamp. */
-const CONE = { near: 0.7, far: 7, core: 0.45, glow: 0.26, coreGlow: 0.42 } as const;
+/** The beam's cone: its radius at the lamp and at the far end (m), and how strong it is at the lamp. */
+const CONE = { near: 0.5, far: 7.5, strength: 0.34 } as const;
 
-/** A unit cone along +z from the lamp (z = 0) to its far end (z = 1), alpha fading out along it (vertex alpha). */
-function cone(near: number, far: number, colour: Color, alpha: number): CylinderGeometry {
-  const g = new CylinderGeometry(far, near, 1, 14, 6, true);
-  g.translate(0, 0.5, 0);
-  g.rotateX(Math.PI / 2);
-  const pos = g.getAttribute('position');
-  const rgba = new Float32Array(pos.count * 4);
-  for (let i = 0; i < pos.count; i++) rgba.set([colour.r, colour.g, colour.b, alpha * (1 - pos.getZ(i)) ** 1.3], i * 4);
-  g.setAttribute('color', new BufferAttribute(rgba, 4));
-  return g;
-}
+/** Soft light: strongest where the eye looks through the middle of the cone, gone at its edge and at its far end. */
+const SHADER = {
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vEye;
+    varying float vAlong;
+    void main() {
+      vec4 p = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalMatrix * normal;
+      vEye = -p.xyz;
+      vAlong = position.z;
+      gl_Position = projectionMatrix * p;
+    }`,
+  fragmentShader: `
+    uniform vec3 uHeart;
+    uniform vec3 uEdge;
+    uniform float uOn;
+    varying vec3 vNormal;
+    varying vec3 vEye;
+    varying float vAlong;
+    void main() {
+      float deep = abs(dot(normalize(vNormal), normalize(vEye)));
+      float a = uOn * pow(deep, 2.2) * pow(1.0 - vAlong, 1.4) * smoothstep(0.0, 0.006, vAlong);
+      gl_FragColor = vec4(mix(uEdge, uHeart, deep * deep), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.55);
+    }`,
+};
 
 /** How fast (1/s) a swinging beam closes on its aim. */
 const SWING_RATE = 2.6;
 
-/** A lighthouse's beam at the marked course's arch: a soft teal cone from the lantern, gone with the mark; it can swing round to it. */
+/** A lighthouse's beam at the marked course's arch: a soft cone of light from the lantern, gone with the mark; it can swing round to it. */
 export class MarkBeam {
   readonly group = new Group();
-  private readonly mats: MeshBasicMaterial[] = [];
+  private readonly cone: Mesh<CylinderGeometry, ShaderMaterial>;
   private t = 0;
   private readonly goal = { yaw: 0, pitch: 0 };
   private readonly now = { yaw: 0, pitch: 0 };
@@ -34,15 +53,20 @@ export class MarkBeam {
     this.group.name = 'mark-beam';
     this.group.visible = false;
     this.group.position.set(lamp.x, lamp.y, lamp.z);
-    const glow = (): MeshBasicMaterial => {
-      const m = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: AdditiveBlending });
-      this.mats.push(m);
-      return m;
-    };
-    const outer = new Mesh(cone(CONE.near, CONE.far, new Color(TEAL), CONE.glow), glow());
-    const core = new Mesh(cone(CONE.near * 0.5, CONE.far * CONE.core, new Color(0xfff4d6), CONE.coreGlow), glow());
-    for (const m of [outer, core]) m.renderOrder = 2;
-    this.group.add(outer, core);
+    // A unit cone along +z from the lamp to its far end.
+    const g = new CylinderGeometry(CONE.far, CONE.near, 1, 20, 8, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
+    this.cone = new Mesh(g, new ShaderMaterial({
+      ...SHADER,
+      uniforms: { uHeart: { value: new Color(HEART) }, uEdge: { value: new Color(EDGE) }, uOn: { value: CONE.strength } },
+      transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    }));
+    this.cone.renderOrder = 2;
+    this.group.add(this.cone);
+  }
+
+  /** Where the beam looks now. */
+  get yaw(): number {
+    return this.now.yaw;
   }
 
   /** Aims the beam at (x, y, z), or puts it out with null. */
@@ -60,9 +84,9 @@ export class MarkBeam {
     this.group.scale.set(1, 1, length);
   }
 
-  /** Swings the beam round to its aim from `by` radians to its left (a pick's reveal). */
-  swing(by = 1.3): void {
-    this.now.yaw = this.goal.yaw - by;
+  /** Swings the beam round to its aim from yaw `from`, else from its left (a pick's reveal). */
+  swing(from = this.goal.yaw - 1.3): void {
+    this.now.yaw = from;
     this.now.pitch = this.goal.pitch;
     this.swinging = true;
   }
@@ -87,15 +111,12 @@ export class MarkBeam {
       }
       this.group.rotation.set(this.now.pitch, this.now.yaw, 0, 'YXZ');
     }
-    const k = 0.85 + 0.15 * Math.sin(this.t * 1.6);
-    for (const m of this.mats) m.opacity = k;
+    this.cone.material.uniforms['uOn']!.value = CONE.strength * (0.87 + 0.13 * Math.sin(this.t * 1.6));
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    this.group.traverse((o) => {
-      if (o instanceof Mesh) o.geometry.dispose();
-    });
-    for (const m of this.mats) m.dispose();
+    this.cone.geometry.dispose();
+    this.cone.material.dispose();
   }
 }

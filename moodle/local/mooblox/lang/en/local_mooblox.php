@@ -320,6 +320,7 @@ $string['privacy:metadata:peaklevel'] = 'The highest level the user reached.';
 $string['privacy:metadata:preference:avatar'] = 'The character the user built for the world, as JSON: version, skin tone, hairstyle and hair colour, eye shape and colour, eyebrows, mouth, glasses and outfit (top, bottom, shoes, each with a colour). Older values hold a preset body letter and shirt colour.';
 $string['privacy:metadata:preference:boat'] = 'The boat the user sails at sea: hull, sail and trim colours, sail pattern and the flag they drew.';
 $string['privacy:metadata:preference:controls'] = 'How the user gets about in the world: with the mouse and keys or the keys alone on a computer, with taps, the thumb stick or both on a touch screen; and how fast the view turns on each.';
+$string['privacy:metadata:preference:egg'] = 'Whether the dragon\'s egg in the hub is ready to hatch, because the user finished every course, or has hatched.';
 $string['privacy:metadata:preference:locked'] = 'The courses and the sections of each course the user last saw locked (one preference for the courses, one per course), so the world tells them once when one opens.';
 $string['privacy:metadata:preference:look'] = 'The cosmetics the user wears in the world: hat, outfit and pet.';
 $string['privacy:metadata:preference:mark'] = 'The one destination the user marked to be led to: the hub, a course, one of its islands or an activity. It is emptied when they get there.';

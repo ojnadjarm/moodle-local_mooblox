@@ -7,9 +7,8 @@ import type { LookPalette } from '../world/look';
 import { seededRandom } from '../world/random';
 import { makeStair, stairFlight } from '../world/stair';
 import { RAINBOW } from '../travel/keeper';
-import { landingOf, LIGHT, LIGHT_FOOT, PIER_HEAD, PORT, portPoint, type Harbour } from './ports';
+import { landingOf, PIER_HEAD, PORT, portPoint, type Harbour } from './ports';
 import { wallParts } from './harbour-wall';
-import { lighthouseParts } from './light-art';
 import { rainbowLanding } from './rainbow-landing';
 import { quayHalf } from '../world/quay-edge';
 import { gateParts, pierParts, quayParts, roseParts, STAIR_HALF } from './quay-art';
@@ -32,7 +31,7 @@ export interface PortArt {
  * A port in the Mooblox low-poly style: a stone quay on two arches, a grand stair down to a broad landing with a compass rose,
  * a pier with a round head right of the slip and the rainbow's landing left of it; a gate made of an upturned boat, cargo, a
  * bench; round it a wall with two towers, two of `beast` asleep on them. A plaza port is wider with a tall flag; the Lobby's has
- * a fish stall and a cart, and for a wall the light on the head of its lagoon.
+ * a fish stall and a cart, and no wall.
  * Without `board` the gate hangs no name (the course main island's name is on its gateway).
  */
 export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKind = PLAZA_BEAST): PortArt {
@@ -77,7 +76,7 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
     const wall = wallParts(h.radius, beast);
     place(wall.solid, true);
     place(wall.trim, false);
-  } else place(lighthouseParts().map((g) => g.translate(LIGHT.v, LIGHT_FOOT, LIGHT.u)), true);
+  }
 
   // The gate at the quay's root: two posts, the upturned boat over them, the name board under it.
   const { u: gate, half: post } = ARCH;

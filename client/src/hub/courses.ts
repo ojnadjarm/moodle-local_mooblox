@@ -1,4 +1,6 @@
 import type { EarnedPart } from '../domain/rewards';
+import type { EggState } from './dragon-egg';
+
 /** A badge the user holds in a course. */
 export interface HubTrophy {
   readonly badgeid: number;
@@ -54,6 +56,8 @@ export interface HubData {
   readonly boats: readonly EarnedPart[];
   readonly kids: readonly EarnedPart[];
   readonly mark: string;
+  /** What the child has of the dragon's egg for good. */
+  readonly egg: EggState;
 }
 
 /** Transport for the hub island. */
@@ -123,7 +127,9 @@ export function toHubData(dto: unknown): HubData {
     return list.map((b: unknown, i) => pick<EarnedPart>(b, { part: 'string', owned: 'boolean', left: 'number' }, `${key}[${i}]`));
   };
   if (typeof o['mark'] !== 'string') throw new Error('mark must be a string');
-  return { courses, paths: o['paths'], badges, boats: earned('boats'), kids: earned('kids'), mark: o['mark'] };
+  const egg = o['egg'];
+  if (egg !== '' && egg !== 'ready' && egg !== 'hatched') throw new Error(`egg is ${String(egg)}`);
+  return { courses, paths: o['paths'], badges, boats: earned('boats'), kids: earned('kids'), mark: o['mark'], egg };
 }
 
 /** What the show-off area displays: every trophy (oldest first) and the totals over all courses. */

@@ -24,7 +24,7 @@ use core_external\external_value;
 use local_mooblox\local\hub;
 
 /**
- * External function local_mooblox_get_hub: the current user's courses, course paths, badges and mark.
+ * External function local_mooblox_get_hub: the current user's courses, course paths, badges, mark and egg.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -95,6 +95,7 @@ class get_hub extends external_api {
             'boats' => get_rewards::parts_structure('the boatyard'),
             'kids' => get_rewards::parts_structure('the tailor'),
             'mark' => new external_value(PARAM_RAW, 'The user\'s mark as JSON, empty when none'),
+            'egg' => new external_value(PARAM_ALPHA, 'The egg: ready (every course was finished), hatched, or empty'),
         ]);
     }
 }

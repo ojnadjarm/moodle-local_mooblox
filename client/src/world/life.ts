@@ -32,6 +32,7 @@ import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, t
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { DragonRig, type DragonSpot } from '../hub/dragon-rig';
+import { TOWER_Z } from '../hub/tower-dragon';
 import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
 import { painterDrive, painterParts } from './trades/boat-hut';
@@ -416,11 +417,15 @@ function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (
   };
 }
 
+/** The egg hatches for a child this near (m) before it, or beside it, who has had it in view for `look` s. */
+const WATCH = { ahead: 11, aside: 4, look: 0.7 } as const;
+
 /** The great dragon, two draws; the engine leaves her out of a view without her, but not her shadow. */
 function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Mover {
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
   const rig = new DragonRig(view.kit.jointed, at, view.quality.tier !== 'low');
   const kid = { near: false, x: 0, z: 0 };
+  let seen = 0;
   for (const m of [rig.body, rig.lights]) {
     view.stage.add(m);
     precompile(view, m);
@@ -435,6 +440,15 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
     kid.z = dx * s + dz * c;
     rig.show(on, ex * c - ez * s, ex * s + ez * c, kid);
     if (on) rig.step(t, dt, kid);
+    if (at.tally.egg !== 'ready') return;
+    const ahead = kid.z - TOWER_Z;
+    viewFrustum(view.stage.camera);
+    const near = kid.near && ahead > -5 && ahead < WATCH.ahead && Math.abs(kid.x) < WATCH.aside;
+    seen = near && inView(at.x + TOWER_Z * s, at.y + 2.5, at.z + TOWER_Z * c, 0) ? seen + dt : 0;
+    if (seen > WATCH.look) rig.hatch();
+    if (!rig.hatched) return;
+    at.tally.egg = 'hatched';
+    at.onHatch?.();
   };
 }
 

@@ -41,10 +41,11 @@ import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departur
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
 import { groundY, TIERS } from './hub-island-plan';
-import { hallWalls } from './dragon-egg';
+import { hallWalls, type Tally } from './dragon-egg';
 import { inHall } from './dragon-tower';
 import { TOWER_Z } from './tower-dragon';
 import { MarkBeam } from './mark-beam';
+import { ringGuards, RingLight } from './ring-light';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
 import { BOARD_CARDS, buildHubScene, CELL } from './hub-scene';
@@ -63,6 +64,8 @@ import { ARCH_CLEAR, arrivalTint, tintFor } from '../travel/voyage-moments';
 import type { VoyageBeats } from '../travel/voyage-beats';
 
 const AVATAR_PREFERENCE = 'local_mooblox_avatar';
+/** What the child has of the dragon's egg (server side: `classes/local/egg.php`). */
+const EGG_PREFERENCE = 'local_mooblox_egg';
 const SAVE_DELAY_MS = 800;
 /** Metres from a placeholder within which E (or the prompt) picks it from the boat. */
 const ISLET_REACH = 16;
@@ -76,6 +79,9 @@ const LOOK_RATE = 1.4;
 const KEEP_R = 110;
 /** Metres past an arch a voyage under it heads for. */
 const THROUGH = 30;
+/** How many courses there are, and how many are finished. */
+const tallyOf = (courses: HubData['courses']): Tally => ({ all: courses.length, done: courses.filter((c) => c.state === 'done').length });
+
 /** The hub island: the sea's home island with its one port, the student's boat moored, and the hub's fixtures round the quay. */
 export class HubPlace implements Place {
   readonly id = 'hub';
@@ -132,7 +138,7 @@ export class HubPlace implements Place {
       homeName: s.hub_port,
       controls: ctx.controls,
       clear: clearGround,
-      home: hubIsland({ all: hub.courses.length, done: hub.courses.filter((c) => c.state === 'done').length }),
+      home: hubIsland({ ...tallyOf(hub.courses), egg: hub.egg }, () => gateway.savePreference(EGG_PREFERENCE, 'hatched')),
       ...(this.foot ? { keeper: 0 } : {}),
       away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
       rocks: (home) => {
@@ -186,6 +192,13 @@ export class HubPlace implements Place {
     walls.updateMatrixWorld(true);
     view.collider.addStatic({ collider: BvhCollider.fromMeshes([walls]), bounds: new Box3().setFromObject(walls), open: () => inHall(player.body.position.x - lawn.x, player.body.position.z - lawn.z) });
     walls.geometry.dispose();
+    // The light's stair and lookout have open sides: a child does not fall off, the camera passes.
+    const rails = new Mesh(mergeGeometries(ringGuards())!);
+    rails.position.set(port.light.x, 0, port.light.z);
+    rails.rotation.y = port.yaw;
+    rails.updateMatrixWorld(true);
+    view.collider.addStatic({ collider: BvhCollider.fromMeshes([rails]), bounds: new Box3().setFromObject(rails), open: () => true });
+    rails.geometry.dispose();
     scene.signs.paint(signs(s, hub, path));
     let clock = 0;
     view.onFrame((dt) => (scene.near(view.stage.camera.position, PLACE_DETAIL[view.quality.tier][1]), showcase.update((clock += dt))));
@@ -373,7 +386,9 @@ function startHorizon(
   view.stage.add(arches.group);
   // The harbour light on the lagoon's arm lights the way to the marked course's arch.
   const beam = new MarkBeam(sea.ports[0]!.light);
+  const ring = new RingLight(sea.ports[0]!, tallyOf(courses), view.kit);
   view.stage.add(beam.group);
+  view.stage.add(ring.group);
   // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
   const far = new FarBeam();
   view.stage.add(far.group);
@@ -394,7 +409,7 @@ function startHorizon(
     far.show(null);
     if (c === null || !open(c)) return beats.end();
     beats.begin(`course:${c}`, quiet);
-    beats.request('reveal', () => beam.swing());
+    beats.request('reveal', () => beam.swing(ring.yaw));
   };
   loader.want(open(picked() ?? -1) ? picked() : null);
   // Back by boat: the sky turns as the student sails in.
@@ -508,6 +523,7 @@ function startHorizon(
     }
     beats.step(dt, !mark || Math.hypot(boat.x - mark.x, boat.z - mark.z) > ARCH_CLEAR);
     beam.update(dt);
+    ring.update(dt, mark ? beam.yaw : null);
     far.update(dt);
   });
 
@@ -566,6 +582,7 @@ function startHorizon(
       islet.element.remove();
       arches.dispose();
       beam.dispose();
+      ring.dispose();
       far.dispose();
     },
   };

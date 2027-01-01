@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.122 (the hub gets its great dragon, alive on her tower, and in the hall at its foot the egg that cracks as the courses are finished)';
-$plugin->version = 2027010119;
+$plugin->release = '0.3.123 (a brass-ringed lighthouse on the lagoon walk turns to the marked course, and the egg hatches when every course is finished)';
+$plugin->version = 2027010120;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

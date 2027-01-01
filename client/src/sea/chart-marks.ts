@@ -114,12 +114,13 @@ export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, g: nu
   }
 }
 
-/** A red-white lighthouse standing on its rock at (x, y); lit: a warm glow and rays from the lantern. */
+/** The ring light on its rock at (x, y): a stone tower with a teal skirt roof, the lamp in its brass ring; lit: a warm glow and rays from the lamp. */
 export function lighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, g: number, u: number, lit: boolean): void {
   const hgt = Math.max(9 * u, g * 1.15);
   const wb = hgt * 0.36;
   const wt = hgt * 0.24;
-  const lampY = y - hgt - hgt * 0.1;
+  const lampY = y - hgt * 1.12;
+  const ring = hgt * 0.3;
   if (lit) {
     const glow = ctx.createRadialGradient(x, lampY, 0, x, lampY, hgt * 1.3);
     glow.addColorStop(0, 'rgba(255, 214, 90, 0.85)');
@@ -151,24 +152,32 @@ export function lighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, 
     ctx.lineTo(x + l * half(y1), y1);
     ctx.closePath();
   };
-  const bands = [0, 0.3, 0.55, 0.8, 1].map((f) => y - hgt * f);
-  for (let k = 0; k < 4; k++) {
-    const red = k % 2 === 1;
-    body(-1, 0, bands[k]!, bands[k + 1]!);
-    ctx.fillStyle = red ? INK.red : '#f7f4ec';
+  const shape = (colour: string, pts: readonly (readonly [number, number])[]): void => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * hgt, y - py * hgt) : ctx.moveTo(x + px * hgt, y - py * hgt)));
+    ctx.closePath();
+    ctx.fillStyle = colour;
     ctx.fill();
-    body(0, 1, bands[k]!, bands[k + 1]!);
-    ctx.fillStyle = red ? INK.redDark : '#d9d4c8';
-    ctx.fill();
-  }
-  ctx.fillStyle = lit ? '#ffd65a' : '#e6dfc8';
-  ctx.fillRect(x - wt * 0.45, y - hgt - hgt * 0.17, wt * 0.9, hgt * 0.17);
+  };
+  shape('#c8902c', [[-0.025, 0.7], [0.025, 0.7], [0.025, 0.84], [-0.025, 0.84]]);
+  body(-1, 0, y, y - hgt * 0.66);
+  ctx.fillStyle = '#f3e7cc';
+  ctx.fill();
+  body(0, 1, y, y - hgt * 0.66);
+  ctx.fillStyle = '#d8c6a2';
+  ctx.fill();
+  shape('#f3e7cc', [[-0.13, 0.52], [0, 0.52], [0, 0.72], [-0.22, 0.72]]);
+  shape('#d8c6a2', [[0.13, 0.52], [0, 0.52], [0, 0.72], [0.22, 0.72]]);
+  shape('#2fa39a', [[-0.25, 0.32], [0, 0.32], [0, 0.48], [-0.14, 0.48]]);
+  shape('#1f7a78', [[0.25, 0.32], [0, 0.32], [0, 0.48], [0.14, 0.48]]);
   ctx.beginPath();
-  ctx.moveTo(x - wt * 0.7, y - hgt - hgt * 0.16);
-  ctx.lineTo(x, y - hgt - hgt * 0.38);
-  ctx.lineTo(x + wt * 0.7, y - hgt - hgt * 0.16);
-  ctx.closePath();
-  ctx.fillStyle = INK.red;
+  ctx.arc(x, lampY, ring, 0, Math.PI * 2);
+  ctx.strokeStyle = '#c8922f';
+  ctx.lineWidth = Math.max(1.2 * u, hgt * 0.09);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, lampY, ring * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = lit ? '#ffd65a' : '#e6dfc8';
   ctx.fill();
 }
 

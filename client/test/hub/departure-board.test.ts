@@ -44,10 +44,10 @@ describe('boardRows', () => {
 });
 
 describe('toHubData', () => {
-  const wire = { courses: [{ ...base, extra: 1 }], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: [{ part: 'fox', owned: false, left: 2 }], kids: [{ part: 'cape', owned: true, left: 0 }], mark: 'c3' };
+  const wire = { courses: [{ ...base, extra: 1 }], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: [{ part: 'fox', owned: false, left: 2 }], kids: [{ part: 'cape', owned: true, left: 0 }], mark: 'c3', egg: 'ready' };
 
   it('keeps the rows, their state and reason, the badges and the mark', () => {
-    expect(toHubData(wire)).toEqual({ courses: [base], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: wire.boats, kids: wire.kids, mark: 'c3' });
+    expect(toHubData(wire)).toEqual({ courses: [base], paths: [], badges: [{ ...trophy, courseid: 3 }], boats: wire.boats, kids: wire.kids, mark: 'c3', egg: 'ready' });
   });
 
   it('refuses a broken payload', () => {
@@ -55,6 +55,7 @@ describe('toHubData', () => {
     expect(() => toHubData({ ...wire, courses: [{ ...base, reason: 1 }] })).toThrow('courses[0].reason');
     expect(() => toHubData({ ...wire, badges: [trophy] })).toThrow('badges[0].courseid');
     expect(() => toHubData({ ...wire, mark: null })).toThrow('mark');
+    expect(() => toHubData({ ...wire, egg: 'eaten' })).toThrow('egg');
     expect(() => toHubData(null)).toThrow('not an object');
   });
 });

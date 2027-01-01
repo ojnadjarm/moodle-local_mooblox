@@ -26,6 +26,7 @@ import { dragonTower, hallStones } from '../../src/hub/dragon-tower';
 import { castleParts, stumpParts } from '../../src/hub/hub-finds';
 import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import { mazeParts } from '../../src/hub/hub-maze';
+import { ringTower } from '../../src/hub/ring-light';
 import { theatreParts } from '../../src/hub/hub-theatre';
 import { anglerHut, wharfParts } from '../../src/hub/hub-wharf';
 import type { ShopParts } from '../../src/hub/hub-shops';
@@ -363,6 +364,7 @@ describe('coplanar shops (T2812)', () => {
     ['hub angler hut', anglerHut(CAMPUS.palette)],
     ['hub theatre', theatreParts(CAMPUS.palette)],
     ["hub dragon's hall", { solid: hallStones(), trim: [] }],
+    ['hub lighthouse', { solid: [ringTower().solid], trim: [ringTower().trim] }],
     ['hub stump', stumpParts()],
     ['hub sand castle', castleParts()],
     ['hub maze', { solid: maze.near, trim: [...maze.loose, ...maze.floor] }],

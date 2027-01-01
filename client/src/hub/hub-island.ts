@@ -24,6 +24,7 @@ import { dragonTower, dragonWay, PAVED } from './dragon-tower';
 import { kettle, kettleFar, SPOUT, storyFar, storyHouse, weatherFar, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
+import { RING_DISCS, ringTower } from './ring-light';
 import { APRON, BEACH, BLOSSOM, BOTTLE, CAMP, CASTLE, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, MAZE, PARK, PLAZA, PROMENADE, STAGE, STUMP, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
 import { dragonGuards, DRAGON_DISCS, TOWER_Z } from './tower-dragon';
 import { rowR, THEATRE, theatreFar, theatreParts } from './hub-theatre';
@@ -37,14 +38,14 @@ const DEG = Math.PI / 180;
 const ROCK_TINT = 0xf0e2f4;
 /** The walks' lamps: the walk and the corner of it each stands by. */
 const LAMPS = [[0, 4], [0, 14], [0, 27], [1, 4], [1, 14], [1, 24], [1, 34], [1, 45]] as const;
-/** Benches beyond the town, and what each looks at: the lagoon from the arm's head, the sea from the back and from the wood, the maze across the walk. */
+/** Benches beyond the town, and what each looks at: the lagoon from before its light, the sea from the back and from the wood, the maze across the walk. */
 const VIEWS: readonly (readonly [UV, UV])[] = [
-  [{ u: 44.6, v: 22.8 }, { u: 0, v: 0 }],
+  [{ u: 40.6, v: 28.5 }, { u: 0, v: 0 }],
   [{ u: -38.5, v: 36 }, { u: -45, v: 80 }],
   [{ u: -72.6, v: -1 }, { u: -120, v: -1 }],
   [{ u: -46.4, v: -23.6 }, { u: -45.4, v: -37.4 }],
 ];
-const ROCKS: readonly UV[] = [{ u: 49.5, v: 31 }, { u: 36.5, v: 42.2 }, { u: 3, v: 49.4 }, { u: -40, v: 38 }, { u: -75, v: 11 }, { u: -76, v: -1.5 }, { u: -63.5, v: -34 }, { u: -53, v: -42 }, { u: -31, v: -45 }];
+const ROCKS: readonly UV[] = [{ u: 49.5, v: 31 }, { u: 47.3, v: 19.3 }, { u: 49.7, v: 19.6 }, { u: 51.5, v: 20.9 }, { u: 36.5, v: 42.2 }, { u: 3, v: 49.4 }, { u: -40, v: 38 }, { u: -75, v: 11 }, { u: -76, v: -1.5 }, { u: -63.5, v: -34 }, { u: -53, v: -42 }, { u: -31, v: -45 }];
 /** What the sea memory keeps of the finds, and the way the maze's chest faces: to who comes in between the dragon's head and tail. */
 const FIND = { chest: -1, star: -2, bottle: -3 } as const;
 const MAZE_FACE = WAYS.dragon * DEG;
@@ -58,13 +59,13 @@ const ROOMS = [
 const SEAT = 0.55;
 const STOOL = 0.45;
 
-/** The hub's own island: a harbour town at the root of a lagoon, with its own coast and the dragon's ground behind it, built by plan instead of the course designer; `tally`: what her egg shows. */
-export function hubIsland(tally: Tally = { all: 0, done: 0 }): HomeIsland {
+/** The hub's own island: a harbour town at the root of a lagoon, with its own coast and the dragon's ground behind it, built by plan instead of the course designer; `tally`: what her egg shows; `onHatch`: the child saw it hatch. */
+export function hubIsland(tally: Tally = { all: 0, done: 0 }, onHatch?: () => void): HomeIsland {
   return {
     radius: HUB_ISLAND_R,
     shape: hubShape,
     land: (port) => hubLand(port),
-    design: (layout, port, p) => new Town(port, p, tally).build(layout),
+    design: (layout, port, p) => new Town(port, p, tally, onHatch).build(layout),
   };
 }
 
@@ -94,6 +95,7 @@ class Town {
     private readonly port: Harbour,
     private readonly p: LookPalette,
     private readonly tally: Tally,
+    private readonly onHatch?: () => void,
   ) {
     this.world = (q) => portPoint(port, q.u, q.v);
   }
@@ -105,6 +107,7 @@ class Town {
     this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [], blockers: [], wide: true, kerbs: [] };
     this.fixtures();
     this.dragon();
+    this.light();
     this.houses();
     this.shops();
     this.wharf();
@@ -139,7 +142,7 @@ class Town {
       decks: this.decks,
       fishing: this.stands,
       finds: this.finds,
-      dragon: { ...this.world(TIERS[0]!), y: TIERS[0]!.y, yaw: this.port.yaw, tally: this.tally },
+      dragon: { ...this.world(TIERS[0]!), y: TIERS[0]!.y, yaw: this.port.yaw, tally: this.tally, onHatch: this.onHatch },
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [],
       stairs: hill.stairs,
@@ -159,7 +162,7 @@ class Town {
     const { treasury, hall, ...one } = FIXTURES;
     for (const s of [...Object.values(one), ...treasury]) this.take(s, s.clear, true);
     this.take(hall, HALL_R + 0.4, true);
-    this.take(LIGHT, 2, true);
+    for (const [a, d, r] of RING_DISCS) this.take(at(LIGHT, a * DEG, d), r, true);
     for (const shop of [...Object.values(SHOPS), ...Object.values(HOUSES)]) {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
@@ -174,6 +177,13 @@ class Town {
     this.raise('dragon', put([inTower(dragonTower()), ...dragonWay(TOWER_Z + PAVED - 0.3, ground.r - 0.3)]), []);
     this.district.blockers.push(...put([inTower(eggGuard()), ...dragonGuards()]));
     for (const [x, z, r] of DRAGON_DISCS) this.take({ u: ground.u + z, v: ground.v + x }, r, true);
+  }
+
+  /** The ring light's tower at the end of the lagoon walk (its ring turns: `hub-place.ts`). */
+  private light(): void {
+    const { solid, trim, far } = ringTower();
+    const put = (g: BufferGeometry): BufferGeometry[] => this.stand({ ...LIGHT, turn: 0 }, [g]);
+    this.raise('light', put(solid), put(trim), put(far));
   }
 
   /** The Story House, the Weather House and the Kettle: built where they stand, the moving parts of all three in one rig. */

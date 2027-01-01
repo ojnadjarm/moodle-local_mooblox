@@ -1,9 +1,10 @@
-import { Bone, BufferAttribute, DetachedBindMode, Euler, Matrix4, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
+import { Bone, BufferAttribute, DetachedBindMode, Matrix4, MeshBasicMaterial, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SKINNED_DEPTH } from '../world/depth-materials';
 import type { Kid } from '../world/clockwork';
 import { DOOR_SIZE, HALL, hallShell, inHall } from './dragon-tower';
 import { eggHall, type Tally } from './dragon-egg';
+import { about, bowAt, HATCH, Hatching } from './hatchling';
 import { BONE, HEAD, JAW, LID_LINE, PIVOT, SKULL, TOWER_Z, towerDragon } from './tower-dragon';
 
 /** Where the great dragon stands, and how many of the child's courses her egg shows as finished. */
@@ -13,6 +14,8 @@ export interface DragonSpot {
   readonly z: number;
   readonly yaw: number;
   readonly tally: Tally;
+  /** The egg has hatched before the child's eyes. */
+  readonly onHatch?: (() => void) | undefined;
 }
 
 /** Her middle over the lawn and her reach (m), wings and tail with it. */
@@ -22,6 +25,8 @@ const BREATH = 6.5;
 const SEES = 26;
 /** How far her head turns to each side of rest, nods to a child close by and lifts off one right under it (rad), and how fast she follows (1/s). */
 const TURN = { left: 0.16, right: 0.06, nod: 0.05, lift: -0.04, rate: 0.9 } as const;
+/** How far she bows to her young one (rad). */
+const BOW = 0.1;
 /** Seconds from one blink to the next, and how long one takes. */
 const BLINK = { every: 7.3, take: 0.42 } as const;
 /** How much of the eye the lid covers at rest, and with a child close by. */
@@ -38,7 +43,7 @@ const lidFrame = (s: number): Matrix4 => {
   return new Matrix4().makeBasis(a, n.clone().cross(a), n).setPosition(s * LID_LINE.at[0], LID_LINE.at[1], LID_LINE.at[2]);
 };
 const LIDS = [-1, 1].map((s) => { const f = lidFrame(s); return { on: SKULL.clone().multiply(f), off: f.invert().multiply(UNSKULL) }; });
-const [M, R, Q, E, S, T] = [new Matrix4(), new Matrix4(), new Quaternion(), new Euler(0, 0, 0, 'YXZ'), new Vector3(), new Vector3()];
+const [M, R] = [new Matrix4(), new Matrix4()];
 
 /** A slow swing that is at rest most of the time: one sway of `take` s every `every` s. */
 const sway = (t: number, every: number, take: number): number => { const k = (t % every) / take; return k < 1 ? Math.sin(k * 2 * Math.PI) * Math.sin(k * Math.PI) : 0; };
@@ -51,6 +56,7 @@ export class DragonRig {
   private readonly bones = Object.keys(BONE).map(() => new Bone());
   private readonly glow: MeshBasicMaterial;
   private readonly eyes: number;
+  private readonly young: Hatching | null;
   private open = false;
   /** How much of the hall's wall stands. */
   private wall = 1;
@@ -61,6 +67,7 @@ export class DragonRig {
 
   constructor(material: Material, at: DragonSpot, casts: boolean) {
     const { solid, lights } = towerDragon();
+    this.young = at.tally.egg ? new Hatching(at.tally.egg === 'hatched') : null;
     this.glow = new MeshBasicMaterial({ vertexColors: true });
     this.eyes = lights.getAttribute('position').count;
     const skeleton = new Skeleton([...this.bones], this.bones.map(() => new Matrix4()));
@@ -80,7 +87,7 @@ export class DragonRig {
     this.body.receiveShadow = true;
     this.body.castShadow = casts;
     this.body.customDepthMaterial = SKINNED_DEPTH;
-    this.lights = rig(mergeGeometries([lights, bound(eggHall(at.tally).translate(0, 0, TOWER_Z), BONE.still)])!, this.glow, 'dragon-lights');
+    this.lights = rig(mergeGeometries([lights, eggHall(at.tally).translate(0, 0, TOWER_Z)])!, this.glow, 'dragon-lights');
   }
 
   /** Poses her at time `t` (s): she breathes, and follows a child before her with her eyes, and a little with her head. */
@@ -102,7 +109,8 @@ export class DragonRig {
     about(b[BONE.chest]!.matrixWorld, PIVOT.chest, 0, 0, 0, 1 + 0.035 * out);
     about(b[BONE.neck]!.matrixWorld, PIVOT.neck, this.yaw * 0.3, -0.012 * out, 0);
     const head = b[BONE.head]!.matrixWorld;
-    about(M, HEAD.at, this.yaw * 0.7, this.nod + 0.014 * out, this.yaw * -0.3);
+    const bow = this.young ? BOW * bowAt(this.young.h) : 0;
+    about(M, HEAD.at, this.yaw * 0.7, this.nod + bow + 0.014 * out, this.yaw * -0.3);
     head.multiplyMatrices(b[BONE.neck]!.matrixWorld, M);
     // Her jaw and everything in her face turn in her skull's own frame.
     about(R, [0, JAW.y, JAW.z], 0, -0.05 * out, 0);
@@ -122,7 +130,18 @@ export class DragonRig {
     about(b[BONE.tail]!.matrixWorld, PIVOT.tail, 0.14 * sway(t, 19, 9), 0, 0.06 * sway(t + 1.2, 19, 9));
     this.wall += ((this.open ? WALL_DOWN : 1) - this.wall) * (1 - Math.exp(-9 * dt));
     b[BONE.wall]!.matrixWorld.makeScale(1, this.wall, 1);
+    this.young?.step(t, dt, kid, blink(t * 1.3 + 3), b);
     this.glow.color.setScalar(0.96 + 0.1 * (1 - out));
+  }
+
+  /** Starts the hatching (once). */
+  hatch(): void {
+    this.young?.start();
+  }
+
+  /** Whether the egg is open. */
+  get hatched(): boolean {
+    return !!this.young && this.young.h > HATCH.seen;
   }
 
   /** Shows her to an eye at (`x`, `z`) in her frame, the hall with its egg not from behind her; its wall is down while it stands between the eye and a child inside. */
@@ -140,15 +159,6 @@ export class DragonRig {
     this.glow.dispose();
     this.body.skeleton.dispose();
   }
-}
-
-/** Sets `m` to a turn (and scale) about the point `p`. */
-function about(m: Matrix4, p: readonly number[], yaw: number, nod: number, tilt: number, k = 1): Matrix4 {
-  m.makeRotationFromQuaternion(Q.setFromEuler(E.set(nod, yaw, tilt)));
-  if (k !== 1) m.scale(S.setScalar(k));
-  T.set(p[0]!, p[1]!, p[2]!);
-  S.copy(T).applyMatrix4(m);
-  return m.setPosition(T.x - S.x, T.y - S.y, T.z - S.z);
 }
 
 /** How far the lids are down for a blink at time `t`: 0 up, 1 shut. */

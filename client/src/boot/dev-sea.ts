@@ -60,5 +60,5 @@ function devChart(n: number, course: number, root: HTMLElement, world: () => Wor
     return { id, fullname: i === 0 ? world().courseName : `Course ${i + 1}`, summary: '', image: '', progress: 0, completed: state === 'done', lastaccess: 0, url: '', xp: 0, level: 1, gems: 0, gemstotal: 0, crystals: 0, stars: 0, trophies: [], state, reason: state === 'locked' ? 'After “Course 2” is finished' : '' };
   });
   const marks = new Marks(new MarkStore('', async () => undefined), root, (d) => JSON.stringify(d));
-  return courseChartLink({ course, hubName: 'Mooblox Harbour', hub: async () => ({ courses, paths: [], badges: [], boats: [], kids: [], mark: '' }), world, marks: () => marks });
+  return courseChartLink({ course, hubName: 'Mooblox Harbour', hub: async () => ({ courses, paths: [], badges: [], boats: [], kids: [], mark: '', egg: '' }), world, marks: () => marks });
 }

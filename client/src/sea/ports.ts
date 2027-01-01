@@ -3,7 +3,6 @@ import { quayHalf } from '../world/quay-edge';
 import { PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
 import { openWay, type Shore } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
-import { LIGHTHOUSE } from './light-art';
 
 /**
  * A port's plan in its own frame (metres): `u` out from the rim along its yaw, `v` to the right. A cut-stone quay to `quay`,
@@ -256,7 +255,7 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
       ring(WHARF.to - WHARF.end.half, aside, WHARF.end.half + 0.55 + BOW - NARROW / 2);
       for (const [v, r] of [[-31, 4.9], [-35.5, 3.4], [-39, 1.6]] as const) ring(WHARF.hut.u, v, r + BOW);
     }
-    const light = kind === 'lobby' ? { ...LIGHT, y: LIGHT_FOOT + LIGHTHOUSE.lampY } : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
+    const light = kind === 'lobby' ? LIGHT : { ...onTower(-1, 0, MOUTH.bowl.z), y: MOUTH.bowl.y + 0.6 };
     return {
       island: p.island,
       radius: c.radius,
@@ -274,9 +273,8 @@ export function harbours(l: WorldLayout, sites: readonly PortSite[] = portSites(
   });
 }
 
-/** Where the Lobby's harbour light stands, on the head of the lagoon's arm, and its foot's height. */
-export const LIGHT = { u: 49, v: 24 } as const;
-export const LIGHT_FOOT = 0;
+/** Where the Lobby's harbour light stands, on the head of the lagoon's arm, and how high its lamp is. */
+export const LIGHT = { u: 47.5, v: 24.5, y: 10.7 } as const;
 
 export function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));

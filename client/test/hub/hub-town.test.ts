@@ -79,7 +79,7 @@ describe('the hub town', () => {
 
   it('keeps a light on the arm for the beam to the marked course', () => {
     const q = toPort(port, port.light.x, port.light.z);
-    expect([q.u, q.v].map(Math.round)).toEqual([LIGHT.u, LIGHT.v]);
+    expect([q.u, q.v].map((x) => Math.round(x * 10) / 10)).toEqual([LIGHT.u, LIGHT.v]);
     expect(onIsland(LIGHT, 1)).toBe(true);
   });
 
@@ -138,7 +138,7 @@ describe('the land beyond the town', () => {
       const d = Math.hypot(b.u - a.u, b.v - a.v);
       for (const side of [-1, 0, 1]) expect(reach({ u: a.u - ((b.v - a.v) / d) * side, v: a.v + ((b.u - a.u) / d) * side }), `${a.u},${a.v} ${side}`).toBe(true);
     }
-    for (const h of HEADS) expect(reach({ u: h.u - 1.5, v: h.v + 1 })).toBe(true);
+    for (const h of HEADS) expect(reach({ u: h.u - h.r * 0.52, v: h.v + h.r * 0.62 })).toBe(true);
     expect(reach({ u: CAMP.fire.u - 2.8, v: CAMP.fire.v })).toBe(true);
   });
 

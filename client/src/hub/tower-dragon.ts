@@ -17,7 +17,7 @@ const CREST = { hi: 0xffbc4a, lo: 0xff9f35 } as const;
 const PLATE = { hi: 0xffc964, lo: 0xf7b552, lip: 0xb5602a } as const;
 const WEB = [RED.web, RED.webLo, 0xe07a2a, 0xd86c26] as const;
 
-export const BONE = { still: 0, chest: 1, neck: 2, head: 3, jaw: 4, armL: 5, armR: 6, handL: 7, handR: 8, tail: 9, lidL: 10, lidR: 11, eyeL: 12, eyeR: 13, wall: 14 } as const;
+export const BONE = { still: 0, chest: 1, neck: 2, head: 3, jaw: 4, armL: 5, armR: 6, handL: 7, handR: 8, tail: 9, lidL: 10, lidR: 11, eyeL: 12, eyeR: 13, wall: 14, egg: 15, cap: 16, shellL: 17, shellR: 18, shellB: 19, pup: 20, pupHead: 21, pupLidL: 22, pupLidR: 23, pupEyes: 24, pupWingL: 25, pupWingR: 26, pupTail: 27 } as const;
 /** How strongly each bone holds a vertex; the rest of it holds still. */
 type Hold = readonly (readonly [number, number])[];
 
@@ -33,7 +33,7 @@ const ease = (a: number, b: number, t: number): number => { const k = Math.min(1
 const round = (deg: number, r: number, y: number): Vector3 => new Vector3(Math.cos(deg * DEG) * r, y, TOWER_Z + Math.sin(deg * DEG) * r);
 
 /** Gives every vertex of `parts` the bones that hold it. */
-function held(parts: readonly BufferGeometry[], hold: (p: Vector3, t: number) => Hold): BufferGeometry {
+export function held(parts: readonly BufferGeometry[], hold: (p: Vector3, t: number) => Hold): BufferGeometry {
   const g = join(parts.map((q) => (q.index ? q.toNonIndexed() : q)));
   const along = parts.flatMap((q) => (q.userData['t'] as number[] | undefined) ?? new Array<number>(q.getAttribute('position').count).fill(0));
   const [pos, n] = [g.getAttribute('position'), g.getAttribute('position').count];
@@ -279,9 +279,9 @@ function hung(g: BufferGeometry, low: (y: number) => boolean): BufferGeometry {
 /** From her skull's frame, held by her head, or by her jaw where `hung`. */
 const inHead = (parts: readonly BufferGeometry[]): BufferGeometry => held(parts, (_, t) => [[t ? BONE.jaw : BONE.head, 1]]).applyMatrix4(SKULL);
 /** The lids when shut, and the line under the brow they come down from: a point on it, the way along it and the way up (her right eye). */
-const LID = [[0.66, 0.74, 1.47], [1.02, 0.58, 1.02], [1.56, 0.98, 0.34], [1.2, 1.3, 0.92], [0.78, 1.12, 1.42]] as const;
+export const LID = [[0.66, 0.74, 1.47], [1.02, 0.58, 1.02], [1.56, 0.98, 0.34], [1.2, 1.3, 0.92], [0.78, 1.12, 1.42]] as const;
 export const LID_LINE = { at: [1.12, 1.22, 0.96], along: [0.58, 0.16, -0.8], up: [0.1, 0.98, 0.17] } as const;
-const EYE = [[0.72, 0.8, 1.4], [1.02, 0.66, 1.02], [1.5, 1.02, 0.4], [1.12, 1.16, 0.96]] as const;
+export const EYE = [[0.72, 0.8, 1.4], [1.02, 0.66, 1.02], [1.5, 1.02, 0.4], [1.12, 1.16, 0.96]] as const;
 const FIRE = [0xfff0b0, 0xffc04a, 0xff7a22, 0xc23a18, 0x6e1f26] as const;
 
 /** Her head, jaws open, eyes narrow under the brow: `solid` in the day's light, `lights` shine. */
@@ -341,7 +341,7 @@ function skull(): { readonly solid: BufferGeometry[]; readonly lights: BufferGeo
 }
 
 /** `g` painted `k` times as bright. */
-function bright(g: BufferGeometry, k: number): BufferGeometry {
+export function bright(g: BufferGeometry, k: number): BufferGeometry {
   const c = g.getAttribute('color');
   for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
   return g;

@@ -1,10 +1,10 @@
 import { Box3, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { describe, expect, it } from 'vitest';
-import { eggGuard, hallWalls, opened } from '../../src/hub/dragon-egg';
+import { eggGuard, hallWalls, opened, type EggState } from '../../src/hub/dragon-egg';
 import { DragonRig } from '../../src/hub/dragon-rig';
 import { inHall } from '../../src/hub/dragon-tower';
-import { dragonGuards, TOWER_Z } from '../../src/hub/tower-dragon';
+import { BONE, dragonGuards, TOWER_Z } from '../../src/hub/tower-dragon';
 import { BvhCollider } from '../../src/player/collider';
 import { CompositeCollider } from '../../src/player/composite-collider';
 
@@ -24,6 +24,10 @@ describe("the dragon's egg", () => {
       }
     }
     expect(open(0, 0)).toBe(0);
+  });
+
+  it('is open all over once every course was finished, whatever is added later', () => {
+    for (const egg of ['ready', 'hatched'] as const) expect(opened({ all: 5, done: 2, egg }).length).toBe(open(1, 1));
   });
 });
 
@@ -76,5 +80,45 @@ describe('the great dragon', () => {
       }
     }
     rig.dispose();
+  });
+});
+
+describe('her young one', () => {
+  const rig = (egg: EggState): DragonRig => new DragonRig(new MeshBasicMaterial(), { x: 0, y: 0, z: 0, yaw: 0, tally: { all: 2, done: 2, egg } }, false);
+  const kid = { near: true, x: 0, z: TOWER_Z + 6 };
+
+  it('waits in the egg until it is told, then is out once and for good', () => {
+    const r = rig('ready');
+    for (let t = 0; t < 20; t += 0.1) r.step(t, 0.1, kid);
+    expect(r.hatched).toBe(false);
+    r.hatch();
+    for (let t = 20; t < 40; t += 0.1) r.step(t, 0.1, kid);
+    expect(r.hatched).toBe(true);
+    r.dispose();
+    const later = rig('hatched');
+    later.step(0, 0.1, kid);
+    expect(later.hatched).toBe(true);
+    later.dispose();
+  });
+
+  it('never reaches past the ring a kid walks round the nest', () => {
+    const r = rig('ready');
+    const lights = r.lights;
+    const pos = lights.geometry.getAttribute('position');
+    const bone = lights.geometry.getAttribute('skinIndex');
+    const own = Array.from({ length: pos.count }, (_, i) => i).filter((i) => bone.getX(i) >= BONE.cap);
+    const v = new Vector3();
+    let [far, who] = [0, ''];
+    r.hatch();
+    for (let t = 0; t < 14; t += 0.4) {
+      r.step(t, 0.4, kid);
+      for (const i of own) {
+        lights.applyBoneTransform(i, v.fromBufferAttribute(pos, i));
+        const d = Math.hypot(v.x, v.z - TOWER_Z);
+        if (d > far) [far, who] = [d, `bone ${bone.getX(i)} at ${t.toFixed(1)}`];
+      }
+    }
+    expect(far, who).toBeLessThan(3.2);
+    r.dispose();
   });
 });

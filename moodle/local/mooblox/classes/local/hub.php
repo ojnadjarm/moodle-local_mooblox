@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/badgeslib.php');
 
 /**
- * The hub payload of a student: their courses in site order, the course paths they take, their badges, boat parts and mark.
+ * The hub payload of a student: their courses in site order, the course paths they take, their badges, boat parts, mark and egg.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -39,7 +39,7 @@ final class hub {
      *
      * @param int $userid user id
      * @param flow_source|null $flow Path flow reader
-     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, mark, boats, kids
+     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, mark, egg, boats, kids
      */
     public static function build(int $userid, ?flow_source $flow = null): array {
         global $DB;
@@ -72,6 +72,7 @@ final class hub {
             'paths' => $paths,
             'badges' => self::badges($userid),
             'mark' => mark::get($userid),
+            'egg' => egg::of($userid, $courses),
         ] + showpieces::shown($userid, (bool) $rewarded);
     }
 

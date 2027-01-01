@@ -1,6 +1,7 @@
 import fixture from '../../test/fixtures/get_world_e2e90.json';
 import { toWorld } from '../domain/mapper';
 import type { HubData, HubRow } from '../hub/courses';
+import type { EggState } from '../hub/dragon-egg';
 import { HubPlace } from '../hub/hub-place';
 import type { AjaxGateway } from '../moodle/ajax-gateway';
 import { FakeGateway } from '../moodle/fake-gateway';
@@ -49,10 +50,12 @@ const trophies = Number(params.get('trophies') ?? 3);
 const locked = Number(params.get('locked') ?? 0);
 const courses = fakeCourses(n, done, trophies).map((c, i): HubRow => (i >= n - locked ? { ...c, state: 'locked', reason: `After “${NAMES[0]}” is finished` } : c));
 const MARK = 'mooblox-dev-mark';
+// `?egg=ready` the egg hatches, `?egg=hatched` the baby is there; else as the courses say.
+const egg = (params.get('egg') ?? (n > 0 && done >= n ? 'ready' : '')) as EggState;
 // `?path=N`: the first N courses are a course path, in site order (the chart's route).
 const pathN = Math.min(n, Number(params.get('path') ?? 0));
 const paths = pathN ? [{ id: 1, name: 'Path', steps: courses.slice(0, pathN).map((c, i) => ({ courseid: c.id, name: c.fullname, order: i, state: 'open', reason: '', enforced: false, enter: true, progress: 0 })), links: courses.slice(1, pathN).map((c, i) => ({ from: courses[i]!.id, to: c.id })) }] : [];
-const hub: HubData = { courses, paths, badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), boats: [], kids: [], mark: localStorage.getItem(MARK) ?? '' };
+const hub: HubData = { courses, paths, badges: courses.flatMap((c) => c.trophies.map((t) => ({ ...t, courseid: c.id }))), boats: [], kids: [], mark: localStorage.getItem(MARK) ?? '', egg };
 const world = async (id: number) => {
   const w = toWorld(fixture);
   // No Moodle here to serve the activity icons.

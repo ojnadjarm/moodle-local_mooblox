@@ -5405,7 +5405,7 @@ gl_FragColor.rgb *= vNear;`)},this.motes=new ra(new Zo(.32,0),t,m$),this.motes.n
           vAt = (modelMatrix * vec4(position * max(1.0, off / ${H$.toFixed(1)}), 1.0)).xyz;
           vOut = position;
           vIn = smoothstep(0.9, 2.0, off / length(modelMatrix[0].xyz));
-          vFar = smoothstep(40.0, 150.0, off);
+          vFar = smoothstep(25.0, 90.0, off);
           gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
         }`,fragmentShader:`
         uniform float uOn;
@@ -5421,8 +5421,8 @@ gl_FragColor.rgb *= vNear;`)},this.motes=new ra(new Zo(.32,0),t,m$),this.motes.n
           float low = up * up * up;
           float turn = atan(vOut.x, vOut.z);
           float rays = 0.86 + 0.14 * sin(turn * 9.0 + uTime * 0.11) * sin(turn * 5.0 - uTime * 0.17);
-          float a = pow(thick, 2.6) * mix(up * mix(0.66, 0.9, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * (gl_FrontFacing ? 0.2 : 1.0) * mix(0.1, 1.0, vIn) * uOn;
-          gl_FragColor = vec4(mix(vec3(1.0, 0.87, 0.60), vec3(1.0, 0.71, 0.20), max(low, vFar * 0.7)), a);
+          float a = pow(thick, 2.6) * mix(up * mix(0.66, 1.0, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * (gl_FrontFacing ? 0.2 : 1.0) * mix(0.1, 1.0, vIn) * uOn;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.87, 0.60), vec3(1.0, mix(0.71, 0.64, vFar), mix(0.20, 0.10, vFar)), max(low, vFar * 0.85)), a);
         }`});this.mesh=new H(e,t),this.mesh.name=`mark-light`,this.mesh.visible=!1,this.mesh.renderOrder=2,this.mesh.frustumCulled=!1}get spot(){return this.at}update(e,t){let n=t&&(!this.at||t.x===this.at.x&&t.z===this.at.z);if(this.woke=Math.max(0,Math.min(1,this.woke+(n?e:-e)/V$)),n?this.at=t:this.woke===0&&(this.at=null),this.mesh.visible=this.woke>0,this.time.value+=e,this.on.value=this.woke*this.woke*(3-2*this.woke)*(.94+.06*Math.sin(this.time.value*1.7593)),!this.at)return;let{x:r,y:i,z:a,r:o,h:s}=this.at;this.pool.set(r,i,a,o),this.mesh.position.set(r,i,a),this.mesh.scale.set(o,s,o)}},W$={half:1.4,long:2.2,notch:1.05},G$={half:5.4,back:2,light:9},K$=e=>e.toFixed(3),q$=`
 uniform vec4 uWayAt;                   // middle x, z of what is lit, its reach squared, seconds
 uniform int uWayN;                     // arrows that lie there, the first ones below

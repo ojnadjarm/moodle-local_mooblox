@@ -61,7 +61,7 @@ export class MarkLight {
           vAt = (modelMatrix * vec4(position * max(1.0, off / ${FAR.toFixed(1)}), 1.0)).xyz;
           vOut = position;
           vIn = smoothstep(0.9, 2.0, off / length(modelMatrix[0].xyz));
-          vFar = smoothstep(40.0, 150.0, off);
+          vFar = smoothstep(25.0, 90.0, off);
           gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -78,8 +78,8 @@ export class MarkLight {
           float low = up * up * up;
           float turn = atan(vOut.x, vOut.z);
           float rays = 0.86 + 0.14 * sin(turn * 9.0 + uTime * 0.11) * sin(turn * 5.0 - uTime * 0.17);
-          float a = pow(thick, 2.6) * mix(up * mix(0.66, 0.9, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * (gl_FrontFacing ? 0.2 : 1.0) * mix(0.1, 1.0, vIn) * uOn;
-          gl_FragColor = vec4(mix(vec3(1.0, 0.87, 0.60), vec3(1.0, 0.71, 0.20), max(low, vFar * 0.7)), a);
+          float a = pow(thick, 2.6) * mix(up * mix(0.66, 1.0, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * (gl_FrontFacing ? 0.2 : 1.0) * mix(0.1, 1.0, vIn) * uOn;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.87, 0.60), vec3(1.0, mix(0.71, 0.64, vFar), mix(0.20, 0.10, vFar)), max(low, vFar * 0.85)), a);
         }`,
     });
     this.mesh = new Mesh(shell, air);

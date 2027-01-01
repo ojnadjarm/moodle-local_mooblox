@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.117 (one light over the whole marked activity, and over its port from the sea; no flag, thin beam or pin there)';
-$plugin->version = 2027010114;
+$plugin->version = 2027010115;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

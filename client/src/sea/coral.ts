@@ -135,14 +135,14 @@ export interface Part {
   readonly colour: Color;
 }
 
-/** The colours that grow together on one island. */
+/** The colours that grow together on one island; sections in a row take the next set, so neighbours here look different. */
 const PALETTES = [
   [0xff6f68, 0xffa64d, 0xb46ad6],
   [0x8f6be8, 0xff86b8, 0xffc83d],
   [0xff8a3d, 0xe8508f, 0xffd25a],
   [0xf7609e, 0xa8d843, 0x7f7cf0],
-  [0xffc23d, 0xff6f68, 0x6a8cf0],
-  [0xc45fd0, 0xff8640, 0xff7fa0],
+  [0xffc23d, 0xf4702f, 0x5f8af5],
+  [0xfff1dc, 0xe5484d, 0xff8fb0],
 ] as const;
 export const KINDS = ['antler', 'tubes', 'shelves', 'fans', 'brain'] as const;
 export type Kind = (typeof KINDS)[number];

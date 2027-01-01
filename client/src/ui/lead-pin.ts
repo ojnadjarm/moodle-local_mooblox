@@ -35,7 +35,7 @@ export interface Rect {
 
 const over = (a: Rect, b: Rect): boolean => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
-/** The pin over where the mark or the guide leads: a button that goes there and uses it. */
+/** The pin over where the guide leads: a button that goes there and uses it. */
 export class LeadPin {
   private readonly el = document.createElement('button');
   private readonly p = new Vector3();

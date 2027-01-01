@@ -1,5 +1,7 @@
 import { AdditiveBlending, BufferAttribute, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
-import { OWN_TEAL } from '../sea/own-flag';
+
+/** The teal of the lighthouse's beam to the marked arch. */
+const TEAL = 0x2fa39a;
 
 /** The beam's cone: radius at the lamp and at the far end (m), and how bright its outer cone and core are at the lamp. */
 const CONE = { near: 0.7, far: 7, core: 0.45, glow: 0.26, coreGlow: 0.42 } as const;
@@ -37,7 +39,7 @@ export class MarkBeam {
       this.mats.push(m);
       return m;
     };
-    const outer = new Mesh(cone(CONE.near, CONE.far, new Color(OWN_TEAL), CONE.glow), glow());
+    const outer = new Mesh(cone(CONE.near, CONE.far, new Color(TEAL), CONE.glow), glow());
     const core = new Mesh(cone(CONE.near * 0.5, CONE.far * CONE.core, new Color(0xfff4d6), CONE.coreGlow), glow());
     for (const m of [outer, core]) m.renderOrder = 2;
     this.group.add(outer, core);

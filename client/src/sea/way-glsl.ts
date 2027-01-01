@@ -23,6 +23,8 @@ float wSolid(float d, float px) { return clamp(0.5 - d / max(px, 1e-4), 0.0, 1.0
 export const wayLand = (blades: boolean): string => /* glsl */ `${PAINT}
 const float W_BLADES = ${blades ? '0.12' : '0.0'}; // laid grass stands this high
 uniform vec4 uWayGoal;                 // x, y, z, how far it woke
+uniform vec4 uPool;                    // the mark's light: middle x, y, z, radius
+uniform float uPoolOn;
 uniform float uWayRing;                // the ring's radius, 0: the rose
 uniform float uWayGive[${WAY_SLOTS}];  // how far off its own slope the ground under an arrow lies
 float wayHash(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 437.5); }
@@ -32,8 +34,19 @@ float wArrow(vec2 p) {
   const vec2 A = normalize(vec2(${f(ARROW.long)}, -${f(ARROW.half)})), B = normalize(vec2(-${f(ARROW.notch)}, ${f(ARROW.half)}));
   return max(dot(p, A), dot(p - vec2(${f(ARROW.half)}, ${f(ARROW.long)}), B));
 }
+// What stands in the mark's light is warm and bright, and the ground under it amber.
+vec3 inPool(vec3 col, vec3 w) {
+  vec2 o = (w.xz - uPool.xz) / uPool.w;
+  float in_ = 1.0 - dot(o, o) * 0.55;
+  if (in_ <= 0.0 || uPoolOn <= 0.0) return col;
+  in_ = smoothstep(0.0, 0.75, in_) * uPoolOn;
+  float low = 1.0 - smoothstep(0.1, 0.5, w.y - uPool.y);
+  col += col * vec3(0.34, 0.20, 0.0) * in_;
+  return mix(col, wOut(W_AMBER) * (0.55 + 0.6 * dot(col, vec3(0.3, 0.59, 0.11))), low * in_ * 0.72);
+}
 vec3 wayPaint(vec3 col, vec3 w) {
   float px = length(fwidth(w.xz)) * 0.8;
+  col = inPool(col, w);
   vec2 o = w.xz - uWayAt.xy;
   if (dot(o, o) > uWayAt.z) return col;
   float stone = 0.0, joint = 0.0, spill = 0.0, level = 0.0, rim = 0.0;
@@ -114,6 +127,8 @@ vec3 wayPaint(vec3 col, vec2 w) {
   float bob = (textureGrad(uWaves, w * 0.03 + fract(vec2(0.012, -0.009) * t), gx * 0.03, gy * 0.03).r - 0.5) * 1.5;
   float back = ${f(WAVE.light)}, x = 0.0, woke = 0.0, wide = 1.0;
   for (int i = 0; i < uWayN; i++) {
+    // An arrow on land has metres there, always more than 1: none of it is a wave.
+    if (uWayLit[i].w > 1.0) continue;
     float size = max(uWayLit[i].w, 0.01);
     vec2 p = wayIn(uWay[i], w) / size;
     p.x = abs(p.x + bob * 0.5);

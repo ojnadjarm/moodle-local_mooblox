@@ -14,8 +14,8 @@ export type Where =
   | { readonly place: 'course'; readonly course: number; readonly section: number; readonly walking: boolean; readonly at?: number | null };
 
 /**
- * The next leg to a mark: `gate` the Rainbow Gate to another course or the hub, `port` the own flag on an island's port in
- * this course, `pad` the own flag on an activity of the island underfoot, `arrived` the mark is reached and clears.
+ * The next leg to a mark: `gate` the Rainbow Gate to another course or the hub, `port` the light on an island's port in
+ * this course, `pad` the light on an activity of the island underfoot, `arrived` the mark is reached and clears.
  */
 export type Leg =
   | { readonly kind: 'gate'; readonly to: number | 'hub' }

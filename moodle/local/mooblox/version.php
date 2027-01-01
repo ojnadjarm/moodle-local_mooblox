@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.118 (clothes to earn: a dragon, a fox and a shark suit, coats, a cape, wings, a trek pack, goggles and face paint; free where rewards are off)';
-$plugin->version = 2027010114;
+$plugin->version = 2027010115;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

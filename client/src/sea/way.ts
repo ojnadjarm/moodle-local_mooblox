@@ -1,5 +1,6 @@
 import { Vector4, type Material, type ShaderMaterial } from 'three';
 import type { KerbPiece } from '../world/dressing';
+import type { MarkLight } from './mark-light';
 import { ARROW, WAVE, WAY_GRASS, WAY_SEA, WAY_SLOTS, wayLand } from './way-glsl';
 
 type Spot = { readonly x: number; readonly z: number };
@@ -77,13 +78,15 @@ export class Way {
   private run = 0;
   private since = 0;
 
+  constructor(private readonly light: Pick<MarkLight, 'pool' | 'on'>) {}
+
   /** Has the lit material `m` paint the way where it is the ground; a scene without fog, like the Boatyard's, has none (call after whatever else changes its shader). */
   onGround(m: Material): void {
     const before = m.onBeforeCompile.bind(m);
     const key = m.customProgramCacheKey.bind(m);
     m.onBeforeCompile = (shader, renderer) => {
       before(shader, renderer);
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, { uPool: { value: this.light.pool }, uPoolOn: this.light.on });
       const plants = shader.vertexShader.includes('attribute vec4 plant;');
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', `${wayLand(plants)}\nvoid main() {`)

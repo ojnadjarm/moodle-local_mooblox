@@ -7,6 +7,7 @@ import { harbours, inBasin, portSites } from '../../src/sea/ports';
 import { SeaLayout } from '../../src/sea/sea-layout';
 import { seaWay } from '../../src/sea/voyage';
 import { LAND, rounded, SEA, spaced, Way } from '../../src/sea/way';
+import { MarkLight } from '../../src/sea/mark-light';
 import { WAVE } from '../../src/sea/way-glsl';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
@@ -55,7 +56,7 @@ describe('the way on land', () => {
   };
 
   it('leaves an arrow where it lies when the kid strays and the way is planned again', () => {
-    const way = new Way();
+    const way = new Way(new MarkLight());
     way.lay([{ x: 0, z: 0 }, { x: 0, z: 20 }, goal], goal);
     run(way, { x: 0, z: 0 }, 3);
     const before = way.arrows;
@@ -74,7 +75,7 @@ describe('the way on land', () => {
   it('lays no arrow over a kerb', () => {
     const kerb = { kind: 'run', x: 0, z: 21, yaw: Math.PI / 2, len: 8 } as const;
     const arrows = [[], [kerb]].map((kerbs) => {
-      const way = new Way();
+      const way = new Way(new MarkLight());
       way.lay([{ x: 0, z: 8 }, goal], goal, false, kerbs);
       run(way, { x: 0, z: 8 }, 3);
       return way.arrows.filter((a) => a.z > 20.8 && a.z < 22.4).length;
@@ -83,7 +84,7 @@ describe('the way on land', () => {
   });
 
   it('lets no arrow come or go at once', () => {
-    const way = new Way();
+    const way = new Way(new MarkLight());
     way.lay([{ x: 0, z: 0 }, goal], goal);
     let last = new Map<string, number>();
     for (let t = 0; t < 14; t += 1 / 60) {
@@ -101,7 +102,7 @@ describe('the way on land', () => {
 describe('the ground shader', () => {
   it('asks for the place in the haze only where there is fog, so the boatyard draws its boats', () => {
     const m = new MeshStandardMaterial();
-    new Way().onGround(m);
+    new Way(new MarkLight()).onGround(m);
     const shader = { uniforms: {}, vertexShader: '', fragmentShader: 'void main() {\n#include <fog_fragment>\n}' };
     m.onBeforeCompile(shader as never, null as never);
     expect(shader.fragmentShader.replace(/#ifdef USE_FOG[^]*?#endif/g, '')).not.toContain('vHazeWorld');

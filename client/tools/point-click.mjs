@@ -1,6 +1,6 @@
 // A newcomer's trip with only a mouse or only a finger: node tools/point-click.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rig medium|low|keys] [--part lobby|course] [--dist <dir>]
 // Lobby -> board -> course -> island -> activity -> another island -> activity, on the big button where it stands at something and on the
-// things themselves and the pin everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
+// things themselves and the guide's pin everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
 // settings. `--part` plays only the Lobby or only the course; `--dist` serves a local build in the site's place.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';

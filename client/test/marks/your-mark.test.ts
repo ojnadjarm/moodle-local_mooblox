@@ -5,7 +5,6 @@ import { decodeMark, legFor, MarkStore, type Destination, type Where } from '../
 import { HERE, offerMark } from '../../src/marks/marks';
 import { activityTarget, courseTarget, islandTarget, reachable } from '../../src/marks/mark-target';
 import { ownFlagSpot } from '../../src/sea/own-flag';
-import { along } from '../../src/sea/mark-trail';
 import type { Plot } from '../../src/world/layout';
 
 const world = toWorld(e2e);
@@ -144,20 +143,5 @@ describe('the own flag stands on the activity once ashore on its island, else on
     expect(ownFlagSpot(OTHER, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
     expect(ownFlagSpot(HUB, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
     expect(ownFlagSpot(null, 90, { walking: true, current: 0 }, islandOf, plotOf, ports)).toBeNull();
-  });
-});
-
-describe('the sparkle trail follows the way', () => {
-  it('walks the polyline by metres and stops at its end', () => {
-    const route = [
-      { x: 0, y: 0, z: 0 },
-      { x: 3, y: 1, z: 0 },
-      { x: 3, y: 1, z: 4 },
-    ];
-    expect(along(route, 1.5)).toEqual({ x: 1.5, y: 0.5, z: 0 });
-    expect(along(route, 5)).toEqual({ x: 3, y: 1, z: 2 });
-    expect(along(route, 7)).toEqual({ x: 3, y: 1, z: 4 });
-    expect(along(route, 7.5)).toBeNull();
-    expect(along([], 0)).toBeNull();
   });
 });

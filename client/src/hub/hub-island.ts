@@ -96,7 +96,7 @@ class Town {
     const hill = buildHill(this.port, this.p);
     this.terrain.push(...hill.terrain);
     this.keep = hill.stairs.flatMap((s) => Object.values(stairBoxes(s)));
-    this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [], blockers: [], wide: true };
+    this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [], blockers: [], wide: true, kerbs: [] };
     this.fixtures();
     this.houses();
     this.wharf();
@@ -135,7 +135,7 @@ class Town {
       landmarks: [],
       stairs: hill.stairs,
       lookouts: [],
-      kerbs: [],
+      kerbs: this.district.kerbs ?? [],
       focus: this.world(TIERS[0]!),
       start: { ...start, face: this.port.yaw + Math.PI },
       occupancy: this.occ,

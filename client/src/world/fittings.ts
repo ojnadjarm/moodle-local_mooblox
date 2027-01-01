@@ -19,6 +19,7 @@ const TRUNK = 0.4;
 export function kerbRing(d: District, p: LookPalette, x: number, z: number, R: number, a0: number, a1: number): number {
   const r = R + KERB.w / 2 - 0.08;
   d.terrain.push({ geometry: kerbArc(r, a0, a1, p.trim, Math.round(R * 100 + a0 * 10)).translate(x, 0.005, z), solid: false, detail: true });
+  d.kerbs?.push({ kind: 'arc', x, z, r, a0, a1 });
   return r;
 }
 
@@ -26,6 +27,7 @@ export function kerbRing(d: District, p: LookPalette, x: number, z: number, R: n
 export function kerbLine(d: District, p: LookPalette, x: number, z: number, yaw: number, len: number, lift = 0): void {
   const seed = (Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663);
   d.terrain.push({ geometry: kerbRun(len, p.trim, seed).rotateY(yaw).translate(x, lift, z), solid: false, detail: true });
+  d.kerbs?.push({ kind: 'run', x, z, yaw, len });
 }
 
 /** A lantern as on the sections' bridges, its foot at (x, y, z); on a wide island it is seen as far as its post. */

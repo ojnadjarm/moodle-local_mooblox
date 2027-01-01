@@ -49,7 +49,7 @@ final class sea_test extends \advanced_testcase {
         $this->assertSame($boat, sea::clean_boat($boat . '.bnarwhal.nfox'));
         $new = str_replace('p1', 'p4', $boat) . '.b2.n1.l1.g0.y1';
         $this->assertSame($new, sea::clean_boat($new));
-        $this->assertSame($boat . '.n1', sea::clean_boat($boat . '.b3.n1.l2.y'));
+        $this->assertSame($boat . '.n1', sea::clean_boat($boat . '.b6.n1.l2.y'));
         $this->assertSame($boat, sea::clean_boat('f' . $flag . '.' . substr(self::BOAT, 0, -2)));
         $this->assertSame($boat, sea::clean_boat($boat . '.b' . str_repeat('x', 300)));
         $this->assertSame('h1e88e5.p1', sea::clean_boat('h1e88e5.p1'));
@@ -61,6 +61,26 @@ final class sea_test extends \advanced_testcase {
         $this->assertSame('', sea::clean_boat(''));
         $this->assertSame('', sea::clean_boat($boat . '.b' . str_repeat('x', sea::BOAT_MAX)));
         $this->assertSame('', sea::clean_boat(['x']));
+    }
+
+    /**
+     * With rewards on, a part to earn is saved only once it is unlocked; refused, the part saved before stays.
+     */
+    public function test_clean_boat_earned(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'local_mooblox');
+        set_config('rewardsdefault', 1, 'local_mooblox');
+        $user = $this->getDataGenerator()->create_and_enrol($this->getDataGenerator()->create_course());
+        $this->setUser($user);
+        $this->assertSame('h1e88e5.l1', sea::clean_boat('h1e88e5.b3.n2.l1.r1.u1'));
+        set_user_preference(sea::BOAT, 'h1e88e5.b2.n1');
+        $this->assertSame('hf8f8f8.b2.n1.r0', sea::clean_boat('hf8f8f8.b5.n2.r0'));
+        $DB->insert_record('local_mooblox_unlock', ['userid' => $user->id, 'itemkey' => 'boat-skyboat', 'courseid' => 1,
+            'timeunlocked' => 1]);
+        $this->assertSame('hf8f8f8.b5.n1', sea::clean_boat('hf8f8f8.b5.n2'));
+        set_config('rewardsdefault', 0, 'local_mooblox');
+        $this->assertSame('hf8f8f8.b3.n2.r1.u1', sea::clean_boat('hf8f8f8.b3.n2.r1.u1'));
     }
 
     /**

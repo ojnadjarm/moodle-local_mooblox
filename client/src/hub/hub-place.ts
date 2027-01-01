@@ -144,6 +144,7 @@ export class HubPlace implements Place {
     });
     this.rig = rig;
     const { view, player, sea } = rig;
+    sea.setEarned(hub.boats);
     const words = { ...DEFAULT_SCREEN_STRINGS, ...config.strings };
     sound.control(sea.settings.sound);
     scope.defer(() => {

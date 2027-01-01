@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.115 (the fishing wharf with its angler fish and the sea theatre under its shell stand in the hub)';
-$plugin->version = 2027010102;
+$plugin->release = '0.3.117 (the hub anew: a great lawn behind the plaza, a hedge maze with a treasure, a wood with a hollow stump, a sand castle on the beach)';
+$plugin->version = 2027010113;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

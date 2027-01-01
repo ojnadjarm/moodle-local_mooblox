@@ -39,13 +39,14 @@ final class summary {
     public static function build(int $courseid, int $userid): array {
         global $DB;
         if (!course_switch::is_on($courseid)) {
-            return self::off();
+            return ['boats' => boat_parts::shown($userid, false)] + self::off();
         }
         $facts = (new moodle_fact_source())->load($courseid, $userid);
         (new reconciler(self::fixed($facts)))->sync($courseid, $userid);
         $shape = moodle_course_shape::load($courseid);
         $quests = quest_generator::quests($shape, $facts);
         self::grant_quest_items($courseid, $userid, $quests);
+        boat_parts::grant($courseid, $userid);
 
         $xp = $DB->get_record('local_mooblox_xp', ['courseid' => $courseid, 'userid' => $userid]);
         $level = (int) $xp->level;
@@ -69,6 +70,7 @@ final class summary {
             ),
             'collectibles' => $collectibles,
             'unlocks' => array_values($DB->get_fieldset('local_mooblox_unlock', 'itemkey', ['userid' => $userid])),
+            'boats' => boat_parts::shown($userid, true),
             'look' => wardrobe::look($userid),
             'trophies' => self::trophies($courseid, $facts->badges),
             'weeks' => self::weeks($courseid, $userid),
@@ -103,7 +105,7 @@ final class summary {
      */
     public static function off(): array {
         return ['enabled' => false, 'xp' => 0, 'level' => 0, 'peaklevel' => 0, 'levelstart' => 0, 'levelnext' => 0,
-            'quests' => [], 'collectibles' => [], 'unlocks' => [], 'look' => wardrobe::EMPTY_LOOK, 'trophies' => [],
+            'quests' => [], 'collectibles' => [], 'unlocks' => [], 'boats' => [], 'look' => wardrobe::EMPTY_LOOK, 'trophies' => [],
             'weeks' => ['weeks' => 0, 'welcomeback' => false], 'goal' => self::NO_GOAL];
     }
 

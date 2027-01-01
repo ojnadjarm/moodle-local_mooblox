@@ -16,12 +16,15 @@
 
 namespace local_mooblox\local;
 
+use local_mooblox\rewards\boat_parts;
+use local_mooblox\rewards\course_switch;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/badgeslib.php');
 
 /**
- * The hub payload of a student: their courses in site order, the course paths they take, their badges and their mark.
+ * The hub payload of a student: their courses in site order, the course paths they take, their badges, boat parts and mark.
  *
  * @package    local_mooblox
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -36,7 +39,7 @@ final class hub {
      *
      * @param int $userid user id
      * @param flow_source|null $flow Path flow reader
-     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, mark
+     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, boats, mark
      */
     public static function build(int $userid, ?flow_source $flow = null): array {
         global $DB;
@@ -60,10 +63,15 @@ final class hub {
             uasort($courses, fn($a, $b) => [(int) $order[$a['id']]->sortorder, $a['id']]
                 <=> [(int) $order[$b['id']]->sortorder, $b['id']]);
         }
+        $rewarded = array_filter(array_keys($courses), [course_switch::class, 'is_on']);
+        if ($rewarded) {
+            boat_parts::grant(reset($rewarded), $userid);
+        }
         return [
             'courses' => array_values($courses),
             'paths' => $paths,
             'badges' => self::badges($userid),
+            'boats' => boat_parts::shown($userid, (bool) $rewarded),
             'mark' => mark::get($userid),
         ];
     }

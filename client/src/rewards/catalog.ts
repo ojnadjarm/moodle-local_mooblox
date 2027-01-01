@@ -1,5 +1,5 @@
 /** Cosmetic art keys, mirroring the ids of moodle/local/mooblox/classes/rewards/catalog.php. */
-export type Slot = 'hat' | 'outfit' | 'pet' | 'trophy';
+export type Slot = 'hat' | 'outfit' | 'pet' | 'trophy' | 'boat';
 
 export interface CosmeticArt {
   readonly slot: Slot;
@@ -13,6 +13,8 @@ const trophy = (metal: string): CosmeticArt => ({ slot: 'trophy', art: `designed
 const hat = (id: string): CosmeticArt => ({ slot: 'hat', art: `cosmetics/hats.glb#${id}`, licence: 'cosmetics/hats.glb' });
 const outfit = (name: string): CosmeticArt => ({ slot: 'outfit', art: `palette:${name}`, licence: 'kenney-blocky.glb' });
 const pet = (node: string): CosmeticArt => ({ slot: 'pet', art: `cosmetics/pets.glb#${node}`, licence: 'cosmetics/pets.glb' });
+
+const boat = (part: string): CosmeticArt => ({ slot: 'boat', art: `designed:boat-${part}`, licence: 'built:boats' });
 
 export const COSMETICS: Readonly<Record<string, CosmeticArt>> = {
   'hat-cap': hat('hat-cap'),
@@ -45,4 +47,10 @@ export const COSMETICS: Readonly<Record<string, CosmeticArt>> = {
   'trophy-bronze': trophy('bronze'),
   'trophy-silver': trophy('silver'),
   'trophy-gold': trophy('gold'),
+  'boat-fox': boat('fox'),
+  'boat-tallship': boat('tallship'),
+  'boat-puffs': boat('puffs'),
+  'boat-narwhal': boat('narwhal'),
+  'boat-trail': boat('trail'),
+  'boat-skyboat': boat('skyboat'),
 };

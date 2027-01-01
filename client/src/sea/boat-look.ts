@@ -9,10 +9,10 @@ export const TRIMS = [0xf8f8f8, 0xf5cd30, 0xe23d2b, 0x1e88e5, 0x2b2f3a, 0x5ed8d2
 export const FLAG_COLOURS = [0xf8f8f8, 0x2b2f3a, 0xe23d2b, 0xff9a2e, 0xf5cd30, 0x2fbf4a, 0x1e88e5, 0x8e5ad8] as const;
 
 export type SailPattern = 'plain' | 'stripes' | 'half' | 'checks' | 'drawing';
-export type BoatType = 'sailboat' | 'outrigger' | 'paddle';
-export type BoatFront = 'dragon' | 'plain';
+export type BoatType = 'sailboat' | 'outrigger' | 'paddle' | 'tallship' | 'narwhal' | 'skyboat';
+export type BoatFront = 'dragon' | 'plain' | 'fox';
 /** What a boat can carry, each on its own. */
-export type BoatExtra = 'lanterns' | 'bunting' | 'petbed';
+export type BoatExtra = 'lanterns' | 'bunting' | 'petbed' | 'trail' | 'puffs';
 
 export interface BoatLook {
   readonly hull: number;
@@ -26,17 +26,24 @@ export interface BoatLook {
   readonly lanterns: boolean;
   readonly bunting: boolean;
   readonly petbed: boolean;
+  /** A rainbow on the water behind it. */
+  readonly trail: boolean;
+  /** Hearts and stars out of its chimney. */
+  readonly puffs: boolean;
   /** Stored parts this version cannot read, by letter: saved again as they came. */
   readonly kept?: Readonly<Record<string, string>>;
 }
 
 /** A stored choice is its place in its list: only ever add at the end. */
 export const PATTERNS: readonly SailPattern[] = ['plain', 'stripes', 'half', 'checks', 'drawing'];
-export const TYPES: readonly BoatType[] = ['sailboat', 'outrigger', 'paddle'];
-export const FRONTS: readonly BoatFront[] = ['dragon', 'plain'];
-export const EXTRAS: readonly BoatExtra[] = ['lanterns', 'bunting', 'petbed'];
+export const TYPES: readonly BoatType[] = ['sailboat', 'outrigger', 'paddle', 'tallship', 'narwhal', 'skyboat'];
+export const FRONTS: readonly BoatFront[] = ['dragon', 'plain', 'fox'];
+export const EXTRAS: readonly BoatExtra[] = ['lanterns', 'bunting', 'petbed', 'trail', 'puffs'];
 
-export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[1], pattern: 'stripes', flag: presetFlag('star'), type: 'sailboat', front: 'dragon', lanterns: false, bunting: false, petbed: false };
+/** The parts a child earns by levelling up; the others are free. */
+export const EARNED: readonly string[] = ['tallship', 'narwhal', 'skyboat', 'fox', 'trail', 'puffs'] satisfies (BoatType | BoatFront | BoatExtra)[];
+
+export const DEFAULT_BOAT: BoatLook = { hull: HULLS[1], sail: SAILS[0], trim: TRIMS[1], pattern: 'stripes', flag: presetFlag('star'), type: 'sailboat', front: 'dragon', lanterns: false, bunting: false, petbed: false, trail: false, puffs: false };
 
 /** Whether nothing is drawn on `flag`. */
 export const isBlank = (flag: Uint8Array): boolean => flag.every((c) => c === 0);
@@ -80,7 +87,7 @@ export function presetFlag(name: 'star' | 'heart' | 'wave' | 'smile' | 'stripes'
   return f;
 }
 
-/** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>.b<type>.n<front>.l<lanterns>.g<bunting>.y<pet's bed>`. */
+/** The boat as the `local_mooblox_boat` preference: `h<hull>.s<sail>.t<trim>.p<pattern>.f<pixels in base 8>.b<type>.n<front>.l<lanterns>.g<bunting>.y<pet's bed>.r<rainbow trail>.u<puffs>`. */
 export function encodeBoat(b: BoatLook): string {
   const parts = partsOf(b);
   if (b.kept) {
@@ -95,7 +102,7 @@ export function encodeBoat(b: BoatLook): string {
 function partsOf(b: BoatLook): Record<string, string> {
   return {
     h: hex(b.hull), s: hex(b.sail), t: hex(b.trim), p: String(PATTERNS.indexOf(b.pattern)), f: Array.from(b.flag, (c) => c.toString(8)).join(''),
-    b: String(TYPES.indexOf(b.type)), n: String(FRONTS.indexOf(b.front)), l: String(Number(b.lanterns)), g: String(Number(b.bunting)), y: String(Number(b.petbed)),
+    b: String(TYPES.indexOf(b.type)), n: String(FRONTS.indexOf(b.front)), l: String(Number(b.lanterns)), g: String(Number(b.bunting)), y: String(Number(b.petbed)), r: String(Number(b.trail)), u: String(Number(b.puffs)),
   };
 }
 
@@ -119,6 +126,8 @@ export function decodeBoat(text: string | null | undefined): BoatLook {
     lanterns: parts.get('l') === '1',
     bunting: parts.get('g') === '1',
     petbed: parts.get('y') === '1',
+    trail: parts.get('r') === '1',
+    puffs: parts.get('u') === '1',
   };
   const read = partsOf(look);
   const kept = [...parts].filter(([key, raw]) => read[key] !== raw);

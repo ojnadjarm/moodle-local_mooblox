@@ -27,6 +27,12 @@ export interface LookDto {
   pet: string;
 }
 
+export interface BoatPartDto {
+  part: string;
+  owned: boolean;
+  left: number;
+}
+
 export interface TrophyDto {
   badgeid: number;
   name: string;
@@ -58,6 +64,7 @@ export interface RewardsDto {
   quests: QuestDto[];
   collectibles: CollectibleDto[];
   unlocks: string[];
+  boats: BoatPartDto[];
   look: LookDto;
   trophies: TrophyDto[];
   weeks: WeeksDto;

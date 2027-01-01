@@ -1,5 +1,6 @@
 import { WATER_Y } from '../world/dressing';
-import { BOAT } from './boat-model';
+import type { Boat } from './boat';
+import type { Masthead } from './boat-types';
 import { gullBody, gullWing } from './creatures';
 import { besideBoat, Herd, tierCount, type SeaContext, type SeaEnv, type SeaSystem, type TierCount } from './sea-life';
 
@@ -40,8 +41,8 @@ export class Gulls implements SeaSystem {
   constructor(
     env: SeaEnv,
     private readonly lead: (x: number, z: number) => { x: number; z: number } | null,
-    /** The top of the boat's bow: metres ahead of its middle, over the water. */
-    private readonly bow: () => { readonly z: number; readonly y: number },
+    /** The perches of the boat: the tops of its mast and its bow. */
+    private readonly boat: () => Pick<Boat, 'masthead' | 'crown'>,
   ) {
     this.n = tierCount(FLOCK, env.tier);
     this.body = new Herd(gullBody(), env.kit.sceneryInstanced, this.n);
@@ -75,9 +76,10 @@ export class Gulls implements SeaSystem {
     for (let i = 0; i < this.n; i++) {
       if (!target && i < 2) {
         // Perched on the masthead and the bow: nothing left to do here.
-        const bow = this.bow();
-        const p = besideBoat(b, i === 0 ? BOAT.mastZ : bow.z, 0);
-        const y = WATER_Y + (i === 0 ? BOAT.mast + 0.4 : bow.y + 0.25) + b.hop;
+        const { masthead, crown } = this.boat();
+        const top: Masthead = i === 0 ? masthead : crown;
+        const p = besideBoat(b, top.z, top.x ?? 0);
+        const y = WATER_Y + top.y + (i === 0 ? 0.4 : 0.25) + b.hop;
         this.pose(i, p.x, y, p.z, b.yaw + (i ? 0.4 : -0.3), 0, 0.15);
         continue;
       }

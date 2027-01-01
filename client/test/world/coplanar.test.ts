@@ -222,7 +222,12 @@ function seaAudit(world: WorldData, home?: HomeIsland): Fight[] {
   return auditOf(world, layout, seaDressing(designed, ports.map((h) => portArt(h, CAMPUS.palette)), [...layout.hubs, ...layout.zones], ports), home?.land(ports[0]!));
 }
 
+/** A piece's near and far versions are never drawn together: each is audited with everything else that is. */
 function auditOf(world: WorldData, layout: WorldLayout, dressing: Dressing, land?: HomeLand): Fight[] {
+  return (['far', 'near'] as const).flatMap((away) => auditDrawn(world, layout, dressing, away, land));
+}
+
+function auditDrawn(world: WorldData, layout: WorldLayout, dressing: Dressing, away: 'near' | 'far', land?: HomeLand): Fight[] {
   const all: Face[] = [];
   let part = 0;
   // Island builder meshes are merged from many parts; each triangle is its own part (pieces of one surface never overlap).
@@ -239,7 +244,7 @@ function auditOf(world: WorldData, layout: WorldLayout, dressing: Dressing, land
   });
   for (const d of dressing.districts) {
     // Trees have their own check, as models do.
-    for (const t of d.terrain) if (!t.geometry.getAttribute('sway')) faces(t.geometry, part++, all);
+    for (const t of d.terrain) if (t.lod !== away && !t.geometry.getAttribute('sway')) faces(t.geometry, part++, all);
   }
   return fights(all);
 }

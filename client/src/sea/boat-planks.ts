@@ -2,8 +2,8 @@ import { BufferGeometry, Color, Vector3 } from 'three';
 import { block, join, painted, skin, tag } from '../world/loft';
 import { Surface, type SurfaceId } from '../world/surfaces';
 
-/** Vertex roles the boatyard recolours: fixed paint, hull, sail, trim (top strake, horns, crest, rudder), the sail's panels by pattern. */
-export const Role = { fixed: 0, hull: 1, sail: 2, trim: 3, stripe: 4, half: 5, both: 6 } as const;
+/** Vertex roles the boatyard recolours: fixed paint, hull, sail, trim (top strake, horns, crest, rudder), the sail's panels by pattern, the hull's colour in a deeper shade. */
+export const Role = { fixed: 0, hull: 1, sail: 2, trim: 3, stripe: 4, half: 5, both: 6, deep: 7 } as const;
 
 export const WOOD = 0xb97a4a;
 export const WOOD_DARK = 0x8a5636;
@@ -38,8 +38,15 @@ export interface BoatPart {
 /** Adds parts in bare wood to `add`. */
 export const timberTo = (add: Add): Timber => (...g) => add(Role.fixed, ...g.map((x) => tag(x, Surface.wood)));
 
+/** What a hull has its own way: the deck's height, the role of each plank from the keel up, a painted gunwale. */
+export interface Lines {
+  readonly deck?: number;
+  readonly strakes?: readonly number[];
+  readonly rail?: number;
+}
+
 /** A clinker-built hull through `frames`, open on top. */
-export function planked(add: Add, frames: Frames): void {
+export function planked(add: Add, frames: Frames, { deck: floor = BOAT.deck, strakes = [Role.hull, Role.hull, Role.hull, Role.trim], rail: gunwale }: Lines = {}): void {
   // Planks lapped over each other, the top one in the trim colour; the inside, the deck and the gunwale in wood.
   const rib = (k: number, share: readonly [number, number], out: number): [number, number, number] => {
     const [z, beam, rim, keel] = frames[k]!;
@@ -53,7 +60,7 @@ export function planked(add: Add, frames: Frames): void {
       quads.push([high[0], high[1], low[1], low[0]]);
       if (i) quads.push([low[0], low[1], rib(k + 1, PLANKS[i]!, 0), rib(k, PLANKS[i]!, 0)]);
     }
-    add(i === 3 ? Role.trim : Role.hull, tag(mirrored(quads, 0xffffff), Surface.wood));
+    add(strakes[i]!, tag(mirrored(quads, 0xffffff), Surface.wood));
   }
   const inner: P3[][] = [];
   const deck: P3[][] = [];
@@ -63,13 +70,14 @@ export function planked(add: Add, frames: Frames): void {
     const inside = ([, beam]: typeof a): number => Math.max(0.01, beam - 0.12);
     const outside = ([, beam]: typeof a): number => beam + 0.05;
     const up = 0.07;
-    inner.push([[inside(b), b[2], b[0]], [inside(a), a[2], a[0]], [inside(a), BOAT.deck - 0.1, a[0]], [inside(b), BOAT.deck - 0.1, b[0]]]);
-    deck.push([[0, BOAT.deck, a[0]], [0, BOAT.deck, b[0]], [inside(b), BOAT.deck, b[0]], [inside(a), BOAT.deck, a[0]]]);
+    inner.push([[inside(b), b[2], b[0]], [inside(a), a[2], a[0]], [inside(a), floor - 0.1, a[0]], [inside(b), floor - 0.1, b[0]]]);
+    deck.push([[0, floor, a[0]], [0, floor, b[0]], [inside(b), floor, b[0]], [inside(a), floor, a[0]]]);
     rail.push([[inside(a), a[2] + up, a[0]], [inside(b), b[2] + up, b[0]], [outside(b), b[2] + up, b[0]], [outside(a), a[2] + up, a[0]]]);
     rail.push([[outside(a), a[2] - 0.05, a[0]], [outside(a), a[2] + up, a[0]], [outside(b), b[2] + up, b[0]], [outside(b), b[2] - 0.05, b[0]]]);
     rail.push([[inside(a), a[2] + up, a[0]], [inside(a), a[2] - 0.05, a[0]], [inside(b), b[2] - 0.05, b[0]], [inside(b), b[2] + up, b[0]]]);
   }
-  timberTo(add)(mirrored(inner, WOOD_DARK), mirrored(deck, DECK), mirrored(rail, WOOD));
+  timberTo(add)(mirrored(inner, WOOD_DARK), mirrored(deck, DECK));
+  add(gunwale ?? Role.fixed, tag(mirrored(rail, gunwale === undefined ? WOOD : 0xffffff), Surface.wood));
 }
 
 /** The stern bench the kid sits on, `w` wide. */

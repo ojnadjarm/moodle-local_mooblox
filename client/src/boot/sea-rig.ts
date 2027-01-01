@@ -1,6 +1,7 @@
 import type { Object3D } from 'three';
 import type { AudioEngine } from '../audio/engine';
 import type { Destination } from '../domain/destination';
+import type { EarnedPart } from '../domain/rewards';
 import type { WorldData } from '../domain/types';
 import type { Pointing } from '../interaction/pointing';
 import type { Outfitter } from '../player/attachments';
@@ -14,6 +15,7 @@ import type { Harbour } from '../sea/ports';
 import type { DemoPhase } from '../sea/sea-demo';
 import type { SeaEvents, SeaIsland } from '../sea/sea-life';
 import type { SeaMap } from '../sea/sea-map';
+import type { Way } from '../sea/way';
 import type { PhenomenonKind } from '../sea/weather-plan';
 import type { AwayHops } from '../travel/away';
 import type { AwayRow } from '../travel/teleport-model';
@@ -149,8 +151,8 @@ export interface SeaView {
   arrived(): void;
   /** Holds sky tint `index`, or lets go of it with null. */
   tint(index: number | null): void;
-  /** The student's own flag and trail in the world (probes). */
-  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly trail: boolean };
+  /** The student's own flag, and the way to their mark (probes). */
+  readonly own: { readonly flag: { readonly x: number; readonly z: number; readonly pad: boolean } | null; readonly way: Way };
   openYard(open: boolean): void;
   /** Opens the boatyard to draw; `done` runs once it is closed. */
   draw(done: () => void): void;
@@ -167,6 +169,8 @@ export interface SeaView {
   readonly pointing: Pointing;
   /** The course's rewards are on or off: the HUD counter row, or only the finds so far. */
   setRewards(on: boolean): void;
+  /** The boat parts to earn that the boatyard shows. */
+  setEarned(parts: readonly EarnedPart[]): void;
   setLook(look: string): void;
   fish(): void;
   /** Where the chart's treasures lie (dev and probes). */

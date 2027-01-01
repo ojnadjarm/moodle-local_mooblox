@@ -1,7 +1,10 @@
+import type { Mesh } from 'three';
 import { block, limb, loft, plate, tag } from '../world/loft';
 import { Surface } from '../world/surfaces';
 import type { BoatType } from './boat-look';
+import type { BoatState } from './boat-motion';
 import { bench, BOAT, CREAM, INK, LAMP, planked, Role, ROPE, sheet, WOOD, WOOD_DARK, type Add, type Frames, type P3, type Timber } from './boat-planks';
+import { SHOWPIECES } from './boat-showpieces';
 
 /** Where a picture lies on a mainsail, the mast at x and z 0: along `dir` (x, z) from `from` over `w` metres, down from `top` over three quarters of that. */
 export interface Print {
@@ -11,26 +14,55 @@ export interface Print {
   readonly top: number;
 }
 
+/** The top of a flag's pole, off the middle by `x`. */
+export interface Masthead {
+  readonly x?: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** Something on a boat that moves by itself, in its own space at `at`. */
+export interface Mover {
+  readonly at: P3;
+  build(add: Add): void;
+  /** One frame of it at time `t`. */
+  move(mesh: Mesh, state: Readonly<BoatState>, t: number, dt: number): void;
+}
+
 /**
- * A type of boat. All share the ends of the hull, the seat and the mast (`BOAT`), so fronts, the kid, berths and gulls fit every one:
+ * A type of boat. All share the ends of the hull, the seat and the mast (`BOAT`) unless they say otherwise, so fronts, the kid, berths and gulls fit every one:
  * a type is a look, never a faster boat.
  */
 export interface BoatPlan {
   readonly frames: Frames;
   /** The hull with what is fixed to it, without its front. */
-  hull(add: Add, timber: Timber): void;
+  hull(add: Add, timber: Timber, glow: Add): void;
   /** The sails: the mainsail's cloth goes to `main`, spars and other cloth to `add`. */
   sail(main: Add, add: Add, timber: Timber): void;
   readonly print: Print;
-  /** Folded, the sail lies against the mast, or up under its yard. */
-  readonly fold: 'mast' | 'yard';
-  /** What turns as the boat sails, its axle at `y`, `z`. */
-  readonly wheel?: { readonly y: number; readonly z: number; readonly r: number; build(add: Add): void };
+  /** Folded, the sail lies against the mast, up under its yard, or every one up under its own (`hung`); a balloon never folds. */
+  readonly fold: 'mast' | 'yard' | 'yards' | 'none';
+  readonly movers?: readonly Mover[];
+  /** Where the kid sits. */
+  readonly seat?: P3;
+  /** The top of the pole the flag flies from. */
+  readonly mast?: Masthead;
+  /** How far its front sits from the usual place, with a tail at the stern or not; null: it has a face of its own, topped at `crown`. */
+  readonly front?: { readonly y: number; readonly z: number; readonly stern: boolean } | null;
+  readonly crown?: { readonly z: number; readonly y: number };
+  /** Where puffs come out, and the foot of the little chimney they need there. */
+  readonly puff: { readonly at: P3; readonly pipe?: number };
+  /** Where its trail starts under the hull, and half its width there. */
+  readonly wake?: { readonly z: number; readonly half: number };
+  /** Where the camera looks from: metres behind the middle and above the water. */
+  readonly eye?: { readonly back: number; readonly up: number };
+  /** How much of a picture the whole boat needs (m), and its middle's height. */
+  readonly fit?: { readonly size: number; readonly y: number };
   /** Where a pet rides. */
   readonly pet: P3;
   /** Feet of the lantern posts. */
   readonly lanterns: readonly P3[];
-  /** Lines of bunting from the mast, besides the one to the bow: [from, to]. */
+  /** Lines of bunting from the mast, besides the one to the bow a boat with the usual mast has: [from, to]. */
   readonly bunting: readonly (readonly [P3, P3])[];
 }
 
@@ -86,6 +118,7 @@ const outrigger: BoatPlan = {
   },
   print: { dir: [-0.489, -0.872], from: -0.35, w: 2.2, top: 4.1 },
   fold: 'mast',
+  puff: { at: [0, 1.5, -2.2], pipe: BOAT.deck },
   pet: [1.08, 0.84, -0.3],
   lanterns: [[0.36, 0.86, 1.95], [-0.4, 0.8, -2.2], [FLOAT_X, 0.44, 1.95], [FLOAT_X, 0.44, -2.05]],
   bunting: [[[0.05, 4.75, 0.55], [FLOAT_X, 0.5, 1.6]]],
@@ -144,8 +177,8 @@ const paddle: BoatPlan = {
   },
   print: { dir: [1, 0], from: -SQUARE.half, w: SQUARE.half * 2, top: SQUARE.top },
   fold: 'yard',
-  wheel: {
-    ...WHEEL,
+  movers: [{
+    at: [0, WHEEL.y, WHEEL.z],
     build(add) {
       const [x, w] = [(WHEEL.x0 + WHEEL.x1) / 2 + 0.02, WHEEL.x1 - WHEEL.x0 - 0.08];
       for (const s of [-1, 1]) {
@@ -157,10 +190,12 @@ const paddle: BoatPlan = {
         add(Role.fixed, limb([[s * WHEEL.x0 * 0.9, 0, 0, 0.09], [s * (WHEEL.x1 + 0.02), 0, 0, 0.13]], LAMP, 6));
       }
     },
-  },
+    move: ({ rotation }, { speed }, _, dt) => void (rotation.x = (rotation.x + (speed / WHEEL.r) * dt) % (Math.PI * 2)),
+  }],
+  puff: { at: [0, 2.8, 1.72] },
   pet: [0.48, BOAT.deck, -2.32],
   lanterns: [[0.86, 0.92, 1.85], [-0.86, 0.92, 1.85], [0.8, 1.02, -2.85], [-0.8, 1.02, -2.85]],
   bunting: [[[0.05, 4.75, 0.5], [1.08, 0.82, -0.62]], [[-0.05, 4.75, 0.5], [-1.08, 0.82, -0.62]]],
 };
 
-export const OTHER_PLANS: Readonly<Record<Exclude<BoatType, 'sailboat'>, BoatPlan>> = { outrigger, paddle };
+export const OTHER_PLANS: Readonly<Record<Exclude<BoatType, 'sailboat'>, BoatPlan>> = { outrigger, paddle, ...SHOWPIECES };

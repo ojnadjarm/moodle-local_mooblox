@@ -92,6 +92,7 @@ class get_hub extends external_api {
                 'timeissued' => new external_value(PARAM_INT, 'When the badge was issued'),
                 'courseid' => new external_value(PARAM_INT, 'Course of a course badge, 0 for a site badge'),
             ]), 'Site and course badges the user holds, oldest first'),
+            'boats' => get_rewards::boats_structure(),
             'mark' => new external_value(PARAM_RAW, 'The user\'s mark as JSON, empty when none'),
         ]);
     }

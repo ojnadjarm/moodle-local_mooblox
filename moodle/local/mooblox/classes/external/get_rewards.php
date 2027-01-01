@@ -90,6 +90,7 @@ class get_rewards extends external_api {
                 'found' => new external_value(PARAM_BOOL, 'Whether the user picked it up'),
             ])),
             'unlocks' => new external_multiple_structure(new external_value(PARAM_ALPHANUMEXT, 'Unlocked item id')),
+            'boats' => self::boats_structure(),
             'look' => self::look_structure(),
             'trophies' => new external_multiple_structure(new external_single_structure([
                 'badgeid' => new external_value(PARAM_INT, 'Badge id'),
@@ -109,6 +110,19 @@ class get_rewards extends external_api {
                 'timereached' => new external_value(PARAM_INT, 'When the goal was reached, 0 before'),
             ]),
         ]);
+    }
+
+    /**
+     * Describes the earned boat parts the boatyard shows.
+     *
+     * @return external_multiple_structure
+     */
+    public static function boats_structure(): external_multiple_structure {
+        return new external_multiple_structure(new external_single_structure([
+            'part' => new external_value(PARAM_ALPHA, 'Boat part'),
+            'owned' => new external_value(PARAM_BOOL, 'Whether the user can put it on'),
+            'left' => new external_value(PARAM_INT, 'Level-ups to go, 0 when owned'),
+        ]), 'Boat parts to earn that the boatyard shows');
     }
 
     /**

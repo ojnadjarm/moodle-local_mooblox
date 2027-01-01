@@ -735,6 +735,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const root = player.avatar.root;
     root.quaternion.copy(boat.seat.getWorldQuaternion(seatTurn));
     root.position.set(0, -SEAT, 0).applyQuaternion(seatTurn).add(seatWorld());
+    player.avatar.setMotion(state.speed, 0);
   };
   const sit = (): void => {
     riding = true;

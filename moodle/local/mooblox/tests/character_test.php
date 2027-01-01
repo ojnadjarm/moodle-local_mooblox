@@ -106,6 +106,26 @@ final class character_test extends \advanced_testcase {
     }
 
     /**
+     * Where rewards are on, something not earned gives way to what was saved; where they are off everything goes.
+     */
+    public function test_clean_earned(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'local_mooblox');
+        set_config('rewardsdefault', 1, 'local_mooblox');
+        $user = $this->getDataGenerator()->create_and_enrol($this->getDataGenerator()->create_course());
+        $this->setUser($user);
+        $this->assertSame('{"v":2,"head":"bandana"}', character::clean('{"v":2,"suit":"dragon","head":"bandana","back":"wings"}'));
+        set_user_preference(character::PREFERENCE, '{"v":2,"suit":"none","back":"satchel"}');
+        $this->assertSame('{"v":2,"suit":"none","back":"satchel"}', character::clean('{"v":2,"suit":"dragon","back":"wings"}'));
+        $DB->insert_record('local_mooblox_unlock', ['userid' => $user->id, 'itemkey' => 'kid-wings', 'courseid' => 1,
+            'timeunlocked' => 1]);
+        $this->assertSame('{"v":2,"suit":"none","back":"wings"}', character::clean('{"v":2,"suit":"dragon","back":"wings"}'));
+        set_config('rewardsdefault', 0, 'local_mooblox');
+        $this->assertSame('{"v":2,"suit":"dragon"}', character::clean('{"v":2,"suit":"dragon"}'));
+    }
+
+    /**
      * Every list the fields name exists and the version is 2.
      */
     public function test_catalogue(): void {

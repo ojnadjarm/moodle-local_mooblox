@@ -47,6 +47,7 @@ export const TABS: readonly { readonly id: TabId; readonly groups: readonly Fiel
   {
     id: 'clothes',
     groups: [
+      { field: 'suit', view: VIEWS.suit, colour: 'suitc' },
       { field: 'top', view: VIEWS.top, colour: 'topc' },
       { field: 'print', view: VIEWS.top, colour: 'printc' },
       { field: 'bottom', view: VIEWS.bottom, colour: 'bottomc' },
@@ -55,5 +56,5 @@ export const TABS: readonly { readonly id: TabId; readonly groups: readonly Fiel
       { field: 'shoescb', view: VIEWS.shoes },
     ],
   },
-  { id: 'back', groups: [{ field: 'back', view: VIEWS.back, colour: 'backc' }] },
+  { id: 'back', groups: [{ field: 'back', view: ({ back }) => (back === 'wings' ? VIEWS.wings : VIEWS.back), colour: 'backc' }] },
 ];

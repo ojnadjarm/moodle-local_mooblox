@@ -16,8 +16,8 @@
 
 namespace local_mooblox\local;
 
-use local_mooblox\rewards\boat_parts;
 use local_mooblox\rewards\course_switch;
+use local_mooblox\rewards\showpieces;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -39,7 +39,7 @@ final class hub {
      *
      * @param int $userid user id
      * @param flow_source|null $flow Path flow reader
-     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, boats, mark
+     * @return array courses (course_list rows with state open, locked or done and reason), paths, badges, mark, boats, kids
      */
     public static function build(int $userid, ?flow_source $flow = null): array {
         global $DB;
@@ -65,15 +65,14 @@ final class hub {
         }
         $rewarded = array_filter(array_keys($courses), [course_switch::class, 'is_on']);
         if ($rewarded) {
-            boat_parts::grant(reset($rewarded), $userid);
+            showpieces::grant(reset($rewarded), $userid);
         }
         return [
             'courses' => array_values($courses),
             'paths' => $paths,
             'badges' => self::badges($userid),
-            'boats' => boat_parts::shown($userid, (bool) $rewarded),
             'mark' => mark::get($userid),
-        ];
+        ] + showpieces::shown($userid, (bool) $rewarded);
     }
 
     /**

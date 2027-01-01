@@ -9,6 +9,8 @@ interface Top {
   readonly thick: number;
   /** Opens down the front: a picture goes small on the chest and big on the back. */
   readonly opens?: boolean;
+  /** Hangs over the legs: a short skirt shows below it, and the waist is covered. */
+  readonly skirted?: boolean;
   readonly draw: (c: number, second: number) => Part[];
 }
 
@@ -81,9 +83,55 @@ export const TOPS: Readonly<Record<string, Top>> = {
       box('torso', -0.38, 0.38, 1.03, 1.08, -0.352, -0.34, shade(c, 0.66)),
     ],
   },
+  stormcoat: {
+    sleeve: HAND,
+    thick: 0.05,
+    opens: true,
+    skirted: true,
+    draw: (c, second) => {
+      const dark = shade(c, 0.84);
+      return [
+        torso(c, 0.05),
+        box('torso', -0.15, 0.15, 1.76, 1.9, 0.33, 0.37, second),
+        box('torso', -0.15, 0.15, 1.82, 1.86, 0.36, 0.378, accent(second)),
+        box('torso', -0.04, 0.04, 1.0, 1.78, 0.34, 0.365, dark),
+        ...[1.66, 1.44, 1.22].map((y) => box('torso', -0.1, 0.1, y - 0.03, y + 0.03, 0.35, 0.41, 0x8a5636)),
+        block('torso', -0.34, 0.34, 1.64, 1.98, -0.47, -0.3, dark, 0.08),
+        ...sleeves(c, HAND, 1.92, 0.03),
+        ...sleeves(dark, HAND, 1.06, 0.045),
+        block('root', -0.45, 0.45, 0.93, 1.04, -0.35, 0.35, c, 0.08),
+        ...mirrored((s) => [
+          drape(s, [[1.0, 0.44, 0.34], [0.56, 0.56, 0.49]], c, shade(c, 0.6)),
+          drape(s, [[0.61, 0.562, 0.49], [0.52, 0.58, 0.51]], dark, shade(c, 0.6), undefined, 0.01),
+          onBone(s > 0 ? 'leg-left' : 'leg-right', chunk(0.24, 0.08, 0.05, dark, [s * 0.3, 0.88, 0.395])),
+        ]),
+      ];
+    },
+  },
+  flyer: {
+    sleeve: HAND,
+    thick: 0.03,
+    opens: true,
+    draw: (c, second) => {
+      const dark = shade(c, 0.72);
+      return [
+        torso(c, 0.03, 1.06),
+        torso(dark, 0.02, 0.97, 1.1),
+        // Fur at the neck and the cuffs.
+        block('torso', -0.46, 0.46, 1.77, 1.95, -0.38, 0.38, second, 0.12),
+        box('torso', -0.1, 0.1, 1.1, 1.78, 0.32, 0.342, second),
+        box('torso', -0.018, 0.018, 1.1, 1.78, 0.33, 0.356, GOLD),
+        ...mirrored((s) => [box('torso', s * 0.27 - 0.08, s * 0.27 + 0.08, 1.2, 1.34, 0.32, 0.35, dark)]),
+        ...sleeves(c, HAND, 1.91, 0.03),
+        ...sleeves(second, HAND, 1.07, 0.05),
+        { kind: 'quad', bone: 'arm-left', centre: [0.6, 1.64, 0.137], width: 0.26, height: 0.26, tile: 'star', colour: GOLD },
+      ];
+    },
+  },
   tunic: {
     sleeve: HAND,
     thick: 0.02,
+    skirted: true,
     draw: (c, second) => [
       torso(c, 0.02),
       box('torso', -0.19, 0.19, 1.83, 1.9, 0.31, 0.34, second),

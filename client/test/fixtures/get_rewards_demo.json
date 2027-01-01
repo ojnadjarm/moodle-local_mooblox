@@ -224,6 +224,23 @@
       "left": 2
     }
   ],
+  "kids": [
+    {
+      "part": "starry",
+      "owned": true,
+      "left": 0
+    },
+    {
+      "part": "goggles",
+      "owned": false,
+      "left": 1
+    },
+    {
+      "part": "dragon",
+      "owned": false,
+      "left": 9
+    }
+  ],
   "look": {
     "hat": "",
     "outfit": "",

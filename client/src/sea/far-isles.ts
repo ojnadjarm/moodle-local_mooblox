@@ -1,7 +1,7 @@
-import { MeshLambertMaterial, Vector3, type Object3D } from 'three';
+import { Frustum, Matrix4, MeshLambertMaterial, Sphere, Vector3, type Object3D } from 'three';
 import { skyTint } from '../hub/rainbow-arch-art';
 import { WATER_Y } from '../world/dressing';
-import { centre, covers, HALF, HORIZON, sectorOf, settle, type Far, type Spot } from './far-isles-plan';
+import { centre, covers, HALF, HORIZON, sectorOf, settle, TALL, type Far, type Spot } from './far-isles-plan';
 import { farGeometry, type FarKind } from './far-shapes';
 import { Herd, type SeaContext, type SeaSystem } from './sea-life';
 
@@ -11,6 +11,8 @@ const FEET = 3.5;
 /** Depth (m) a sight goes down to make way for an arch, and the seconds it takes. */
 const DOWN = 110;
 const MAKE_WAY_S = 3;
+/** Width (share of its distance) a thing is drawn before it comes into view: a quick look round finds it there. */
+const EARLY = 0.25;
 
 /** The arches that stand, and the harbour mouth of a place whose arches stand for good. */
 export interface FarClear {
@@ -23,11 +25,14 @@ const hazeOf = (k: FarKind): number => (k === 'range' ? 0.74 : k === 'balloon' ?
 /**
  * The horizon: sights, ridges and balloons on rings round the boat (round the eye on foot), so they never come nearer; one
  * instanced mesh per kind, tinted by the sky behind, unfogged and depth-tested so anything real covers them. Scenery only: no
- * pick, no solid, no name. A sight behind an arch goes down into the sea until the arch is out of its way.
+ * pick, no solid, no name. Only what the camera looks at is drawn. A sight behind an arch goes down into the sea until the arch is out of its way.
  */
 export class FarIsles implements SeaSystem {
   private readonly herds = new Map<FarKind, { readonly herd: Herd; readonly ids: number[]; readonly material: MeshLambertMaterial }>();
   private readonly eye = new Vector3();
+  private readonly view = new Frustum();
+  private readonly lens = new Matrix4();
+  private readonly ball = new Sphere();
   private placed: readonly (Far | null)[] | null = null;
   /** How far each thing is up (0-1). */
   private readonly up: number[] = [];
@@ -71,6 +76,9 @@ export class FarIsles implements SeaSystem {
     const at = (this.centre = centre(home, ctx.afloat ? ctx.boat : ctx.camera.getWorldPosition(this.eye)));
     const first = this.placed === null;
     this.placed ??= home ? settle(HORIZON, arches, home) : HORIZON;
+    const camera = ctx.camera;
+    camera.updateMatrixWorld();
+    this.view.setFromProjectionMatrix(this.lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const sectors = arches.map((a) => sectorOf(a, at));
     for (const { herd, ids } of this.herds.values()) {
       ids.forEach((id, slot) => {
@@ -82,7 +90,11 @@ export class FarIsles implements SeaSystem {
         if (up === 0) return herd.hide(slot);
         const sway = far.y !== undefined || far.kind === 'floating' ? Math.sin(this.time * 0.25 + id) * 2.5 : 0;
         const y = (far.y ?? WATER_Y) + sway - DOWN * (1 - up * up * (3 - 2 * up));
-        herd.set(slot, at.x + Math.sin(far.yaw) * far.distance, y, at.z + Math.cos(far.yaw) * far.distance, far.yaw + Math.PI + far.turn, 0, 0, far.scale);
+        const [x, z] = [at.x + Math.sin(far.yaw) * far.distance, at.z + Math.cos(far.yaw) * far.distance];
+        this.ball.center.set(x, y, z);
+        this.ball.radius = Math.max(HALF[far.kind], TALL) * far.scale + far.distance * EARLY;
+        if (!this.view.intersectsSphere(this.ball)) return herd.hide(slot);
+        herd.set(slot, x, y, z, far.yaw + Math.PI + far.turn, 0, 0, far.scale);
       });
       herd.commit();
     }

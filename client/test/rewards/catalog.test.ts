@@ -22,13 +22,14 @@ describe('cosmetics catalog', () => {
     ['PETS', 'pet', 6],
     ['TROPHIES', 'trophy', 3],
     ['BOATS', 'boat', 6],
+    ['KIDS', 'kid', 13],
   ] as const)('PHP %s matches the client %s ids (%i)', (constant, slot, count) => {
     expect(phpIds(constant)).toEqual(clientIds(slot));
     expect(clientIds(slot)).toHaveLength(count);
   });
 
-  it('gives each of the 36 ids a licence row; shipped art is CC0 and exists', () => {
-    expect(Object.keys(COSMETICS)).toHaveLength(36);
+  it('gives each of the 49 ids a licence row; shipped art is CC0 and exists', () => {
+    expect(Object.keys(COSMETICS)).toHaveLength(49);
     for (const [id, item] of Object.entries(COSMETICS)) {
       expect(licences.has(item.licence), id).toBe(true);
       const file = item.art.includes('#') ? item.art.split('#')[0] : null;

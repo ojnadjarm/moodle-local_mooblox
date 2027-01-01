@@ -18,7 +18,7 @@ import { composeParts, type Wearable } from './character/compose';
 import { LEGACY_BODIES, type CharacterLook, type LegacyLook } from './character/look';
 import { characterMaterial } from './character/material';
 import { buildGeometry } from './character/mesh';
-import { BONES } from './character/parts';
+import { BONES, JOINTS } from './character/parts';
 import { actClips, fallClip, jumpClip, sitClip } from './clips';
 import { toCharacter } from './look';
 import { SKINNED_DEPTH } from '../world/depth-materials';
@@ -84,24 +84,30 @@ export class AvatarKit implements AvatarFactory {
     return new Avatar(root, this.clips);
   }
 
-  /** Bones named and posed like the rig's nodes, in BONES order, parented as in the rig. */
+  /** Bones named and posed like the rig's nodes, in BONES order, parented as in the rig; ours hang from them. */
   private skeletonBones(): Bone[] {
     const bones = BONES.map((name) => {
+      const bone = new Bone();
+      bone.name = name;
+      if (JOINTS[name]) return bone;
       const node = this.rig.getObjectByName(name);
       if (!node) {
         throw new Error(`mooblox: rig has no node ${name}`);
       }
-      const bone = new Bone();
-      bone.name = name;
       bone.position.copy(node.position);
       bone.quaternion.copy(node.quaternion);
       bone.scale.copy(node.scale);
       return bone;
     });
     BONES.forEach((name, i) => {
-      const parent = this.rig.getObjectByName(name)!.parent!.name;
+      const parent = JOINTS[name]?.on ?? this.rig.getObjectByName(name)!.parent!.name;
       const at = BONES.indexOf(parent as (typeof BONES)[number]);
       if (at >= 0) bones[at]!.add(bones[i]!);
+    });
+    bones[0]!.updateMatrixWorld(true);
+    BONES.forEach((name, i) => {
+      const joint = JOINTS[name];
+      if (joint) bones[i]!.parent!.worldToLocal(bones[i]!.position.set(...joint.at));
     });
     return bones;
   }

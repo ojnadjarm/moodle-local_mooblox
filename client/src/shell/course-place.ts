@@ -180,6 +180,7 @@ export class CoursePlace implements Place {
     const counters = (): void => {
       sea.setRewards(!!rewards.store.rewards?.enabled);
       sea.setEarned(rewards.store.rewards?.boats ?? []);
+      picker.setEarned(rewards.store.rewards?.kids ?? []);
     };
     counters();
     rewards.store.subscribe(counters);

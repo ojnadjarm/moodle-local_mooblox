@@ -52,6 +52,7 @@ export interface HubData {
   readonly paths: readonly unknown[];
   readonly badges: readonly HubBadge[];
   readonly boats: readonly EarnedPart[];
+  readonly kids: readonly EarnedPart[];
   readonly mark: string;
 }
 
@@ -116,10 +117,13 @@ export function toHubData(dto: unknown): HubData {
   if (!Array.isArray(o['paths'])) throw new Error('paths is not a list');
   if (!Array.isArray(o['badges'])) throw new Error('badges is not a list');
   const badges = o['badges'].map((b: unknown, i) => pick<HubBadge>(b, { ...TROPHY, courseid: 'number' }, `badges[${i}]`));
-  if (!Array.isArray(o['boats'])) throw new Error('boats is not a list');
-  const boats = o['boats'].map((b: unknown, i) => pick<EarnedPart>(b, { part: 'string', owned: 'boolean', left: 'number' }, `boats[${i}]`));
+  const earned = (key: 'boats' | 'kids'): EarnedPart[] => {
+    const list = o[key];
+    if (!Array.isArray(list)) throw new Error(`${key} is not a list`);
+    return list.map((b: unknown, i) => pick<EarnedPart>(b, { part: 'string', owned: 'boolean', left: 'number' }, `${key}[${i}]`));
+  };
   if (typeof o['mark'] !== 'string') throw new Error('mark must be a string');
-  return { courses, paths: o['paths'], badges, boats, mark: o['mark'] };
+  return { courses, paths: o['paths'], badges, boats: earned('boats'), kids: earned('kids'), mark: o['mark'] };
 }
 
 /** What the show-off area displays: every trophy (oldest first) and the totals over all courses. */

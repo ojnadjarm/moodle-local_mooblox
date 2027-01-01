@@ -407,7 +407,7 @@ function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (
 /** The egg hatches for a child this near (m) before it, or beside it, who has had it in view for `look` s. */
 const WATCH = { ahead: 11, aside: 4, look: 0.7 } as const;
 
-/** The great dragon, two draws; the engine leaves her out of a view without her, but not her shadow. */
+/** The great dragon, two draws, at any distance, as the haze never hides the Lobby; the engine leaves her out of a view without her, but not her shadow. */
 function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Mover {
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
   const rig = new DragonRig(view.kit.jointed, at, view.quality.tier !== 'low');
@@ -417,13 +417,12 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
   teardown.push(() => rig.dispose());
   return (t, dt) => {
     const [ex, ez] = [view.stage.camera.position.x - at.x, view.stage.camera.position.z - at.z];
-    const on = view.sees(at.x, at.z);
     const [dx, dz] = [PLAYER.x - at.x, PLAYER.z - at.z];
     kid.near = PLAYER.near;
     kid.x = dx * c - dz * s;
     kid.z = dx * s + dz * c;
-    rig.show(on, ex * c - ez * s, ex * s + ez * c, kid);
-    if (on) rig.step(t, dt, kid);
+    rig.show(ex * c - ez * s, ex * s + ez * c, kid);
+    rig.step(t, dt, kid);
     if (at.tally.egg !== 'ready') return;
     const ahead = kid.z - TOWER_Z;
     viewFrustum(view.stage.camera);

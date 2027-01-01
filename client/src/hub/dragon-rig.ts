@@ -152,9 +152,8 @@ export class DragonRig {
     return !!this.young && this.young.h > HATCH.seen;
   }
 
-  /** Shows her to an eye at (`x`, `z`) in her frame, the hall with its egg not from behind her; its wall is down while it stands between the eye and a child inside. */
-  show(on: boolean, x: number, z: number, kid: Kid): void {
-    this.body.visible = this.lights.visible = on;
+  /** Readies her for an eye at (`x`, `z`) in her frame, the hall with its egg not from behind her; its wall is down while it stands between the eye and a child inside. */
+  show(x: number, z: number, kid: Kid): void {
     const inside = kid.near && inHall(kid.x, kid.z - TOWER_Z);
     const k = (TOWER_Z + HALL.r - kid.z) / (z - kid.z);
     const door = z > TOWER_Z + HALL.r && Math.abs(kid.x + (x - kid.x) * k) < DOOR_SIZE.half - 0.9;

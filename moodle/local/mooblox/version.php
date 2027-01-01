@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.155 (the stones and waves also lead to the guide\'s next activity)';
-$plugin->version = 2027010154;
+$plugin->release = '0.3.156 (the hub dragon stays on her tower at every distance)';
+$plugin->version = 2027010155;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

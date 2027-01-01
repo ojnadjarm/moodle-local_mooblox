@@ -1,12 +1,15 @@
-import { Box3, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Box3, BufferGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { describe, expect, it } from 'vitest';
+import type { WorldView } from '../../src/boot/app';
 import { eggGuard, hallWalls, opened, type EggState } from '../../src/hub/dragon-egg';
 import { DragonRig } from '../../src/hub/dragon-rig';
 import { inHall } from '../../src/hub/dragon-tower';
 import { BONE, dragonGuards, TOWER_Z } from '../../src/hub/tower-dragon';
 import { BvhCollider } from '../../src/player/collider';
 import { CompositeCollider } from '../../src/player/composite-collider';
+import { startLife } from '../../src/world/life';
+import type { ModelLibrary } from '../../src/world/model-library';
 
 const open = (all: number, done: number): number => opened({ all, done }).length;
 const bare = (g: BufferGeometry): BufferGeometry => new BufferGeometry().setAttribute('position', g.getAttribute('position'));
@@ -80,6 +83,27 @@ describe('the great dragon', () => {
       }
     }
     rig.dispose();
+  });
+});
+
+describe('the great dragon in the Lobby', () => {
+  it('stays on her tower for a child far out at sea, past the haze', async () => {
+    const scene = new Scene();
+    const frames: ((dt: number) => void)[] = [];
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 8, 400);
+    await startLife({
+      stage: { add: (o: Object3D) => scene.add(o), camera },
+      kit: { jointed: new MeshBasicMaterial() },
+      quality: { tier: 'low' },
+      dressing: { life: [], critters: [], dragon: { x: 0, y: 0, z: 0, yaw: 0, tally: { all: 1, done: 0 } } },
+      layout: { spawn: { x: 0, z: 20 } },
+      sees: () => false,
+      onRebuild: () => undefined,
+      onFrame: (f: (dt: number) => void) => frames.push(f),
+    } as unknown as WorldView, {} as ModelLibrary, null);
+    for (const f of frames) f(0.1);
+    for (const name of ['dragon', 'dragon-lights']) expect(scene.getObjectByName(name)?.visible, name).toBe(true);
   });
 });
 

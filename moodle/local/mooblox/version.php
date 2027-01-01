@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.143 (rare moments: time stops, a star comes down; geese show the way)';
-$plugin->version = 2027010142;
+$plugin->release = '0.3.144 (rare moments: time stops, a star comes down; geese show the way)';
+$plugin->version = 2027010143;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

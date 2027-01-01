@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { quayHalf } from '../world/quay-edge';
 import { PORT_REACH, WATER_Y, type PortSite } from '../world/dressing';
-import { openWay, type Shore } from './currents';
+import { clearRun, openWay, ROCK_KEEP, roundRocks, type Shore } from './currents';
 import type { Circle, WorldLayout } from '../world/layout';
 
 /**
@@ -283,11 +283,15 @@ export function wrap(a: number): number {
 /** Open-water lead past a mouth before a route may turn (m). */
 const LEAD = 20;
 
-/** A sea route from one port mouth to another: straight out of the first for `lead` m, round the islands and the walls of `ports` in the way, in on the second's axis. */
-export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[], ports: readonly Harbour[] = [], lead = LEAD): { x: number; z: number }[] {
-  const a2 = { x: a.x + Math.sin(a.yaw) * lead, z: a.z + Math.cos(a.yaw) * lead };
-  const b2 = { x: b.x + Math.sin(b.yaw) * LEAD, z: b.z + Math.cos(b.yaw) * LEAD };
-  return [{ x: a.x, z: a.z }, ...openWay(a2, b2, [...islands, ...wallDiscs(ports)]), { x: b.x, z: b.z }];
+/** A sea route from one port mouth to another: straight out of the first for `lead` m (less where a rock lies there), round the islands, the walls of `ports` and the `rocks` in the way, in on the second's axis. */
+export function seaRoute(a: Pose, b: Pose, islands: readonly Circle[], ports: readonly Harbour[] = [], lead = LEAD, rocks: readonly Circle[] = []): { x: number; z: number }[] {
+  const ahead = (p: Pose, far: number): { x: number; z: number } => {
+    const at = [1, 0.75, 0.5, 0.25, 0].map((k) => ({ x: p.x + Math.sin(p.yaw) * far * k, z: p.z + Math.cos(p.yaw) * far * k }));
+    return at.find((q) => clearRun(p, q, rocks, ROCK_KEEP / 2))!;
+  };
+  const shores = [...islands, ...wallDiscs(ports)];
+  const way = openWay(ahead(a, lead), ahead(b, LEAD), shores);
+  return [{ x: a.x, z: a.z }, ...(rocks.length ? roundRocks(way, shores, rocks) : way), { x: b.x, z: b.z }];
 }
 
 /** How far (m) from the keeper a kid stops to talk on the landing. */

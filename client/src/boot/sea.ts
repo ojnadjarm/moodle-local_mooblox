@@ -144,7 +144,7 @@ import { PUSH, TimeStops } from '../sea/rare/time-stops';
 import { LEAST } from '../sea/rare/still-plan';
 import { SeaSave } from '../sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../sea/sea-streamer';
-import { Sights } from '../sea/sights';
+import { HULL_OFF, Sights } from '../sea/sights';
 import { Turtles } from '../sea/turtles';
 import { Whale } from '../sea/whale';
 import { FlyingFish } from '../sea/flying-fish';
@@ -585,6 +585,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const pickupSets = [new Pickups(env, lanes, world.courseId, isTaken)];
   const schools = new FishSchools(env);
   const sightSets = [new Sights(env, lanes, models)];
+  const islets = dressing.islets ?? [];
+  /** What a boat under way goes round out at sea. */
+  const atSea = (): Circle[] => [...sightSets.flatMap((s) => s.rounds), ...islets];
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
   const surprises = new Surprises([new Whale(env), new FlyingFish(env), new Squall(env)], world.courseId * 7919 + Math.floor(Date.now() / 86_400_000), 'Whale', pacer);
   const berthGuide = new BerthGuide(env);
@@ -778,7 +781,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       ...(deps.home ? islandBuilder.shore : circles.filter((_, i) => !sunk.has(i))).map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
       ...isles().flatMap((f) => headlandSolids(f, Sail.shore)),
       ...ports.filter((h) => !sunk.has(h.island)).flatMap((h) => h.solids),
-      ...sightSets.flatMap((s) => s.solids).map((c) => ({ ...c, radius: c.radius + 1.6 })),
+      ...sightSets.flatMap((s) => s.solids).map((c) => ({ ...c, radius: c.radius + HULL_OFF })),
     );
     fixedSolids = boatSolids.length;
   };
@@ -874,7 +877,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let goPlot: Plot | null = null;
   if (deps.start) {
     const target = Math.min(circles.length - 1, Math.max(layout.hubs.length, deps.start.to));
-    if (deps.start.autopilot) voyage = planVoyage(home.mouth, ports[target]!, circles, ports);
+    if (deps.start.autopilot) voyage = planVoyage(home.mouth, ports[target]!, circles, ports, atSea());
     Object.assign(state, boatAt(home.mouth.x, home.mouth.z, home.mouth.yaw));
     moored = null;
     moor(null);
@@ -1971,7 +1974,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   /** The way to `goal`: on foot along the walk grid, afloat round the islands as the autopilot sails. */
   const wayTo = (goal: WayGoal): { x: number; z: number }[] => {
-    if (mode !== 'walk') return seaWay(state, berthOf() ?? goal, circles, ports);
+    if (mode !== 'walk') return seaWay(state, berthOf() ?? goal, circles, ports, atSea());
     const p = player.body.position;
     const plot = ownSpot?.plot;
     const legs = plot ? plotRoute(walkGridOf(view), p, plot, quayLead(ports[sea.current]!, p))?.slice(0, -2) : departureRoute(walkGridOf(view), moored!, p)?.slice(0, -1);
@@ -2087,10 +2090,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = plot;
     if (mode === 'walk') {
-      setOut(island, (from) => planVoyage(from, ports[island]!, circles, ports));
+      setOut(island, (from) => planVoyage(from, ports[island]!, circles, ports, atSea()));
       return true;
     }
-    voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles, ports);
+    voyage = planVoyage(mode === 'sail' ? { x: state.x, z: state.z, yaw: state.yaw } : port.mouth, ports[island]!, circles, ports, atSea());
     return true;
   };
   const held = new HeldSail();
@@ -2103,7 +2106,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     hop?.cancel();
     goPlot = null;
     const plan = (from: Pose): Voyage => {
-      const v = planVoyageTo(from, { x, z }, stop, circles, ports);
+      const v = planVoyageTo(from, { x, z }, stop, circles, ports, atSea());
       if (skip) gateSkips.set(v, skip);
       return v;
     };

@@ -12,15 +12,18 @@ export const LANDING_IN = 3;
 /** The course dressing at sea: each island's district joined with its port's art, props cleared off the harbour water. */
 export function seaDressing(designed: Dressing, arts: readonly PortArt[], circles: readonly Circle[], ports: readonly Harbour[]): Dressing {
   const inHarbour = (x: number, z: number): boolean => inAnyHarbour(ports, x, z);
+  const islets: Circle[] = [];
   const districts: District[] = designed.districts.map((d, i) => {
     const art = arts[i]!.district;
     const c = circles[i]!;
     const near = d.placements.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius + ISLET_REACH && !inHarbour(p.x, p.z));
-    return { ...d, placements: [...near, ...art.placements], terrain: [...d.terrain, ...art.terrain], glow: [...d.glow, ...art.glow], blockers: [...d.blockers, ...art.blockers] };
+    const terrain = d.terrain.filter((t) => !t.islet || !inHarbour(t.islet.x, t.islet.z));
+    islets.push(...terrain.flatMap((t) => t.islet ?? []));
+    return { ...d, placements: [...near, ...art.placements], terrain: [...terrain, ...art.terrain], glow: [...d.glow, ...art.glow], blockers: [...d.blockers, ...art.blockers] };
   });
   const life = [...designed.life.filter((l) => !inHarbour(l.x, l.z)), ...arts.flatMap((a) => a.life)];
   const landings = circles.map((_, i) => portPoint(ports[i]!, -LANDING_IN, 0));
-  return { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), landings };
+  return { ...designed, districts, life, critters: designed.critters.filter((c) => !inHarbour(c.x, c.z)), landings, islets };
 }
 
 /** The dressing with no placement or life spot inside any of `clear` (ground another builder fills). */

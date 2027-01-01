@@ -149,7 +149,7 @@ const YARD_KEY = 'KeyY';
 const SAVE_DELAY_MS = 800;
 const FRAME_MS = 1000 / 60;
 const SLICE_MS = { low: 4, medium: 6, high: 6, xhigh: 8 } as const;
-const PROP_LOD = { low: { near: 20, far: 50 }, medium: { near: 30, far: 70 }, high: { near: 50, far: 140 }, xhigh: { near: 70, far: 200 } } as const;
+const PROP_LOD = { low: { near: 20, sign: 40, far: 50 }, medium: { near: 30, sign: 40, far: 70 }, high: { near: 50, sign: 50, far: 140 }, xhigh: { near: 70, sign: 70, far: 200 } } as const;
 const RIM_DETAIL = { low: 1.5, medium: 2.5, high: 4, xhigh: 4 } as const;
 /** Reach (m) to be offered fishing and the slowest boat it waits for (m/s); docking and boarding reach: `dock-reach.ts`. */
 const REACH = { fish: 15, fishSlow: 2.2 } as const;
@@ -1448,7 +1448,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     }
     if (homeSigns) homeSigns.mesh.visible = builds[0]!.isBuilt && builds[0]!.group.visible;
     for (const i of ghosts) if (!landParts[i]!.visible && !(mode === 'walk' && sea.current === i)) sink(i);
-    props.cull(eye.x, eye.z, lod.near, lod.far, 0);
+    props.cull(eye.x, eye.z, lod.near, lod.sign, lod.far, 0);
     for (const p of props.all) {
       const i = propIsland.get(p.activityId);
       if (i !== undefined && !landParts[i]!.visible) p.root.visible = false;

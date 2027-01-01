@@ -75,6 +75,11 @@ export class MaterialKit {
   /** A material for one painted texture (signs), lit like the plastic; its words stay readable at night. */
   textured(map: Texture): Material {
     const m = this.tier === 'low' ? new MeshLambertMaterial({ map }) : new MeshStandardMaterial({ map, roughness: 0.7, metalness: 0 });
+    // A finer mip than the GPU picks: small words stay sharp from afar.
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -0.7);');
+    };
+    m.customProgramCacheKey = () => 'mooblox-painted';
     withNight(m, { own: 0.45 });
     return m;
   }

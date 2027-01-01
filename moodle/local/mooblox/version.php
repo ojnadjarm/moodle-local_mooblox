@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.130 (day turns to night while you play, and the lamps come on)';
-$plugin->version = 2027010129;
+$plugin->release = '0.3.131 (activity names can be read from the bridge on a phone)';
+$plugin->version = 2027010130;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -79,7 +79,7 @@ function weatherKeeper(): Folk {
   const f = figure({ skin: 0xc07f55, hair: 0xe9e4da, top: (p, n) => (n.z > 0.6 && Math.abs(p.x) < 0.04 ? 0xb9801f : coat), sleeve: coat, trousers: 0x3a70c8, boots: 0x2f5aa4, chest: 0.37, belly: 0.37, tail: 0.38 });
   for (let k = 0; k < 3; k++) f.torso.push(slab(0.16, 0.05, 0.05, INK, 0, 0.1 + k * 0.24, 0.27));
   // Round glasses, a white beard, a blue cap with a stub of a mast.
-  for (const s of [-1, 1]) f.head.push(plaque(0.15, 0.012, 10, INK, s * 0.17, 0.37, 0.362), plaque(0.118, 0.012, 10, 0xdcecf2, s * 0.17, 0.37, 0.367), slab(0.02, 0.04, 0.3, INK, s * 0.39, 0.37, 0.2));
+  for (const s of [-1, 1]) f.head.push(plaque(0.15, 0.012, 10, INK, s * 0.17, 0.37, 0.354), plaque(0.118, 0.012, 10, 0xcfe2ea, s * 0.17, 0.37, 0.358), slab(0.02, 0.04, 0.3, INK, s * 0.39, 0.37, 0.2));
   f.head.push(mark(0.08, 0.03, INK, 0, 0.39, 0.37));
   f.head.push(skin([[0.36, 0.17, 0.2], [0.34, 0, 0.24], [0.16, -0.14, 0.22]].map(([w, h, z]) => [[w!, 0.38], [-w!, 0.38], [-w!, z! - 0.1], [w!, z! - 0.1]].map(([a, b]) => new Vector3(a, h, b))), 0xe9e4da), mark(0.17, 0.045, 0x7a2f2f, 0, 0.11, 0.395));
   f.head.push(cloth(lathe([[0.45, 0], [0.47, 0.16], [0.38, 0.3], [0.1, 0.38], [0, 0.38]], 10, 0x2f62b8, 0, CROWN - 0.1, 0, false)), cloth(slab(0.62, 0.06, 0.34, 0x234a90, 0, CROWN - 0.1, 0.5)), limb([[0, CROWN + 0.25, 0, 0.05], [0, CROWN + 0.58, 0, 0.035]], STEEL, 5));

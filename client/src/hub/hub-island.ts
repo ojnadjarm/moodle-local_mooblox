@@ -20,7 +20,7 @@ import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
 import { kettle, SPOUT, storyHouse, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
-import { DRAGON_DISCS, DRAGON_TOP, EGG_AT } from './great-dragon';
+import { DOOR_AT, DRAGON_DISCS, DRAGON_TOP } from './tower-dragon';
 import { APRON, BEACH, BLOSSOM, CAMP, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, PARK, PLAZA, PROMENADE, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
 import { DOORSTEP, FIXTURES, HALL_R, HOUSES, HUB_ISLAND_R, SHOPS, shopDiscs, shopDoor, shopPoint, WORKS_AT } from './hub-layout';
 
@@ -344,7 +344,7 @@ class Town {
     const t = TIERS[k]!;
     const up = TIERS[k + 1];
     const from = stairTop(STAIRS[k]!);
-    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : { u: t.u + EGG_AT[1], v: t.v + EGG_AT[0] };
+    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : { u: t.u + DOOR_AT[1], v: t.v + DOOR_AT[0] };
     const [a, b] = [this.world(from), this.world(to)];
     return {
       ...this.meadow(t, t.r, t.y, { rim: t.r, at: 0, edge: -t.r, radius: t.r }), parts: 2,

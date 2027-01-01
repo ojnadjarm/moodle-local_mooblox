@@ -126,8 +126,8 @@ export function portArt(h: Harbour, p: LookPalette, board = true, beast: BeastKi
 
 /** The landing's mooring bollards: metres either side of the slip. */
 export const BOLLARD = 2.8;
-/** How much higher (m) the Lobby's gate stands: the dragon shows whole under its name. */
-export const gateLift = (h: Pick<Harbour, 'kind'>): number => (h.kind === 'lobby' ? 2.3 : 0);
+/** How much higher (m) the Lobby's gate stands: her face shows under it. */
+export const gateLift = (h: Pick<Harbour, 'kind'>): number => (h.kind === 'lobby' ? 3.6 : 0);
 /** How much higher (m) a gate without a board stands: the name on the gateway behind it shows through. */
 const TALL = 1.6;
 

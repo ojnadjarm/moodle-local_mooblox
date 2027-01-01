@@ -1,4 +1,4 @@
-import { Color, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { Color, Group, Mesh, MeshBasicMaterial, PointLight, SphereGeometry, Vector3, type BufferAttribute, type BufferGeometry } from 'three';
 import { LIGHT, portPoint, type Harbour } from '../sea/ports';
 import { WATER_Y } from '../world/dressing';
 import { bakeAo, cone, facet } from '../world/landmarks/shapes';
@@ -6,16 +6,18 @@ import { block, join, limb, plate, skin, tag } from '../world/loft';
 import type { LookPalette } from '../world/look';
 import type { MaterialKit } from '../world/material-kit';
 import { sceneryGeometry } from '../world/scenery';
+import { SKY_UNIFORMS } from '../world/sky';
+import type { Stage } from '../world/stage';
 import { Surface } from '../world/surfaces';
-import { eggNest, type Tally } from './dragon-egg';
+import { eggHall, type Tally } from './dragon-egg';
+import { dragonTower } from './dragon-tower';
 import { PLACES, TIERS } from './hub-island-plan';
 import { ringHead, ringTower, RING_Y } from './ring-light';
-import { EGG_AT, greatDragon, type P3 } from './great-dragon';
+import { DOOR_AT, TOWER_Z, towerDragon } from './tower-dragon';
 
-/** What she looks at, in her own frame: `?gaze=x,y,z`, or the middle of the plaza. */
-const gazeOf = (): P3 => (new URLSearchParams(location.search).get('gaze')?.split(',').map(Number) as unknown as P3 | undefined) ?? [-2, 1, 36];
+const NIGHT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('night') === '1';
 
-/** ROUGH (never merge): what the new layout puts on the hub: the dragon with her egg, the small light, and plain stand-ins for the wharf, the theatre and the maze. */
+/** ROUGH (never merge): what the new layout puts on the hub: the dragon on her tower, the egg in its hall, the small light, and plain stand-ins for the wharf, the theatre and the maze. */
 export class HubRough {
   readonly group = new Group();
   readonly solids: Mesh[] = [];
@@ -42,13 +44,24 @@ export class HubRough {
     };
     const mound = TIERS[0]!;
     const onMound = (g: BufferGeometry): BufferGeometry => g.translate(mound.v, mound.y, mound.u);
-    const dragon = greatDragon(p.grassLight, gazeOf());
+    const dragon = towerDragon();
     part(onMound(dragon.solid), 'dragon');
-    shine(onMound(dragon.eyes), 0.92, 'dragon-eyes');
-    const egg = eggNest(tally);
-    const inPaws = (g: BufferGeometry): BufferGeometry => onMound(g.translate(EGG_AT[0], 0, EGG_AT[1]));
-    part(inPaws(egg.solid), 'egg');
-    if (egg.fire) shine(inPaws(egg.fire), 1.5, 'egg-fire');
+    shine(onMound(dragon.eyes), 1.15, 'dragon-eyes');
+    shine(onMound(dragon.fire), 1.3, 'dragon-fire');
+    const inTower = (g: BufferGeometry): BufferGeometry => onMound(g.rotateY(Math.PI).translate(0, 0, TOWER_Z));
+    part(inTower(dragonTower(p)), 'dragon-tower');
+    const hall = eggHall(tally, NIGHT);
+    shine(inTower(hall.lit), 1, 'egg-hall');
+    if (hall.fire) shine(inTower(hall.fire), 1.5, 'egg-fire');
+    if (NIGHT) for (const [x, y, z, k, reach] of [[-3.6, 7.2, 15.5, 80, 24], [0, 3.2, 4.6, 30, 12]] as const) {
+      const l = new PointLight(0xff8a3a, k, reach, 1.4);
+      l.position.set(mound.v + x, mound.y + y, mound.u + z);
+      this.group.add(l);
+    }
+    // The way from the stair to the egg's door.
+    const [from, to] = [DOOR_AT[1] + 0.8, mound.r - 0.4];
+    const way = Array.from({ length: 7 }, (_, k) => tag(block(3.4, 0.16, (to - from) / 7 - 0.08, k % 2 ? 0xd7dde1 : 0xc4ccd3, 0, 0, from + ((k + 0.5) * (to - from)) / 7), Surface.paving));
+    part(onMound(join(way)), 'dragon-way');
 
     part(ringTower(p).translate(LIGHT.v, 0, LIGHT.u), 'light-tower');
     this.ring.position.set(LIGHT.v, RING_Y, LIGHT.u);
@@ -136,3 +149,23 @@ function maze(): BufferGeometry[] {
   return out;
 }
 
+/** Night for the stills: the sky's colours, moonlight, clouds a step darker; the sea takes its colour from the sky. */
+export function roughNight(stage: Stage): void {
+  if (!NIGHT) return;
+  const sky = { skyZenith: 0x16204e, skyUpper: 0x2b3a7c, skyHorizon: 0x9a6f9e, skyGlow: 0xc98a94, skyLine: 0x7c80b4, skySeaHorizon: 0x3c4f8c, skySea: 0x1d2c5e } as const;
+  const c = new Color();
+  const set = Object.entries(sky).map(([k, hex]) => [SKY_UNIFORMS[k as keyof typeof SKY_UNIFORMS].value, c.set(hex).getRGB({ r: 0, g: 0, b: 0 }, 'srgb')] as const);
+  const clouds = (stage.scene.getObjectByName('sky') as Mesh | undefined)?.geometry.getAttribute('color') as BufferAttribute | undefined;
+  if (clouds) {
+    const k = new Color(0x5c6796);
+    for (let i = 0; i < clouds.count; i++) clouds.setXYZ(i, clouds.getX(i) * k.r, clouds.getY(i) * k.g, clouds.getZ(i) * k.b);
+    clouds.needsUpdate = true;
+  }
+  const render = stage.render.bind(stage);
+  stage.render = () => {
+    for (const [v, k] of set) Object.assign(v, { x: k.r, y: k.g, z: k.b });
+    stage.sun.color.set(0xa9c0ff), (stage.sun.intensity = 1.1);
+    stage.hemi.color.set(0x8494d8), stage.hemi.groundColor.set(0x4c4a78), (stage.hemi.intensity = 1.2);
+    render();
+  };
+}

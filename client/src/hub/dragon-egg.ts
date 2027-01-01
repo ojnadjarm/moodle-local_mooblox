@@ -2,11 +2,10 @@ import { Color, Vector3, type BufferGeometry } from 'three';
 import { prism, cone } from '../world/landmarks/shapes';
 import { join, limb, loft, painted, plate, type Paint } from '../world/loft';
 import { seededRandom } from '../world/random';
-import { RED, type P3 } from './great-dragon';
+import { DOOR, DOOR_YS, doorHalf, face, H } from './dragon-tower';
+import { RED, type P3 } from './tower-dragon';
 
-const DOOR = -90;
-
-/** ROUGH: the dragon's egg on a nest of her own scales, cracked by every finished course, and the one that hatches. */
+/** ROUGH: the hall at the foot of the dragon's tower: her egg on a nest of her own scales, cracked by every finished course, and the one that hatches. Lit by its own fire: the light is painted in, so day, night and phone cost the same. */
 
 /** Courses of the child: how many, how many finished. */
 export interface Tally {
@@ -19,7 +18,7 @@ const hatched = (t: Tally): boolean => t.all > 0 && t.done >= t.all;
 const NEST = { r: 2.5, y: 0.62 } as const;
 const EGG = { r: 1.34, h: 3.7, rows: 9, cols: 10 } as const;
 const SHELL = { a: 0x2f9f97, b: 0x25857f, c: 0x46b8a8, gold: 0xe3b04a, in: 0xf6e7c4 } as const;
-
+const FIRE = new Color(0xffa23c);
 
 /** A corner of the shell: row 0 at the foot to `rows` at the tip, every other row half a step round; `out` m proud. */
 function shell(i: number, j: number, out = 0): Vector3 {
@@ -138,6 +137,26 @@ function nest(): BufferGeometry[] {
   return out;
 }
 
+/** The hall's inside: floor, wall and a low dome. */
+function room(): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  const n = 14;
+  const [r, mid] = [4.75, new Vector3(0, 3, 0)];
+  const ys = [...DOOR_YS, H.eaves];
+  const at = (deg: number, q: number, y: number): Vector3 => new Vector3(Math.cos((deg * Math.PI) / 180) * q, y, Math.sin((deg * Math.PI) / 180) * q);
+  const ring = (y: number): Vector3[] => { const a = (Math.asin(Math.min(1, doorHalf(y) / r)) * 180) / Math.PI; return Array.from({ length: n + 1 }, (_, i) => at(DOOR + a + ((360 - 2 * a) * i) / n, r, y)); };
+  for (let k = 0; k + 1 < ys.length; k++) {
+    const [lo, hi] = [ring(ys[k]!), ring(ys[k + 1]!)];
+    for (let i = 0; i < n; i++) out.push(face([lo[i]!, lo[i + 1]!, hi[i + 1]!, hi[i]!], mid, (i + k) % 2 ? 0xb5a5bd : 0xa496b2));
+  }
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [(i / n) * 360, ((i + 1) / n) * 360];
+    out.push(face([at(a, 2.4, 0.1), at(b, 2.4, 0.1), at(b, 5.8, 0.1), at(a, 5.8, 0.1)], mid, i % 2 ? 0xd7cfd0 : 0xc6bcc6));
+    out.push(face([at(a, r, H.eaves - 0.02), at(b, r, H.eaves - 0.02), at(b, 1.4, H.eaves + 1.7), at(a, 1.4, H.eaves + 1.7)], mid, i % 2 ? 0x2a7f7b : 0x236c6b), face([at(a, 1.4, H.eaves + 1.7), at(b, 1.4, H.eaves + 1.7), at(b, 0, H.eaves + 1.9), at(a, 0, H.eaves + 1.9)], mid, 0xd9a441));
+  }
+  return out;
+}
+
 /** The young one: her red is only on its wings, the rest is the teal of the shell; it sits up in the broken half and looks at who comes in (+z). */
 function baby(): BufferGeometry[] {
   const [T, TL, G] = [0x3fb5a4, 0x2a8f86, 0xf6cf6a];
@@ -167,10 +186,39 @@ function baby(): BufferGeometry[] {
   return out;
 }
 
-/** Her egg on its nest for a child's `t`, its front +z: `solid` in the day's light, `fire` shines out of the cracks. */
-export function eggNest(t: Tally): { solid: BufferGeometry; fire: BufferGeometry | null } {
-  const parts = [...nest(), ...(hatched(t) ? [...broken(), ...baby().map((g) => g.rotateY(Math.PI).translate(0, NEST.y + 0.1, 0))] : egg())];
+/** The light in the hall, painted on: the sky from the door by day, and the egg's own fire. */
+function lightUp(g: BufferGeometry, t: Tally, night: boolean): BufferGeometry {
+  const [pos, n, col] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('color')];
+  const f = share(t);
+  const heart = new Vector3(0, NEST.y + 1.7, 0);
+  const power = 0.5 + f * 2.3;
+  const cracks = opened(t).map(([a, b]) => a.clone().add(b).multiplyScalar(0.5));
+  const [sky, day] = [new Color(night ? 0x232a56 : 0x8f93b8), night ? 0.05 : 0.62];
+  const [p, m, d, a] = [new Vector3(), new Vector3(), new Vector3(), new Color()];
+  for (let i = 0; i < pos.count; i += 3) {
+    m.fromBufferAttribute(n, i);
+    for (let k = 0; k < 3; k++) {
+      p.fromBufferAttribute(pos, i + k);
+      d.subVectors(heart, p);
+      const far = d.length();
+      const own = Math.hypot(p.x, p.z) < 1.5 && p.y > NEST.y && !hatched(t);
+      const lit = own ? 0 : (power * Math.max(0.1, m.dot(d.normalize()))) / (1 + (far / 2.6) ** 2);
+      // The shell itself: warm from within, hot along its cracks.
+      let glow = own ? 0.02 + 0.1 * f : 0;
+      if (own) for (const c of cracks) glow += 0.75 * Math.exp(-((c.distanceTo(p) / 0.2) ** 2));
+      const door = day * Math.max(0, -m.z * 0.75 + m.y * 0.35 + 0.1) * Math.min(1, Math.max(0.25, (5.5 - p.z) / 8));
+      a.fromBufferAttribute(col, i + k);
+      col.setXYZ(i + k, a.r * (sky.r + door + lit * FIRE.r * 1.15) + Math.min(0.85, glow) * FIRE.r * 0.8, a.g * (sky.g + door + lit * FIRE.g * 1.15) + Math.min(0.85, glow) * FIRE.g * 0.7, a.b * (sky.b + door + lit * FIRE.b * 1.15) + Math.min(0.85, glow) * FIRE.b * 0.4);
+    }
+  }
+  return g;
+}
+
+/** All that is in the hall for a child's `t`: `lit` carries its own light, `fire` shines. */
+export function eggHall(t: Tally, night: boolean): { lit: BufferGeometry; fire: BufferGeometry | null } {
+  const parts = [...room(), ...nest()];
+  if (hatched(t)) parts.push(...broken(), ...baby().map((g) => g.rotateY(Math.PI).translate(0, NEST.y + 0.1, 0)));
+  else parts.push(...egg());
   const f = hatched(t) ? [] : fire(t);
-  const lay = (g: BufferGeometry): BufferGeometry => g.rotateY(Math.PI).scale(1.25, 1.25, 1.25);
-  return { solid: lay(join(parts)), fire: f.length ? lay(join(f)) : null };
+  return { lit: lightUp(join(parts), t, night), fire: f.length ? join(f) : null };
 }

@@ -40,7 +40,7 @@ import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departur
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
 import { groundY } from './hub-island-plan';
-import { HubRough } from './hub-rough';
+import { HubRough, roughNight } from './hub-rough';
 import { MarkBeam } from './mark-beam';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
@@ -169,6 +169,7 @@ export class HubPlace implements Place {
     view.stage.add(scene.group);
     scope.defer(scene.dispose);
     const rough = new HubRough(port, view.kit, CAMPUS.palette, { all: hub.courses.length, done: hub.courses.filter((c) => c.completed).length });
+    roughNight(view.stage);
     view.stage.add(rough.group);
     rough.group.updateMatrixWorld(true);
     view.collider.addStatic({ collider: BvhCollider.fromMeshes(rough.solids), bounds: new Box3().setFromObject(rough.group) });

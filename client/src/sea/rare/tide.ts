@@ -18,6 +18,8 @@ const TIME = { wake: 3, ebb: 13, wait: 100, turn: 4, give: 2.6, lift: 1.1, call:
 const CAUSE = { dark: 0.04, cloud: 0.35, lying: 0.03, left: 200 } as const;
 /** How near (m) the child is to where the road leaves the grass. */
 const NEAR = 25;
+/** How high (m) over the sea the machine must be in sight. */
+const VIEW_UP = 4;
 /** How far (m) past the edge of the grass a child is safely up. */
 const ASHORE = -0.7;
 /** How near (m) a hand reaches the ring, and the pearl. */
@@ -40,6 +42,8 @@ export interface TideWorld {
   kid(): Point | null;
   /** Where the sea can draw back behind the child's island, null where it cannot. */
   place(): TidePlace | null;
+  /** Whether the child sees what stands at a place. */
+  sees(at: Point): boolean;
   /** How high the grass is at a place. */
   ground(x: number, z: number): number;
   /** Adds what the child walks on; returns its remover. */
@@ -140,7 +144,7 @@ export class TideOut implements RareMoment {
     const place = this.due && kid ? this.world.place() : null;
     if (!place || !kid) return false;
     const top = spotAt(place, 0, ROAD.lawn);
-    return Math.hypot(top.x - kid.x, top.z - kid.z) < NEAR;
+    return Math.hypot(top.x - kid.x, top.z - kid.z) < NEAR && this.world.sees({ ...spotAt(place, 0, ROAD.machine), y: VIEW_UP });
   }
 
   begin(): void {

@@ -35,13 +35,14 @@ function noon() {
   const climate = new Climate();
   Object.assign(climate.now, { season: 1, sky: 'fair', dark: 0, night: false, turn: 900, cloud: 0, lying: 0, snow: 0, rain: 0 });
   const kid = { ...spotAt(place, 0, -3), y: 0 };
+  let clear = true;
   const seenOf = { homes: 0, calls: 0, taken: 0, parts: [] as readonly ColliderPart[] };
   const sea = new Mesh(new PlaneGeometry(1, 1)) as unknown as Mesh<BufferGeometry, ShaderMaterial>;
   const own = sea.geometry;
   const world: TideWorld = {
     climate, sea, low: false, still: false, eye: new PerspectiveCamera(), material: new MeshBasicMaterial() as Material,
     camera: { sight: null, up: 0, untouched: 9 } as unknown as TideWorld['camera'],
-    kid: () => kid, place: (): TidePlace => place, ground: () => 0, px: () => 500, splash: () => undefined, play: () => undefined,
+    kid: () => kid, place: (): TidePlace => place, sees: () => clear, ground: () => 0, px: () => 500, splash: () => undefined, play: () => undefined,
     solid: (parts) => { seenOf.parts = parts; return () => void (seenOf.parts = []); },
     home: () => { seenOf.homes++; Object.assign(kid, spotAt(place, 0, tide.bed!.steps ? ROAD.lawn : ROAD.foot)); },
     call: () => void seenOf.calls++, taken: () => void seenOf.taken++,
@@ -54,12 +55,13 @@ function noon() {
     return on;
   };
   const clean = (): void => expect([tide.bed, tide.ring, tide.spot, seenOf.parts.length, climate.dwell, sea.geometry === own, tide.group.visible]).toEqual([null, null, null, 0, false, true, false]);
-  return { tide, climate, kid, seenOf, put, run, clean };
+  const hide = (): void => void (clear = false);
+  return { tide, hide, climate, kid, seenOf, put, run, clean };
 }
 
 describe('the tide goes out', () => {
   it('needs a fair noon and the child near the back of the island', () => {
-    const { tide, climate, put } = noon();
+    const { tide, climate, put, hide } = noon();
     expect(tide.cause()).toBe(true);
     for (const no of [{ dark: 0.2 }, { night: true }, { cloud: 0.9 }, { lying: 0.5 }, { sky: 'rain' }, { turn: 60 }]) {
       const was = { ...climate.now };
@@ -68,6 +70,9 @@ describe('the tide goes out', () => {
       Object.assign(climate.now, was);
     }
     put(Math.PI, 0);
+    expect(tide.cause()).toBe(false);
+    put(0, -3);
+    hide();
     expect(tide.cause()).toBe(false);
   });
 

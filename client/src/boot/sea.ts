@@ -1192,6 +1192,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     material: kit.bare,
     kid: () => (mode === 'walk' ? player.body.position : null),
     place: () => tidePlaceOf(sea.current),
+    sees: (at) => inSight(player.body.position, at, dressing.trees, collider),
     ground: (x, z) => groundAt(collider, x, z, 3) ?? 0,
     solid: (parts) => {
       const off = parts.map((p) => collider.addStatic(p));

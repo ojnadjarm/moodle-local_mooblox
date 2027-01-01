@@ -31,9 +31,9 @@ new work is told in its commit message).
 - **Same course, same world.** Layout is seeded by course id. When the course changes, the sea updates in place: no reload, no flash, music
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
-  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way (`lead` on a pointing target): the own
-  mark with one amber light (`sea/mark-light.ts`), stones and waves, the guide with the amber pin; without either nothing on the screen
-  suggests. A locked target is refused with its reason.
+  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way (`lead` on a pointing target), both with
+  the one amber light (`sea/mark-light.ts`): the own mark's while there is one, with stones and waves, else the guide's; without either
+  nothing on the screen suggests. A locked target is refused with its reason.
 - **One weather decides.** `world/climate.ts` holds season and weather for land, sea, wind and the Weather House wheel; anything that depends
   on them reads it (`fitsClimate` for the sea's moments). What must stand out from snow and leaves uses `kit.bare`. To see one, seed
   localStorage `mooblox-climate` before the page loads (every field of its state, also `night, turn, dark, aurora`).

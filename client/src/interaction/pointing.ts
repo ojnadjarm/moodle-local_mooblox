@@ -2,22 +2,12 @@ import { Mesh, MeshBasicMaterial, Ray, Raycaster, RingGeometry, Vector2, Vector3
 import type { Collider } from '../player/collider';
 import { WATER_Y } from '../world/dressing';
 import { AIM_AT, AimMark } from '../ui/aim-mark';
-import { LeadPin, type Rect } from '../ui/lead-pin';
 
-/** Why a target leads: the student's own mark is there (its light shows it), else the guide's next is (the pin stands on it). */
+/** Why a target leads: the student's own mark is there, else the guide's next is. */
 export interface Lead {
   readonly own: boolean;
   /** Where the boat takes the student for it, when it is not on this island. */
   readonly sail?: { readonly name: string; run(): void };
-}
-
-/** A sign in the world the pin may not cover: its middle, and metres wide and high. */
-export interface WorldSign {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly w: number;
-  readonly h: number;
 }
 
 /** Something a click or tap goes to and uses. */
@@ -31,10 +21,6 @@ export interface PointTarget {
   readonly r: number;
   /** How much higher (m) a tall body still counts. */
   readonly up?: number;
-  /** Height the pin stands at, over it; its centre when left out. */
-  readonly pinY?: number;
-  /** Its own name in the world. */
-  readonly sign?: WorldSign;
   /** The mark or the guide leads here. */
   readonly lead?: Lead;
   /** Its own hit test (metres along the ray, or null) in place of the ball round its centre; `solid`: metres to the first solid. */
@@ -54,10 +40,6 @@ export interface PointWorld {
   held(): boolean;
   /** Whether the player is being walked somewhere. */
   busy(): boolean;
-  /** Signs that belong to no target. */
-  signs?(): readonly WorldSign[];
-  /** Where the player is (right beside its target the pin goes). */
-  at(): { readonly x: number; readonly z: number };
   /** Something solid, or the water, was clicked. */
   land(p: Vector3): boolean;
   water(p: Vector3): boolean;
@@ -77,7 +59,6 @@ const READ_EVERY = 0.2;
 /** Where a mouse press aimed. */
 interface Aimed {
   readonly ray: Ray;
-  readonly pin: PointTarget | null;
   readonly slack: number;
 }
 
@@ -97,13 +78,12 @@ export function leadTarget(targets: readonly PointTarget[]): PointTarget | null 
   return targets.find((t) => t.lead?.own) ?? targets.find((t) => t.lead) ?? null;
 }
 
-/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it; the pin shows where the guide leads. */
+/** Play with only a mouse or a finger: a click walks (or sails) there, one on a target goes and uses it. */
 export class Pointing {
   private readonly sources = new Set<() => readonly PointTarget[]>();
   private readonly ray = new Raycaster();
   private readonly ndc = new Vector2();
   private readonly spot = new Vector3();
-  private readonly pin: LeadPin;
   private readonly mark: AimMark;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
   private ringAge = Infinity;
@@ -123,7 +103,6 @@ export class Pointing {
     private readonly collider: Collider,
     private readonly world: PointWorld,
   ) {
-    this.pin = new LeadPin(host, camera, (t) => this.use(t));
     this.mark = new AimMark(host);
     this.ring = new Mesh(new RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
     this.ring.visible = false;
@@ -138,7 +117,7 @@ export class Pointing {
       if (!d || performance.now() - d.t >= TAP.ms || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP.px) return;
       if (!d.mouse) this.aim(e.clientX, e.clientY);
       else this.ray.ray.copy(d.mouse.ray);
-      this.click(d.mouse ? d.mouse.slack : SLACK.touch, d.mouse?.pin ?? null);
+      this.click(d.mouse ? d.mouse.slack : SLACK.touch);
     });
     canvas.addEventListener('pointercancel', () => (down = null));
     canvas.addEventListener('pointermove', (e) => {
@@ -181,16 +160,15 @@ export class Pointing {
     this.since += dt;
     if (this.since >= READ_EVERY) {
       this.since = 0;
-      const targets = (this.seen = free ? this.targets() : []);
-      this.next = this.world.busy() ? null : leadTarget(targets);
-      this.pin.set(this.next?.lead?.own ? null : this.next, this.world.at(), !points, this.signs(targets));
+      this.seen = free ? this.targets() : [];
+      this.next = this.world.busy() ? null : leadTarget(this.seen);
     }
-    this.pin.update();
     this.under = null;
     const held = this.world.held();
     if ((held || this.hover) && free && points) {
-      const pin = held ? this.aimMark() : this.aim(this.hover!.x, this.hover!.y);
-      this.under = pin ?? this.pick(held ? SLACK.mark : SLACK.mouse, this.seen);
+      if (held) this.aimMark();
+      else this.aim(this.hover!.x, this.hover!.y);
+      this.under = this.pick(held ? SLACK.mark : SLACK.mouse, this.seen);
     }
     this.mark.show(held && free && points && !this.spying, this.under !== null);
     const cursor = this.under ? 'pointer' : '';
@@ -199,19 +177,6 @@ export class Pointing {
     this.ring.visible = this.ringAge < 0.9;
     this.ring.scale.setScalar(1.7 - Math.min(0.7, this.ringAge * 3));
     this.ring.material.opacity = Math.min(1, (0.9 - this.ringAge) * 3);
-  }
-
-  /** The signs in view as boxes on the screen. */
-  private signs(targets: readonly PointTarget[]): Rect[] {
-    const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
-    return [...(this.world.signs?.() ?? []), ...targets.flatMap((t) => t.sign ?? [])].flatMap((s) => {
-      const away = this.spot.set(s.x, s.y, s.z).distanceTo(this.camera.position);
-      const p = this.spot.project(this.camera);
-      if (p.z >= 1) return [];
-      const px = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * away);
-      const [x, y] = [((p.x + 1) / 2) * w, ((1 - p.y) / 2) * h];
-      return [{ l: x - (s.w * px) / 2, t: y - (s.h * px) / 2, r: x + (s.w * px) / 2, b: y + (s.h * px) / 2 }];
-    });
   }
 
   private targets(): PointTarget[] {
@@ -224,34 +189,33 @@ export class Pointing {
     this.onUsed?.();
   }
 
-  private aim(x: number, y: number): null {
+  private aim(x: number, y: number): void {
     const box = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(this.ndc.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera);
-    return null;
   }
 
-  /** Aims by the mark; the pin's target when it is on the pin. */
-  private aimMark(): PointTarget | null {
+  /** Aims by the mark. */
+  private aimMark(): void {
     this.ray.setFromCamera(this.ndc.set(AIM_AT.x * 2 - 1, 1 - AIM_AT.y * 2), this.camera);
-    return this.pin.at(AIM_AT.x * this.canvas.clientWidth, AIM_AT.y * this.canvas.clientHeight);
   }
 
   /** What a mouse press aims at: the view may turn a little before the button is up. */
   private aimed(e: PointerEvent): Aimed {
     const held = this.world.held();
-    const pin = held ? this.aimMark() : this.aim(e.clientX, e.clientY);
-    return { ray: this.ray.ray.clone(), pin, slack: held ? SLACK.mark : SLACK.mouse };
+    if (held) this.aimMark();
+    else this.aim(e.clientX, e.clientY);
+    return { ray: this.ray.ray.clone(), slack: held ? SLACK.mark : SLACK.mouse };
   }
 
   private get spying(): boolean {
     return this.host.classList.contains('mooblox-spying');
   }
 
-  /** A click or tap along the ray, or on the pin. */
-  private click(slack: number, pin: PointTarget | null): void {
+  /** A click or tap along the ray. */
+  private click(slack: number): void {
     if (this.spying && this.world.held()) return this.host.querySelector<HTMLElement>('.mooblox-spy-mark:not([hidden])')?.click();
     if (!this.world.free() || !this.world.points(slack === SLACK.touch)) return;
-    const t = pin ?? this.pick(slack, this.targets());
+    const t = this.pick(slack, this.targets());
     if (t) return this.use(t);
     const { origin: o, direction: d } = this.ray.ray;
     const solid = this.solid();

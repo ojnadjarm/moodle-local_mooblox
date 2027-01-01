@@ -6,10 +6,10 @@ const CSS = `
 .mooblox-next-pill svg { width: 14px; height: 14px; flex: none; }
 `;
 
-/** The orange gem of the Next marker, as an inline icon. */
+/** An orange gem as an inline icon. */
 export const NEXT_GEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 20 12l-8 10.5L4 12z" fill="#ffd27a"/><path d="M12 1.5 20 12h-8zM4 12h8v10.5z" fill="#fff" opacity=".55"/></svg>';
 
-/** A small orange "Next" pill with the gem, the same sign the world's marker shows. */
+/** A small orange "Next" pill with the gem. */
 export function nextPill(label: string): HTMLElement {
   injectStyle('mooblox-next-pill-style', CSS);
   const pill = document.createElement('span');

@@ -3,7 +3,7 @@ import type { Destination } from '../domain/destination';
 import type { Plot } from '../world/layout';
 
 /**
- * Where the student's own mark `dest` is in course `course`: on its activity once ashore on its island, else (no plot) on the
+ * Where the lit `dest` (the student's own mark, else the guide's next step) is in course `course`: on its activity once ashore on its island, else (no plot) on the
  * port of its island; null for a mark beyond this sea (the arch is its sign) or an island this sea does not have.
  */
 export function markSpot(
@@ -33,7 +33,7 @@ export interface LightAt {
 const FADE = 0.6;
 const FAR = 90;
 
-/** The light over the student's own mark: amber air round the whole of it, seen through an open shell; the ground's shader lights what stands in it (`pool`). */
+/** The light over the student's own mark, or the guide's next step: amber air round the whole of it, seen through an open shell; the ground's shader lights what stands in it (`pool`). */
 export class MarkLight {
   /** Middle x, y, z and radius of what is lit. */
   readonly pool = new Vector4(0, 0, 0, 1);

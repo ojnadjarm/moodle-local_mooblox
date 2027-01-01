@@ -118,18 +118,3 @@ export function sandbarParts(): BufferGeometry[] {
   for (let k = 0; k < 5; k++) p.push(paintPlace(new BoxGeometry(0.5, 0.08, 0.14).translate(0.25, 0, 0), 0xff8a5a, 2.4, 0.84, -1.8, (k / 5) * Math.PI * 2));
   return p;
 }
-
-/** A rock arch rising from the sea (sky shows through). */
-export function archParts(): BufferGeometry[] {
-  const a = 0x9aa3ad;
-  const b = 0x7d8691;
-  return [
-    box(2.6, 9, 2.6, a, -3.4, 2.5, 0, 0.2),
-    box(2.0, 4, 2.2, b, -3.2, 8.2, 0.2, 0.5),
-    box(2.4, 8.5, 2.4, b, 3.4, 2.3, 0.3, -0.3),
-    box(1.8, 3.6, 2.0, a, 3.1, 7.6, 0, 0.1),
-    box(9.4, 2.0, 2.8, a, 0, 9.6, 0.1, 0.05),
-    box(6.0, 1.0, 2.2, 0x6fbf5a, 0, 10.9, 0.1, 0.05),
-    box(1.6, 1.2, 1.6, b, 5.6, -0.2, 1.4, 0.7),
-  ];
-}

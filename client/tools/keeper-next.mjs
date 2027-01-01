@@ -1,7 +1,7 @@
 // Keeper Next on a live course (as a student): node tools/keeper-next.mjs <outdir> --live <site> --user <u> [--password <pw>] [--course 90] [--rigs medium,low] [--expect guide|none] [--dist dir]
-// guide: the keeper's menu has one Next activity row; picking it hops to its island (or marks it here) and stands the orange beam
-// on that activity; walking up clears it; the Book shows one Next entry and its Go there marks it again; the beam shows from the sea.
-// none: no Next row, no Next entry, marking refused. Both: no Guide NPC in the scene. Heap + GPU MB at start and end. Writes results.json.
+// guide: the keeper's menu has one Next activity row; picking it hops to its island, where the amber light
+// stands over that activity; the Book shows one Next entry; from the sea the light stands over the island's port.
+// none: no Next row, no Next entry, no light. Both: no Guide NPC in the scene. Heap + GPU MB at start and end. Writes results.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { loadChromium } from './playwright.mjs';
@@ -48,7 +48,7 @@ function memory() {
   return { heapMb: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), gpuMb: +(bytes / 1048576).toFixed(1) };
 }
 
-/** In-page: the guide's next activity, its island, the kid's island, the marker and whether any Guide NPC is left. */
+/** In-page: the guide's next activity, its island, the kid's island, the light and whether any Guide NPC is left. */
 function state() {
   const v = window.mooblox;
   const w = v.store.world;
@@ -59,10 +59,9 @@ function state() {
   const zone = act ? v.view.layout.zones.findIndex((z) => z.sectionId === act.sectionId) : -1;
   let guideNpc = 0;
   v.stage.scene.traverse((o) => o.name === 'guide' && guideNpc++);
-  const beam = v.stage.scene.getObjectByName('next-marker');
   return {
     guide: w.guide, next: act ? { id: act.id, name: act.name, island: zone < 0 ? -1 : v.view.layout.hubs.length + zone, x: plot?.x, z: plot?.z } : null,
-    here: v.view.island, mode: v.mode, marker: v.marker.activity, shown: v.marker.shown, beam: beam ? [beam.position.x, beam.position.y, beam.position.z].map((n) => +n.toFixed(1)) : null,
+    here: v.view.island, mode: v.mode, light: v.own.light,
     guideNpc, bubble: !!document.querySelector('.mooblox-bubble'),
     at: [v.player.body.position.x, v.player.body.position.z],
   };
@@ -118,9 +117,7 @@ async function rig(name) {
     check('no guide: no Next mark in the Book', marks === 0, String(marks));
     await page.keyboard.press('Escape');
     await settle(page, 400);
-    const first = await page.evaluate(() => window.mooblox.store.world.sections.flatMap((s) => s.activities)[0]?.id ?? 0);
-    const refused = await page.evaluate((id) => !window.mooblox.marker.mark(id) && window.mooblox.marker.activity === null, first);
-    check('no guide: marking is refused, no beam', refused && !(await page.evaluate(() => window.mooblox.marker.shown)));
+    check('no guide: no light', !s0.light?.on, JSON.stringify(s0.light));
   } else {
     await page.keyboard.press('Escape');
     await settle(page, 400);
@@ -144,19 +141,9 @@ async function rig(name) {
     await page.waitForFunction(() => window.mooblox.keepers.running === null, null, { timeout: 60000 }).catch(() => undefined);
     await settle(page, 2500);
     const s1 = await page.evaluate(state);
-    await shot(page, '2-marker-after-pick');
-    check(s0.next.island === s0.here ? 'Next here: the beam stands on the activity' : 'Next elsewhere: the keeper hops there, the beam waits on landing',
-      s1.here === s0.next.island && s1.marker === s0.next.id && s1.shown && s1.beam && Math.hypot(s1.beam[0] - s0.next.x, s1.beam[2] - s0.next.z) < 0.1,
-      JSON.stringify({ from: s0.here, to: s1.here, marker: s1.marker, beam: s1.beam }));
-    // Walking up to it clears it.
-    await page.evaluate(({ x, z }) => window.mooblox.player.teleport(x + 1.5, z, 0), { x: s0.next.x, z: s0.next.z });
-    await settle(page, 900);
-    const s2 = await page.evaluate(state);
-    await shot(page, '3-arrived');
-    check('arriving clears the marker', s2.marker === null && !s2.shown, JSON.stringify({ marker: s2.marker }));
-    // Back where the hop landed, then the Book.
-    await page.evaluate(([x, z]) => window.mooblox.player.teleport(x, z, 0), s1.at);
-    await settle(page, 600);
+    await shot(page, '2-light-after-pick');
+    check('on its island the light stands over the next activity', s1.here === s0.next.island && s1.light?.on > 0.9 && s1.light.activity === s0.next.id,
+      JSON.stringify({ from: s0.here, to: s1.here, light: s1.light }));
     // The Book's Next entry.
     await page.keyboard.press('KeyB');
     await settle(page, 900);
@@ -165,17 +152,12 @@ async function rig(name) {
     await shot(page, '4-book-next');
     const book = await page.evaluate(() => [...document.querySelectorAll('.mooblox-book-row.next')].map((r) => ({ cmid: +r.dataset['cmid'], text: r.innerText.replace(/\s+/g, ' ') })));
     check('the Book marks one entry Next: the next activity', book.length === 1 && book[0].cmid === s0.next.id && /Next/.test(book[0].text), JSON.stringify(book));
-    await page.click('.mooblox-book-row.next .mooblox-book-go');
-    await settle(page, 500);
-    await shot(page, '4b-walking-to-marker');
-    const s3 = await page.evaluate(state);
-    check('picking it from the Book marks it again', s3.marker === s0.next.id, JSON.stringify({ marker: s3.marker }));
-    // From afar: the boat 70 m off the island's shore, facing the beam.
-    await page.evaluate((id) => {
+    await page.keyboard.press('Escape');
+    // From afar: the boat 70 m off the island's shore, facing its port.
+    await page.evaluate((i) => {
       const v = window.mooblox;
-      v.player.guided?.cancel?.();
-      const isl = v.islands[v.view.island];
-      const b = v.stage.scene.getObjectByName('next-marker').position;
+      const isl = v.islands[i];
+      const b = v.ports[i];
       const dx = b.x - isl.x;
       const dz = b.z - isl.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -183,12 +165,11 @@ async function rig(name) {
       const x = isl.x + (dx / d) * r;
       const z = isl.z + (dz / d) * r;
       (typeof v.place === 'function' ? v.place : Object.getPrototypeOf(v).place)(x, z, Math.atan2(b.x - x, b.z - z));
-      if (v.marker.activity === null) v.marker.mark(id);
-    }, s0.next.id);
+    }, s0.next.island);
     await settle(page, 3000);
     const s4 = await page.evaluate(state);
-    await shot(page, '5-marker-from-sea');
-    check('the beam shows from the sea', s4.shown && s4.mode !== 'walk', JSON.stringify({ mode: s4.mode, shown: s4.shown }));
+    await shot(page, '3-light-from-sea');
+    check('from the sea the light stands over the port', s4.mode !== 'walk' && s4.light?.on > 0.9 && s4.light.activity === null, JSON.stringify({ mode: s4.mode, light: s4.light }));
   }
   // The chart: "Next port" in the legend only with a Next mark (wide screens show the legend).
   await page.evaluate(() => window.mooblox.openMap(true));

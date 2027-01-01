@@ -20,7 +20,7 @@ const CSS = `
 /** The student's own flag as an icon (teal, not the orange Next gem). */
 export const MARK_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M6 3h13l-3 4.5 3 4.5H6z" fill="#fff"/></svg>';
 
-/** The chip under the gear: a refused mark's reason for a moment (the mark itself shows as the pin). */
+/** The chip under the gear: a refused mark's reason for a moment (the mark itself shows as its light). */
 export class MarkChip {
   readonly element: HTMLElement;
   private readonly text: HTMLElement;

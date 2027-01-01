@@ -27,6 +27,11 @@ export interface BoatState {
   vy: number;
 }
 
+/** What pushes the hull back out: with `ends` (m) it is met by the boat's length, as by its middle alone without. */
+export interface SailSolid extends Circle {
+  readonly ends?: number;
+}
+
 /** What one sailing step did: a hop started, a hop landed (with its fall speed), the hull touched a shore. */
 export interface SailEvents {
   hopped: boolean;
@@ -43,7 +48,7 @@ export function boatAt(x: number, z: number, yaw: number): BoatState {
  * speed eases to throttle x cruise (boost held: boost speed), easing off while the bow still points away; jump hops;
  * `solids` (island rims plus clearance, jetties) push the hull back out. Writes `out` (reused).
  */
-export function sail(s: BoatState, wx: number, wz: number, boost: boolean, jump: boolean, dt: number, solids: readonly Circle[], out: SailEvents): SailEvents {
+export function sail(s: BoatState, wx: number, wz: number, boost: boolean, jump: boolean, dt: number, solids: readonly SailSolid[], out: SailEvents): SailEvents {
   out.hopped = false;
   out.landed = 0;
   out.bumped = false;
@@ -78,17 +83,20 @@ export function sail(s: BoatState, wx: number, wz: number, boost: boolean, jump:
     }
   }
   for (const c of solids) {
-    const dx = s.x - c.x;
-    const dz = s.z - c.z;
-    const d = Math.hypot(dx, dz);
-    const min = c.radius;
-    if (d >= min || d === 0) continue;
-    s.x = c.x + (dx / d) * min;
-    s.z = c.z + (dz / d) * min;
-    // Heading into the rim: most of the speed goes.
-    const into = -(Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz) / d;
-    if (into > 0) s.speed *= 1 - 0.6 * into;
-    out.bumped = into > 0.2;
+    for (let end = c.ends ? -1 : 0; end <= (c.ends ? 1 : 0); end++) {
+      const along = end * (c.ends ?? 0);
+      const dx = s.x + Math.sin(s.yaw) * along - c.x;
+      const dz = s.z + Math.cos(s.yaw) * along - c.z;
+      const d = Math.hypot(dx, dz);
+      const min = c.radius;
+      if (d >= min || d === 0) continue;
+      s.x += (dx / d) * (min - d);
+      s.z += (dz / d) * (min - d);
+      // Heading into the rim: most of the speed goes.
+      const into = -(Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz) / d;
+      if (into > 0) s.speed *= 1 - 0.6 * into;
+      out.bumped = into > 0.2;
+    }
   }
   return out;
 }

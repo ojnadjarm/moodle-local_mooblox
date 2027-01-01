@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.150 (buoys, reef, planters, sea rocks and other small props remade)';
-$plugin->version = 2027010149;
+$plugin->release = '0.3.151 (a rock arch wide enough to sail through, the guide in the amber light)';
+$plugin->version = 2027010150;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

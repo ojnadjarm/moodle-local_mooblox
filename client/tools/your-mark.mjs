@@ -1,10 +1,10 @@
 // The student's own mark (L9, T2777): node tools/your-mark.mjs <outdir> [--live <site> --user <u> --password <pw> --course <flow course>
 //   --other <second course> [--hub-user <u> --hub-password <pw> --voyage <open course>]] [--rigs medium,low] [--steps course,hub] [--shots]
 // course (the course world, a guided flow course): mark an activity on another island, an island, another course, the hub and the
-//   activity again in turn: always 1 mark (1 light, or 1 arch standing alone, the preference holds the newest) and no pin on it; the light stands on the
+//   activity again in turn: always 1 mark (1 light, or 1 arch standing alone, the preference holds the newest); the light stands on the
 //   island's port, the way leads there; ashore on its island it moves onto the activity; standing at the pad clears it
 //   (light, way, big button, preference ''), still empty after a reload. Holding E at the pad underfoot plants a
-//   mark that stays until the student walks away and comes back (T2745). --shots: the light beside the guide's orange Next, and
+//   mark that stays until the student walks away and comes back (T2745). --shots: the one light over an own mark on the guide's island, and
 //   the spot just arrived.
 // hub (the Path flow student): a locked voyage refuses the mark with Path flow's reason; marking a voyage raises its arch and the
 //   lighthouse beam; an island of it keeps that arch; the keeper's hop into the voyage clears a course mark on arriving; the
@@ -97,7 +97,7 @@ async function pref(page) {
 
 /** In-page: the store behind this place's marks. */
 const STORE = `(window.mooblox.marks.marks ?? window.mooblox.marks.book.marks)`;
-/** In-page: what stands for the mark now: lights shown, arches standing, the lighthouse's beam, the way, the pin, where the big button leads. */
+/** In-page: what stands for the mark now: lights shown, arches standing, the lighthouse's beam, the way, where the big button leads. */
 function signs() {
   const v = window.mooblox;
   let lights = 0;
@@ -110,7 +110,6 @@ function signs() {
     mark: v.marks.mark,
     lights,
     light: v.own.light,
-    pin: !!document.querySelector('.mooblox-lead-pin:not([hidden])'),
     way: v.own.way.shown,
     gate,
     to: v.out ? v.out().to : (v.gate?.course ?? null),
@@ -168,19 +167,19 @@ async function inCourse(rig) {
   if (!plan) return ctx.close();
   const act = { dest: { kind: 'activity', course: plan.course, section: plan.act.section, activity: plan.act.id }, name: plan.act.name, locked: '' };
   const steps = [
-    ['an activity on another island', act, (s) => s.lights === 1 && s.light?.activity === null && !s.pin && s.gate === 0],
-    ...(plan.island ? [['an island', { dest: { kind: 'island', course: plan.course, section: plan.island.id }, name: plan.island.name, locked: '' }, (s) => s.lights === 1 && !s.pin && s.gate === 0]] : []),
+    ['an activity on another island', act, (s) => s.lights === 1 && s.light?.activity === null && s.gate === 0],
+    ...(plan.island ? [['an island', { dest: { kind: 'island', course: plan.course, section: plan.island.id }, name: plan.island.name, locked: '' }, (s) => s.lights === 1 && s.gate === 0]] : []),
     // Beyond this sea the raised arch stands alone (T3301).
-    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.lights === 0 && !s.pin && s.gate === 1 && s.to === other],
-    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.lights === 0 && !s.pin && s.gate === 1 && s.to === 'hub'],
-    ['the activity again', act, (s) => s.lights === 1 && !s.pin && s.gate === 0],
+    ['another course', { dest: { kind: 'course', course: other }, name: 'other', locked: '' }, (s) => s.lights === 0 && s.gate === 1 && s.to === other],
+    ['the hub', { dest: { kind: 'hub' }, name: 'Hub', locked: '' }, (s) => s.lights === 0 && s.gate === 1 && s.to === 'hub'],
+    ['the activity again', act, (s) => s.lights === 1 && s.gate === 0],
   ];
   for (const [name, target, ok] of steps) {
     const took = await offer(page, target);
     const s = await until(page, ok);
     await settle(page, 400);
     const p = await pref(page);
-    check(`${t}: marking ${name} leaves 1 mark (1 light, or 1 arch alone beyond this sea), no pin, and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `lights ${s.lights}, pin ${s.pin}, arch ${s.gate} ${s.to}, pref ${p}`);
+    check(`${t}: marking ${name} leaves 1 mark (1 light, or 1 arch alone beyond this sea), and the preference holds it`, took && ok(s) && same(JSON.parse(p || 'null'), target.dest) && same(s.mark, target.dest), `lights ${s.lights}, arch ${s.gate} ${s.to}, pref ${p}`);
   }
   let s = await page.evaluate(signs);
   check(`${t}: the way and the big button lead to it`, s.way && !!s.goes, `way ${s.way}, goes ${s.goes}`);
@@ -189,7 +188,7 @@ async function inCourse(rig) {
   await page.waitForFunction(() => window.mooblox.keepers.running === null, null, { timeout: 60000 }).catch(() => undefined);
   await settle(page, 1500);
   s = await until(page, (x) => x.light?.activity === plan.act.id && x.light.on > 0.8);
-  check(`${t}: on its island the light stands over the activity, the way leads there, no pin`, s.lights === 1 && s.light?.activity === plan.act.id && s.way && !s.pin, JSON.stringify(s.light));
+  check(`${t}: on its island the light stands over the activity, the way leads there`, s.lights === 1 && s.light?.activity === plan.act.id && s.way, JSON.stringify(s.light));
   if (shots) await shot(page, 'own-way', rig);
   const pad = await page.evaluate((id) => {
     const p = window.mooblox.view.layout.zones.flatMap((z) => z.plots).find((x) => x.activityId === id);
@@ -204,9 +203,9 @@ async function inCourse(rig) {
     await shot(page, 'arrived', rig);
   }
   const after = await pref(page);
-  s = await until(page, (x) => x.lights === 0 && !x.goes);
-  // With the mark gone the guide leads again, so in a guided course the pin is the guide's.
-  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && s.lights === 0 && !s.way && !s.goes && (!s.pin || !!plan.guide?.next) && after === '', `${JSON.stringify(s)} pref '${after}'`);
+  s = await until(page, (x) => (x.lights === 0 || !!plan.guide?.next) && !x.goes);
+  // With the mark gone the guide leads again, so in a guided course the light is the guide's.
+  check(`${t}: arriving clears light, way, big button and the preference`, s.mark === null && (s.lights === 0 || !!plan.guide?.next) && !s.way && !s.goes && after === '', `${JSON.stringify(s)} pref '${after}'`);
   await page.reload();
   await page.waitForFunction(ready, null, { timeout: 180000 });
   await settle(page, 2000);
@@ -233,7 +232,7 @@ async function inCourse(rig) {
   await ctx.close();
 }
 
-/** Shot: the light over the student's own mark beside the guide's orange Next on the same island. */
+/** Shot: an own mark on the guide's island takes the one light from the guide's Next. */
 async function sideBySide(page, plan, pad) {
   const guide = await page.evaluate(([next, sec]) => {
     const v = window.mooblox;
@@ -257,7 +256,6 @@ async function sideBySide(page, plan, pad) {
     await settle(page, 1500);
   }
   await offer(page, { dest: { kind: 'activity', course: plan.course, section: guide.section, activity: guide.own }, name: guide.ownName, locked: '' });
-  await page.evaluate((id) => window.mooblox.marker.mark(id), guide.next);
   // The kid stands back from the midpoint of the two, facing it, so both stand in view.
   await page.evaluate((g) => {
     const mx = (g.n.x + g.o.x) / 2;
@@ -285,10 +283,8 @@ async function sideBySide(page, plan, pad) {
   }, guide);
   await settle(page, 2500);
   const s = await page.evaluate(signs);
-  const beam = await page.evaluate(() => window.mooblox.marker.shown);
-  check('shot: the own mark’s light and the orange guide beam stand side by side', s.lights === 1 && s.light?.activity === guide.own && beam, `light ${JSON.stringify(s.light)}, beam ${beam}`);
-  await shot(page, 'own-vs-guide', 'medium');
-  await page.evaluate(() => window.mooblox.marker.mark(-1));
+  check('shot: one light, over the own mark and not the guide’s Next', s.lights === 1 && s.light?.activity === guide.own, JSON.stringify(s.light));
+  await shot(page, 'own-over-guide', 'medium');
   // Back to the test's own mark.
   await offer(page, { dest: { kind: 'activity', course: plan.course, section: plan.act.section, activity: plan.act.id }, name: plan.act.name, locked: '' });
   if ((await page.evaluate(() => window.mooblox.marks.where().section)) !== plan.act.section) {
@@ -317,7 +313,7 @@ async function inHub(rig) {
   } else check(`${t}: a locked voyage to refuse`, false, 'none in the hub payload');
   await offer(page, { dest: { kind: 'course', course: go.id }, name: go.fullname, locked: '' });
   let s = await until(page, (x) => x.to === go.id && x.beam && x.goes);
-  check(`${t}: marking a voyage raises its arch, no light or pin at it, and the lighthouse beam; the big button sails there`, s.lights === 0 && !s.pin && s.to === go.id && s.beam && !!s.goes && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
+  check(`${t}: marking a voyage raises its arch, no light at it, and the lighthouse beam; the big button sails there`, s.lights === 0 && s.to === go.id && s.beam && !!s.goes && same(JSON.parse((await pref(page)) || 'null'), { kind: 'course', course: go.id }), JSON.stringify(s));
   if (shots && rig === 'medium') await settle(page, 800).then(() => shot(page, 'hub-beam', rig));
   // An island of that voyage: its arch stays the way there.
   const island = await page.evaluate(async (id) => (await window.mooblox.marks.book.d?.world?.(id)) ?? null, go.id).catch(() => null);

@@ -1,6 +1,6 @@
 // A newcomer's trip with only a mouse or only a finger: node tools/point-click.mjs <outdir> --live <site> --user <u> --password <pw> [--course 90] [--rig medium|low|keys] [--part lobby|course] [--dist <dir>]
 // Lobby -> board -> course -> island -> activity -> another island -> activity, on the big button where it stands at something and on the
-// things themselves and the guide's pin everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
+// things themselves everywhere else; no big button while walking and sailing free. "keys" only tries "Only WASD". Each rig first picks its controls in the
 // settings. `--part` plays only the Lobby or only the course; `--dist` serves a local build in the site's place.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -53,10 +53,7 @@ const state = () =>
     if (!m?.view || document.querySelector('#mooblox-root')?.dataset['ready'] !== '1') return { course: -1, mode: '', x: 0, z: 0, panel: false, tags: [], go: undefined, skip: undefined };
     const p = m.mode === 'sail' ? m.boat : m.player?.body?.position;
     const panel = [...document.querySelectorAll('.mooblox-panel-backdrop')].some((b) => !b.hidden && b.getBoundingClientRect().width > 0);
-    const tags = [...document.querySelectorAll('.mooblox-lead-pin:not([hidden])')].map((e) => {
-      const r = e.getBoundingClientRect();
-      return { name: e.ariaLabel, pin: true, x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    });
+    const tags = [];
     // Each thing's own body: a spot on it that nothing covers, as a press there would find it.
     const p0 = m.view.pointing;
     const targets = m.mode === 'walk' || m.mode === 'sail' ? p0.targets() : [];
@@ -70,7 +67,7 @@ const state = () =>
         p0.aim(x, y);
         return p0.pick(0, targets)?.key === t.key;
       });
-      if (spot) tags.push({ name: t.name, pin: false, x: spot[0], y: spot[1] });
+      if (spot) tags.push({ name: t.name, x: spot[0], y: spot[1] });
     }
     const big = [...document.querySelectorAll('.mooblox-prompt:not([hidden]):not(.aside) .mooblox-prompt-go')].filter((e) => e.offsetParent !== null);
     const r = big[0]?.getBoundingClientRect();
@@ -109,7 +106,7 @@ const turn = async () => {
   await page.mouse.move(b, y, { steps: 6 });
   await page.mouse.up();
 };
-/** One leg: presses the big button when it says `button`, else the pin or the thing named `tag`, looking round for it, until `done`. */
+/** One leg: presses the big button when it says `button`, else the thing named `tag`, looking round for it, until `done`. */
 const leg = async (what, { button, tag }, done) => {
   let looked = 0;
   let pressed = 0;
@@ -125,7 +122,7 @@ const leg = async (what, { button, tag }, done) => {
       continue;
     }
     pressed++;
-    say(`${touch ? 'taps' : 'clicks'} ${t.text ? `the button "${t.text}"` : `the ${t.pin ? 'pin over' : 'body of'} "${t.name}"`}, ${s.mode}`);
+    say(`${touch ? 'taps' : 'clicks'} ${t.text ? `the button "${t.text}"` : `the body of "${t.name}"`}, ${s.mode}`);
     await shot(what.replace(/\W+/g, '-').slice(0, 28));
     await press(t.x, t.y);
     await wait(600);

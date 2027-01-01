@@ -79,7 +79,7 @@ export class CourseGate {
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
       if (!a) return [];
-      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, sign: this.arches!.sign(a), lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
+      return [{ key: 'gate', name: fill(d.strings.hub_sail_to, { course: this.name }), x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, lead: { own: true, sail: { name: this.name, run: () => void this.sail(THROUGH, 0) } }, hit: (ray) => this.arches?.hit(ray)?.distance ?? null, run: () => void this.sail(THROUGH, 0) }];
     });
     this.sync();
     this.first = false;

@@ -204,8 +204,6 @@ export interface SeaView {
   readonly rare: string | null;
   /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
   readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean; away(row: AwayRow): boolean; built(island: number): boolean };
-  /** The keeper's Next marker: the marked activity, whether its beam stands in the world, and marking by hand (probes). */
-  readonly marker: { readonly activity: number | null; readonly shown: boolean; mark(id: number): boolean };
   /** What the sky and the sea show now, and where the Demo is (`?seademo=1`) (probes). */
   readonly show: { readonly sky: string | null; readonly sea: string | null; readonly swell: number; readonly demo: { readonly phase: DemoPhase; readonly index: number } | null };
   /** The course main island's name gateway and small shops (their door spots open the customisers), or null. */

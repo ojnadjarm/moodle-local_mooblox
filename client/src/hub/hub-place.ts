@@ -440,7 +440,7 @@ function startHorizon(
     arches.portal.set(back, ARRIVE.glow);
   }
 
-  // A click or tap on an arch (its clouds, its name or its pin) marks its course and sails there, the boat boarded first from the shore.
+  // A click or tap on an arch (its clouds, or its name) marks its course and sails there, the boat boarded first from the shore.
   const sailUnder = (course: number): void => {
     const a = arches.spot(course);
     if (!open(course)) return ways.refuse(course);
@@ -453,7 +453,7 @@ function startHorizon(
     arches.standing.map((a) => ({
       key: `course:${a.course}`,
       name: fill(s.hub_sail_to, { course: rowOf.get(a.course)?.name ?? '' }),
-      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r, pinY: ARCH.r * 0.7, sign: arches.sign(a),
+      x: a.x, y: ARCH.r, z: a.z, r: ARCH.r,
       ...(a.course === (picked() ?? only) && open(a.course) ? { lead: { own: picked() !== null, sail: { name: rowOf.get(a.course)?.name ?? '', run: () => sailUnder(a.course) } } } : {}),
       hit: (ray) => {
         const h = arches.hit(ray);
@@ -509,13 +509,15 @@ function startHorizon(
     lifted = look * Math.max(0, own - (view.stage.camera.aspect < 1 ? LOOK_UP_TILT_TALL : LOOK_UP_TILT));
     camera.tilt = own - lifted;
     const mark = picked() === null ? null : arches.spot(picked()!);
-    beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
+    // Without a pick it lights the one Next course of a path.
+    const led = mark ?? (picked() === null && only && open(only) ? arches.spot(only) : null);
+    beam.aim(led ? { x: led.x, y: ARCH.r * 0.55, z: led.z } : null);
     // The voyage's beats: Skip on an autopilot to its arch once the course is ready; none at the arch itself.
     const c = picked();
     if (mark && c !== null && beats.leg === 'out' && loader.ready(c) && sea.autopilot) beats.request('skip', () => undefined);
     beats.step(dt, !mark || Math.hypot(boat.x - mark.x, boat.z - mark.z) > ARCH_CLEAR);
     beam.update(dt);
-    ring.update(dt, mark ? beam.yaw : null);
+    ring.update(dt, led ? beam.yaw : null);
   });
 
   return {

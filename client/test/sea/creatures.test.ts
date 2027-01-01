@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { archParts, bottleGeometry, chestGeometry, flyingFishGeometry, dolphinGeometry, FISH, fishGeometry, gullBody, gullWing, mergeParts, sandbarParts, turtleGeometry, whaleGeometry } from '../../src/sea/creatures';
+import { bottleGeometry, chestGeometry, flyingFishGeometry, dolphinGeometry, FISH, fishGeometry, gullBody, gullWing, mergeParts, sandbarParts, turtleGeometry, whaleGeometry } from '../../src/sea/creatures';
 import { DEFAULT_BOAT } from '../../src/sea/boat-look';
+import { CAMPUS } from '../../src/world/look';
+import { rockArch } from '../../src/world/stones';
 import { boatGeometry, flagGeometry } from '../../src/sea/boat-model';
 
 describe('sea art', () => {
@@ -16,7 +18,7 @@ describe('sea art', () => {
       bottleGeometry(),
       flyingFishGeometry(),
       mergeParts(sandbarParts()),
-      mergeParts(archParts()),
+      mergeParts([rockArch(CAMPUS.palette)]),
     ];
     for (const g of all) {
       expect(g.getAttribute('position').count).toBeGreaterThan(0);

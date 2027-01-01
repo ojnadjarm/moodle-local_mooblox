@@ -7,7 +7,7 @@ import type { WorldData } from '../../src/domain/types';
 import type { Circle } from '../../src/world/layout';
 import { IslandLayout } from '../../src/world/island-layout';
 import { CAMPUS } from '../../src/world/look';
-import { boatAt, sail, Sail, type SailEvents } from '../../src/sea/boat-motion';
+import { boatAt, sail, Sail, type SailEvents, type SailSolid } from '../../src/sea/boat-motion';
 import { laneEnds, layFinds, reaches, type Find, type Lane } from '../../src/sea/pickups';
 import { harbours, portSites, seaRoute } from '../../src/sea/ports';
 import { ProgressStore } from '../../src/sea/progress-store';
@@ -21,17 +21,18 @@ function seaOf(world: WorldData) {
   const circles: Circle[] = [...layout.hubs, ...layout.zones];
   const ports = harbours(layout, portSites(layout));
   const lanes: Lane[] = laneEnds(layout).map(([from, to]) => ({ points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports), sectionId: to, cmid: to % 2 ? to : null }));
-  const solids: Circle[] = [
+  const finds = layFinds(lanes, world.courseId);
+  const solids: SailSolid[] = [
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
     ...ports.flatMap((h) => h.solids),
     ...ports.map((h) => ({ ...h.light, radius: 2.6 + 1.6 })),
-    ...placeSights(lanes, { islands: circles, ports, taken: [] }).solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
+    ...placeSights(lanes, { islands: circles, ports, taken: finds.map(({ x, z }) => ({ x, z, radius: 3 })) }).hulls,
   ];
-  return { finds: layFinds(lanes, world.courseId), solids };
+  return { finds, solids };
 }
 
 /** Sails at `f` from 16 m off on bearing `a` (hopping 4.5 m short of a raised one) at `fps`; true once the boat takes it. */
-function sailInto(f: Find, a: number, solids: readonly Circle[], fps: number): boolean {
+function sailInto(f: Find, a: number, solids: readonly SailSolid[], fps: number): boolean {
   const s = boatAt(f.x + Math.sin(a) * 16, f.z + Math.cos(a) * 16, a + Math.PI);
   if (solids.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < c.radius)) return false;
   const ev: SailEvents = { hopped: false, landed: 0, bumped: false };

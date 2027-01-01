@@ -165,6 +165,22 @@ describe('FollowCamera', () => {
     expect(cam.position.z).toBeCloseTo(10, 5);
   });
 
+  it('something wide that covers a resting player brings it in, though the line past its edge is clear; a run past it does not', () => {
+    const board = BvhCollider.fromMeshes([new Mesh(new BoxGeometry(4, 20, 0.15).translate(1.3, 0, 7))]);
+    const cam = new PerspectiveCamera();
+    const f = new FollowCamera(cam, canvas, board);
+    const p = new Vector3(0, 0, -4);
+    f.follow(p, 0, true);
+    for (let i = 0; i < 30; i++) f.follow(p.setZ(p.z + 4 / 30), 1 / 60, false, { x: 0, z: 8 });
+    for (let i = 0; i < 12; i++) f.follow(p, 1 / 60, false, { x: 0, z: 0.2 });
+    expect(cam.position.z).toBeGreaterThan(8);
+    for (let i = 0; i < 90; i++) f.follow(p, 1 / 60, false, { x: 0, z: 0 });
+    expect(cam.position.z).toBeLessThan(7);
+    const once = new PerspectiveCamera();
+    new FollowCamera(once, canvas, board).follow(new Vector3(), 0, true);
+    expect(once.position.z).toBeCloseTo(cam.position.z, 1);
+  });
+
   it('a house it would end up in pulls it in, though the line beside it is clear', () => {
     const house = BvhCollider.fromMeshes([6, 7, 8, 9, 10, 11].map((z) => new Mesh(new BoxGeometry(1.2, 20, 0.5).translate(0, 0, z))));
     for (const steps of [0, 90]) {

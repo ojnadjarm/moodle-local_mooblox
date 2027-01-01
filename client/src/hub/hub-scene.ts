@@ -106,7 +106,7 @@ function isSmall(g: BufferGeometry): boolean {
 }
 
 /** The departure board: two wooden posts, a deep-blue face in a cream frame under a little roof; it faces +z. */
-function boardParts(p: LookPalette): BufferGeometry[] {
+export function boardParts(p: LookPalette): BufferGeometry[] {
   const { w, h, y, post } = BOARD;
   const top = y + h;
   return [

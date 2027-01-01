@@ -35,10 +35,15 @@ export class CompositeCollider implements Collider {
   }
 
   cast(origin: Vector3, dir: Vector3, far: number): RayHit | null {
+    return this.hit(origin, dir, far, false);
+  }
+
+  private hit(origin: Vector3, dir: Vector3, far: number, eye: boolean): RayHit | null {
     const ray = this.ray.set(origin, dir);
     let best: RayHit | null = null;
     for (const parts of [this.parts, this.statics]) {
       for (const part of parts) {
+        if (eye && part.open?.()) continue;
         const hit = part.bounds.containsPoint(origin) || ray.intersectBox(part.bounds, this.far) ? part.collider.cast?.(origin, dir, far) : null;
         if (hit && (!best || hit.distance < best.distance)) best = hit;
       }
@@ -47,7 +52,10 @@ export class CompositeCollider implements Collider {
   }
 
   /** The same world for the camera: without what is open to it now. */
-  readonly eye: Collider = { resolve: (start, end, radius) => this.pushed(start, end, radius, true) };
+  readonly eye: Collider = {
+    resolve: (start, end, radius) => this.pushed(start, end, radius, true),
+    cast: (origin, dir, far) => this.hit(origin, dir, far, true),
+  };
 
   resolve(start: Vector3, end: Vector3, radius: number): Vector3 {
     return this.pushed(start, end, radius, false);

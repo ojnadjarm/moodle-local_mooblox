@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.124 (the new Lobby island: a dragon on her tower with the egg of your courses, a lighthouse to climb, a wood, a maze, a beach and new shops)';
-$plugin->version = 2027010123;
+$plugin->release = '0.3.125 (at a shop door the camera comes in before a board that would hide you)';
+$plugin->version = 2027010124;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

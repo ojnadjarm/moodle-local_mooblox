@@ -30,6 +30,10 @@ const PULL_IN = 20;
 const PULL_STEP = 1.6;
 const NEAREST = 2.2;
 const SIDE = 1.2;
+/** A player fully hidden after this many seconds without a run or a turn brings the camera in; their half width, and the chest under the look point (m). */
+const REST = 0.3;
+const HALF = 0.35;
+const CHEST = 0.8;
 /** Radius of the camera itself, pushed out of anything it touches every frame. */
 const BODY = 0.25;
 /** Seconds between sight-line probes (10 a second is plenty for an eased camera); a blocked one checks one side line per frame after. */
@@ -47,6 +51,7 @@ export class FollowCamera {
   /** The player's own turning speed, times the usual one. */
   speed = 1;
   private sinceTurn = Infinity;
+  private sinceRun = Infinity;
   private distance = DISTANCE;
   private pitch = HEIGHT / DISTANCE;
   /** Distance after collision, eased: pulled in fast, let out slowly. */
@@ -156,6 +161,7 @@ export class FollowCamera {
     const wide = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
     const swing = 1 - wide / WIDE;
     this.sinceTurn += dt;
+    this.sinceRun = velocity && velocity.x * velocity.x + velocity.z * velocity.z > 0.01 ? 0 : this.sinceRun + dt;
     if (this.behind && velocity && !snap && !this.dragging && this.sinceTurn > BEHIND_HOLD && velocity.x * velocity.x + velocity.z * velocity.z > 1) {
       const want = Math.atan2(-velocity.x, -velocity.z);
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-BEHIND_RATE * dt));
@@ -251,14 +257,15 @@ export class FollowCamera {
     }
   }
 
-  /** Next step of a spread-out probe: one side line; a clear one means a thin occluder (stay out), both blocked pull in. */
+  /** Next step of a spread-out probe: one side line; a clear one means a thin occluder (stay out unless it covers a resting player), both blocked pull in. */
   private probeSide(): void {
     const d = this.distance;
     const side = this.pending === 1 ? SIDE : -SIDE;
-    if (this.lineClear(d, side) >= d) {
+    const clear = this.lineClear(d, side) >= d;
+    if (clear && !this.covered()) {
       this.pending = 0;
       this.release(side);
-    } else if (this.pending === 1) {
+    } else if (!clear && this.pending === 1) {
       this.pending = 2;
     } else {
       this.clear = Math.max(NEAREST, this.centre);
@@ -281,14 +288,30 @@ export class FollowCamera {
 
   /**
    * How far back the camera can sit before a solid, all lines at once. A blocked sight line pulls it in unless the line SIDE metres to either
-   * side is clear all the way (a lamp post or thin trunk the player stays visible past) and the camera spot is clear.
+   * side is clear all the way (a lamp post or thin trunk the player stays visible past), the camera spot is clear and the player is not `covered`.
    */
   private clearDistance(distance: number): number {
     if (!this.collider) return distance;
     const centre = this.lineClear(distance, 0);
     if (centre >= distance) return distance;
-    const thin = centre < (distance * (PROBES - 1)) / PROBES && this.spotFree(distance) && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance);
+    const thin = centre < (distance * (PROBES - 1)) / PROBES && this.spotFree(distance) && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance) && !this.covered();
     return thin ? distance : Math.max(NEAREST, centre);
+  }
+
+  /** Whether the player rests and nothing of them shows from the camera spot. */
+  private covered(): boolean {
+    return this.sinceRun > REST && this.sinceTurn > REST && !this.shows(HALF) && !this.shows(-HALF);
+  }
+
+  /** Whether the player's chest `side` metres across shows from the camera spot. */
+  private shows(side: number): boolean {
+    const d = this.distance;
+    const s = Math.sin(this.yaw);
+    const c = Math.cos(this.yaw);
+    const from = this.probeA.set(this.look.x + c * side, this.look.y - CHEST, this.look.z - s * side);
+    const dir = this.probe.set(this.look.x + s * d, this.look.y + this.pitch * d - LOOK_HEIGHT, this.look.z + c * d).sub(from);
+    const far = dir.length();
+    return !this.collider?.cast?.(from, dir.divideScalar(far), far);
   }
 
   /** Whether nothing solid stands where the camera would. */

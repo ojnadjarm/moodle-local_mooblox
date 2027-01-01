@@ -101,8 +101,8 @@ export const bowAt = (h: number): number => ease(7.4, 8.8, h) * (1 - ease(9.9, 1
 interface Rest { readonly bone: number; readonly mid: P3; readonly turn: P3; readonly to: P3; readonly from: number; readonly till: number; readonly hop: number }
 const REST: readonly Rest[] = [
   { bone: BONE.cap, mid: [0, 3.7, 0], turn: [0.5, 0.5, 2.35], to: [-1.75, -2.2, -0.75], from: HATCH.cap[0], till: HATCH.cap[1], hop: 0.5 },
-  { bone: BONE.shellL, mid: [-0.95, 2.1, 0.5], turn: [-0.5, 0, 0.5], to: [-0.55, -1.0, -0.35], from: HATCH.sides[0], till: HATCH.sides[1] - 0.3, hop: 0 },
-  { bone: BONE.shellR, mid: [0.95, 2.1, 0.5], turn: [0.5, 0, -0.5], to: [0.55, -1.0, -0.35], from: HATCH.sides[0] + 0.15, till: HATCH.sides[1] - 0.15, hop: 0 },
+  { bone: BONE.shellL, mid: [-0.95, 2.1, 0.5], turn: [-0.5, 0, 0.95], to: [-0.8, -1.25, -0.35], from: HATCH.sides[0], till: HATCH.sides[1] - 0.3, hop: 0 },
+  { bone: BONE.shellR, mid: [0.95, 2.1, 0.5], turn: [0.5, 0, -0.95], to: [0.8, -1.25, -0.35], from: HATCH.sides[0] + 0.15, till: HATCH.sides[1] - 0.15, hop: 0 },
   { bone: BONE.shellB, mid: [0, 2.1, -1.1], turn: [0, -0.5, 0], to: [0, -0.95, -0.5], from: HATCH.sides[0] + 0.3, till: HATCH.sides[1], hop: 0 },
 ];
 const FLOOR = 0.72;
@@ -127,7 +127,7 @@ export class Hatching {
   private nod = 0;
 
   constructor(hatched: boolean) {
-    this.h = hatched ? Infinity : -1;
+    this.h = hatched ? HATCH.lasts : -1;
   }
 
   start(): void {

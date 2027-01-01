@@ -98,6 +98,7 @@ describe('her young one', () => {
     const later = rig('hatched');
     later.step(0, 0.1, kid);
     expect(later.hatched).toBe(true);
+    for (const [i, bone] of later.lights.skeleton.bones.entries()) expect(bone.matrixWorld.elements.every(Number.isFinite), `bone ${i}`).toBe(true);
     later.dispose();
   });
 

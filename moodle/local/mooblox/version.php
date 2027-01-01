@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.146 (rare moments: the tide goes out)';
-$plugin->version = 2027010145;
+$plugin->release = '0.3.147 (rare moments: the tide goes out)';
+$plugin->version = 2027010146;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

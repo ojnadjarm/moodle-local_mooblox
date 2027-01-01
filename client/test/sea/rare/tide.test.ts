@@ -1,7 +1,7 @@
 import { Mesh, PlaneGeometry, Vector3, type BufferGeometry, type Material, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ColliderPart } from '../../../src/player/composite-collider';
-import { TideOut, type TideWorld } from '../../../src/sea/rare/tide';
+import { PEARL, TideOut, type TideWorld } from '../../../src/sea/rare/tide';
 import { depthAt, EBB, planTide, ROAD, seen, spotAt, WADE, type TidePlace } from '../../../src/sea/rare/tide-plan';
 import { Climate } from '../../../src/world/climate';
 import { MeshBasicMaterial, PerspectiveCamera } from 'three';
@@ -77,14 +77,14 @@ describe('the tide goes out', () => {
   });
 
   it('is answered: the ring, the pearl, one bell, and the sea is back', () => {
-    const { tide, seenOf, put, run, clean } = noon();
+    const { tide, kid, seenOf, put, run, clean } = noon();
     tide.begin();
     run(20);
     expect([tide.met, tide.bed!.drop, tide.bed!.steps]).toEqual([true, EBB, true]);
-    put(0, ROAD.machine - 9);
+    put(0.03, ROAD.machine - 10.5);
     tide.turn();
     run(7.5);
-    expect(tide.spot).not.toBeNull();
+    expect(Math.hypot(tide.spot!.x - kid.x, tide.spot!.z - kid.z)).toBeLessThan(PEARL);
     tide.take();
     tide.take();
     expect(seenOf.taken).toBe(1);

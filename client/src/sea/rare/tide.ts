@@ -25,6 +25,8 @@ const ASHORE = -0.7;
 /** How near (m) a hand reaches the ring, and the pearl. */
 export const TURN = 3;
 export const PEARL = 2.3;
+/** Where the pearl comes down (m): before the child who turned the ring, over their head. */
+const HAND = { before: 1.5, up: 2.9 } as const;
 /** The day moon: how far (m), high and right of the road (rad) it hangs, and its size (m). */
 const MOON = { far: 700, high: 0.3, aside: 0.34, size: 74 } as const;
 
@@ -98,6 +100,7 @@ export class TideOut implements RareMoment {
   /** The sea's own geometry, while a finer one lies in its place. */
   private flat: BufferGeometry | null = null;
   private lawnY = 0;
+  private readonly hand = new Vector3();
 
   constructor(private readonly world: TideWorld) {
     const hidden = new MeshBasicMaterial();
@@ -208,8 +211,12 @@ export class TideOut implements RareMoment {
 
   /** The child sets the ring turning. */
   turn(): void {
-    if (!this.ring) return;
+    const kid = this.world.kid();
+    if (!this.ring || !kid) return;
     this.met = true;
+    const to = this.heart();
+    const k = HAND.before / Math.hypot(to.x - kid.x, to.z - kid.z);
+    this.hand.set(kid.x + (to.x - kid.x) * k, kid.y + HAND.up, kid.z + (to.z - kid.z) * k);
     this.go('turn');
     this.world.play('lift', this.heart(), 45);
   }
@@ -315,10 +322,9 @@ export class TideOut implements RareMoment {
     const shown = this.phase === 'give' || this.phase === 'lift' ? 1 : 0;
     pearl.visible = shine.visible = shown > 0;
     if (!shown) return;
-    const hand = spotOf(place, ROAD.machine - 7.2);
     const from = this.heart();
     const kid = world.kid();
-    if (this.phase === 'give') pearl.position.lerpVectors(from, AT.set(hand[0], hand[1] + 2.9 + 0.05 * Math.sin(this.time * 1.3), hand[2]), smooth(this.t / TIME.give));
+    if (this.phase === 'give') pearl.position.lerpVectors(from, AT.copy(this.hand).setY(this.hand.y + 0.05 * Math.sin(this.time * 1.3)), smooth(this.t / TIME.give));
     else if (kid) pearl.position.lerp(AT.set(kid.x, kid.y + 1.2, kid.z), smooth(this.t / TIME.lift));
     pearl.scale.setScalar(this.phase === 'lift' ? 1 - 0.75 * smooth(this.t / TIME.lift) : smooth(this.t / 0.8) || 0.001);
     shine.position.copy(pearl.position);

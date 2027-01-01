@@ -1,5 +1,5 @@
-import { Color } from 'three';
-import { block, limb, loft, plate, tag, type Cut } from '../world/loft';
+import { Color, Vector3 } from 'three';
+import { block, limb, loft, plate, skin, tag, type Cut } from '../world/loft';
 import { Surface } from '../world/surfaces';
 import { BOAT, CREAM, DECK, flat, INK, LAMP, planked, Role, ROPE, sheet, WOOD, WOOD_DARK, type Add, type Frames, type P3, type Timber } from './boat-planks';
 import type { BoatPlan, Mover } from './boat-types';
@@ -45,11 +45,10 @@ const TOPSAIL: Square = { z: BOAT.mastZ, y: 7.5, foot: 6.2, half: 1.2, belly: 0.
 const FORE: Square = { z: 2.45, y: 5.0, foot: 3.25, half: 1.2, belly: 0.5, brace: 0.75 };
 const FORETOP: Square = { z: 2.45, y: 6.15, foot: 5.2, half: 0.85, belly: 0.3, brace: 0.75 };
 
-/** A lit window in the plane of x (`side`) or z. */
-function pane(add: Add, timber: Timber, x: number, y: number, z: number, side: boolean): void {
-  const [w, h] = [0.42, 0.5];
-  timber(side ? block(0.08, h, w, WOOD_DARK, x, y, z) : block(w, h, 0.08, WOOD_DARK, x, y, z));
-  add(Role.fixed, side ? block(0.12, h - 0.16, w - 0.14, LAMP, x, y, z) : block(w - 0.14, h - 0.16, 0.12, LAMP, x, y, z));
+/** A lit window that looks ahead (`to` 1) or astern (-1). */
+function pane(add: Add, timber: Timber, x: number, y: number, z: number, to: 1 | -1): void {
+  timber(block(0.42, 0.5, 0.08, WOOD_DARK, x, y, z));
+  add(Role.fixed, flat([[[-0.14, -0.17], [0.14, -0.17], [0.14, 0.17], [-0.14, 0.17]].map(([u, v]): P3 => [x + u! * to, y + v!, z + 0.06 * to])], LAMP));
 }
 
 /** The big one: two masts of square sails, a lit cabin, and the kid at the wheel on the deck above it. */
@@ -60,25 +59,27 @@ const tallship: BoatPlan = {
     const { main, stern, half } = DECKS;
     // The stern: three windows over a heart of planks, and the cabin behind them.
     add(Role.hull, tag(plate([[-0.95, 2.0, -4.6], [0.95, 2.0, -4.6], [0.9, 1.0, -4.6], [0.55, 0.4, -4.6], [0, 0, -4.6], [-0.55, 0.4, -4.6], [-0.9, 1.0, -4.6]], 0.1, 0xffffff), Surface.wood));
-    for (const x of [-0.56, 0, 0.56]) pane(add, timber, x, 1.5, -4.65, false);
+    for (const x of [-0.56, 0, 0.56]) pane(add, timber, x, 1.5, -4.65, -1);
     add(Role.trim, block(1.9, 0.1, 0.14, 0xffffff, 0, 1.13, -4.66), plate([[0, 0.7, -4.62], [0, 0.7, -5.05], [0, -0.8, -5.1], [0, -0.8, -4.62]], 0.1, 0xffffff));
     timber(block(half * 2, stern - main, 1.75, 0xd9a066, 0, (stern + main) / 2, -3.68), block(half * 2 + 0.24, 0.12, 2.1, DECK, 0, stern + 0.02, -3.68));
     add(Role.trim, block(half * 2 + 0.3, 0.08, 2.16, 0xffffff, 0, stern - 0.07, -3.68));
     timber(block(0.56, 1.1, 0.1, WOOD_DARK, -0.62, main + 0.55, -2.8));
     add(Role.fixed, block(0.09, 0.09, 0.08, LAMP, -0.44, main + 0.55, -2.72));
-    pane(add, timber, 0.1, 1.3, -2.8, false);
+    pane(add, timber, 0.1, 1.3, -2.8, 1);
     // The way up: a ladder from the deck.
     for (const x of [0.52, 0.98]) timber(limb([[x, main, -2.3, 0.04], [x, stern + 0.3, -2.66, 0.04]], WOOD_DARK, 4));
     for (let i = 0; i < 4; i++) timber(block(0.46, 0.06, 0.12, WOOD, 0.75, main + 0.32 + i * 0.32, -2.38 - i * 0.075));
     // A rail round the wheel's deck, open at the ladder, and the bench.
-    const post = (x: number, z: number): void => timber(block(0.09, 0.44, 0.09, WOOD, x, stern + 0.28, z));
+    const post = (x: number, z: number): void => timber(skin([0.08, 0.5].map((y) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => new Vector3(x + a! * 0.045, stern + y, z + b! * 0.045))), WOOD, 'none'));
     for (const s of [-1, 1]) {
       for (const z of [-4.62, -3.72, -2.76]) post(s * half, z);
       add(Role.trim, block(0.13, 0.09, 1.98, 0xffffff, s * half, stern + 0.52, -3.69));
       // Round ports along the side.
       for (const [z, x] of [[-1.9, 1.52], [-0.7, 1.56], [0.5, 1.5], [1.6, 1.28]] as const) {
-        add(Role.trim, limb([[s * (x - 0.12), 0.72, z, 0.2], [s * (x + 0.1), 0.72, z, 0.2]], 0xffffff, 6));
-        add(Role.fixed, limb([[s * x, 0.72, z, 0.12], [s * (x + 0.13), 0.72, z, 0.12]], LAMP, 6));
+        const ring = (out: number, r: number): P3[] => Array.from({ length: 6 }, (_, k) => [s * (x + out), 0.72 + Math.sin((k * Math.PI) / 3) * r, z - s * Math.cos((k * Math.PI) / 3) * r]);
+        const [back, front] = [ring(-0.03, 0.2), ring(0.1, 0.2)];
+        add(Role.trim, flat([front, ...front.map((p, k) => [back[k]!, back[(k + 1) % 6]!, front[(k + 1) % 6]!, p])], 0xffffff));
+        add(Role.fixed, flat([ring(0.12, 0.12)], INK));
       }
       for (const [z, d, top] of [[MAIN.z, 0.62, 6.4], [FORE.z, 0.42, 5.4]] as const) {
         const x = z > 1 ? 1.12 : 1.58;

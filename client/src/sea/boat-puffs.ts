@@ -116,6 +116,6 @@ export class Puffs {
 /** The little iron chimney the puffs come out of, on a boat without one of its own. */
 export function chimney(add: Add, { at: [x, y, z], pipe }: BoatPlan['puff']): void {
   if (pipe === undefined) return;
-  add(Role.fixed, limb([[x, pipe, z, 0.24], [x, pipe + 0.4, z, 0.26]], INK, 8), limb([[x, pipe + 0.4, z, 0.11], [x, y - 0.18, z, 0.11]], INK, 6), limb([[x, pipe + 0.2, z + 0.2, 0.1], [x, pipe + 0.2, z + 0.27, 0.1]], LAMP, 6));
-  add(Role.trim, limb([[x, y - 0.26, z, 0.13], [x, y - 0.04, z, 0.21]], 0xffffff, 8), limb([[x, pipe + 0.38, z, 0.29], [x, pipe + 0.46, z, 0.29]], 0xffffff, 8));
+  add(Role.fixed, limb([[x, pipe, z, 0.24], [x, pipe + 0.4, z, 0.26]], INK, 6), limb([[x, pipe + 0.4, z, 0.11], [x, y - 0.18, z, 0.11]], INK, 6), limb([[x, pipe + 0.2, z + 0.2, 0.1], [x, pipe + 0.2, z + 0.27, 0.1]], LAMP, 6));
+  add(Role.trim, limb([[x, y - 0.26, z, 0.13], [x, y - 0.04, z, 0.21]], 0xffffff, 6), limb([[x, pipe + 0.38, z, 0.29], [x, pipe + 0.46, z, 0.29]], 0xffffff, 6));
 }

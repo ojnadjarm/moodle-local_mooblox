@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
 $plugin->release = '0.3.116 (boats to earn: a tall ship, a narwhal and a sky boat, a fox front, a rainbow trail, heart and star puffs; free where rewards are off)';
-$plugin->version = 2027010111;
+$plugin->version = 2027010112;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

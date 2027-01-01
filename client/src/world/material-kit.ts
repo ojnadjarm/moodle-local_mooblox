@@ -21,6 +21,9 @@ import { ATLAS_LAYERS, EVERGREEN, GRAIN, LAWN_TONE, Surface, TURNS } from './sur
 import { BROOK_FRAGMENT, BROOK_VERTEX, WATER_CODE, WATER_FRAGMENT, WATER_PARS, WATER_VERTEX } from './water-motion';
 import { GUST_GLSL, WIND } from './wind';
 
+/** In the blue of a vertex of a tinted instance: this spot is the tint's pale, as a coral's growing tips are. */
+export const CORAL_TIP = 2;
+
 /** Rendering tier the kit builds its materials for. */
 export type MaterialTier = 'standard' | 'low';
 
@@ -42,6 +45,8 @@ export class MaterialKit {
   readonly sceneryBare: Material;
   /** The bare scenery material for instanced meshes: its own program state, so draws do not switch programs every frame. */
   readonly sceneryInstanced: Material;
+  /** `sceneryInstanced` for meshes with a colour per instance: the reef's corals. */
+  readonly sceneryTinted: Material;
   /** Plastic for the moving parts of buildings (`clockwork.ts`), a program of its own: they are skinned. */
   readonly jointed: Material;
   /** Grass and flowers of the section islands (`planting.ts`): the same wind, and they bow where the kid walks. */
@@ -67,6 +72,8 @@ export class MaterialKit {
     withAtlas(this.sceneryBare, this.atlas, 'mooblox-sway', BARE_UNIFORMS);
     this.sceneryInstanced = swayMaterial(tier, this.time);
     withAtlas(this.sceneryInstanced, this.atlas, 'mooblox-sway', BARE_UNIFORMS);
+    this.sceneryTinted = swayMaterial(tier, this.time);
+    withAtlas(this.sceneryTinted, this.atlas, 'mooblox-sway', BARE_UNIFORMS);
     this.jointed = plasticMaterial(tier, null);
     withAtlas(this.jointed, this.atlas, 'mooblox-plastic', BARE_UNIFORMS);
     this.plants = plantMaterial(this.time, tier === 'low');
@@ -117,6 +124,10 @@ function swayMaterial(tier: MaterialTier, time: { value: number }): Material {
     Object.assign(shader.uniforms, { uTime: time, uWind: WIND });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float sway;\nuniform float uTime;\nvarying vec2 vWater;\n${GUST_GLSL}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+#ifdef USE_INSTANCING_COLOR
+if (color.b > 1.5) vColor.rgb = mix(instanceColor, vec3(1.0, 0.86, 0.66), 0.5);
+#endif`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 ${CLOTH_GLSL}`)
       .replace('#include <normal_vertex>', '#include <normal_vertex>\nobjectNormal = clothN;')

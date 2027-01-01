@@ -223,7 +223,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const settings = QUALITY[tier];
   installHaze();
   const kit = new MaterialKit(settings.materials);
-  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.jointed, kit.plants]) {
+  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.sceneryTinted, kit.jointed, kit.plants]) {
     withWake(m);
     withNight(m);
   }
@@ -231,7 +231,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   // The light over the student's own mark, and the way to it, which the ground and the sea themselves show.
   const markLight = new MarkLight();
   const way = new Way(markLight);
-  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.plants]) way.onGround(m);
+  for (const m of [kit.plastic, kit.bare, kit.studs, kit.scenery, kit.sceneryBare, kit.sceneryInstanced, kit.sceneryTinted, kit.plants]) way.onGround(m);
   const look = CAMPUS;
   const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
   stage.renderer.shadowMap.enabled = settings.shadows;
@@ -647,7 +647,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const gardens: SeaGarden[] = [];
   const reefClear = (x: number, z: number): boolean =>
     !inAnyHarbour(ports, x, z) && [...islets, ...gardens.flatMap((g) => g.spots.map((s) => ({ ...s, radius: CLUMP })))].every((c) => Math.hypot(x - c.x, z - c.z) > c.radius + CLUMP) && circles.every((c, i) => (c.coast ? -inFrom(c, x, z) : Math.hypot(x - c.x, z - c.z) - sandReach(layout.zones[i - layout.hubs.length] ?? c, x, z)) > CLUMP) && isles().every((f) => headlandSolids(f, 1).every((c) => Math.hypot(x - c.x, z - c.z) > c.radius)) && !dressing.dens?.some((d) => d.kind === 'whale' && Math.hypot(x - d.x, z - d.z) < d.r + 2.5);
-  gardens.push(new SeaGarden(env, seaIslands, reefClear));
+  gardens.push(new SeaGarden(env, seaIslands, reefClear, world.courseId));
   const systems: SeaSystem[] = [
     schools,
     new Dolphins(env),
@@ -1505,7 +1505,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         guards.push(guardOf(i));
         sky.addPort(ports[i]!.mouth);
       }
-      const garden = new SeaGarden(env, seaIslands.slice(-added.length), reefClear);
+      const garden = new SeaGarden(env, seaIslands.slice(-added.length), reefClear, world.courseId);
       gardens.push(garden);
       const more = new Guardians(env, guards.slice(-added.length), landShows, isLit, lightReady);
       guardianSets.push(more);

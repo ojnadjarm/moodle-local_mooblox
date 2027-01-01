@@ -1,5 +1,5 @@
 import type { Island } from '../world/coast';
-import { InstancedMesh, Object3D, type BufferGeometry, type Camera, type Material } from 'three';
+import { InstancedBufferAttribute, InstancedMesh, Object3D, type BufferGeometry, type Camera, type Color, type Material } from 'three';
 import type { SfxId } from '../audio/sounds';
 import type { Section, WorldData } from '../domain/types';
 import type { QualityTier } from '../perf/quality';
@@ -92,6 +92,7 @@ export class Herd {
   private readonly o = new Object3D();
   private readonly slots: Float32Array;
   private readonly shown: Uint8Array;
+  private tints: Float32Array | null = null;
   /** Drawn once even when empty: that links its shader while the world loads. */
   private drawn = false;
 
@@ -117,22 +118,31 @@ export class Herd {
     this.shown[i] = sx === 0 ? 0 : 1;
   }
 
+  /** Gives slot `i` a colour of its own; every slot of the herd needs one, before it is first drawn. */
+  tint(i: number, colour: Color): void {
+    this.tints ??= new Float32Array(this.shown.length * 3);
+    this.mesh.instanceColor ??= new InstancedBufferAttribute(new Float32Array(this.shown.length * 3), 3);
+    colour.toArray(this.tints, i * 3);
+  }
+
   hide(i: number): void {
     this.shown[i] = 0;
   }
 
   commit(): void {
-    const { mesh, slots } = this;
+    const { mesh, slots, tints } = this;
     const to = mesh.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < this.shown.length; i++) {
       if (!this.shown[i]) continue;
       for (let k = 0; k < 16; k++) to[n * 16 + k] = slots[i * 16 + k]!;
+      if (tints) for (let k = 0; k < 3; k++) mesh.instanceColor!.array[n * 3 + k] = tints[i * 3 + k]!;
       n++;
     }
     mesh.count = n;
     mesh.visible = n > 0 || !this.drawn;
     mesh.instanceMatrix.needsUpdate = true;
+    if (tints) mesh.instanceColor!.needsUpdate = true;
   }
 
   dispose(): void {

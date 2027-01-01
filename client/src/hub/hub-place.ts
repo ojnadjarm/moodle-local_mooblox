@@ -59,7 +59,6 @@ import { Showcase } from './showcase';
 import { DEFAULT_UNLOCK_STRINGS, UnlockCard } from '../ui/unlock-card';
 import { courseLockables, unlockWatch } from '../ui/unlocks';
 import type { GateSkip, SeaRig } from '../boot/sea-rig';
-import { FarBeam, farBeamSpot } from '../travel/far-beam';
 import { ARCH_CLEAR, arrivalTint, tintFor } from '../travel/voyage-moments';
 import type { VoyageBeats } from '../travel/voyage-beats';
 
@@ -389,9 +388,6 @@ function startHorizon(
   const ring = new RingLight(sea.ports[0]!, tallyOf(courses), view.kit);
   view.stage.add(beam.group);
   view.stage.add(ring.group);
-  // The picked course's own lighthouse, seen first through the haze past its arch once the course is ready.
-  const far = new FarBeam();
-  view.stage.add(far.group);
   // The names are painted at once in the fallback font and again once the page's font is in.
   void document.fonts?.ready.then(() => {
     arches.repaint();
@@ -406,7 +402,6 @@ function startHorizon(
   // The picked course loads while the student sails to its arch; clearing the pick drops the load. A pick is a voyage: its reveal is told.
   const voyage = (quiet: boolean): void => {
     const c = picked();
-    far.show(null);
     if (c === null || !open(c)) return beats.end();
     beats.begin(`course:${c}`, quiet);
     beats.request('reveal', () => beam.swing(ring.yaw));
@@ -515,22 +510,16 @@ function startHorizon(
     camera.tilt = own - lifted;
     const mark = picked() === null ? null : arches.spot(picked()!);
     beam.aim(mark ? { x: mark.x, y: ARCH.r * 0.55, z: mark.z } : null);
-    // The voyage's beats: the course's lighthouse once it is ready, Skip on an autopilot to its arch; none at the arch itself.
+    // The voyage's beats: Skip on an autopilot to its arch once the course is ready; none at the arch itself.
     const c = picked();
-    if (mark && c !== null && beats.leg === 'out' && loader.ready(c)) {
-      beats.request('beam', () => far.show(farBeamSpot(mark)));
-      if (sea.autopilot) beats.request('skip', () => undefined);
-    }
+    if (mark && c !== null && beats.leg === 'out' && loader.ready(c) && sea.autopilot) beats.request('skip', () => undefined);
     beats.step(dt, !mark || Math.hypot(boat.x - mark.x, boat.z - mark.z) > ARCH_CLEAR);
     beam.update(dt);
     ring.update(dt, mark ? beam.yaw : null);
-    far.update(dt);
   });
 
   return {
     skip,
-    /** The far lighthouse's light (probes). */
-    far,
     gate: {
       /** Arches standing for the marked course (0 or 1), and that course. */
       get raised() {
@@ -583,7 +572,6 @@ function startHorizon(
       arches.dispose();
       beam.dispose();
       ring.dispose();
-      far.dispose();
     },
   };
 }

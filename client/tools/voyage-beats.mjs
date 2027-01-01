@@ -2,7 +2,7 @@
 //   [--crossings 5] [--widths 400,768,1366,1920,2560]
 // Per rig, from the hub (each voyage started by the book's Go there to another course, Skip pressed with E once offered, as a student
 // would): hub → course A, then course → course for the rest of --crossings. Each crossing tells each of its beats once, in order (reveal,
-// beam, skip on the way out; tint, card, port after the arch; nothing at the arch: the boat ≥ 30 m from it and the arrival arch gone),
+// skip on the way out; tint, card, port after the arch; nothing at the arch: the boat ≥ 30 m from it and the arrival arch gone),
 // the arrival card queues with the unlock card, the port carries its pennants and lit lanterns; steering still takes the
 // helm from the autopilot and Full sail still toggles on a voyage (medium). Heap + GPU after the last crossing within 10% of the
 // first (MB only). Shots: the reveal and the arrival card on a grown port, at 1366 and at --widths. Writes results.json.
@@ -33,7 +33,7 @@ setTimeout(() => {
   process.exit(3);
 }, 25 * 60 * 1000).unref();
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
-const OUT = ['reveal', 'beam', 'skip'];
+const OUT = ['reveal', 'skip'];
 const IN = ['tint', 'card', 'port'];
 
 let server = null;

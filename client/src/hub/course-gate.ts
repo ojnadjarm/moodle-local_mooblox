@@ -19,7 +19,6 @@ import { RainbowArches } from './rainbow-arch';
 import { ARCH, feet } from './rainbow-arch-plan';
 import { MarkBeam } from './mark-beam';
 import type { GateSkip, SeaView } from '../boot/sea-rig';
-import { FarBeam, farBeamSpot } from '../travel/far-beam';
 import type { VoyageBeats } from '../travel/voyage-beats';
 import { ARCH_CLEAR } from '../travel/voyage-moments';
 
@@ -46,7 +45,7 @@ export interface CourseGateDeps {
   readonly engine: () => AudioEngine | null;
   /** The boat's rocks list (read by the sea every frame): the arch's feet go in it. */
   readonly rocks: Circle[];
-  /** The voyage's beats (plan L11): a pick's reveal, the far lighthouse, Skip. */
+  /** The voyage's beats (plan L11): a pick's reveal, Skip. */
   readonly beats: VoyageBeats;
 }
 
@@ -63,7 +62,6 @@ export class CourseGate {
   private readonly off: () => void;
   private readonly offTaps: () => void;
   private beam: MarkBeam | null = null;
-  private readonly far = new FarBeam();
   private first = true;
 
   constructor(private readonly d: CourseGateDeps) {
@@ -77,7 +75,6 @@ export class CourseGate {
     );
     this.off = d.marks.store.onChange(() => this.sync());
     d.book.addPage({ id: 'courses', label: d.strings.hub_board_title, render: () => this.coursesPage() });
-    d.view.stage.add(this.far.group);
     // A click or tap on the raised arch sails under it.
     this.offTaps = d.sea.pointing.add(() => {
       const a = this.arches && this.key !== null ? this.arches.spot(this.key) : null;
@@ -112,9 +109,8 @@ export class CourseGate {
     this.sync();
   }
 
-  /** One frame: the arch's portal and crossing for the boat, its feet as rocks; the far lighthouse and Skip asked for once the pick is ready. */
+  /** One frame: the arch's portal and crossing for the boat, its feet as rocks; Skip asked for once the pick is ready. */
   step(dt: number): void {
-    this.far.update(dt);
     const a = this.arches;
     if (!a) return;
     const sea = this.d.sea;
@@ -124,10 +120,7 @@ export class CourseGate {
     this.beam?.aim(spot ? { x: spot.x, y: ARCH.r * 0.55, z: spot.z } : null);
     this.beam?.update(dt);
     const b = this.d.beats;
-    if (spot && b.leg === 'out' && b.to === this.voyage && (this.to === 'hub' || this.d.loader.ready(this.to!))) {
-      b.request('beam', () => this.far.show(farBeamSpot(spot)));
-      if (sea.autopilot) b.request('skip', () => undefined);
-    }
+    if (spot && b.leg === 'out' && b.to === this.voyage && (this.to === 'hub' || this.d.loader.ready(this.to!)) && sea.autopilot) b.request('skip', () => undefined);
   }
 
   /** Whether the boat is clear of the arch (no beat is told at it). */
@@ -140,11 +133,6 @@ export class CourseGate {
   get skip(): GateSkip {
     const voyage = this.voyage;
     return { ready: () => this.d.beats.has('skip') && this.d.beats.to === voyage, run: () => this.cross() };
-  }
-
-  /** The far lighthouse's light (probes). */
-  get farLit(): number {
-    return this.far.lit;
   }
 
   /** Arches standing (0 or 1: the arch with its name is the pick's placeholder and gate in one), where to, the load, the crossing (probes). */
@@ -164,7 +152,6 @@ export class CourseGate {
     this.off();
     this.offTaps();
     this.drop();
-    this.far.dispose();
     this.d.loader.want(null);
   }
 
@@ -201,7 +188,6 @@ export class CourseGate {
     if (to === this.to) return;
     this.drop();
     this.to = to;
-    this.far.show(null);
     if (to === null) return this.d.beats.end();
     const sea = this.d.sea;
     const afloat = sea.mode === 'sail';

@@ -355,7 +355,7 @@ export class CoursePlace implements Place {
       marks.step(dt);
     });
     Object.assign(window, { mooblox: liveHandle(sea, { view, player, interaction, store, picker, rewards, sound, marks }) });
-    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe, port: () => dress.probe, far: () => out.farLit, unlocks: () => unlock.probe });
+    Object.assign((window as unknown as { mooblox: object }).mooblox, { place: this.id, arrivalGate: () => gate?.probe ?? null, out: () => out.probe, port: () => dress.probe, unlocks: () => unlock.probe });
     scope.defer(() => {
       progress.flush();
       dropEKey();

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.123 (a brass-ringed lighthouse on the lagoon walk turns to the marked course, and the egg hatches when every course is finished)';
-$plugin->version = 2027010122;
+$plugin->release = '0.3.124 (the new Lobby island: a dragon on her tower with the egg of your courses, a lighthouse to climb, a wood, a maze, a beach and new shops)';
+$plugin->version = 2027010123;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

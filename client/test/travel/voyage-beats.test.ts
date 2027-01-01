@@ -15,7 +15,7 @@ function drain(beats: VoyageBeats, clear = true, frames = 40): Beat[] {
 function crossing(beats: VoyageBeats, to: string, runs: Map<Beat, number>): void {
   const ask = (b: Beat): void => void beats.request(b, () => runs.set(b, (runs.get(b) ?? 0) + 1));
   beats.begin(to);
-  for (const b of ['reveal', 'beam', 'skip', 'reveal', 'beam', 'skip'] as const) ask(b);
+  for (const b of ['reveal', 'skip', 'reveal', 'skip'] as const) ask(b);
   drain(beats);
   beats.cross();
   for (const b of ['tint', 'card', 'port', 'tint', 'card', 'port'] as const) ask(b);
@@ -37,13 +37,13 @@ describe('VoyageBeats', () => {
     const beats = new VoyageBeats();
     beats.begin('course:2');
     const told: Beat[] = [];
-    beats.request('beam', () => told.push('beam'));
+    beats.request('skip', () => told.push('skip'));
     beats.request('reveal', () => told.push('reveal'));
     expect(beats.step(0.01, true)).toBe('reveal');
     expect(beats.step(BEAT_GAP / 2, true)).toBeNull();
-    expect(drain(beats)).toEqual(['beam']);
+    expect(drain(beats)).toEqual(['skip']);
     expect(beats.request('reveal', () => told.push('reveal'))).toBe(false);
-    expect(told).toEqual(['reveal', 'beam']);
+    expect(told).toEqual(['reveal', 'skip']);
   });
 
   it('tells nothing while the boat is at the arch, and drops what was left of the way out at the crossing', () => {
@@ -54,7 +54,7 @@ describe('VoyageBeats', () => {
     expect(drain(beats, false)).toEqual([]);
     beats.cross();
     expect(drain(beats)).toEqual([]);
-    expect(beats.request('beam', () => undefined)).toBe(false);
+    expect(beats.request('skip', () => undefined)).toBe(false);
     expect(beats.request('tint', () => undefined)).toBe(true);
     expect(drain(beats, false)).toEqual([]);
     expect(drain(beats)).toEqual(['tint']);

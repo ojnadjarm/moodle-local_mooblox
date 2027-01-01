@@ -1,7 +1,7 @@
-/** The voyage's moments, in crossing order: three on the way out to the arch, three once past it. */
-export type Beat = 'reveal' | 'beam' | 'skip' | 'tint' | 'card' | 'port';
-export const BEATS: readonly Beat[] = ['reveal', 'beam', 'skip', 'tint', 'card', 'port'];
-const OUT: ReadonlySet<Beat> = new Set(['reveal', 'beam', 'skip']);
+/** The voyage's moments, in crossing order: two on the way out to the arch, three once past it. */
+export type Beat = 'reveal' | 'skip' | 'tint' | 'card' | 'port';
+export const BEATS: readonly Beat[] = ['reveal', 'skip', 'tint', 'card', 'port'];
+const OUT: ReadonlySet<Beat> = new Set(['reveal', 'skip']);
 /** Least seconds between two beats, so each reads as its own moment. */
 export const BEAT_GAP = 1.2;
 

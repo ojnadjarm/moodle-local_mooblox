@@ -5,8 +5,8 @@ interface Spot {
   readonly z: number;
 }
 
-/** The star whale's swim: metres from the boat it comes up (ahead, aside), how many more it aims for once it swims, and to any land; m/s slowest and fastest; how fast it turns (rad/s); how near the goal it goes down, how far behind the boat may fall, seconds it stays at most. */
-export const WHALE = { ahead: 30, aside: 15, more: 4, land: 22, slow: 0.6, fast: 18, turn: 0.42, goal: 30, lost: 75, long: 40 } as const;
+/** The star whale's swim: metres from the boat it comes up (ahead, aside), how many more it aims for once it swims, to any land and to a rock in the sea; m/s slowest and fastest; how fast it turns (rad/s); how near the goal it goes down, how far behind the boat may fall, seconds it stays at most. */
+export const WHALE = { ahead: 30, aside: 15, more: 4, land: 22, rock: 12, slow: 0.6, fast: 18, turn: 0.42, goal: 30, lost: 75, long: 40 } as const;
 /** Metres the whale swims at least. */
 const SWIM = 25;
 /** Metres the boat is on, from its `pace` into the calm, when the whale comes up. */
@@ -44,7 +44,7 @@ export class WhaleWay {
   /** Metres beside the way it swims, and on which side. */
   private side: number;
 
-  constructor(private readonly way: readonly Spot[], private readonly lands: readonly Circle[], narrow = false) {
+  constructor(private readonly way: readonly Spot[], private readonly lands: readonly Circle[], narrow = false, private readonly rocks: readonly Circle[] = []) {
     this.at = miles(way);
     this.own = this.lead = WHALE.ahead + (narrow ? 14 : 0);
     const q = this.point(this.own);
@@ -59,15 +59,15 @@ export class WhaleWay {
   /** Whether it has room to come up and swim once the boat is `on` metres further. */
   fits(on = 0): boolean {
     const from = on + this.lead;
-    const free = [0, 15, SWIM].every((s) => landNear(this.point(from + s), this.lands) > WHALE.land + 6);
+    const free = [0, 15, SWIM].every((s) => landNear(this.point(from + s), this.lands) > WHALE.land + 6 && landNear(this.beside(from + s), this.rocks) > WHALE.rock + 4);
     return free && this.at[this.at.length - 1]! > from + SWIM + WHALE.goal && (on > 0 || landNear(this, this.lands) > WHALE.land + 6);
   }
 
-  /** Whether the boat's next `on` metres of the way, and some more, keep `off` metres from every one of `ports` and `shore` from land. */
+  /** Whether the boat's next `on` metres of the way, and some more, keep `off` metres from every one of `ports`, `shore` from land, and clear of rocks. */
   clear(on: number, ports: readonly Spot[], off: number, shore: number): boolean {
     for (let s = 0; s <= on + 30; s += 10) {
       const p = this.point(s);
-      if (landNear(p, this.lands) < shore || ports.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < off)) return false;
+      if (landNear(p, this.lands) < shore || landNear(p, this.rocks) < WHALE.rock || ports.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < off)) return false;
     }
     return true;
   }
@@ -88,7 +88,7 @@ export class WhaleWay {
     this.z += Math.cos(this.yaw) * this.v * dt;
     const head = { x: this.x + Math.sin(this.yaw) * 14, z: this.z + Math.cos(this.yaw) * 14 };
     const end = this.way[this.way.length - 1]!;
-    this.over = this.t > WHALE.long || Math.hypot(end.x - this.x, end.z - this.z) < WHALE.goal || Math.hypot(boat.x - this.x, boat.z - this.z) > WHALE.lost || landNear(head, this.lands) < WHALE.land;
+    this.over = this.t > WHALE.long || Math.hypot(end.x - this.x, end.z - this.z) < WHALE.goal || Math.hypot(boat.x - this.x, boat.z - this.z) > WHALE.lost || landNear(head, this.lands) < WHALE.land || landNear(head, this.rocks) < WHALE.rock;
   }
 
   /** The place `s` metres along the way. */

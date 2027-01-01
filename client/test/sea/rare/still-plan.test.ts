@@ -53,6 +53,15 @@ describe('the star whale’s way', () => {
     expect(new WhaleWay(line, []).fits()).toBe(true);
   });
 
+  it('keeps clear of a rock in the sea, and does not come up where the boat would meet one', () => {
+    const rock = [{ x: 0, z: 90, radius: 3 }];
+    expect(new WhaleWay(line, [], false, rock).clear(glide(1), [], 45, 25)).toBe(false);
+    expect(new WhaleWay(line, []).clear(glide(1), [], 45, 25)).toBe(true);
+    const w = new WhaleWay(line, [], false, [{ x: 15, z: 130, radius: 3 }, { x: -15, z: 130, radius: 3 }]);
+    swim(w, line, 8);
+    expect(w.z).toBeLessThan(130 - WHALE.rock);
+  });
+
   for (const shape of ['3x8', '6x8', '12x6', '24x8']) {
     it(`finds room on some trips of ${shape}, and never swims over land`, () => {
       const layout = new SeaLayout(new IslandLayout(CAMPUS.size)).layout(shapeWorld(399, parseShape(shape)));

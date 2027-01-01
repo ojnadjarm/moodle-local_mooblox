@@ -40,6 +40,8 @@ export interface StillWorld {
   /** The sea's way to the marked place, else the next. */
   way(): readonly { readonly x: number; readonly z: number }[] | null;
   lands(): readonly Circle[];
+  /** Sights and rocks out at sea. */
+  rocks(): readonly Circle[];
   /** The ports' mouths, and how far off them it may be (m). */
   readonly ports: readonly { readonly x: number; readonly z: number }[];
   readonly quiet: number;
@@ -105,7 +107,7 @@ export class StillSea implements RareMoment {
   step(dt: number, leave: boolean): boolean {
     const { climate, boat, stage, water } = this.world;
     // Full sail set now: the child wants to be off.
-    if (leave || !this.world.afloat() || this.land() < SHORE || (this.world.full() && !this.full)) this.on = false;
+    if (leave || !this.world.afloat() || this.land() < SHORE || this.rocky() || (this.world.full() && !this.full)) this.on = false;
     this.full = this.world.full();
     this.time += dt;
     const w = this.whale;
@@ -165,9 +167,16 @@ export class StillSea implements RareMoment {
     return landNear(this.world.boat, this.world.lands());
   }
 
+  /** The boat comes up to a rock: it gets its own pace back, to sail round it. */
+  private rocky(): boolean {
+    const { boat } = this.world;
+    const rocks = this.world.rocks();
+    return [0, 15, 30].some((m) => landNear({ x: boat.x + Math.sin(boat.yaw) * m, z: boat.z + Math.cos(boat.yaw) * m }, rocks) < 6);
+  }
+
   private plan(): WhaleWay | null {
     const way = this.world.way();
-    return way && way.length > 1 ? new WhaleWay(way, this.world.lands(), this.world.stage.camera.aspect < 1) : null;
+    return way && way.length > 1 ? new WhaleWay(way, this.world.lands(), this.world.stage.camera.aspect < 1, this.world.rocks()) : null;
   }
 
   /** Whether the whale will have room once the boat is `on` metres further, and the boat comes by no port till then. */

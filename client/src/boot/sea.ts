@@ -1082,6 +1082,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       return to === undefined ? null : seaRoute(state, ports[to]!.mouth, circles, ports);
     },
     lands: () => circles.filter((_, i) => !sunk.has(i)),
+    rocks: () => [...sightSets.flatMap((s) => s.solids), ...rocks],
     ports: ports.map((h) => h.mouth),
     quiet: QUIET,
     post: settings.post,

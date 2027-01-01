@@ -255,7 +255,10 @@ export function kettle(p: LookPalette): ShopParts & { readonly glow: BufferGeome
     solid.push(...as(Surface.cloth, plate([[x0, 3.45, 3.1], [x1, 3.45, 3.1], [x1, 2.9, 4.5], [x0, 2.9, 4.5]], 0.09, colour)));
     trim.push(...as(Surface.cloth, plate([[x0, 2.92, 4.49], [x1, 2.92, 4.49], [(x0 + x1) / 2, 2.5, 4.5]], 0.07, colour)));
   }
-  for (const [x, colour] of [[-1.05, 0x2f7fe0], [-0.45, PropColour.sun], [0.95, COPPER.green]] as const) trim.push(prism(0.22, 0.13, 0.2, 8, colour, x, 1.38, 3.85), prism(0.18, 0.18, 0.02, 8, 0xf07a5f, x, 1.57, 3.85));
+  for (const [x, colour] of [[-1.05, 0x2f7fe0], [-0.45, PropColour.sun], [0.3, COPPER.green]] as const) trim.push(prism(0.22, 0.13, 0.2, 8, colour, x, 1.38, 3.85), prism(0.18, 0.18, 0.02, 8, 0xf07a5f, x, 1.57, 3.85));
+  // The soup pot at the counter's end, where the cook stirs (`people/rounds.ts`).
+  solid.push(lathe([[0.3, 0], [0.37, 0.08], [0.36, 0.36], [0.41, 0.42], [0.35, 0.42], [0.33, 0.33], [0, 0.33]], 10, 0x3d4a5c, 1.22, 1.38, 3.75, false));
+  trim.push(prism(0.33, 0.33, 0.02, 9, 0xf07a5f, 1.22, 1.74, 3.75), ...[-1, 1].map((k) => box(0.14, 0.07, 0.17, INK).rotateX(-k * 0.2).rotateY(0.1).translate(1.22, 1.64, 3.75 + k * 0.43)));
   // Ladles on their rail inside, and what there is today on a board: soup, and it is hot.
   for (const x of [-0.98, -0.68, 0.92]) trim.push(front(0.06, 0.5, 1.24, INK, x, 2.12, 2.85), plaque(0.12, 1.24, 7, INK, x, 2.1, 2.85));
   const board = [...as(Surface.wood, box(1.0, 1.25, 0.1, p.woodDark, 0, 0.35, 0), ...[-0.36, 0.36].map((x) => box(0.1, 1.5, 0.1, p.wood, x, 0, -0.09)))];

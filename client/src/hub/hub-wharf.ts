@@ -185,6 +185,8 @@ export function anglerHut(p: LookPalette): ShopParts & { readonly lure: BufferGe
   }
   for (let k = 0; k < 4; k++) net.push(facet(new IcosahedronGeometry(0.13, 0), k % 2 ? IVORY : PropColour.coral, 0.02, 2.02, -0.85 + k * 0.57));
   solid.push(...net.map((g) => g.translate(4.35, 0, -0.35)));
+  // The crate the fisher sits on (`people/rounds.ts`).
+  solid.push(...as(Surface.wood, standing(box(0.8, 0.4, 0.7, p.wood, 3.95, 0, 1.7)), ...[-0.22, 0.22].map((z) => box(0.9, 0.1, 0.3, p.woodDark, 3.95, 0.4, 1.7 + z))));
   // The rod out of its brow, and the lure on it: the lamp over the wharf.
   solid.push(limb([[0, 5.0, 1.3, 0.26], [0, 6.7, 2.0, 0.19], [0, 7.7, 3.5, 0.14], [0, 7.75, 4.9, 0.1], [...TIP, 0.07]], DEEP_LO, 6));
   const [x, y, z] = TIP;

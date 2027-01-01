@@ -145,6 +145,7 @@ class Town {
       fishing: this.stands,
       finds: this.finds,
       dragon: { ...this.world(TIERS[0]!), y: TIERS[0]!.y, yaw: this.port.yaw, tally: this.tally, onHatch: this.onHatch },
+      people: this.port,
       trees: this.leafy,
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [],

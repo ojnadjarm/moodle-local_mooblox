@@ -6,6 +6,7 @@ import { dropUndersides, KERB, kerbArc } from './landmarks/kerb';
 import { paint } from './landmarks/shapes';
 import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, POST_R, swingBed } from './fittings';
 import type { DragonSpot } from '../hub/dragon-rig';
+import type { Harbour } from '../sea/ports';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
 import { bushes, GROVE_H, sheds, SPECIES, type Species } from './tree';
@@ -233,6 +234,8 @@ export interface Dressing {
   readonly works?: readonly WorksSpot[];
   /** The Lobby's great dragon on her tower. */
   readonly dragon?: DragonSpot;
+  /** The port whose town has people at work, in place of the strolling kids. */
+  readonly people?: Harbour;
   /** The tree that lets go of petals, where there is one. */
   readonly petals?: PetalTree;
   /** Floors to walk on past the ground (a wharf, a stage): a middle line and half a width. */

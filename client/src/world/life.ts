@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldView } from '../boot/app';
 import type { Avatar } from '../player/avatar';
 import type { AvatarFactory } from '../player/avatar-kit';
+import type { Harbour } from '../sea/ports';
 import { SEAT } from '../player/clips';
 import { focus } from '../player/attention';
 import { hash01 } from '../player/motion';
@@ -33,6 +34,7 @@ import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
 import { DragonRig, type DragonSpot } from '../hub/dragon-rig';
 import { TOWER_Z } from '../hub/tower-dragon';
+import { Townsfolk } from '../hub/people/townsfolk';
 import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
 import { painterDrive, painterParts } from './trades/boat-hut';
@@ -113,11 +115,12 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     if (d.petals) movers.push(petals(view, d.petals, teardown));
     if (d.dragon) movers.push(dragon(view, d.dragon, teardown));
     if (d.dens?.length && view.ground) movers.push(fauna(view, d.dens, view.ground, teardown));
+    if (d.people && view.ground) movers.push(townsfolk(view, d.people, view.ground, teardown));
   };
   build();
   view.onRebuild(build);
   const count = KID_COUNT[view.quality.tier] ?? 0;
-  if (avatars && count) movers.push(...(await kids(view, avatars, count, view.quality.tier === 'xhigh')));
+  if (avatars && count && !view.dressing.people) movers.push(...(await kids(view, avatars, count, view.quality.tier === 'xhigh')));
   let t = 0;
   view.onFrame((dt) => {
     t += dt;
@@ -472,6 +475,35 @@ function fauna(view: WorldView, dens: readonly Den[], ground: NonNullable<WorldV
     viewFrustum(view.stage.camera);
     child.near = PLAYER.near && !view.afloat;
     child.x = PLAYER.x, child.z = PLAYER.z, child.v = PLAYER.v;
+    all.step(dt, view.stage.camera.position, child);
+  };
+}
+
+const DOWN = new Vector3(0, -1, 0);
+
+/** Who works in the Lobby (`hub/people/townsfolk.ts`). */
+function townsfolk(view: WorldView, port: Harbour, ground: NonNullable<WorldView['ground']>, teardown: (() => void)[]): Mover {
+  const from = new Vector3();
+  const all = new Townsfolk(port, {
+    floor: (x, y, z) => {
+      const hit = view.collider.cast(from.set(x, y, z), DOWN, 2);
+      return hit && y - hit.distance;
+    },
+    things: view.dressing.obstacles,
+    puff: ground.puff,
+    seen: (x, y, z, r) => view.sees(x, z) && inView(x, y, z, r),
+  }, view.kit.jointed, view.quality.tier !== 'low');
+  for (const { rig } of all.people) {
+    view.stage.add(rig.mesh);
+    precompile(view, rig.mesh);
+  }
+  const unhook = view.collider.addStatic({ collider: all, bounds: all.bounds, open: () => true });
+  teardown.push(unhook, () => all.dispose());
+  const child = { near: false, x: 0, z: 0 };
+  return (_, dt) => {
+    viewFrustum(view.stage.camera);
+    child.near = PLAYER.near && !view.afloat;
+    child.x = PLAYER.x, child.z = PLAYER.z;
     all.step(dt, view.stage.camera.position, child);
   };
 }

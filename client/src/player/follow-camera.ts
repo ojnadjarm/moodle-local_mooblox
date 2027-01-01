@@ -30,10 +30,10 @@ const PULL_IN = 20;
 const PULL_STEP = 1.6;
 const NEAREST = 2.2;
 const SIDE = 1.2;
-/** A player fully hidden after this many seconds without a run or a turn brings the camera in; their half width, and the chest under the look point (m). */
+/** A player mostly hidden this many seconds after a run or a turn brings the camera in; their half width, and their head and belly under the look point (m). */
 const REST = 0.3;
 const HALF = 0.35;
-const CHEST = 0.8;
+const BODY_AT = [0.2, 1.2] as const;
 /** Radius of the camera itself, pushed out of anything it touches every frame. */
 const BODY = 0.25;
 /** Seconds between sight-line probes (10 a second is plenty for an eased camera); a blocked one checks one side line per frame after. */
@@ -76,6 +76,7 @@ export class FollowCamera {
   private readonly look = new Vector3();
   private readonly probe = new Vector3();
   private readonly probeA = new Vector3();
+  private readonly spot = new Vector3();
 
   /** Where the camera is. */
   get eye(): Vector3 {
@@ -186,6 +187,7 @@ export class FollowCamera {
     this.look.set(target.x + this.aheadX + rx * kept - rz * trim, target.y + LOOK_HEIGHT, target.z + this.aheadZ + rz * kept + rx * trim);
     this.sinceProbe += dt;
     this.alongNow = along;
+    const probing = snap || this.pending > 0 || this.sinceProbe >= PROBE_EVERY;
     if (snap) {
       this.pending = 0;
       this.sinceProbe = 0;
@@ -202,6 +204,7 @@ export class FollowCamera {
       this.probedAlong = along + this.leadX * rz - this.leadZ * rx;
       this.probeCentre();
     }
+    if (probing && this.pending === 0) this.clear = this.uncovered(this.clear);
     // A blocked probe holds the wall where it found it: a look point moved since then moves the clear reach with it.
     // The floor counts from the player, who stands the look-ahead behind the look point.
     const clear = this.clear < this.distance ? Math.max(NEAREST + Math.max(0, along), this.clear + along - this.probedAlong) : this.clear;
@@ -257,15 +260,14 @@ export class FollowCamera {
     }
   }
 
-  /** Next step of a spread-out probe: one side line; a clear one means a thin occluder (stay out unless it covers a resting player), both blocked pull in. */
+  /** Next step of a spread-out probe: one side line; a clear one means a thin occluder (stay out), both blocked pull in. */
   private probeSide(): void {
     const d = this.distance;
     const side = this.pending === 1 ? SIDE : -SIDE;
-    const clear = this.lineClear(d, side) >= d;
-    if (clear && !this.covered()) {
+    if (this.lineClear(d, side) >= d) {
       this.pending = 0;
       this.release(side);
-    } else if (!clear && this.pending === 1) {
+    } else if (this.pending === 1) {
       this.pending = 2;
     } else {
       this.clear = Math.max(NEAREST, this.centre);
@@ -288,30 +290,38 @@ export class FollowCamera {
 
   /**
    * How far back the camera can sit before a solid, all lines at once. A blocked sight line pulls it in unless the line SIDE metres to either
-   * side is clear all the way (a lamp post or thin trunk the player stays visible past), the camera spot is clear and the player is not `covered`.
+   * side is clear all the way (a lamp post or thin trunk the player stays visible past) and the camera spot is clear.
    */
   private clearDistance(distance: number): number {
     if (!this.collider) return distance;
     const centre = this.lineClear(distance, 0);
     if (centre >= distance) return distance;
-    const thin = centre < (distance * (PROBES - 1)) / PROBES && this.spotFree(distance) && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance) && !this.covered();
+    const thin = centre < (distance * (PROBES - 1)) / PROBES && this.spotFree(distance) && (this.lineClear(distance, SIDE) >= distance || this.lineClear(distance, -SIDE) >= distance);
     return thin ? distance : Math.max(NEAREST, centre);
   }
 
-  /** Whether the player rests and nothing of them shows from the camera spot. */
-  private covered(): boolean {
-    return this.sinceRun > REST && this.sinceTurn > REST && !this.shows(HALF) && !this.shows(-HALF);
-  }
-
-  /** Whether the player's chest `side` metres across shows from the camera spot. */
-  private shows(side: number): boolean {
-    const d = this.distance;
+  /** How far back (at most `distance`) a resting player shows from: half of their head and belly, or the camera comes in before what hides them. */
+  private uncovered(distance: number): number {
+    if (!this.collider?.cast || this.sinceRun <= REST || this.sinceTurn <= REST) return distance;
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);
-    const from = this.probeA.set(this.look.x + c * side, this.look.y - CHEST, this.look.z - s * side);
-    const dir = this.probe.set(this.look.x + s * d, this.look.y + this.pitch * d - LOOK_HEIGHT, this.look.z + c * d).sub(from);
-    const far = dir.length();
-    return !this.collider?.cast?.(from, dir.divideScalar(far), far);
+    const rise = ((this.pitch * this.distance - LOOK_HEIGHT) * distance) / this.distance;
+    const spot = this.spot.set(this.look.x + s * distance, this.look.y + rise, this.look.z + c * distance);
+    // What it touches there pushes it aside, maybe round the back.
+    spot.add(this.collider.resolve(spot, spot, BODY));
+    let hidden = 0;
+    let first = 1;
+    for (let k = 0; k < 6; k++) {
+      const side = ((k % 3) - 1) * HALF;
+      const from = this.probeA.set(this.look.x + c * side, this.look.y - BODY_AT[k < 3 ? 0 : 1], this.look.z - s * side);
+      const dir = this.probe.subVectors(spot, from);
+      const far = dir.length();
+      const hit = this.collider.cast(from, dir.divideScalar(far), far);
+      if (!hit) continue;
+      hidden++;
+      first = Math.min(first, hit.distance / far);
+    }
+    return hidden <= 3 ? distance : Math.max(NEAREST, first * distance - CLEARANCE);
   }
 
   /** Whether nothing solid stands where the camera would. */

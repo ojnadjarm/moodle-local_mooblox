@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.126 (every island far off at sea shows as a shadow of itself, and Lobby pressed while the boat docks is kept)';
-$plugin->version = 2027010125;
+$plugin->release = '0.3.127 (every island far off at sea shows as a shadow of itself, and Lobby pressed while the boat docks is kept)';
+$plugin->version = 2027010126;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

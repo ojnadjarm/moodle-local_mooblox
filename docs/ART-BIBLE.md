@@ -93,6 +93,8 @@ saturated things in a view; everything else sits a step calmer.
    (up to 14 % of the sky behind them, by camera distance 15-140 m) keeps them solid and coloured; an island melts in only
    by its nearest edge, near the end of the haze ring. Their fake ground carries the real island's design: lawn, a light
    rim, the two warm cliff bands stepping out, a sand skirt at the waterline.
+   On a course's sea an island past the haze stands as a cool blue shadow of itself, its own outline in light 3D
+   (`sea/isle-shadows.ts`, T3337); the real one comes out of it. A closed section's is paler, without surf.
 2. **The sea pales with distance** (round 14, the concepts' aerial perspective): cerulean near the islands, lightening to a
    pale sky-blue band at the horizon (dome below the horizon, water by camera distance 60-700 m), one bright line where it
    meets the sky; the cream lives only in the sky. Never a saturated pure-blue sea.

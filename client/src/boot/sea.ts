@@ -130,6 +130,13 @@ import type { Destination } from '../domain/destination';
 import { planVoyage, planVoyageTo, seaWay, steerVoyage, takesHelm, type Voyage } from '../sea/voyage';
 import { trackPush } from '../sea/chart-plan';
 import { coursePath } from '../sea/course-path';
+import { WAVE } from '../player/idle-acts';
+import { LostPage } from '../sea/rare/lost-page';
+import { countVisit, RareMoments } from '../sea/rare/rare';
+import { Reader } from '../sea/rare/reader';
+import { wadePast } from '../sea/rare/reader-plan';
+import { StillSea } from '../sea/rare/still-sea';
+import { LEAST } from '../sea/rare/still-plan';
 import { SeaSave } from '../sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../sea/sea-streamer';
 import { Sights } from '../sea/sights';
@@ -679,6 +686,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         tellFind(logbook.note('find', 'Treasure chest'), 'Treasure chest', seaWords.sea_found);
         fireworks(e.x, e.z);
       } else if (e.what === 'bottle') tellFind(logbook.note('find', 'Message in a bottle'), 'Message in a bottle', seaWords.sea_found);
+      else if (e.what === 'page') tellFind(logbook.note('find', 'Lost page'), 'Lost page', seaWords.sea_found);
     } else if (e.kind === 'spot') {
       if (spotted.has(`${crossing}:${e.what}`)) return;
       spotted.add(`${crossing}:${e.what}`);
@@ -1024,6 +1032,76 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   ringFor();
   const landPacer = new LandPacer();
+  // The rare moments: at most one a visit, whatever the course.
+  const lostPage = new LostPage(env, player.body.position, (x, z) => groundAt(collider, x, z, player.body.position.y + 2));
+  systems.push(lostPage);
+  const visitKey = 'mooblox-rare';
+  let hadRare = false;
+  save.keepRare(countVisit(save.data.rare, climate.visit));
+  climate.dwell = false;
+  climate.veil.mist = climate.veil.lull = 0;
+  const reader = new Reader({
+    climate,
+    camera,
+    far,
+    shadows,
+    haze,
+    page: lostPage,
+    still: reducedMotion(),
+    kid: () => (mode === 'walk' ? player.body.position : null),
+    wade: () => {
+      const p = player.body.position;
+      const w = wadePast(p, sea.current, circles, ports.map((h) => h.mouth));
+      // Nothing stands between its face and the child.
+      const to = w && new Vector3(w.at.x - p.x, 86, w.at.z - p.z);
+      return to && !collider.cast(new Vector3(p.x, p.y + 2, p.z), to.normalize(), 60) ? w : null;
+    },
+    finished: () => stages().filter((s) => s.finished).length,
+    get read() {
+      return save.data.rare?.read ?? 0;
+    },
+  });
+  stage.add(reader.group);
+  const still = new StillSea({
+    climate,
+    camera,
+    stage,
+    boat: state,
+    shadows,
+    water: [seaMesh, phenomena.swell.mesh],
+    seen: () => [boat.group, player.avatar.root, stars, glimmers, aurora, ...(shadows?.meshes.flatMap((m) => m ?? []) ?? [])],
+    dots: (ratio) => (stars.material.uniforms['uDot']!.value = glimmers.material.uniforms['uDot']!.value = ratio),
+    afloat: () => mode === 'sail' && !fishing.open,
+    pace: () => fullSail.pace * (voyage?.warp ?? 1),
+    full: () => fullSail.on,
+    way: () => {
+      const off = (i: number): number => Math.hypot(ports[i]!.mouth.x - state.x, ports[i]!.mouth.z - state.z);
+      const ahead = (i: number): number => off(i) * (1.5 - Math.cos(Math.atan2(ports[i]!.mouth.x - state.x, ports[i]!.mouth.z - state.z) - state.yaw));
+      // Where the child said to go, else the next place, else a port that lies ahead.
+      const said = voyage?.to?.island ?? markedIsland();
+      const to = said ?? [...(next === null ? [] : [next]), ...ports.map((_, i) => i).sort((a, b) => ahead(a) - ahead(b))].find((i) => !sunk.has(i) && off(i) > LEAST);
+      return to === undefined ? null : seaRoute(state, ports[to]!.mouth, circles, ports);
+    },
+    lands: () => circles.filter((_, i) => !sunk.has(i)),
+    ports: ports.map((h) => h.mouth),
+    quiet: QUIET,
+    post: settings.post,
+    samples: settings.antialias ? 4 : 0,
+    still: reducedMotion(),
+  });
+  stage.add(still.mirror.mesh);
+  stage.add(still.whale.group);
+  pointing.add(() => (reader.spot && mode === 'walk' ? [{ key: 'reader', name: '', ...reader.spot, y: WATER_Y + 12, r: 22, up: 90, run: () => player.emote(WAVE) }] : []));
+  const rare = new RareMoments(deps.home ? [] : [reader, still], {
+    get: () => save.data.rare!,
+    set: (m) => save.keepRare(m.last === 'reader' ? { ...m, read: stages().filter((s) => s.finished).length } : m),
+  }, {
+    had: () => hadRare || storage()?.getItem(visitKey) === String(climate.visit),
+    take: () => {
+      hadRare = true;
+      storage()?.setItem(visitKey, String(climate.visit));
+    },
+  }, landPacer, pacer);
   const finish: SeaFinish = {
     get pending() {
       return due !== null || finale.on;
@@ -1353,7 +1431,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (steady.frame(gate.interval, streamer.pending === 0 && warmup.pending === 0)) resize();
     ctx.time += dt;
     kit.time.value = ctx.time;
-    climate.step(dt, corner.busy());
+    climate.step(dt, corner.busy() || rare.running !== null);
     finale.giveBack(stage.camera);
     stepFinish(dt);
     finale.step(dt);
@@ -1484,7 +1562,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (mode === 'sail') {
         boatSolids.length = fixedSolids;
         for (const r of rocks) boatSolids.push(r);
-        const step = paceSteps(dt, voyage?.warp ?? 1, fullSail.pace);
+        const step = paceSteps(dt, voyage?.warp ?? 1, fullSail.pace * still.pace);
         let hopped = false;
         let landed = 0;
         let bumped = false;
@@ -1501,14 +1579,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
           engine.play('land');
         }
         if (ev.bumped) engine.play('bump');
-        if (state.speed > 6 && Math.random() < dt * (fullSail.on ? 24 : 6)) {
+        if (state.speed * still.pace > 6 && Math.random() < dt * (fullSail.on ? 24 : 6)) {
           const side = Math.random() < 0.5 ? -1.4 : 1.4;
           splashes.kick(state.x + Math.sin(state.yaw) * 2.4 + Math.cos(state.yaw) * side, WATER_Y, state.z + Math.cos(state.yaw) * 2.4 - Math.sin(state.yaw) * side, fullSail.on ? 2 : 1, fullSail.on ? 0.7 : 0.3);
         }
         sailCamera.rush(fullSail.on, dt);
       }
     }
-    boat.update(state, ctx.time, dt, phenomena.swell, fullSail.pace);
+    boat.update(state, ctx.time, dt, phenomena.swell, fullSail.pace * still.pace);
     if (riding) ride();
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
       player.avatar.update(dt);
@@ -1519,6 +1597,12 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     landPacer.step(dt, mode === 'walk', corner.busy(), Math.hypot(focus.x - ports[sea.current]!.x, focus.z - ports[sea.current]!.z) < PORT_QUIET, climate.calm);
     const portNear = ports.reduce((best, h) => Math.min(best, Math.hypot(h.mouth.x - state.x, h.mouth.z - state.z)), Infinity);
     ctx.quiet = portNear < QUIET;
+
+    rare.step(dt, {
+      busy: corner.busy(),
+      port: mode === 'walk' ? Math.hypot(focus.x - ports[sea.current]!.x, focus.z - ports[sea.current]!.z) < PORT_QUIET : ctx.quiet,
+      taken: due !== null || finale.on || hop !== null || (mode !== 'walk' && mode !== 'sail') || phenomena.running !== null,
+    });
 
     // Streaming and the haze.
     sea.ahead(state.x, state.z, state.yaw, afloat ? streamLead(policy.keep, policy.view, fullSail.pace) : 0);
@@ -1538,7 +1622,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     warmup.step(budget);
     signs.step(budget);
     const eye = stage.camera.position;
-    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, shadows && afloat ? Math.max(settings.districtDistance, policy.view + DRAWN) : settings.districtDistance, settings.sceneryTris);
+    cullDistricts(builds.map((b) => b.group), eye.x, eye.z, shadows && afloat ? Math.max(settings.districtDistance, policy.view + DRAWN) : settings.districtDistance, settings.sceneryTris, still.casts);
     if (sea.landmark !== null) builds[sea.landmark]!.group.visible = true;
     for (let i = 0; i < builds.length; i++) {
       const c = circles[i]!;
@@ -1650,7 +1734,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         ctx.time,
       );
     }
-    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, 30);
+    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, still.shadow);
     nightSky(afloat);
     falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, dt);
     stage.render();
@@ -2151,7 +2235,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       yard.draw();
       drawn = done;
     },
-    closeYard: () => yard.dispose(),
+    closeYard: () => {
+      yard.dispose();
+      rare.drop();
+    },
     petPerch: () => (riding ? boat.pet : null),
     bag,
     settings: gear,
@@ -2172,6 +2259,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     surprise: (name: string) => surprises.force(name),
     weather: (kind: string) => weather.force(kind, ctx),
     phenomenon: (kind: PhenomenonKind) => phenomena.force(kind, ctx),
+    rareMoment: (id) => rare.force(id),
+    get rare() {
+      return rare.running?.id ?? null;
+    },
     keepers: {
       count: teleporter.keepers.length,
       get running() {

@@ -10,6 +10,10 @@ const DRAG_SPEED = 0.008;
 /** How fast (1/s) the camera swings behind a guided walk, and the seconds a mouse turn holds that off. */
 const BEHIND_RATE = 2.5;
 const BEHIND_HOLD = 1.5;
+/** Metres over the look point it looks when all the way `up`. */
+const LOOK_UP = 2.6;
+/** How much steeper and further back (m) it goes as it rises. */
+const RISE = { pitch: 0.17, back: 8 } as const;
 /** How far (rad) inside the picture's edge `sight` comes. */
 const SIGHT = 0.12;
 /** Camera height per metre of distance, between looking up at landmarks and looking down on the map. */
@@ -48,6 +52,8 @@ export class FollowCamera {
   behind = false;
   /** A spot it softly turns towards until that is in the picture; the player's own turn or run ends it. */
   sight: { readonly x: number; readonly z: number } | null = null;
+  /** How far (0-1) it lowers itself to look up over the player at something tall; below zero how far it rises to look over something wide. */
+  up = 0;
   /** The player's own turning speed, times the usual one. */
   speed = 1;
   private sinceTurn = Infinity;
@@ -154,8 +160,25 @@ export class FollowCamera {
     cam.set(this.look.x + x * c + z * s, cam.y + (this.pitch - was) * this.reach, this.look.z + z * c - x * s);
   }
 
+  /** Seconds since the player's own last turn. */
+  get untouched(): number {
+    return this.sinceTurn;
+  }
+
   /** Moves towards the spot behind `target`, looking ahead along `velocity` (a narrow view also turns with it); `snap` jumps there at once. */
   follow(target: Vector3, dt: number, snap = false, velocity?: { readonly x: number; readonly z: number }): void {
+    const [pitch, distance] = [this.pitch, this.distance];
+    if (this.up > 0) this.pitch += (PITCH_MIN - pitch) * this.up;
+    else if (this.up < 0) {
+      this.pitch -= RISE.pitch * this.up;
+      this.distance -= RISE.back * this.up;
+    }
+    this.move(target, dt, snap, velocity);
+    this.pitch = pitch;
+    this.distance = distance;
+  }
+
+  private move(target: Vector3, dt: number, snap: boolean, velocity?: { readonly x: number; readonly z: number }): void {
     const k = snap ? 1 : 1 - Math.exp(-LOOK_AHEAD_RATE * dt);
     this.aheadX += ((velocity ? velocity.x * Feel.lookAhead : 0) - this.aheadX) * k;
     this.aheadZ += ((velocity ? velocity.z * Feel.lookAhead : 0) - this.aheadZ) * k;
@@ -230,6 +253,7 @@ export class FollowCamera {
       cam.set(this.look.x + (cam.x - this.look.x) * k, this.look.y + (cam.y - this.look.y) * k, this.look.z + (cam.z - this.look.z) * k);
     }
     if (this.collider) cam.add(this.collider.resolve(cam, cam, BODY));
+    this.look.y += LOOK_UP * Math.abs(this.up);
     this.camera.lookAt(this.look);
   }
 

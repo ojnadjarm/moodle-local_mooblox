@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.140 (the game keeps itself smooth on a slow device)';
-$plugin->version = 2027010139;
+$plugin->release = '0.3.141 (two rare moments: the Reader stands up, the still sea)';
+$plugin->version = 2027010140;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

@@ -18,7 +18,7 @@ export const STICKERS: readonly Sticker[] = [
   ...['Dolphins', 'Sea turtle', 'Whale', 'Flying fish'].map((name) => ({ name, group: 'Sea life' as const })),
   ...[...FISH.map((f) => f.name as string), 'Golden Guppy', 'Old Boot'].map((name) => ({ name, group: 'Fish' as const })),
   ...['Palm Sandbar', 'Old Wreck', 'Rock Arch', 'Rainbow'].map((name) => ({ name, group: 'Sights' as const })),
-  ...['Message in a bottle', 'Treasure chest', 'Gem'].map((name) => ({ name, group: 'Finds' as const })),
+  ...['Message in a bottle', 'Treasure chest', 'Gem', 'Lost page'].map((name) => ({ name, group: 'Finds' as const })),
 ];
 
 interface LogData {

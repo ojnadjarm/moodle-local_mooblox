@@ -53,8 +53,8 @@ final class world_strings {
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
-        $finds = ['berrypuffer', 'bigwaves', 'bottle', 'dolphins', 'flyingfish', 'fogbank', 'gem', 'goldenguppy', 'mintmackerel',
-            'oldboot', 'oldwreck', 'palmsandbar', 'rainbow', 'rainshower', 'rockarch', 'seageyser', 'seaturtle', 'stormcell',
+        $finds = ['berrypuffer', 'bigwaves', 'bottle', 'dolphins', 'flyingfish', 'fogbank', 'gem', 'goldenguppy', 'lostpage',
+            'mintmackerel', 'oldboot', 'oldwreck', 'palmsandbar', 'rainbow', 'rainshower', 'rockarch', 'seageyser', 'seaturtle', 'stormcell',
             'stripysnapper', 'sunnysprat', 'sunrays', 'thunderhead', 'treasurechest', 'waterspout', 'whale'];
         foreach ($finds as $key) {
             $strings['find_' . $key] = get_string('find_' . $key, 'local_mooblox');

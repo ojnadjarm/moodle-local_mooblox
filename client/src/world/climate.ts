@@ -37,7 +37,7 @@ const LOADED = 0.6;
 const WILD = 0.14;
 export const BREEZE = 0.4;
 /** How dark a night gets for a player who asked for calm. */
-const CALM_NIGHT = 0.7;
+export const CALM_NIGHT = 0.7;
 
 /** What falls and blows at each spell's full strength. */
 const AIM: Readonly<Record<Sky, { readonly cloud: number; readonly wind: number }>> = {
@@ -65,8 +65,12 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export class Climate {
   /** The player asked for calm: rarer and gentler. */
   calm = false;
-  /** A show's own night over the weather: how dark it is and how much northern light there is; never kept. */
-  readonly veil = { dark: 0, aurora: 0 };
+  /** A show's own sky over the weather: how dark it is, how much northern light and morning mist there is, how far the wind has dropped; never kept. */
+  readonly veil = { dark: 0, aurora: 0, mist: 0, lull: 0 };
+  /** The hour stands still: it gets no darker and no lighter. */
+  dwell = false;
+  /** When this visit began (ms); the same after a reload. */
+  visit = 0;
   private readonly veiled: State = { ...START };
   private at: State = { ...START };
   private store: Store | null = null;
@@ -82,7 +86,9 @@ export class Climate {
     this.store = store;
     const kept = read(store);
     const away = kept ? (now - kept.seen) / 1000 : Infinity;
+    this.visit = now;
     if (kept && away < PACE.same) {
+      this.visit = kept.visit ?? now;
       this.at = kept.at;
       return;
     }
@@ -114,7 +120,7 @@ export class Climate {
     s.wind = ease(s.wind, BREEZE + (aim.wind - BREEZE) * soft * (aim.wind > BREEZE ? s.force : 1), dt, EASE.wind);
     s.lying = ease(s.lying, s.snow > 0.1 ? 1 : 0, dt, EASE.lying);
     s.wet = ease(s.wet, s.rain > 0.1 ? 1 : 0, dt, EASE.wet);
-    s.dark = ease(s.dark, s.night ? (this.calm ? CALM_NIGHT : 1) : 0, dt, EASE.dark);
+    if (!this.dwell) s.dark = ease(s.dark, s.night ? (this.calm ? CALM_NIGHT : 1) : 0, dt, EASE.dark);
     s.aurora = ease(s.aurora, this.season === 'winter' && s.dark > 0.65 && s.cloud < 0.3 && s.sky === 'fair' ? soft : 0, dt, EASE.aurora);
     this.saved += dt;
     if (this.saved > 5) this.save(now);
@@ -124,13 +130,13 @@ export class Climate {
     return this.at;
   }
 
-  /** The weather as the sky shows it: clear and dark under a show's night. */
+  /** The weather as the sky shows it: clear and dark under a show's night, its wind as far down as a lull takes it. */
   get seen(): Readonly<State> {
-    const { dark, aurora } = this.veil;
-    if (!dark && !aurora) return this.at;
+    const { dark, aurora, lull } = this.veil;
+    if (!dark && !aurora && !lull) return this.at;
     const s = this.at;
     const dry = 1 - dark;
-    return Object.assign(this.veiled, s, { dark: Math.max(s.dark, dark), aurora: Math.max(s.aurora, aurora), cloud: s.cloud * dry, rain: s.rain * dry, snow: s.snow * dry });
+    return Object.assign(this.veiled, s, { dark: Math.max(s.dark, dark), aurora: Math.max(s.aurora, aurora), cloud: s.cloud * dry, rain: s.rain * dry, snow: s.snow * dry, wind: s.wind * (1 - lull) });
   }
 
   get season(): Season {
@@ -192,7 +198,7 @@ export class Climate {
   private save(now: number): void {
     this.saved = 0;
     try {
-      this.store?.setItem(KEPT, JSON.stringify({ seen: now, at: this.at }));
+      this.store?.setItem(KEPT, JSON.stringify({ seen: now, visit: this.visit, at: this.at }));
     } catch {
       this.store = null;
     }
@@ -210,11 +216,11 @@ export const smooth = (x: number): number => {
 };
 
 /** What `store` kept, null when there is nothing or it makes no sense. */
-function read(store: Store | null): { seen: number; at: State } | null {
+function read(store: Store | null): { seen: number; visit?: number; at: State } | null {
   try {
-    const { seen, at } = JSON.parse(store?.getItem(KEPT) ?? 'null') as { seen: number; at: State };
+    const { seen, visit, at } = JSON.parse(store?.getItem(KEPT) ?? 'null') as { seen: number; visit?: number; at: State };
     const sane = Number.isFinite(seen) && Object.entries(START).every(([k, v]) => typeof at[k as keyof State] === typeof v) && at.sky in AIM && at.next in SPELLS.summer && SEASONS[at.season];
-    return sane ? { seen, at } : null;
+    return sane ? { seen, ...(Number.isFinite(visit) ? { visit: visit! } : {}), at } : null;
   } catch {
     return null;
   }

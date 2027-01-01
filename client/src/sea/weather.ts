@@ -157,8 +157,8 @@ export class Weather implements SeaSystem {
     if (!s) return;
     const art = this.arts[s.kind];
     this.t += dt;
-    // Landing, the calm toggle, weather it has no place in, or the mood drifting in front of the next port: fade out early.
-    if (this.out === 0 && (!ctx.afloat || (!this.forced && !fitsClimate(s.kind, climate)) || hides(art.group.position, FEATURES[s.kind].radius, ctx.boat, target) || this.t > s.seconds - FADE_S)) this.out = 0.001;
+    // Landing, a rare moment, the calm toggle, weather it has no place in, or the mood drifting in front of the next port: fade out early.
+    if (this.out === 0 && (!ctx.afloat || this.world.busy() || (!this.forced && !fitsClimate(s.kind, climate)) || hides(art.group.position, FEATURES[s.kind].radius, ctx.boat, target) || this.t > s.seconds - FADE_S)) this.out = 0.001;
     if (this.out > 0) this.out += dt;
     const fade = Math.min(1, this.t / FADE_S, Math.max(0, 1 - this.out / FADE_S));
     const drift = FEATURES[s.kind].drift * dt;

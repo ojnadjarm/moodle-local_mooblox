@@ -18,6 +18,7 @@ export const FIND_NAMES: Readonly<Record<string, string>> = {
   find_fogbank: 'Fog bank',
   find_gem: 'Gem',
   find_goldenguppy: 'Golden Guppy',
+  find_lostpage: 'Lost page',
   find_mintmackerel: 'Mint Mackerel',
   find_oldboot: 'Old Boot',
   find_oldwreck: 'Old Wreck',

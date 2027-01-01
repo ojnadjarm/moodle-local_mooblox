@@ -48,6 +48,8 @@ interface Slot {
 export class IsleShadows implements SeaSystem {
   private readonly slots: (Slot | null)[] = [];
   private jump = true;
+  /** Mist hides them all. */
+  hidden = false;
 
   constructor(
     private readonly add: (o: Object3D) => void,
@@ -94,6 +96,25 @@ export class IsleShadows implements SeaSystem {
     return this.slots.map((s) => s?.mesh ?? null);
   }
 
+  /** Runs `draw` with every island within `reach` m of (x, z) there in its shape, true to size, the real ones too. */
+  mirrored(x: number, z: number, reach: number, draw: () => void): void {
+    const was = this.slots.map((s) => s?.mesh && { mesh: s.mesh, gone: s.gone, v: s.gone.value, on: s.mesh.visible, scale: s.mesh.scale.clone() });
+    this.slots.forEach((s) => {
+      if (!s?.mesh) return;
+      s.mesh.visible = Math.hypot(s.isle.x - x, s.isle.z - z) - s.isle.shape.radius < reach;
+      if (s.gone.value === 1) s.mesh.scale.setScalar(1);
+      s.gone.value = 0;
+      s.mesh.updateMatrixWorld();
+    });
+    draw();
+    for (const w of was) {
+      if (!w) continue;
+      w.gone.value = w.v;
+      w.mesh.visible = w.on;
+      w.mesh.scale.copy(w.scale);
+    }
+  }
+
   /** The fog at the nearest edge of island `i` or its harbour. */
   fog(i: number): number | null {
     const slot = this.slots[i];
@@ -118,7 +139,7 @@ export class IsleShadows implements SeaSystem {
       // A real island that is no longer drawn leaves no gap.
       slot.gone.value = slot.real && !real ? 0 : towards(slot.gone.value, real && this.fog(i)! < GIVE_WAY_FOG ? 1 : 0, step);
       slot.real = real;
-      slot.mesh.visible = slot.gone.value < 1 && edge < GONE;
+      slot.mesh.visible = !this.hidden && slot.gone.value < 1 && edge < GONE;
       const k = Math.max(1, edge / (this.view + TRUE));
       slot.mesh.scale.set(k ** LOOM, k ** (LOOM + RISE), k ** LOOM);
     });

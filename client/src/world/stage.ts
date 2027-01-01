@@ -36,6 +36,8 @@ export class Stage {
   private readonly post: PostChain | null;
   /** Told of everything `add` puts in the scene. */
   added: ((object: Object3D) => void) | null = null;
+  /** Draws into a texture of its own before the picture, counted with it. */
+  before: (() => void) | null = null;
   private readonly sunDir: { x: number; y: number; z: number };
 
   constructor(
@@ -104,8 +106,9 @@ export class Stage {
   }
 
   render(): void {
-    this.sky.update(this.camera);
     this.renderer.info.reset();
+    this.before?.();
+    this.sky.update(this.camera);
     if (this.post) {
       this.post.render();
     } else {

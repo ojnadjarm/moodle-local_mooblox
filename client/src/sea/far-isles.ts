@@ -39,6 +39,9 @@ export class FarIsles implements SeaSystem {
   /** How far each thing is up (0-1). */
   private readonly up: number[] = [];
   private time = 0;
+  /** The kind that is not in its place now, and whether mist hides them all. */
+  away: FarKind | null = null;
+  hidden = false;
 
   constructor(
     add: (o: Object3D) => void,
@@ -88,10 +91,10 @@ export class FarIsles implements SeaSystem {
       ids.forEach((id, slot) => {
         const far = this.placed![id];
         if (!far) return;
-        const wanted = covers(far, sectors) ? 0 : 1;
+        const wanted = covers(far, sectors) || far.kind === this.away ? 0 : 1;
         const was = this.up[id] ?? 0;
         const up = (this.up[id] = first ? wanted : was + Math.max(-dt / MAKE_WAY_S, Math.min(dt / MAKE_WAY_S, wanted - was)));
-        if (up === 0) return herd.hide(slot);
+        if (up === 0 || this.hidden) return herd.hide(slot);
         const sway = far.y !== undefined || far.kind === 'floating' ? Math.sin(this.time * 0.25 + id) * 2.5 : 0;
         const y = (far.y ?? WATER_Y) + sway - DOWN * (1 - up * up * (3 - 2 * up));
         const [x, z] = [at.x + Math.sin(far.yaw) * far.distance, at.z + Math.cos(far.yaw) * far.distance];

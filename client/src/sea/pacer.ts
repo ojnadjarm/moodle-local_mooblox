@@ -27,6 +27,8 @@ export class Pacer {
   /** Moments run this crossing, and the one running now. */
   count = 0;
   running: string | null = null;
+  /** The sky is kept for a rare moment that is due: nothing else may start. */
+  held = false;
   private lastM = 0;
   private lastS = -Infinity;
   private afloat = false;
@@ -53,7 +55,7 @@ export class Pacer {
 
   /** Whether a new moment may start now. */
   may(quiet: boolean): boolean {
-    return this.afloat && !quiet && this.running === null && this.count < this.pace.perCrossing && this.sailed - this.lastM >= this.pace.gapM && this.time - this.lastS >= this.pace.gapS;
+    return this.afloat && !this.held && !quiet && this.running === null && this.count < this.pace.perCrossing && this.sailed - this.lastM >= this.pace.gapM && this.time - this.lastS >= this.pace.gapS;
   }
 
   begin(name: string): void {

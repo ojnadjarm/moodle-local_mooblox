@@ -219,9 +219,9 @@ const SMALL_DISTANCE = 50;
 /**
  * Shows districts within `distance` of (x, z), their detail and minor dressing within each one's ranges.
  * Nearest first, a district only shows while the scenery stays within `budget` triangles (its base alone when the detail
- * does not fit): big courses drop their farthest districts instead of the frame rate.
+ * does not fit): big courses drop their farthest districts instead of the frame rate. Within `casts` metres they cast shadows.
  */
-export function cullDistricts(districts: readonly Object3D[], x: number, z: number, distance: number, budget: number): void {
+export function cullDistricts(districts: readonly Object3D[], x: number, z: number, distance: number, budget: number, casts = SHADOW_REACH): void {
   if (edges.length < districts.length) edges = new Float64Array(districts.length * 2);
   for (let i = 0; i < districts.length; i++) {
     const d = districts[i]!;
@@ -244,7 +244,7 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     const close = edge < u.minor;
     if (u.places) {
       d.visible = edge < distance;
-      used += showPlaces(d.children, x, z, u.places, edge < SHADOW_REACH);
+      used += showPlaces(d.children, x, z, u.places, edge < casts);
       for (const m of d.children[n - 2]!.children as Mesh[]) m.visible = toEdge(m, x, z) < m.userData['end'];
       continue;
     }
@@ -255,7 +255,7 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     d.visible = edge < distance && baseFits;
     for (let m = 0; m < n - 3; m++) {
       const part = d.children[m] as Mesh;
-      part.castShadow = edge < SHADOW_REACH && part.userData['casts'] === true;
+      part.castShadow = edge < casts && part.userData['casts'] === true;
     }
     d.children[n - 3]!.visible = small > 0;
     d.children[n - 2]!.visible = near && fits;

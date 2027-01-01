@@ -74,6 +74,12 @@ export const SEA_ICONS = {
     { d: 'M3 11l2-5h14l2 5z', fill: '#c99561' },
     { d: 'M3 11h18v2H3zM10.5 11h3v5h-3z', fill: '#ffd65a' },
   ],
+  page: [
+    { d: 'M5 3l12-1 2 19-12 1z', fill: '#fff6e0' },
+    { d: 'M17 2l2 19-5 .4z', fill: '#e8d9b8' },
+    { d: 'M8.2 14.2l7-.6.1 1.4-7 .6zM8.5 17.4l5-.4.1 1.4-5 .4z', fill: '#59627a' },
+    { d: 'M11.6 5l1.2 2.3 2.6.1-1.9 1.8.7 2.5-2.3-1.2-2.1 1.5.4-2.6-2-1.6 2.5-.4z', fill: '#f6c445' },
+  ],
   bottle: [
     { d: 'M9.5 1.5h5V4h-5z', fill: '#b07a48' },
     { d: 'M10 4h4v4l3 3v11H7V11l3-3z', fill: '#5cc4a6' },
@@ -176,6 +182,7 @@ export function iconOf(name: string): SeaIcon {
     'Treasure chest': 'chest',
     'Message in a bottle': 'bottle',
     Gem: 'gem',
+    'Lost page': 'page',
     'Rain shower': 'cloud',
     'Fog bank': 'cloud',
     Thunderhead: 'cloud',

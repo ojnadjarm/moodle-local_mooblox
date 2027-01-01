@@ -1,3 +1,4 @@
+import type { RareMemory } from './rare/rare';
 import { dueShow, toldShow, type Due, type Part, type Shown } from './finish/memory';
 
 /** What the sea remembers per course: woken islands, lit guardians, hauled treasures (section ids), taken finds (ids) and the HUD counts. */
@@ -11,6 +12,8 @@ export interface SeaMemory {
   rung?: number[];
   /** The finish shows played; none noted yet in a memory from before them. */
   shown?: Shown;
+  /** The rare moments met here, and how long until the next may come. */
+  rare?: RareMemory;
 }
 
 type SeaList = 'awake' | 'lit' | 'hauled' | 'taken';
@@ -34,6 +37,7 @@ export class SeaSave {
       for (const k of LISTS) if (Array.isArray(raw[k])) this.data[k] = raw[k]!.filter((n) => typeof n === 'number');
       if (Array.isArray(raw.rung)) this.data.rung = raw.rung.filter((n) => typeof n === 'number');
       if (Array.isArray(raw.shown?.done) && Array.isArray(raw.shown.open)) this.data.shown = { done: raw.shown.done, open: raw.shown.open };
+      if (raw.rare && typeof raw.rare.wait === 'number' && typeof raw.rare.visit === 'number' && raw.rare.seen && typeof raw.rare.seen === 'object') this.data.rare = raw.rare;
       if (raw.counts && typeof raw.counts === 'object') for (const [id, n] of Object.entries(raw.counts)) if (typeof n === 'number') this.data.counts[id] = n;
     } catch {
       // Unreadable memory: start fresh.
@@ -79,6 +83,12 @@ export class SeaSave {
     const shown = toldShow(this.data.shown, now);
     if (JSON.stringify(shown) === JSON.stringify(this.data.shown)) return;
     this.data.shown = shown;
+    this.write();
+  }
+
+  /** Keeps what is known of the rare moments. */
+  keepRare(rare: RareMemory): void {
+    this.data.rare = rare;
     this.write();
   }
 

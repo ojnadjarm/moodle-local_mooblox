@@ -45,6 +45,9 @@ new work is told in its commit message).
   games as data (`scenes.ts`), one draw a family; a new game must end with the animals apart (`family.test.ts`).
 - **The finish show** (`sea/finish/`) plays once per section: `shown` in the course's sea memory holds what was told. To see it again on the sandbox,
   delete the user's `local_mooblox_sea_<course>` preference, open the course once, then finish. What answers a finished section waits for `sea.finish`.
+- **Rare moments** (`sea/rare/`): `RareMoments` picks at most one a visit, several visits apart, each from its own `cause()`, and holds both pacers
+  while it runs. A new one is a `RareMoment` in the list in `boot/sea.ts`: in the scene from the start (shaders), its sky in `climate.veil`, every
+  change undone by `step` when `leave` is true. To see one on a test page: `mooblox.rareMoment('reader' | 'still')`, on a beach / on open sea.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

@@ -37,13 +37,15 @@ const SNOWING = sky({ zenith: 0xa3b6d0, upper: 0xc3d0e0, horizon: 0xeff1f4, glow
 const DUSK = sky({ zenith: 0x47567f, upper: 0x7484ad, horizon: 0xf0bfae, glow: 0xffa87c, line: 0xffd9c4, seaHorizon: 0x9fb0cc, sea: 0x4a6a98, sun: 0xffc4a0, hemi: 0xb4c2ee, ground: 0x6a6a98 }, 1.2, 1.4);
 const NIGHT = sky({ zenith: 0x16224f, upper: 0x2b3d78, horizon: 0x8079ac, glow: 0xb891ab, line: 0x8f92c4, seaHorizon: 0x465f97, sea: 0x213f78, sun: 0xb9ccff, hemi: 0x8ba0e6, ground: 0x4a4a80 }, 0.9, 1.1);
 const NIGHT_CLOSED = sky({ zenith: 0x1b2444, upper: 0x28335a, horizon: 0x4b557f, glow: 0x4f587f, line: 0x59638c, seaHorizon: 0x394c7b, sea: 0x1d3462, sun: 0xa9bbe8, hemi: 0x7e90cf, ground: 0x444672 }, 0.6, 1.25);
+/** A still dawn full of mist: everything pale and close, warm where the sun is coming. */
+const MIST = sky({ zenith: 0xa3b6d0, upper: 0xcdd6e2, horizon: 0xf6e6d8, glow: 0xffd2a0, line: 0xf0dccc, seaHorizon: 0xd6d3d8, sea: 0x8fb0c4, sun: 0xffdcb8, hemi: 0xdde4f4, ground: 0x9a8fa6 }, 2.2, 1.7);
 
 /** Moves `out` towards `to` by `k`. */
 function mix(out: SkyNow, to: SkyNow, k: number): void {
   for (let i = 0; i < out.length; i++) out[i]! += (to[i]! - out[i]!) * k;
 }
 
-/** The sky of this moment, painted over `out` in layers: the season's fair day, then its clouds, its snow, and the dark over all of them. */
+/** The sky of this moment, painted over `out` in layers: the season's fair day, then its clouds, its snow, the dark over all of them, and mist. */
 export function paintSky(c: Climate, out: SkyNow): SkyNow {
   const { from, k } = c.turning;
   out.set(FAIR[from]);
@@ -56,6 +58,8 @@ export function paintSky(c: Climate, out: SkyNow): SkyNow {
   const night = smooth((dark - 0.35) / 0.65);
   mix(out, NIGHT, night);
   mix(out, NIGHT_CLOSED, night * closed * 0.85);
+  // By night mist is only a little paler than the dark.
+  if (c.veil.mist) mix(out, MIST, smooth(c.veil.mist) * (1 - 0.85 * night));
   return out;
 }
 

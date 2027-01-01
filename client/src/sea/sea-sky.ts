@@ -22,7 +22,7 @@ export class SeaSky {
   constructor(env: SeaEnv, lights: SkyLights, root: HTMLElement, place: Omit<WeatherWorld, 'busy'>, hooks: BoatHooks, water: SeaMesh, o: { readonly seed: number; readonly store: Pick<Storage, 'getItem' | 'setItem'> | null }) {
     this.ports = [...place.ports];
     // The sky may change while a sea moment runs (the storm brings its own sky).
-    const world: WeatherWorld = { islands: place.islands, ports: this.ports, target: () => place.target(), busy: () => false };
+    const world: WeatherWorld = { islands: place.islands, ports: this.ports, target: () => place.target(), busy: () => env.pacer.held };
     // Reduce effects: the kid's logbook choice, else the device's reduced-motion setting.
     const saved = o.store?.getItem(PREFERENCE);
     const calm = saved ? saved === 'calm' : window.matchMedia('(prefers-reduced-motion: reduce)').matches;

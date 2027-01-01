@@ -107,6 +107,15 @@ export class Player {
     this.camera.yaw = this.facing;
   }
 
+  /** Plays an emote, for others to see and answer. */
+  emote(id: number): void {
+    if (!this.avatar.emote(id)) return;
+    focus.cue = id;
+    focus.cueAge = 0;
+    focus.cueId++;
+    this.onEmote?.(id);
+  }
+
   update(dt: number): void {
     const raw = this.input.read();
     const dir = this.camera.toWorld(raw.x, raw.z);
@@ -117,12 +126,7 @@ export class Player {
     if (raw.jump && !this.jumpHeld) this.gate.press();
     this.jumpHeld = raw.jump;
     const emote = raw.emote ?? -1;
-    if (emote >= 0 && this.avatar.emote(emote)) {
-      focus.cue = emote;
-      focus.cueAge = 0;
-      focus.cueId++;
-      this.onEmote?.(emote);
-    }
+    if (emote >= 0) this.emote(emote);
     const alpha = this.fixed.advance(dt, this.tick);
     const root = this.avatar.root;
     root.position.lerpVectors(this.prev, this.body.position, alpha);

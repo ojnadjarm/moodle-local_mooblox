@@ -152,6 +152,7 @@ $string['find_flyingfish'] = 'Flying fish';
 $string['find_fogbank'] = 'Fog bank';
 $string['find_gem'] = 'Gem';
 $string['find_goldenguppy'] = 'Golden Guppy';
+$string['find_lostpage'] = 'Lost page';
 $string['find_mintmackerel'] = 'Mint Mackerel';
 $string['find_oldboot'] = 'Old Boot';
 $string['find_oldwreck'] = 'Old Wreck';

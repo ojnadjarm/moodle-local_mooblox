@@ -196,6 +196,10 @@ export interface SeaView {
   weather(kind: string): void;
   /** Starts a sea phenomenon ahead of the bow now (dev and shots). */
   phenomenon(kind: PhenomenonKind): boolean;
+  /** Starts a rare moment now (dev and probes). */
+  rareMoment(id: string): void;
+  /** The rare moment running, or null (probes). */
+  readonly rare: string | null;
   /** The rainbow keepers (one per island), the hop running and a hop started from the kid's spot (probes). */
   readonly keepers: { readonly count: number; readonly running: { readonly to: number; readonly phase: string } | null; open(): void; hop(island: number): boolean; away(row: AwayRow): boolean; built(island: number): boolean };
   /** The keeper's Next marker: the marked activity, whether its beam stands in the world, and marking by hand (probes). */

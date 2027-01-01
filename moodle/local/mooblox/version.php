@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.129 (the painted way goes on over the bridge and along the bricks)';
-$plugin->version = 2027010128;
+$plugin->release = '0.3.130 (day turns to night while you play, and the lamps come on)';
+$plugin->version = 2027010129;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

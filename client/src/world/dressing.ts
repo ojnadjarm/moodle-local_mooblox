@@ -5,6 +5,7 @@ import { frameArcs, planterBeds, planterBushes, planterRun, POST, runFootprint, 
 import { dropUndersides, KERB, kerbArc } from './landmarks/kerb';
 import { paint } from './landmarks/shapes';
 import { hangLantern, kerbLine, kerbRing, lightPost, plantGrove, POST_R, swingBed } from './fittings';
+import type { DragonSpot } from '../hub/dragon-rig';
 import { crab, turtle } from './animals';
 import { beast, beastFeet, type BeastKind } from './beasts';
 import { bushes, SPECIES, type Species } from './tree';
@@ -226,6 +227,8 @@ export interface Dressing {
   readonly smoke: readonly SmokeSource[];
   /** The course main island's buildings with moving parts. */
   readonly works?: readonly WorksSpot[];
+  /** The Lobby's great dragon on her tower. */
+  readonly dragon?: DragonSpot;
   /** The tree that lets go of petals, where there is one. */
   readonly petals?: PetalTree;
   /** Floors to walk on past the ground (a wharf, a stage): a middle line and half a width. */

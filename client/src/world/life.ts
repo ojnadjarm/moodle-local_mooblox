@@ -31,6 +31,7 @@ import { C, CRITTERS, critterState, keepClear, nudge, pace, reactStep, rise } fr
 import { paintPlace, type Critter, type Dressing, type Hangout, type LifeSpot, type Segment } from './dressing';
 import { INSTANCED_DEPTH } from './depth-materials';
 import { clothWeights } from './flag-cloth';
+import { DragonRig, type DragonSpot } from '../hub/dragon-rig';
 import { harbourDrive, harbourParts } from '../hub/hub-houses';
 import { musicDrive, musicParts, spyglassDrive, spyglassParts } from './home-houses';
 import { painterDrive, painterParts } from './trades/boat-hut';
@@ -106,6 +107,7 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
     movers.push(birds(view, teardown));
     if (view.works) for (const w of d.works ?? []) movers.push(clockwork(view, view.works, w, teardown));
     if (d.petals) movers.push(petals(view, d.petals, teardown));
+    if (d.dragon) movers.push(dragon(view, d.dragon, teardown));
   };
   build();
   view.onRebuild(build);
@@ -411,6 +413,28 @@ function clockwork(view: WorldView, works: HomeWorks, at: WorksSpot, teardown: (
     works.kid.x = dx * c - dz * s;
     works.kid.z = dx * s + dz * c;
     move(rig, t, dt, works);
+  };
+}
+
+/** The great dragon, two draws; the engine leaves her out of a view without her, but not her shadow. */
+function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Mover {
+  const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
+  const rig = new DragonRig(view.kit.jointed, at, view.quality.tier !== 'low');
+  const kid = { near: false, x: 0, z: 0 };
+  for (const m of [rig.body, rig.lights]) {
+    view.stage.add(m);
+    precompile(view, m);
+  }
+  teardown.push(() => rig.dispose());
+  return (t, dt) => {
+    const [ex, ez] = [view.stage.camera.position.x - at.x, view.stage.camera.position.z - at.z];
+    const on = view.sees(at.x, at.z);
+    const [dx, dz] = [PLAYER.x - at.x, PLAYER.z - at.z];
+    kid.near = PLAYER.near;
+    kid.x = dx * c - dz * s;
+    kid.z = dx * s + dz * c;
+    rig.show(on, ex * c - ez * s, ex * s + ez * c, kid);
+    if (on) rig.step(t, dt, kid);
   };
 }
 

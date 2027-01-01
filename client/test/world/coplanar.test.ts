@@ -22,6 +22,7 @@ import type { WorldLayout } from '../../src/world/layout';
 import { CAMPUS } from '../../src/world/look';
 import { MaterialKit } from '../../src/world/material-kit';
 import { sealedModel } from '../../src/world/model-seal';
+import { dragonTower, hallStones } from '../../src/hub/dragon-tower';
 import { castleParts, stumpParts } from '../../src/hub/hub-finds';
 import { kettle, storyHouse, weatherHouse } from '../../src/hub/hub-houses';
 import { mazeParts } from '../../src/hub/hub-maze';
@@ -336,6 +337,10 @@ describe('coplanar groves', () => {
   });
 });
 
+describe('coplanar dragon (T3334)', () => {
+  it('tower: no two same-facing faces share a plane', () => expect(propFights(dragonTower(), 1)).toBe(0));
+});
+
 describe('coplanar shops (T2812)', () => {
   // Two pieces in one plane only show a fight where they differ in colour or surface (same paint draws the same either way).
   const look = (g: BufferGeometry): string => `${Array.from(g.getAttribute('color').array.slice(0, 3), (c) => c.toFixed(3))}|${g.getAttribute('surface')?.getX(0) ?? -1}`;
@@ -357,6 +362,7 @@ describe('coplanar shops (T2812)', () => {
     ['hub wharf', wharfParts(CAMPUS.palette)],
     ['hub angler hut', anglerHut(CAMPUS.palette)],
     ['hub theatre', theatreParts(CAMPUS.palette)],
+    ["hub dragon's hall", { solid: hallStones(), trim: [] }],
     ['hub stump', stumpParts()],
     ['hub sand castle', castleParts()],
     ['hub maze', { solid: maze.near, trim: [...maze.loose, ...maze.floor] }],

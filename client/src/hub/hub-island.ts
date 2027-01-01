@@ -19,10 +19,13 @@ import { SWING_BED } from '../world/swings';
 import { machineFar, sewingMachine } from '../world/trades/sewing-machine';
 import { shipFar, shipYard } from '../world/trades/ship-yard';
 import { BLOSSOMS, blossomTree, BLOSSOM_TREE } from '../world/tree';
+import { eggGuard, type Tally } from './dragon-egg';
+import { dragonTower, dragonWay, PAVED } from './dragon-tower';
 import { kettle, kettleFar, SPOUT, storyFar, storyHouse, weatherFar, weatherHouse, WHEEL_GUARD } from './hub-houses';
 import { buildHill } from './hub-island-hill';
 import { hubLand } from './hub-island-land';
 import { APRON, BEACH, BLOSSOM, BOTTLE, CAMP, CASTLE, CENTRE, coastIn, DOOR_HALF, DOOR_WALKS, fromPolar, frontRadius, GARDEN, GROVES, groundY, HEADS, hubShape, MAZE, PARK, PLAZA, PROMENADE, STAGE, STUMP, STAIRS, stairTop, STREETS, STREET_HALF, TIERS, WALK, WALKS, lawnGrid, lawnIn, type UV } from './hub-island-plan';
+import { dragonGuards, DRAGON_DISCS, TOWER_Z } from './tower-dragon';
 import { rowR, THEATRE, theatreFar, theatreParts } from './hub-theatre';
 import { anglerFar, anglerHut, MOUTH_GUARD, wharfFar, wharfParts } from './hub-wharf';
 import { castleParts, stumpDiscs, stumpParts, STUMP_SIZE } from './hub-finds';
@@ -55,13 +58,13 @@ const ROOMS = [
 const SEAT = 0.55;
 const STOOL = 0.45;
 
-/** The hub's own island: a harbour town at the root of a lagoon, with its own coast and the dragon's ground behind it, built by plan instead of the course designer. */
-export function hubIsland(): HomeIsland {
+/** The hub's own island: a harbour town at the root of a lagoon, with its own coast and the dragon's ground behind it, built by plan instead of the course designer; `tally`: what her egg shows. */
+export function hubIsland(tally: Tally = { all: 0, done: 0 }): HomeIsland {
   return {
     radius: HUB_ISLAND_R,
     shape: hubShape,
     land: (port) => hubLand(port),
-    design: (layout, port, p) => new Town(port, p).build(layout),
+    design: (layout, port, p) => new Town(port, p, tally).build(layout),
   };
 }
 
@@ -90,6 +93,7 @@ class Town {
   constructor(
     private readonly port: Harbour,
     private readonly p: LookPalette,
+    private readonly tally: Tally,
   ) {
     this.world = (q) => portPoint(port, q.u, q.v);
   }
@@ -100,6 +104,7 @@ class Town {
     this.keep = hill.stairs.flatMap((s) => Object.values(stairBoxes(s)));
     this.district = { island: layout.hubs[0]!, placements: this.placements, terrain: this.terrain, glow: [], blockers: [], wide: true, kerbs: [] };
     this.fixtures();
+    this.dragon();
     this.houses();
     this.shops();
     this.wharf();
@@ -134,6 +139,7 @@ class Town {
       decks: this.decks,
       fishing: this.stands,
       finds: this.finds,
+      dragon: { ...this.world(TIERS[0]!), y: TIERS[0]!.y, yaw: this.port.yaw, tally: this.tally },
       petals: { ...tree, y: groundY(BLOSSOM), reach: BLOSSOM_TREE.reach, hang: BLOSSOM_TREE.hang, colours: BLOSSOMS },
       landmarks: [],
       stairs: hill.stairs,
@@ -158,6 +164,16 @@ class Town {
       for (const d of shopDiscs(shop)) this.take(d, d.r, true);
       this.take(shopDoor(shop), DOORSTEP, false);
     }
+  }
+
+  /** The great dragon's tower with the egg's hall, the paved way to its door, and what of her and the egg is bumped into (the hall's walls: `hub-place.ts`). */
+  private dragon(): void {
+    const ground = { ...TIERS[0]!, turn: 0 };
+    const put = (parts: readonly BufferGeometry[]): BufferGeometry[] => this.stand(ground, parts, ground.y);
+    const inTower = (g: BufferGeometry): BufferGeometry => g.translate(0, 0, TOWER_Z);
+    this.raise('dragon', put([inTower(dragonTower()), ...dragonWay(TOWER_Z + PAVED - 0.3, ground.r - 0.3)]), []);
+    this.district.blockers.push(...put([inTower(eggGuard()), ...dragonGuards()]));
+    for (const [x, z, r] of DRAGON_DISCS) this.take({ u: ground.u + z, v: ground.v + x }, r, true);
   }
 
   /** The Story House, the Weather House and the Kettle: built where they stand, the moving parts of all three in one rig. */
@@ -483,12 +499,12 @@ class Town {
     const t = TIERS[k]!;
     const up = TIERS[k + 1];
     const from = stairTop(STAIRS[k]!);
-    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : at(from, STAIRS[k]!.phi, -8);
+    const to = up ? at(stairTop(STAIRS[k + 1]!), STAIRS[k + 1]!.phi, 2.6) : at(from, STAIRS[k]!.phi, -14);
     const [a, b] = [this.world(from), this.world(to)];
     return {
       ...this.meadow(t, t.r, t.y, { rim: t.r, at: 0, edge: -t.r, radius: t.r }), parts: 2,
       slabs: [{ ax: a.x, az: a.z, bx: b.x, bz: b.z }],
-      stones: [...this.stones(t.y), ...(up ? [{ ...this.world(up), r: up.r + 0.1 }] : [])],
+      stones: [...this.stones(t.y), ...(up ? [{ ...this.world(up), r: up.r + 0.1 }] : [{ ...this.world({ u: t.u + TOWER_Z, v: t.v }), r: PAVED }])],
     };
   }
 

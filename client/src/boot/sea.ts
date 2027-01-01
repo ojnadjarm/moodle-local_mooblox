@@ -332,7 +332,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const controls = deps.controls ?? new Controls();
   const words = { ...DEFAULT_SCREEN_STRINGS, ...deps.strings };
   const finger = window.matchMedia('(pointer: coarse)').matches;
-  const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider);
+  const camera = new FollowCamera(stage.camera, stage.renderer.domElement, collider.eye);
   const coarse = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const touch = new TouchControls(stage.canvasHost, coarse || new URLSearchParams(location.search).has('touch'), controls);
   // Paused while a full-screen editor is open, under the sail gate too; the book's walks steer under the sail gate.

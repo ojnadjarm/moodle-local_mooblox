@@ -1,0 +1,80 @@
+import { Box3, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { describe, expect, it } from 'vitest';
+import { eggGuard, hallWalls, opened } from '../../src/hub/dragon-egg';
+import { DragonRig } from '../../src/hub/dragon-rig';
+import { inHall } from '../../src/hub/dragon-tower';
+import { dragonGuards, TOWER_Z } from '../../src/hub/tower-dragon';
+import { BvhCollider } from '../../src/player/collider';
+import { CompositeCollider } from '../../src/player/composite-collider';
+
+const open = (all: number, done: number): number => opened({ all, done }).length;
+const bare = (g: BufferGeometry): BufferGeometry => new BufferGeometry().setAttribute('position', g.getAttribute('position'));
+const mesh = (g: readonly BufferGeometry[]): Mesh => new Mesh(mergeGeometries(g.map(bare))!);
+
+describe("the dragon's egg", () => {
+  it('is whole with nothing finished, open all over only with everything finished', () => {
+    const full = open(1, 1);
+    for (const all of [1, 2, 6, 30]) {
+      expect(open(all, 0)).toBe(0);
+      expect(open(all, all)).toBe(full);
+      for (let done = 1; done < all; done++) {
+        expect(open(all, done)).toBeGreaterThanOrEqual(Math.max(3, open(all, done - 1)));
+        expect(open(all, done)).toBeLessThan(full - 4);
+      }
+    }
+    expect(open(0, 0)).toBe(0);
+  });
+});
+
+describe("the dragon's ground", () => {
+  const walls = mesh(hallWalls());
+  walls.position.z = TOWER_Z;
+  walls.updateMatrixWorld(true);
+  const world = new CompositeCollider();
+  let inside = false;
+  world.addStatic({ collider: BvhCollider.fromMeshes([walls]), bounds: new Box3().setFromObject(walls), open: () => inside });
+  const body = mesh([...dragonGuards(), eggGuard().translate(0, 0, TOWER_Z)]);
+  world.addStatic({ collider: BvhCollider.fromMeshes([body]), bounds: new Box3().setFromObject(body) });
+  /** How far a kid standing at (`x`, `z`) is pushed. */
+  const push = (x: number, z: number, c: Pick<CompositeCollider, 'resolve'> = world): number => c.resolve(new Vector3(x, 0.7, z), new Vector3(x, 2.1, z), 0.45).length();
+
+  it('lets a kid walk from the stair through the door and all round the egg', () => {
+    for (let z = 16; z > TOWER_Z + 3.7; z -= 0.4) expect(push(0.3, z), `way ${z.toFixed(1)}`).toBeLessThan(0.15);
+    for (let a = 0; a < 360; a += 15) {
+      const [x, z] = [Math.cos((a * Math.PI) / 180) * 3.7, Math.sin((a * Math.PI) / 180) * 3.7];
+      expect(inHall(x, z)).toBe(true);
+      expect(push(x, TOWER_Z + z), `round ${a}`).toBeLessThan(0.15);
+    }
+  });
+
+  it('stops a kid at the hall, the egg, her standing foot and her low jaw', () => {
+    for (const [x, z] of [[5.6, TOWER_Z], [0, TOWER_Z + 2.2], [-10.9, 4.4], [-3.8, 13.8]] as const) expect(push(x, z), `${x}, ${z}`).toBeGreaterThan(0.1);
+  });
+
+  it("lets the camera through the hall's wall only while the kid is in the hall", () => {
+    expect(push(5.6, TOWER_Z, world.eye)).toBeGreaterThan(0.1);
+    inside = true;
+    expect(push(5.6, TOWER_Z, world.eye)).toBe(0);
+    expect(push(5.6, TOWER_Z)).toBeGreaterThan(0.1);
+    inside = false;
+  });
+});
+
+describe('the great dragon', () => {
+  it('moves no part of herself into a kid on the way to the door, whatever the hour', () => {
+    const rig = new DragonRig(new MeshBasicMaterial(), { x: 0, y: 0, z: 0, yaw: 0, tally: { all: 1, done: 0 } }, false);
+    const pos = rig.body.geometry.getAttribute('position');
+    const near = Array.from({ length: pos.count }, (_, i) => i).filter((i) => pos.getY(i) < 6 && pos.getY(i) > 0.3 && pos.getZ(i) > TOWER_Z + 8);
+    const v = new Vector3();
+    for (let t = 0; t < 60; t += 0.25) {
+      const z = 17 - ((t / 4) % 1) * 13;
+      rig.step(t, 0.25, { near: true, x: 0.3, z });
+      for (const i of near) {
+        rig.body.applyBoneTransform(i, v.fromBufferAttribute(pos, i));
+        if (v.y < 3) expect(Math.abs(v.x - 0.3)).toBeGreaterThan(0.8);
+      }
+    }
+    rig.dispose();
+  });
+});

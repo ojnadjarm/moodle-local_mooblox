@@ -1,4 +1,5 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, Mesh, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AudioEngine, audioFormat } from '../audio/engine';
 import { Footfall } from '../audio/cues';
 import { Music } from '../audio/music';
@@ -19,7 +20,7 @@ import { decodeLook, encodeLook } from '../player/look';
 import type { Player } from '../player/player';
 import type { SeaIsland } from '../sea/sea-life';
 import { toPort } from '../sea/harbour';
-import type { Harbour, Pose } from '../sea/ports';
+import { portPoint, type Harbour, type Pose } from '../sea/ports';
 import { releaseGpu } from '../shell/gpu-release';
 import type { Place, PlaceContext, TravelTo } from '../shell/place';
 import { PlaceLoader, type EntryGateway } from '../shell/place-loader';
@@ -39,7 +40,10 @@ import { CoursePick, pickable } from './course-pick';
 import { boardCount, boardRows, DepartureBoard, type BoardRow } from './departure-board';
 import { laneClear, plan, type Slot } from './horizon-plan';
 import { hubIsland } from './hub-island';
-import { groundY } from './hub-island-plan';
+import { groundY, TIERS } from './hub-island-plan';
+import { hallWalls } from './dragon-egg';
+import { inHall } from './dragon-tower';
+import { TOWER_Z } from './tower-dragon';
 import { MarkBeam } from './mark-beam';
 import { pathOrder, type PathOrder } from './path-order';
 import { clearGround, HALL_R, HUB_WORLD, hubSpots, REACH, type Spot } from './hub-layout';
@@ -128,7 +132,7 @@ export class HubPlace implements Place {
       homeName: s.hub_port,
       controls: ctx.controls,
       clear: clearGround,
-      home: hubIsland(),
+      home: hubIsland({ all: hub.courses.length, done: hub.courses.filter((c) => c.state === 'done').length }),
       ...(this.foot ? { keeper: 0 } : {}),
       away: awayHops({ hub: () => Promise.resolve(hub), here: 0, hubName: s.hub_port, loader: new PlaceLoader(ctx.gateway), travel: ctx.travel }),
       rocks: (home) => {
@@ -174,6 +178,14 @@ export class HubPlace implements Place {
     scope.defer(() => showcase.dispose());
     for (const m of [...scene.solids, showcase.hall]) m.updateMatrixWorld(true);
     view.collider.addStatic({ collider: BvhCollider.fromMeshes([...scene.solids, showcase.hall]), bounds: new Box3().setFromObject(scene.group).union(new Box3().setFromObject(showcase.hall)) });
+    // The dragon's hall: its walls let the camera through while the child is in it.
+    const lawn = { ...portPoint(port, TIERS[0]!.u + TOWER_Z, TIERS[0]!.v), y: TIERS[0]!.y };
+    const walls = new Mesh(mergeGeometries(hallWalls())!);
+    walls.position.set(lawn.x, lawn.y, lawn.z);
+    walls.rotation.y = port.yaw;
+    walls.updateMatrixWorld(true);
+    view.collider.addStatic({ collider: BvhCollider.fromMeshes([walls]), bounds: new Box3().setFromObject(walls), open: () => inHall(player.body.position.x - lawn.x, player.body.position.z - lawn.z) });
+    walls.geometry.dispose();
     scene.signs.paint(signs(s, hub, path));
     let clock = 0;
     view.onFrame((dt) => (scene.near(view.stage.camera.position, PLACE_DETAIL[view.quality.tier][1]), showcase.update((clock += dt))));

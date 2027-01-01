@@ -4444,6 +4444,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, atlasT.rgb * atlasT.rgb, atlasT.a * vAt
 .mooblox-tile .none { position: absolute; inset: 0 0 auto; width: 44%; margin: 28% auto 0; color: #a9b8c9; }
 .mooblox-tile .lock { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; color: #5b6475; }
 .mooblox-tile .pencil { color: #1e88e5; }
+.mooblox-tile[aria-disabled="true"] .pencil { display: none; }
 .mooblox-tiles-action { flex: none; min-height: 48px; margin: 0 5px; border: 0; border-radius: 999px; background: #1e88e5; color: #fff; font: 800 16px ${c}; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
 .mooblox-tiles-action[hidden] { display: none; }

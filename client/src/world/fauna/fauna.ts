@@ -27,6 +27,8 @@ export interface Ground {
   puff(x: number, y: number, z: number, n: number, s: number): void;
   /** How near (m) the painted way comes to a spot, and where it lies there. */
   way(x: number, z: number, at: { x: number; z: number }): number;
+  /** Something wonderful on the ground (world x, z): the family that lives there comes to look at it. */
+  wonder?: { readonly x: number; readonly z: number } | null;
   /** Whether the spot is before the camera. */
   seen(x: number, y: number, z: number, r: number): boolean;
 }
@@ -83,6 +85,8 @@ export class Fauna {
     const { kid } = this;
     kid.near = child.near, kid.v = child.v;
     kid.x = dx * c - dz * s, kid.z = dx * s + dz * c;
+    const w = this.ground.wonder;
+    f.wonder = w ? { x: (w.x - den.x) * c - (w.z - den.z) * s, z: (w.x - den.x) * s + (w.z - den.z) * c } : null;
     this.stopped = child.near && child.v < 0.4 ? this.stopped + dt : 0;
     const d = child.near ? Math.hypot(dx, dz) : Infinity;
     if (this.pacer?.may && d < WATCH.far && (d < WATCH.close || this.stopped > WATCH.stop) && this.ground.seen(den.x, den.kind === 'whale' ? this.ground.water : 0.8, den.z, -2) && f.play(air)) this.pacer.begin(ANIMALS);

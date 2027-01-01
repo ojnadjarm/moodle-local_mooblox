@@ -44,16 +44,16 @@ final class world_strings {
             'bag', 'bag_book', 'bag_lobby', 'bag_lobby_label', 'bag_logbook', 'bag_map', 'bag_spyglass', 'controls',
             'controls_both', 'controls_both_help', 'controls_keys', 'controls_keys_help', 'controls_mouse', 'controls_mouse_help',
             'controls_stick', 'controls_stick_help', 'controls_tap', 'controls_tap_help', 'do_dock', 'do_fish', 'do_haul',
-            'do_light', 'do_locked', 'do_open', 'do_sail', 'do_setsail', 'do_skip', 'fullsail', 'tip_both',
+            'do_light', 'do_locked', 'do_open', 'do_push', 'do_sail', 'do_setsail', 'do_skip', 'do_star', 'fullsail', 'tip_both',
             'tip_keys', 'tip_mouse', 'tip_stick', 'tip_tap',
             'key_cheer', 'key_close', 'key_faster', 'key_jump', 'key_move', 'key_no', 'key_stretch', 'key_use', 'key_wave',
-            'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn', 'sea_found', 'sea_gem', 'sea_spotted',
+            'key_yes', 'keys', 'keys_boat', 'keys_land', 'settings', 'settings_turn', 'sea_found', 'sea_gem', 'sea_spotted', 'sea_star',
             'sea_sticker', 'show_skip',
         ];
         foreach ($same as $key) {
             $strings[$key] = get_string($key, 'local_mooblox');
         }
-        $finds = ['berrypuffer', 'bigwaves', 'bottle', 'dolphins', 'flyingfish', 'fogbank', 'gem', 'goldenguppy', 'lostpage',
+        $finds = ['berrypuffer', 'bigwaves', 'bottle', 'dolphins', 'fallenstar', 'flyingfish', 'fogbank', 'gem', 'goldenguppy', 'lostpage',
             'mintmackerel', 'oldboot', 'oldwreck', 'palmsandbar', 'rainbow', 'rainshower', 'rockarch', 'seageyser', 'seaturtle', 'stormcell',
             'stripysnapper', 'sunnysprat', 'sunrays', 'thunderhead', 'treasurechest', 'waterspout', 'whale'];
         foreach ($finds as $key) {

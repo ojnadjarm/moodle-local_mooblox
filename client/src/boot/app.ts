@@ -84,6 +84,8 @@ export interface WorldView {
   /** The student's bag (at sea). */
   readonly bag?: Bag;
   readonly settings?: Settings;
+  /** At sea: how fast the world goes round the child (0..1); 1 when left out. */
+  readonly pace?: number;
   /** At sea: when something may happen round a child on foot. */
   readonly pacer?: LandPacer;
   /** At sea: the sea's surface (y), white puffs of water or snow, and how near the painted way runs. */

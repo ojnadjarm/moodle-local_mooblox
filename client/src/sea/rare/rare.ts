@@ -3,9 +3,9 @@ import type { Pacer } from '../pacer';
 
 /**
  * How rare a rare moment is, in visits: before the first may come, from one to the next, and how many more before the very same one
- * comes again; and the seconds the child has been free and the world quiet before one starts, and a menu may stay open in one.
+ * comes again, and at the most before one met more often than the others does; and the seconds the child has been free and the world quiet before one starts, and a menu may stay open in one.
  */
-export const RARE = { first: 2, gap: [3, 5], again: 4, quiet: 3, menu: 5 } as const;
+export const RARE = { first: 2, gap: [2, 4], again: 4, often: 3, quiet: 3, menu: 5 } as const;
 
 /** What a course's sea remembers of its rare moments. */
 export interface RareMemory {
@@ -53,8 +53,11 @@ export function countVisit(m: RareMemory | undefined, visit: number): RareMemory
   return m.visit === visit ? m : { ...m, visit, wait: m.wait - 1 };
 }
 
-/** Whether the time for moment `id` has come. */
-export const mayCome = (m: RareMemory, id: string): boolean => m.wait <= (id === m.last ? -RARE.again : 0);
+/** Whether the time for moment `id` has come; one met more often than the least met of `all` leaves the others the first visits. */
+export function mayCome(m: RareMemory, id: string, all: readonly string[] = [id]): boolean {
+  const met = (i: string): number => m.seen[i] ?? 0;
+  return m.wait <= -Math.max(id === m.last ? RARE.again : 0, Math.min(RARE.often, met(id) - Math.min(...all.map(met))));
+}
 
 /** The memory once `id` was met. */
 export function metOnce(m: RareMemory, id: string, rand: () => number): RareMemory {
@@ -85,7 +88,7 @@ export class RareMoments {
 
   step(dt: number, now: RareNow): void {
     const one = this.running;
-    this.sea.held = one !== null || (!this.visit.had() && this.moments.some((m) => m.soon?.() && mayCome(this.memory.get(), m.id)));
+    this.sea.held = one !== null || (!this.visit.had() && this.moments.some((m) => m.soon?.() && mayCome(this.memory.get(), m.id, this.ids)));
     if (!one) {
       this.quiet = now.busy || now.taken || this.land.running || this.sea.running ? 0 : this.quiet + dt;
       if (this.quiet >= RARE.quiet && !now.port && !this.visit.had()) this.look();
@@ -123,10 +126,14 @@ export class RareMoments {
     this.running = null;
   }
 
+  private get ids(): string[] {
+    return this.moments.map((m) => m.id);
+  }
+
   private look(): void {
     const memory = this.memory.get();
     const met = (m: RareMoment): number => memory.seen[m.id] ?? 0;
-    const one = this.moments.filter((m) => mayCome(memory, m.id)).sort((a, b) => met(a) - met(b)).find((m) => m.cause());
+    const one = this.moments.filter((m) => mayCome(memory, m.id, this.ids)).sort((a, b) => met(a) - met(b)).find((m) => m.cause());
     if (one) this.begin(one);
   }
 

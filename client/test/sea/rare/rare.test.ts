@@ -47,6 +47,13 @@ describe('how rare', () => {
     expect(mayCome(countVisit(m, 11), 'a')).toBe(true);
   });
 
+  it('leaves the first visits to what was met less often', () => {
+    const m: RareMemory = { wait: 0, visit: 1, last: 'c', seen: { a: 5, b: 1, c: 1 } };
+    const all = ['a', 'b', 'c'];
+    expect([mayCome(m, 'a', all), mayCome(m, 'b', all)]).toEqual([false, true]);
+    expect(mayCome({ ...m, wait: -RARE.often }, 'a', all)).toBe(true);
+  });
+
   it('keeps visits between two, and more before the same one again', () => {
     let m = metOnce({ wait: 0, visit: 0, seen: {} }, 'a', () => 0.999);
     expect(m.wait).toBe(RARE.gap[1]);

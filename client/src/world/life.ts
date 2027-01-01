@@ -119,10 +119,11 @@ export async function startLife(view: WorldView, lib: ModelLibrary, avatars: Ava
   const count = KID_COUNT[view.quality.tier] ?? 0;
   if (avatars && count && !view.dressing.people) movers.push(...(await kids(view, avatars, count, view.quality.tier === 'xhigh')));
   let t = 0;
-  view.onFrame((dt) => {
+  view.onFrame((real) => {
+    const dt = real * (view.pace ?? 1);
     t += dt;
     view.works?.step(dt);
-    trackPlayer(dt);
+    trackPlayer(real);
     for (const m of movers) m(t, dt);
   });
 }
@@ -457,7 +458,7 @@ function dragon(view: WorldView, at: DragonSpot, teardown: (() => void)[]): Move
 /** Each section island's own animals in their den (`fauna/fauna.ts`). */
 function fauna(view: WorldView, dens: readonly Den[], ground: NonNullable<WorldView['ground']>, teardown: (() => void)[]): Mover {
   const low = view.quality.tier === 'low';
-  const all = new Fauna(dens, view.kit.jointed, low, view.pacer, { ...ground, seen: inView });
+  const all = new Fauna(dens, view.kit.jointed, low, view.pacer, Object.assign(ground, { seen: inView }));
   for (const { mesh } of all.rigs.values()) view.stage.add(mesh);
   teardown.push(() => all.dispose());
   const child = { near: false, x: 0, z: 0, v: 0 };

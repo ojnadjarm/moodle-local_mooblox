@@ -53,6 +53,8 @@ import { setWakes, withWake, type Sleeper } from '../world/island-wake';
 import { inFrom, withHome, type Island } from '../world/coast';
 import type { Circle, WorldLayout } from '../world/layout';
 import { HomeWorks } from '../world/clockwork';
+import { denPoint } from '../world/fauna/den';
+import { Geese } from '../world/geese';
 import { LandPacer } from '../world/land-pacer';
 import { startLife } from '../world/life';
 import { CAMPUS } from '../world/look';
@@ -135,7 +137,10 @@ import { LostPage } from '../sea/rare/lost-page';
 import { countVisit, RareMoments } from '../sea/rare/rare';
 import { Reader } from '../sea/rare/reader';
 import { wadePast } from '../sea/rare/reader-plan';
+import { FallenStar, TAKE } from '../sea/rare/fallen-star';
+import { StarLamp } from '../sea/rare/star-lamp';
 import { StillSea } from '../sea/rare/still-sea';
+import { PUSH, TimeStops } from '../sea/rare/time-stops';
 import { LEAST } from '../sea/rare/still-plan';
 import { SeaSave } from '../sea/sea-save';
 import { isPop, SEA_POLICY, SeaStreamer } from '../sea/sea-streamer';
@@ -177,6 +182,8 @@ const FISH_STAND = 2.2;
 const PORT_ROOM = 40;
 /** Nothing happens on land this near (m) to the boat's port. */
 const PORT_QUIET = 9;
+/** A star comes down at least and at most this far (m) from the child. */
+const STAR_OFF = [5, 30] as const;
 /** Metres past the clear water an island is drawn while afloat: a little further than it takes over from its shadow. */
 const DRAWN = 120;
 /** Metres from the home plaza's centre the kid starts at, toward its port. */
@@ -1039,7 +1046,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   let hadRare = false;
   save.keepRare(countVisit(save.data.rare, climate.visit));
   climate.dwell = false;
-  climate.veil.mist = climate.veil.lull = 0;
+  climate.veil.mist = climate.veil.lull = climate.veil.hang = 0;
   const reader = new Reader({
     climate,
     camera,
@@ -1089,9 +1096,103 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     samples: settings.antialias ? 4 : 0,
     still: reducedMotion(),
   });
-  if (!deps.home) for (const o of [reader.group, still.mirror.mesh, still.whale.group]) stage.add(o);
+  /** The size (px) of something 1 m wide, 1 m from the eye. */
+  const metre = (): number => (stage.renderer.domElement.height / 2) * stage.camera.projectionMatrix.elements[5]!;
+  const stopped = new TimeStops({
+    climate,
+    camera,
+    works,
+    low: tier === 'low',
+    still: reducedMotion(),
+    kid: () => (mode === 'walk' && sea.current === 0 ? player.body.position : null),
+    clock: () => dressing.works?.find((w) => w.kind === 'timekeeper') ?? null,
+    ground: (x, z, y) => groundAt(collider, x, z, y + 1.6),
+    px: metre,
+    splash: (p, n, s) => splashes.kick(p.x, p.y, p.z, n, s),
+    play: (id, at, hear) => engine.playAt(id, at, hear),
+  });
+  const aboard = boatLamp();
+  lamps.set('boat', [aboard]);
+  // A star the child took lights the boat until the visit ends, in every sea.
+  const starKey = 'mooblox-star';
+  const starLamp = new StarLamp(false);
+  if (storage()?.getItem(starKey) === String(climate.visit)) starLamp.light(aboard);
+  stage.add(starLamp.group);
+  const ground: NonNullable<WorldView['ground']> = { water: WATER_Y, puff: (x, y, z, n, s) => splashes.kick(x, y, z, n, s), way: (x, z, at) => way.near(x, z, at) };
+  const star = new FallenStar({
+    climate,
+    camera,
+    low: tier === 'low',
+    still: reducedMotion(),
+    kid: () => (mode === 'walk' ? player.body.position : null),
+    lawn: () => {
+      const p = player.body.position;
+      const c = circles[sea.current]!;
+      const den = dressing.dens?.find((d) => d.kind !== 'whale' && Math.hypot(d.x - c.x, d.z - c.z) < c.radius);
+      if (!den) return null;
+      const at = denPoint(den, 0, den.r * 0.5);
+      const d = Math.hypot(at.x - p.x, at.z - p.z);
+      return d > STAR_OFF[0] && d < STAR_OFF[1] ? { ...at, y: groundAt(collider, at.x, at.z, 3) ?? 0 } : null;
+    },
+    px: metre,
+    splash: (p, n, s) => splashes.kick(p.x, p.y, p.z, n, s),
+    play: (id, at, hear) => engine.playAt(id, at, hear),
+    wonder: (at) => void (ground.wonder = at),
+    taken: (p) => {
+      storage()?.setItem(starKey, String(climate.visit));
+      starLamp.light(aboard);
+      sparkles.kick(p.x, p.y, p.z, 18, 1);
+      logbook.note('find', 'Fallen star');
+      hud.note({ picture: findArt('Fallen star'), line: findName('Fallen star', deps.strings), text: seaWords.sea_star });
+      journal.refresh();
+    },
+  });
+  const takeStar = (): void => {
+    if (!star.spot) return;
+    const p = player.body.position;
+    player.turn(Math.atan2(star.spot.x - p.x, star.spot.z - p.z));
+    star.take();
+  };
+  const geese = new Geese();
+  if (!deps.home) {
+    lamps.set('star', [star.lamp]);
+    for (const o of [reader.group, still.mirror.mesh, still.whale.group, stopped.group, star.group, geese.mesh]) stage.add(o);
+  }
+  /** The island whose port the way on leads to from here, when geese may show it: none at night, in snow or under a shower. */
+  const geeseTo = (): Harbour | null => {
+    const own = markedIsland();
+    if (next === null || next === sea.current || (own !== null && own !== next) || sunk.has(next) || shutOf(next) !== null) return null;
+    return climate.now.dark > 0.3 || climate.cold || climate.falling ? null : ports[next]!;
+  };
+  let geeseSeen = false;
+  /** Once a stay on an island, when the child looks roughly that way, geese fly over on their way to the next island. */
+  const stepGeese = (dt: number): void => {
+    if (mode !== 'walk') geeseSeen = false;
+    const to = geeseSeen || !landPacer.may ? null : geeseTo();
+    if (to) {
+      const p = player.body.position;
+      const view = stage.camera.getWorldDirection(new Vector3());
+      const [dx, dz] = [to.x - p.x, to.z - p.z];
+      if ((view.x * dx + view.z * dz) / (Math.hypot(view.x, view.z) * Math.hypot(dx, dz)) > 0.6) {
+        geeseSeen = true;
+        landPacer.begin('geese');
+        geese.fly(p.x, p.y, p.z, to.x, to.z);
+        engine.playAt('quack', geese.head, 60);
+      }
+    }
+    const flew = geese.flying;
+    geese.step(dt);
+    if (flew && !geese.flying) landPacer.end('geese');
+  };
   pointing.add(() => (reader.spot && mode === 'walk' ? [{ key: 'reader', name: '', ...reader.spot, y: WATER_Y + 12, r: 22, up: 90, run: () => player.emote(WAVE) }] : []));
-  const rare = new RareMoments(deps.home ? [] : [reader, still], {
+  const pushWheel = (): void => {
+    const at = stopped.wheel?.at;
+    if (at) player.turn(Math.atan2(at.x - player.body.position.x, at.z - player.body.position.z));
+    stopped.push();
+  };
+  pointing.add(() => (stopped.wheel && mode === 'walk' ? [{ key: 'wheel', name: words.do_push, x: stopped.wheel.at.x, y: stopped.wheel.at.y, z: stopped.wheel.at.z, r: 0.9, up: 1, run: () => goUse(stopped.wheel!.stand, PUSH, pushWheel) }] : []));
+  pointing.add(() => (star.spot && mode === 'walk' ? [{ key: 'star', name: words.do_star, x: star.spot.x, y: star.spot.y, z: star.spot.z, r: 1.1, up: 1, run: () => goUse(star.spot!, TAKE, takeStar) }] : []));
+  const rare = new RareMoments(deps.home ? [] : [reader, still, stopped, star], {
     get: () => save.data.rare!,
     set: (m) => save.keepRare(m.last === 'reader' ? { ...m, read: stages().filter((s) => s.finished).length } : m),
   }, {
@@ -1186,8 +1287,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     kit,
     works,
+    get pace() {
+      return stopped.pace;
+    },
     pacer: landPacer,
-    ground: { water: WATER_Y, puff: (x: number, y: number, z: number, n: number, s: number) => splashes.kick(x, y, z, n, s), way: (x: number, z: number, at: { x: number; z: number }) => way.near(x, z, at) },
+    ground,
     quality: { tier },
     get dressing() {
       return viewDressing;
@@ -1400,8 +1504,6 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     sees: see,
   };
   const ahead = new Vector3();
-  const aboard = boatLamp();
-  lamps.set('boat', [aboard]);
   /** The lamps round what the camera looks at, and what only a night sky shows. */
   const nightSky = (afloat: boolean): void => {
     Object.assign(aboard, { x: state.x - Math.sin(state.yaw) * 1.5, z: state.z - Math.cos(state.yaw) * 1.5 });
@@ -1430,9 +1532,11 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     budget.begin();
     if (frames === 0) warmAll();
     if (steady.frame(gate.interval, streamer.pending === 0 && warmup.pending === 0)) resize();
-    ctx.time += dt;
+    // The world's own time: it stands still while time stops, the child's goes on.
+    const wdt = dt * stopped.pace;
+    ctx.time += wdt;
     kit.time.value = ctx.time;
-    climate.step(dt, corner.busy() || rare.running !== null);
+    climate.step(wdt, corner.busy() || rare.running !== null);
     finale.giveBack(stage.camera);
     stepFinish(dt);
     finale.step(dt);
@@ -1587,7 +1691,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         sailCamera.rush(fullSail.on, dt);
       }
     }
-    boat.update(state, ctx.time, dt, phenomena.swell, fullSail.pace * still.pace);
+    boat.update(state, ctx.time, wdt, phenomena.swell, fullSail.pace * still.pace);
     if (riding) ride();
     if (mode === 'sail' || mode === 'cast' || mode === 'dock') {
       player.avatar.update(dt);
@@ -1679,13 +1783,14 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     setWakes(sleepers);
 
     // Sea systems, effects, prompts, HUD.
-    for (const s of systems) s.update(ctx, dt);
+    stepGeese(wdt);
+    for (const s of systems) s.update(ctx, wdt);
     for (const f of frameSteps) f(dt);
     if (mode === 'walk' && fishing.open && !fishing.near(player.body.position)) fishing.close();
     fishing.update(state, ctx.time, dt);
     effects.update(dt);
     stepHop(dt);
-    teleporter.update(dt, focus.x, focus.z, (i) => landParts[i]!.visible);
+    teleporter.update(hop ? dt : wdt, focus.x, focus.z, (i) => landParts[i]!.visible);
     skippable = voyage !== null && (gateSkips.get(voyage)?.ready() ?? true);
     hud.setSkip(skippable);
     offer(skippable ? null : actionNow());
@@ -1735,9 +1840,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
         ctx.time,
       );
     }
-    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, still.shadow);
+    stage.focusShadow(afield ? h.x : focus.x, afield ? h.z : focus.z, Math.min(still.shadow, star.shadow));
+    starLamp.step(dt, boat.group, boat.masthead, metre(), NIGHT_NOW.value.y);
     nightSky(afloat);
-    falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, dt);
+    falling.update(climate, loose, stage.camera, stage.renderer.domElement.height, focus, wdt);
     stage.render();
     budget.end();
     frames++;
@@ -1798,6 +1904,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       if (!fresh && keeper && (!h || keeper.metres < boardDistance(h, p.x, p.z))) return { metres: keeper.metres, verb: keeperStrings.teleport_hop, name: keeperStrings.teleport_title, run: () => openKeeper() };
       const place = h || fishing.open ? undefined : dressing.fishing?.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < FISH_STAND);
       if (place) return { metres: 0, verb: '', name: words.do_fish, run: () => fishFrom(place) };
+      const wheel = stopped.wheel?.stand;
+      if (wheel && Math.hypot(wheel.x - p.x, wheel.z - p.z) < PUSH) return { metres: 0, verb: '', name: words.do_push, run: pushWheel };
+      if (star.spot && Math.hypot(star.spot.x - p.x, star.spot.z - p.z) < TAKE) return { metres: 0, verb: '', name: words.do_star, run: takeStar };
       if (!h) return null;
       const metres = boardDistance(h, p.x, p.z);
       const g = guards[h.island]!;

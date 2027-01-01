@@ -1,5 +1,5 @@
 import { Color, Matrix4, TorusGeometry, Vector3, type BufferGeometry } from 'three';
-import { BRASS, dayTime, handsAt, INK, LIT, type Drive, type Part } from '../clockwork';
+import { BRASS, dayTime, handsAt, INK, LIT, type Drive, type Part, type WorksSpot } from '../clockwork';
 import { block, join, limb, loft, painted, skin, tag, type Paint } from '../loft';
 import { Surface, type SurfaceId } from '../surfaces';
 import type { Landmark, LandmarkBuilder } from './landmarks';
@@ -114,6 +114,20 @@ export function meshed(i: number, a: number): number {
   return i ? at + Math.PI - Math.PI / teeth + ((at - a) * great) / teeth : a;
 }
 
+/** The setting wheel on his cloak beside the arch, within a hand's reach, and the pinion above it that leads in: how far round from the front, height, teeth. */
+const SET = { at: 0.92, y: 1.72, r: 3.02, teeth: 9, pinion: 5, up: 1.15 } as const;
+const settingAt = (): Matrix4 => new Matrix4().makeRotationY(SET.at).multiply(new Matrix4().makeTranslation(0, SET.y, SET.r));
+const PINION = new Vector3(Math.cos(SET.up), Math.sin(SET.up), 0).multiplyScalar((SET.teeth + SET.pinion) * TOOTH);
+const axle = (len: number): BufferGeometry => prism(0.09, 0.09, len, 6, BRASS.lo).rotateX(Math.PI / 2).translate(0, 0, -len / 2);
+
+/** Where his setting wheel is in the world: its middle, where a hand stands before it, and where a drop gets stuck between its teeth. */
+export function settingWheel(w: Pick<WorksSpot, 'x' | 'y' | 'z' | 'yaw'>): Record<'at' | 'stand' | 'drop', Vector3> {
+  const m = new Matrix4().makeRotationY(w.yaw).setPosition(w.x, w.y, w.z).multiply(settingAt());
+  const to = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z).applyMatrix4(m);
+  const k = SET.teeth / (SET.teeth + SET.pinion);
+  return { at: to(0, 0, 0), stand: to(0, 0, 1.15).setY(w.y), drop: to(PINION.x * k, PINION.y * k, 0.24) };
+}
+
 /** The pendulum, hung from its own top. */
 const pendulum = (): BufferGeometry[] => [
   without(block(0.13, 4.5, 0.1, BRASS.hi, 0, -2.25, 0), 0, 0, -1), plaque(0.72, 0.22, 14, BRASS.mid, 0, -4.4, 0.02), plaque(0.52, 0.3, 14, BRASS.hi, 0, -4.4, 0.02), plaque(0.2, 0.38, 8, TEAL.hi, 0, -4.4, 0.02),
@@ -221,7 +235,7 @@ export const timekeeper: LandmarkBuilder = (p) => {
 /** The box that keeps a kid out of the works, in the wizard's own space: middle and size. */
 export const WORKS_GUARD = { at: [0, 3.2, 2.05], size: [2.9, 5, 0.9] } as const;
 
-/** His moving parts: hour and minute hand, three wheels, pendulum, bell, clapper, key. */
+/** His moving parts: hour and minute hand, three wheels, pendulum, bell, clapper, key, setting wheel and its pinion. */
 export function timekeeperParts(): Part[] {
   const at = (x: number, y: number, z: number): Matrix4 => new Matrix4().makeTranslation(x, y, z);
   const onFace = (z: number): Matrix4 => at(0, DIAL.y + UP, DIAL.z).multiply(new Matrix4().makeRotationX(DIAL.lean)).multiply(at(0, 0, z));
@@ -234,6 +248,8 @@ export function timekeeperParts(): Part[] {
     { geometry: join(bell()), rest: at(...BELL) },
     { geometry: join(clapper()), rest: at(...BELL) },
     { geometry: join(key()), rest: at(0, KEY.y, -KEY.z).multiply(new Matrix4().makeRotationY(Math.PI)) },
+    { geometry: join([...gear(SET.teeth, BRASS.hi, 0.2), axle(0.6)]), rest: settingAt() },
+    { geometry: join([...gear(SET.pinion, 0xc98a4a, 0.2), axle(0.6)]), rest: settingAt().multiply(new Matrix4().makeTranslation(PINION.x, PINION.y, 0)) },
   ];
 }
 
@@ -257,11 +273,14 @@ export function timekeeperDrive(): Drive {
     const k = Math.min(1, (beat % 1) / 0.2);
     const beats = Math.floor(beat) + k * k * (3 - 2 * k);
     // Whole turns are left out, so the angles stay small.
-    const great = -((beats % (24 * 56)) * Math.PI) / WHEELS[0][0];
+    const great = -((beats % (24 * 56)) * Math.PI) / WHEELS[0][0] - works.jam.k * 0.07;
     for (let i = 0; i < 3; i++) rig.turn(2 + i, 'Z', meshed(i, great));
     rig.turn(5, 'Z', SWING * Math.cos(Math.PI * beat));
     rig.turn(6, 'Z', works.swing());
     rig.turn(7, 'Z', works.swing(0.22) * 1.2);
     rig.turn(8, 'Z', great / 4);
+    const set = great - works.jam.turned;
+    rig.turn(9, 'Z', set);
+    rig.turn(10, 'Z', SET.up + Math.PI - Math.PI / SET.pinion + ((SET.up - set) * SET.teeth) / SET.pinion);
   };
 }

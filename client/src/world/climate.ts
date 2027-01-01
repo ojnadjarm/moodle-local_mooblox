@@ -31,7 +31,7 @@ export const PACE = {
   visit: 1800,
 } as const;
 /** Seconds each part takes from nothing to full, and back. */
-const EASE = { cloud: [50, 60], wind: [35, 50], rain: [25, 25], snow: [35, 35], lying: [95, 230], wet: [25, 120], dark: [200, 160], aurora: [40, 30] } as const;
+const EASE = { cloud: [50, 60], wind: [35, 50], rain: [25, 25], snow: [35, 35], lying: [95, 420], wet: [25, 120], dark: [200, 160], aurora: [40, 30] } as const;
 /** The cloud it takes before anything falls, the share of spells that are wild, the wind of a fair day. */
 const LOADED = 0.6;
 const WILD = 0.14;
@@ -65,8 +65,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export class Climate {
   /** The player asked for calm: rarer and gentler. */
   calm = false;
-  /** A show's own sky over the weather: how dark it is, how much northern light and morning mist there is, how far the wind has dropped; never kept. */
-  readonly veil = { dark: 0, aurora: 0, mist: 0, lull: 0 };
+  /** A show's own sky over the weather: how dark it is, how much northern light and morning mist there is, how far the wind has dropped, how much of the rain hangs still; never kept. */
+  readonly veil = { dark: 0, aurora: 0, mist: 0, lull: 0, hang: 0 };
   /** The hour stands still: it gets no darker and no lighter. */
   dwell = false;
   /** When this visit began (ms); the same after a reload. */
@@ -118,7 +118,8 @@ export class Climate {
     // The clouds stay until the last drop is down.
     s.cloud = ease(s.cloud, s.rain + s.snow > 0.05 ? Math.max(aim.cloud, 0.9) : aim.cloud, dt, EASE.cloud);
     s.wind = ease(s.wind, BREEZE + (aim.wind - BREEZE) * soft * (aim.wind > BREEZE ? s.force : 1), dt, EASE.wind);
-    s.lying = ease(s.lying, s.snow > 0.1 ? 1 : 0, dt, EASE.lying);
+    // It does not melt in the dark.
+    s.lying = s.snow > 0.1 ? ease(s.lying, 1, dt, EASE.lying) : ease(s.lying, 0, dt * (1 - s.dark), EASE.lying);
     s.wet = ease(s.wet, s.rain > 0.1 ? 1 : 0, dt, EASE.wet);
     if (!this.dwell) s.dark = ease(s.dark, s.night ? (this.calm ? CALM_NIGHT : 1) : 0, dt, EASE.dark);
     s.aurora = ease(s.aurora, this.season === 'winter' && s.dark > 0.65 && s.cloud < 0.3 && s.sky === 'fair' ? soft : 0, dt, EASE.aurora);
@@ -132,11 +133,11 @@ export class Climate {
 
   /** The weather as the sky shows it: clear and dark under a show's night, its wind as far down as a lull takes it. */
   get seen(): Readonly<State> {
-    const { dark, aurora, lull } = this.veil;
-    if (!dark && !aurora && !lull) return this.at;
+    const { dark, aurora, lull, hang } = this.veil;
+    if (!dark && !aurora && !lull && !hang) return this.at;
     const s = this.at;
     const dry = 1 - dark;
-    return Object.assign(this.veiled, s, { dark: Math.max(s.dark, dark), aurora: Math.max(s.aurora, aurora), cloud: s.cloud * dry, rain: s.rain * dry, snow: s.snow * dry, wind: s.wind * (1 - lull) });
+    return Object.assign(this.veiled, s, { dark: Math.max(s.dark, dark), aurora: Math.max(s.aurora, aurora), cloud: s.cloud * dry, rain: s.rain * dry * (1 - hang), snow: s.snow * dry, wind: s.wind * (1 - lull) });
   }
 
   get season(): Season {

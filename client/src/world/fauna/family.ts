@@ -80,6 +80,9 @@ export class Family {
   private stays = 0;
   private readonly life: Life;
   private readonly home: { readonly z: number; readonly r: number };
+  /** What they all come to look at, in the den's frame. */
+  wonder: { readonly x: number; readonly z: number } | null = null;
+  private beheld = false;
   /** How much of its size the family has: it grows in where it comes into sight far off. */
   grown = 1;
   private readonly toy = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, size: 0, yaw: 0, on: false };
@@ -138,13 +141,34 @@ export class Family {
       for (const a of this.animals) a.left = a.i * 1.3 + 0.2;
     }
     this.stays = kid.near && kid.v < 0.3 ? this.stays + dt : 0;
+    if (this.wonder || this.beheld) this.behold(this.wonder);
     if (this.scene) this.run(dt);
-    else for (const a of this.animals) this.mind(a, dt, kid);
+    else if (!this.beheld) for (const a of this.animals) this.mind(a, dt, kid);
+    else for (const a of this.animals) if ((a.left -= dt) <= 0) a.left = Infinity, this.take(a, this.watching(a), 0);
     for (const a of this.animals) {
       this.move(a, dt, kid);
       this.pose(a, dt, kid, air);
     }
     this.show(dt);
+  }
+
+  /** Leaves everything for `w`, one after another; back to what they were at once it is gone. */
+  private behold(w: { readonly x: number; readonly z: number } | null): void {
+    if (w) this.toy.x = w.x, this.toy.y = 0.7, this.toy.z = w.z;
+    if (!!w === this.beheld) return;
+    this.beheld = !!w;
+    this.scene = null;
+    this.toy.on = false;
+    for (const a of this.animals) a.left = a.held = 0.4 + 1.1 * a.i;
+  }
+
+  /** Where and how an animal looks at the wonder: in a ring round it, on the side of its home; an owl from its perch. */
+  private watching(a: Animal): Act {
+    if (this.den.kind === 'owl') return { p: 'stand', face: 'toy' };
+    const { toy, home, den: { r } } = this;
+    const at = Math.atan2(-toy.x, home.z - toy.z) + [0.75, -0.8, 1.7, -1.75][a.i % 4]!;
+    const far = 1.75 + 0.25 * (a.i % 2);
+    return { p: a.i % 2 ? 'stalk' : 'sit', to: [(toy.x + Math.sin(at) * far) / r, (toy.z + Math.cos(at) * far) / r], v: 1.2, face: 'toy' };
   }
 
   private run(dt: number): void {

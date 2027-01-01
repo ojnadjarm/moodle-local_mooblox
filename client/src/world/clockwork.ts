@@ -117,6 +117,8 @@ export class HomeWorks {
   playing = false;
   /** What the weather does next. */
   forecast: () => Sign = () => 'fair';
+  /** Something is stuck in the Timekeeper's works: how hard they push against it now (0..1), and how far (rad) hands have turned his setting wheel. */
+  readonly jam = { k: 0, turned: 0 };
   /** Seconds since the bell began to ring; past `RING` it hangs still. */
   age = Infinity;
   /** The bell's voice, once per ringing. */

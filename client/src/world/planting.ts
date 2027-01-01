@@ -296,13 +296,14 @@ export function plantMaterial(time: { value: number }, low: boolean): Material {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float own;\nattribute vec4 plant;\nattribute vec4 tint;\nuniform vec3 uKid;\nuniform float uTime;\n${GUST_GLSL}${SEASON_GLSL}`)
       .replace('#include <color_vertex>', `float hh = position.y;
+float lie = uLie.x * openSky(vec3(plant.x, 0.0, plant.y));
 float gust = gustAt(plant.xy);
 vColor.xyz = color.xyz * mix(vec3(1.0), tint.rgb, own) * (1.0 + gust * hh * 0.5 * own);
-if (vColor.g > vColor.r * 1.05 && vColor.g > vColor.b) vColor.xyz = mix(climateLawn(vColor.xyz), ${SNOW_RGB}, 0.85 * uLie.x * hh);`)
+if (vColor.g > vColor.r * 1.05 && vColor.g > vColor.b) vColor.xyz = mix(climateLawn(vColor.xyz), ${SNOW_RGB}, 0.85 * lie * hh);`)
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
       .replace('#include <begin_vertex>', `float part_ = clamp(1.0 - (distance(plant.xy, cameraPosition.xz) - ${THIN.from.toFixed(1)}) / ${THIN.over.toFixed(1)}, ${THIN.least}, 1.0);
 float tall = plant.z * (1.0 - smoothstep(part_ - 0.12, part_, tint.w * ${low ? '1.82' : '1.0'}) * step(part_, 0.999));
-tall *= 1.0 - 0.45 * uLie.x * step(tint.r, tint.g) * step(tint.b, tint.g);
+tall *= 1.0 - 0.45 * lie * step(tint.r, tint.g) * step(tint.b, tint.g);
 float wide = plant.w * (1.0 + 0.7 * (1.0 - part_)) * ${low ? '1.3' : '1.0'};
 float turn = fract(plant.x * 7.31 + plant.y * 3.77) * 6.2832;
 vec2 away = plant.xy - uKid.xz;

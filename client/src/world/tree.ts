@@ -235,7 +235,9 @@ const dragontree: Grow = (out, h0, size, random) => {
       tufts.push({ c, r: h * (size ? 0.2 : 0.16) });
     }
   }
+  out.far.push(tag(limb([[0, -0.1, 0, h * bark.thick * 1.5], [fork.x, fork.y, fork.z, h * bark.thick * 0.8]], bark.ridge, 4), Surface.bark));
   for (const t of tufts) {
+    out.far.push(tag(limb([[fork.x, fork.y, fork.z, h * 0.045], [t.c.x, t.c.y, t.c.z, h * 0.02]], bark.ridge, 3), Surface.bark), plainCushion(out, t, flat));
     cushion(out, t, 0, random, flat, tufts);
     const [swords, phase] = [9, random() * 6];
     for (let i = 0; i < swords; i++) {

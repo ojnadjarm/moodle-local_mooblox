@@ -151,6 +151,7 @@ export class DistrictBuild<C = unknown> {
         if (k >= 2) m.castShadow = false;
         m.userData['casts'] = m.castShadow;
         if (k === 5) m.userData['faces'] = rims[parts[5]!.length];
+        if (k === 6) m.castShadow = m.userData['casts'] = throwsOnly(m);
         const run = runs?.get(i);
         if (run) placed(m, run, level.detailShadows !== false);
         g.boundingSphere = new Sphere(new Vector3(sphere[c * 4], sphere[c * 4 + 1], sphere[c * 4 + 2]), sphere[c * 4 + 3]);
@@ -168,6 +169,7 @@ export class DistrictBuild<C = unknown> {
     if (parts[0]!.length) this.group.add(...parts[0]!);
     if (parts[3]!.length) this.group.add(...parts[3]!);
     if (parts[5]!.length) this.group.add(...parts[5]!);
+    if (parts[6]!.length) this.group.add(...parts[6]!);
     const small = new Group();
     small.name = 'small';
     if (parts[4]!.length) small.add(...parts[4]!);
@@ -256,6 +258,7 @@ export function cullDistricts(districts: readonly Object3D[], x: number, z: numb
     for (let m = 0; m < n - 3; m++) {
       const part = d.children[m] as Mesh;
       part.castShadow = edge < casts && part.userData['casts'] === true;
+      if (part.userData['unseen']) part.visible = part.castShadow;
     }
     d.children[n - 3]!.visible = small > 0;
     d.children[n - 2]!.visible = near && fits;
@@ -295,6 +298,14 @@ function placed(m: Mesh, runs: readonly number[], fine: boolean): void {
   const draw = ([from, to]: readonly [number, number]): void => m.geometry.setDrawRange(from, to - from);
   m.onBeforeRender = () => draw(own.eye);
   m.onBeforeShadow = () => draw(own.shadow);
+}
+
+/** Makes `m` throw a shadow and show nowhere else. */
+function throwsOnly(m: Mesh): true {
+  m.userData['unseen'] = true;
+  m.onBeforeRender = () => m.geometry.setDrawRange(0, 0);
+  m.onBeforeShadow = () => m.geometry.setDrawRange(0, Infinity);
+  return true;
 }
 
 /** Draws of a wide district's `parts` the detail and small parts of what is near (x, z), the plain far trees of the rest, and the cliff that faces it; returns their triangles. */

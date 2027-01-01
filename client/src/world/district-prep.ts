@@ -32,7 +32,7 @@ export interface PrepInput {
 }
 
 /** Meshes a district's parts are merged into, by what they are. */
-export const KINDS = 6;
+export const KINDS = 7;
 /** What a place of a wide island holds, in the order its one mesh draws them: detail, small parts, what throws no shadow, big shapes, the plain far trees. */
 const RUNS = [[1, 2], [4], [3], [0], [6]] as const;
 /** Metres each way of a place on a wide island. */
@@ -49,8 +49,8 @@ export interface Prepped {
   readonly plants: readonly PlantCell[];
 }
 
-/** Vertices per district mesh chunk: about 1 MB of vertex data, one short upload. */
-export const CHUNK_VERTICES = 3 * 8192;
+/** Vertices per district mesh chunk: one short upload, and small enough that what stands behind the player is not drawn. */
+export const CHUNK_VERTICES = 3 * 1024;
 /** Vertices a place of a wide island may hold: what a 16-bit index reaches. */
 const PLACE_VERTICES = 65535;
 
@@ -61,8 +61,7 @@ const PLACE_VERTICES = 65535;
 export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<void, Prepped> {
   const tag = (g: BufferGeometry, id: string) => (input.rich && !g.getAttribute('surface') ? tagSurface(g, id) : g);
   // Each part is appended to its mesh as it is placed: no merge pass, nothing big left for one slice.
-  const each = input.wide ? KINDS + 1 : KINDS;
-  const meshes = Array.from({ length: each }, () => new MeshMerge());
+  const meshes = Array.from({ length: KINDS }, () => new MeshMerge());
   const places = new Map<string, number>();
   const solid = new SolidsMerge();
   let rims = 0;
@@ -72,14 +71,17 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
     for (const [key, some] of mesh === 5 ? [[`rim${rims++}`, p] as const] : input.wide ? (place ? [[place, p] as const] : byPlace(p)) : [['', p] as const]) {
       if (!places.has(key)) {
         places.set(key, places.size);
-        if (places.size > 1) meshes.push(...Array.from({ length: each }, () => new MeshMerge()));
+        if (places.size > 1) meshes.push(...Array.from({ length: KINDS }, () => new MeshMerge()));
       }
-      meshes[places.get(key)! * each + kind]!.add(some);
+      meshes[places.get(key)! * KINDS + kind]!.add(some);
     }
     if (isSolid) solid.add(p.position);
   };
+  // A tree's shadow is its plain twin's where small parts throw none.
+  const twins = input.wide || (input.apart && input.minor);
   for (const t of input.terrain) {
-    add(tag(withSway(t.geometry, false, 1), ''), t.rim ? 5 : t.lod === 'far' ? 6 : t.lod === 'near' ? 4 : t.detail ? 1 : t.shadeless ? 3 : 0, t.solid, t.place);
+    if (t.lod === 'far' && !twins) continue;
+    add(tag(withSway(t.geometry, false, 1), ''), t.rim ? 5 : t.lod === 'far' ? 6 : t.lod === 'near' && twins ? (input.wide ? 4 : 3) : t.detail ? 1 : t.shadeless ? 3 : 0, t.solid, t.place);
     yield;
   }
   for (const p of input.placements) {
@@ -98,9 +100,16 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   const position = solid.finish();
   if (position) yield;
   const runs = input.wide ? new Map<number, number[]>() : undefined;
-  const merged = runs ? joinPlaces(meshes, each, runs) : meshes.map((m) => m.finish());
+  const merged = runs ? joinPlaces(meshes, runs) : meshes.map((m) => m.finish());
   yield;
   const chunk = runs ? PLACE_VERTICES : CHUNK_VERTICES;
+  if (!runs) {
+    for (const [k, m] of merged.entries()) {
+      // A rim's run stays as it is: it is one piece already.
+      if (!m || k % KINDS === 5) continue;
+      merged[k] = yield* nearTogether(m, chunk);
+    }
+  }
   const spheres = merged.map((m) => chunkSpheres(m, chunk));
   const welded: (WeldedMesh | null)[] = [];
   for (const m of merged) welded.push(m ? yield* weldChunks(m, chunk) : null);
@@ -112,11 +121,11 @@ export function* prepDistrict(input: PrepInput, lib: ModelSource): Generator<voi
   return { meshes: welded, runs, spheres, tree: position ? solidsTree(position) : null, plants };
 }
 
-/** A wide island's meshes, `each` to a place, joined to one for each place and one for each run of its rim. */
-function joinPlaces(meshes: readonly MeshMerge[], each: number, runs: Map<number, number[]>): (MeshArrays | null)[] {
+/** A wide island's meshes, `KINDS` to a place, joined to one for each place and one for each run of its rim. */
+function joinPlaces(meshes: readonly MeshMerge[], runs: Map<number, number[]>): (MeshArrays | null)[] {
   const out: (MeshArrays | null)[] = [];
-  for (let at = 0; at < meshes.length; at += each) {
-    const list = meshes.slice(at, at + each).map((m) => m.finish());
+  for (let at = 0; at < meshes.length; at += KINDS) {
+    const list = meshes.slice(at, at + KINDS).map((m) => m.finish());
     const place = new MeshMerge();
     const starts = [0];
     for (const kinds of RUNS) {
@@ -126,7 +135,7 @@ function joinPlaces(meshes: readonly MeshMerge[], each: number, runs: Map<number
     }
     if (starts.at(-1)! > PLACE_VERTICES) throw new Error('mooblox: a place too full for one mesh');
     if (starts.at(-1)!) runs.set(out.length, starts);
-    out.push(place.finish(), null, null, null, null, list[5]!);
+    out.push(place.finish(), null, null, null, null, list[5]!, null);
   }
   return out;
 }
@@ -155,6 +164,36 @@ function someOf(p: PartArrays, tris: readonly number[]): PartArrays {
     return to;
   };
   return { position: take(p.position, 3), normal: take(p.normal, 3), color: take(p.color, p.colorSize), colorSize: p.colorSize, sway: take(p.sway, 1), surface: p.surface && take(p.surface, 1) };
+}
+
+/** A mesh with its triangles ordered so that each `chunk`-vertex run holds what stands together: what is behind the player is not drawn. */
+function* nearTogether(m: MeshArrays, chunk: number): Generator<void, MeshArrays> {
+  const at = m.position;
+  const n = at.length / 9;
+  const mid = [0, 2].map((k) => Float32Array.from({ length: n }, (_, t) => at[t * 9 + k]! + at[t * 9 + k + 3]! + at[t * 9 + k + 6]!));
+  /** How far triangles reach over the ground, times how many they are. */
+  const cost = (tris: readonly number[]): number => {
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const t of tris) for (let i = t * 9; i < t * 9 + 9; i += 3) x0 = Math.min(x0, at[i]!), x1 = Math.max(x1, at[i]!), z0 = Math.min(z0, at[i + 2]!), z1 = Math.max(z1, at[i + 2]!);
+    return Math.hypot(x1 - x0, z1 - z0) * tris.length;
+  };
+  const halve = function* (tris: readonly number[]): Generator<void, readonly number[]> {
+    if (tris.length * 3 <= chunk) return tris;
+    let best: readonly (readonly number[])[] = [];
+    let least = Infinity;
+    for (const along of mid) for (const way of [1, -1]) {
+      const sorted = [...tris].sort((a, b) => way * (along[a]! - along[b]!) || a - b);
+      for (let cut = chunk / 3; cut < tris.length; cut += chunk / 3) {
+        const two = [sorted.slice(0, cut), sorted.slice(cut)];
+        const c = cost(two[0]!) + cost(two[1]!);
+        if (c < least) least = c, best = two;
+      }
+      yield;
+    }
+    // The run that is not full comes last.
+    return [...(yield* halve(best[0]!)), ...(yield* halve(best[1]!))];
+  };
+  return someOf(m, yield* halve(Array.from({ length: n }, (_, t) => t)));
 }
 
 /** A part no bigger than this (m) is small: a barrel, a bucket, a window's trim. */

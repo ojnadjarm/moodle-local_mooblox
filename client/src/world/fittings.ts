@@ -48,7 +48,7 @@ export function lightPost(d: District, p: LookPalette, x: number, y: number, z: 
 
 /** A tree or a grove with its middle at (x, y, z), its trunks walls to the kid; returns where they stand. */
 export function plantTrees(d: District, g: Grove, x: number, y: number, z: number): { x: number; z: number }[] {
-  const lod = d.wide && g.far ? 'near' as const : undefined;
+  const lod = g.far ? 'near' as const : undefined;
   d.terrain.push({ geometry: g.solid.translate(x, y, z), solid: false, detail: false, lod }, { geometry: g.loose.translate(x, y, z), solid: false, detail: true });
   if (lod) d.terrain.push({ geometry: g.far!.translate(x, y, z), solid: false, detail: false, lod: 'far' });
   return g.trunks.map(([tx, tz]) => {

@@ -43,6 +43,8 @@ new work is told in its commit message).
 - **One pacer on land.** Who wants to stage something round a child on foot asks `view.pacer` (`world/land-pacer.ts`): `may`, `begin(name)`, `end(name)`;
   one with its own reason begins unasked and holds back the rest. The islands' animals (`world/fauna/`): a den per section island (`den.ts`),
   games as data (`scenes.ts`), one draw a family; a new game must end with the animals apart (`family.test.ts`).
+- **The finish show** (`sea/finish/`) plays once per section: `shown` in the course's sea memory holds what was told. To see it again on the sandbox,
+  delete the user's `local_mooblox_sea_<course>` preference, open the course once, then finish. What answers a finished section waits for `sea.finish`.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

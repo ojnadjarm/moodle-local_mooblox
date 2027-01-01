@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.136 (finishing an island sends its animal of light over the sea to the island that opened)';
-$plugin->version = 2027010135;
+$plugin->release = '0.3.137 (finishing an island sends its animal of light over the sea to the island that opened)';
+$plugin->version = 2027010136;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

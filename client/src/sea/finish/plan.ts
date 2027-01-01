@@ -97,7 +97,10 @@ export class FinishPlan {
     const last = way[way.length - 2]!;
     const side = Math.sign((last.x - dock.x) * oz - (last.z - dock.z) * ox) || 1;
     const out = 32 * wide;
-    this.dockEye = new Vector3(dock.x + ox * out - oz * side * 13, 13 + 7 * (wide - 1) + to.radius * 0.18, dock.z + oz * out + ox * side * 13);
+    // A dock that faces where the animal comes from is seen from further aside, out of its way.
+    const [fx, fz] = [last.x - dock.x, last.z - dock.z];
+    const aside = 13 + 22 * Math.max(0, (fx * ox + fz * oz) / (Math.hypot(fx, fz) || 1));
+    this.dockEye = new Vector3(dock.x + ox * out - oz * side * aside, 13 + 7 * (wide - 1) + to.radius * 0.18, dock.z + oz * out + ox * side * aside);
     this.heart = new Vector3(dock.x + (to.x - dock.x) * 0.55, 5, dock.z + (to.z - dock.z) * 0.55);
     this.along = new Vector3(dock.x - hill.x, 0, dock.z - hill.z).normalize();
     this.beside = new Vector3(-this.along.z, 0, this.along.x);

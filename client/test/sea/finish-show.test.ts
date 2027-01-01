@@ -66,6 +66,7 @@ const route = (more: Partial<Route> = {}): Route => ({
 const own: Partial<Route> = { to: from, dock: { x: 0, z: 32, yaw: 0 } };
 const ROUTES: [string, Partial<Route>][] = [
   ['to the next island', {}], ['to one behind the child', { to: { x: -140, z: -90, radius: 30 }, dock: { x: -170, z: -90, yaw: -Math.PI / 2 } }], ['over its own island', own],
+  ['to a dock that faces it', { to: { x: 160, z: 10, radius: 30 }, dock: { x: 130, z: 10, yaw: -Math.PI / 2 } }],
   ['on a phone', { aspect: 0.5 }], ['over its own island on a phone', { ...own, aspect: 0.5 }], ['from the sea', { eye: new Vector3(70, 7, 60), look: new Vector3(80, 6, 60) }],
 ];
 
@@ -96,7 +97,7 @@ describe.each(ROUTES)('a finish show %s', (_, more) => {
         expect(f.eye.distanceTo(b.eye) / DT).toBeLessThan(130);
         expect(f.way.angleTo(b.way) / DT).toBeLessThan(3);
       }
-      if (plan.light(f.t) > 0.1) expect(f.eye.distanceTo(f.beast)).toBeGreaterThan(24);
+      if (plan.light(f.t) > 0.1) expect(f.eye.distanceTo(f.beast)).toBeGreaterThan(30);
     }
   });
 

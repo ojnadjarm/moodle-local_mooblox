@@ -1800,7 +1800,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const was = ownSpot;
     ownSpot = markSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports.length);
     if (ownSpot?.island !== was?.island || ownSpot?.plot !== was?.plot) lightAt = ownSpot && lightOver(ownSpot.plot, ports[ownSpot.island]!);
-    markLight.update(dt, lightAt);
+    markLight.update(dt, finale.afield ? null : lightAt);
     const p = mode === 'walk' ? player.body.position : state;
     waySince += dt;
     if (waySince >= wayEvery) {

@@ -8,6 +8,24 @@ import { SKY_GLSL, SKY_UNIFORMS } from './sky';
 const CENTRE = { x: 0, y: 0, z: 0 };
 /** What the haze never touches: centre (x, y = world x, z), radius z (0: none) with a soft edge, and only above height w. */
 const KEEP = { x: 0, y: 0, z: 0, w: 0 };
+/** Up to three islands in or just past the haze (x, z, reach, how pale): what stands on them hazes to a shadow of the sky, not to the sky. */
+const ISLES = new Float32Array(12);
+/** The shadow an island is in the haze: a cool blue as bright as the sky behind it (linear), its own colours' share near and far, how pale it is far off and while its section is closed, where it is gone (m). */
+const SHADE = { tint: [0.045, 0.12, 0.38], own: [0.16, 0.06], far: 0.4, shut: 0.45, deep: 400, gone: [310, 390] } as const;
+const f = (n: number): string => n.toFixed(3);
+const ISLE_GLSL = `
+\tif ( vIsle.x > 0.0 && fogFactor > 0.0 ) {
+\t\tfloat hazeD = length( vHazeWorld.xz - hazeCentre.xz );
+\t\tfloat deep = smoothstep( fogFar, ${f(SHADE.deep)}, hazeD );
+\t\tfloat lit = dot( gl_FragColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+\t\tvec3 shade = dot( hazeSky, vec3( 0.3, 0.59, 0.11 ) ) * vec3( ${SHADE.tint.map(f).join(', ')} ) * ( 0.62 + 0.95 * lit );
+\t\tshade = mix( shade, hazeSky, max( ${f(SHADE.far)} * deep, ${f(SHADE.shut)} * vIsle.y ) );
+\t\tvec3 isle = mix( linearToOutputTexel( vec4( shade, 1.0 ) ).rgb, gl_FragColor.rgb, mix( ${f(SHADE.own[0])}, ${f(SHADE.own[1])}, deep ) );
+\t\tisle = mix( isle, linearToOutputTexel( vec4( hazeSky, 1.0 ) ).rgb, smoothstep( ${f(SHADE.gone[0])}, ${f(SHADE.gone[1])}, hazeD ) );
+\t\tgl_FragColor.rgb = mix( gl_FragColor.rgb, isle, fogFactor * vIsle.x );
+\t\tfogFactor *= 1.0 - vIsle.x;
+\t}
+`;
 let installed = false;
 
 /**
@@ -19,7 +37,7 @@ let installed = false;
 export function installHaze(): void {
   if (installed) return;
   installed = true;
-  const shared = { hazeCentre: { value: CENTRE }, hazeKeep: { value: KEEP }, ...SKY_UNIFORMS };
+  const shared = { hazeCentre: { value: CENTRE }, hazeKeep: { value: KEEP }, hazeIsles: { value: ISLES }, ...SKY_UNIFORMS };
   Object.assign(UniformsLib.fog, shared);
   for (const shader of Object.values(ShaderLib)) {
     if ('fogNear' in shader.uniforms) Object.assign(shader.uniforms, shared);
@@ -30,7 +48,12 @@ export function installHaze(): void {
 \tvarying vec3 vHazeWorld;
 \t#ifndef HAZE_PER_PIXEL
 \tvarying vec3 vHazeSky;
+\tvarying vec2 vIsle;
 \tuniform vec3 hazeCentre;
+\t#ifdef ISLE_SHAPE
+\tuniform float uShut;
+\t#endif
+\tuniform vec4 hazeIsles[ 3 ];
 \tuniform float fogNear;
 ${SKY_GLSL}
 \t#endif
@@ -42,6 +65,15 @@ ${SKY_GLSL}
 \tvHazeWorld = cameraPosition + mvPosition.xyz * mat3( viewMatrix );
 \t#ifndef HAZE_PER_PIXEL
 \tvHazeSky = length( vHazeWorld.xz - hazeCentre.xz ) > fogNear - 30.0 ? pow( skyColour( normalize( vHazeWorld - cameraPosition ) ), vec3( 2.2 ) ) : vec3( 0.0 );
+\t#ifdef ISLE_SHAPE
+\tvIsle = vec2( 1.0, uShut );
+\t#else
+\tvIsle = vec2( 0.0 );
+\tfor ( int i = 0; i < 3; i ++ ) {
+\t\tfloat on = 1.0 - smoothstep( hazeIsles[ i ].z, hazeIsles[ i ].z + 10.0, length( vHazeWorld.xz - hazeIsles[ i ].xy ) );
+\t\tif ( hazeIsles[ i ].z > 0.0 && on > vIsle.x ) vIsle = vec2( on, hazeIsles[ i ].w );
+\t}
+\t#endif
 \t#endif
 #endif
 `;
@@ -59,6 +91,7 @@ ${SKY_GLSL}
 ${SKY_GLSL}
 \t#else
 \tvarying vec3 vHazeSky;
+\tvarying vec2 vIsle;
 \t#endif
 #endif
 `;
@@ -71,7 +104,7 @@ ${SKY_GLSL}
 \t\tvec3 hazeSky = pow( skyColour( normalize( vHazeWorld - cameraPosition ) ), vec3( 2.2 ) );
 \t\t#else
 \t\tvec3 hazeSky = vHazeSky;
-\t\t#endif
+${ISLE_GLSL}\t\t#endif
 \t\tgl_FragColor.rgb = mix( gl_FragColor.rgb, linearToOutputTexel( vec4( hazeSky, 1.0 ) ).rgb, fogFactor );
 \t}
 #endif
@@ -81,6 +114,20 @@ ${SKY_GLSL}
 /** Keeps the circle at (x, z) of radius r clear of the haze above height y (the hub island from anywhere at sea); r 0 lets it go. */
 export function keepClear(x: number, z: number, r: number, y: number): void {
   Object.assign(KEEP, { x, y: z, z: r, w: y });
+}
+
+/** An island that stands in the haze as a shadow: its middle, its reach and how pale it is (1: its section is closed). */
+export interface ShadedIsle {
+  readonly x: number;
+  readonly z: number;
+  readonly r: number;
+  readonly pale: number;
+}
+
+/** The islands (at most three) that stand in the haze as shadows; the rest of the sea hazes to the sky. */
+export function shadeIsles(isles: readonly ShadedIsle[]): void {
+  ISLES.fill(0);
+  isles.slice(0, 3).forEach(({ x, z, r, pale }, i) => ISLES.set([x, z, r, pale], i * 4));
 }
 
 /** Clear and fully hazed distances past the bubble's edge, metres. */

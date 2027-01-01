@@ -22,6 +22,8 @@ export interface FarClear {
 
 /** Haze per kind: ridges melt most. */
 const hazeOf = (k: FarKind): number => (k === 'range' ? 0.74 : k === 'balloon' ? 0.25 : k === 'reader' ? 0.32 : 0.42);
+/** How much more the sights of a sea with islands melt; ridges and balloons as ever. */
+const PALER: Partial<Record<FarKind, number>> = { range: 0.06, balloon: 0.1 };
 /**
  * The horizon: sights, ridges and balloons on rings round the boat (round the eye on foot), so they never come nearer; one
  * instanced mesh per kind, tinted by the sky behind, unfogged and depth-tested so anything real covers them. Scenery only: no
@@ -41,10 +43,12 @@ export class FarIsles implements SeaSystem {
   constructor(
     add: (o: Object3D) => void,
     private readonly clear: () => FarClear,
+    /** A sea of islands has its sights paler than any island. */
+    islands = false,
   ) {
     for (const kind of new Set(HORIZON.map((f) => f.kind))) {
       const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
-      const haze = hazeOf(kind);
+      const haze = hazeOf(kind) + (islands ? (PALER[kind] ?? 0.34) : 0);
       material.onBeforeCompile = (shader) =>
         skyTint(shader, haze, kind === 'balloon' ? '' : `gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(skyColour(normalize(toSpot)), vec3(2.2)), 1.0)).rgb, 1.0 - smoothstep(${WATER_Y.toFixed(1)}, ${(WATER_Y + FEET).toFixed(1)}, vSpot.y));`);
       material.customProgramCacheKey = () => `far-${kind}`;

@@ -1,5 +1,6 @@
 import type { WorldData } from '../domain/types';
 import { unpackCourse, type LaidOut, type PackedCourse } from '../sea/course-dressing';
+import type { IsleShape } from '../sea/isle-shapes';
 import type { Placement, Rim } from './dressing';
 import type { Circle } from './layout';
 import type { BakedModel } from './model-library';
@@ -22,6 +23,8 @@ export interface DistrictPrepper {
   waves(): Promise<WaveTile>;
   /** The maps of the sea round `islands`. */
   seaMaps(islands: readonly Circle[]): Promise<SeaMaps>;
+  /** The islands' shapes on the horizon. */
+  isles(shapes: readonly IsleShape[]): Promise<PackedGeometry[]>;
 }
 
 type WaveTile = Uint8Array<ArrayBuffer>;
@@ -31,12 +34,13 @@ export type WorkerRequest =
   | { readonly kind: 'course'; readonly id: number; readonly world: WorldData; readonly named: boolean }
   | { readonly kind: 'waves'; readonly id: number }
   | { readonly kind: 'sea'; readonly id: number; readonly islands: readonly Circle[] }
+  | { readonly kind: 'isles'; readonly id: number; readonly shapes: readonly IsleShape[] }
   | { readonly kind: 'models'; readonly models: readonly { readonly id: string; readonly width: number; readonly height: number; readonly geometry: PackedGeometry }[] }
   | { readonly kind: 'part'; readonly id: number; readonly part: PackedPart }
   | { readonly kind: 'prep'; readonly id: number; readonly input: PackedInput };
 
 /** The build worker's answer to a job. */
-export type WorkerReply = { readonly id: number; readonly prepped: Prepped } | { readonly id: number; readonly course: PackedCourse } | { readonly id: number; readonly waves: WaveTile } | { readonly id: number; readonly sea: SeaMaps };
+export type WorkerReply = { readonly id: number; readonly prepped: Prepped } | { readonly id: number; readonly course: PackedCourse } | { readonly id: number; readonly waves: WaveTile } | { readonly id: number; readonly sea: SeaMaps } | { readonly id: number; readonly isles: PackedGeometry[] };
 
 /** A slice of a job's terrain, placements and blockers, sent ahead of the job (the job appends its own). */
 export interface PackedPart {
@@ -157,6 +161,10 @@ export class WorkerPrep implements DistrictPrepper {
 
   seaMaps(islands: readonly Circle[]): Promise<SeaMaps> {
     return this.ask({ kind: 'sea', id: this.next++, islands: islands.map(({ x, z, radius }) => ({ x, z, radius })) }).then((r) => (r as { sea: SeaMaps }).sea);
+  }
+
+  isles(shapes: readonly IsleShape[]): Promise<PackedGeometry[]> {
+    return this.ask({ kind: 'isles', id: this.next++, shapes }).then((r) => (r as { isles: PackedGeometry[] }).isles);
   }
 
   private ask(m: Extract<WorkerRequest, { id: number }>): Promise<WorkerReply> {

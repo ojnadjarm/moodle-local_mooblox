@@ -13,12 +13,12 @@ export interface SeaPolicy {
   readonly shore: number;
 }
 
-/** Per tier: low sees less and keeps less; keep - view leaves the build a few seconds of sailing before an island can show. */
+/** Per tier: low sees less and keeps less; keep - view leaves the build a few seconds of sailing before an island takes over from its shadow, some 95 m past the view. */
 export const SEA_POLICY: Readonly<Record<string, SeaPolicy>> = {
-  low: { view: 50, keep: 160, drop: 220, shore: 2 },
-  medium: { view: 70, keep: 180, drop: 240, shore: 2 },
-  high: { view: 90, keep: 200, drop: 260, shore: 2 },
-  xhigh: { view: 110, keep: 220, drop: 280, shore: 2 },
+  low: { view: 50, keep: 205, drop: 265, shore: 2 },
+  medium: { view: 70, keep: 225, drop: 285, shore: 2 },
+  high: { view: 90, keep: 245, drop: 305, shore: 2 },
+  xhigh: { view: 110, keep: 265, drop: 325, shore: 2 },
 };
 
 /** What switched an island's real content on: its index and the fog at its nearest rim then (under POP_FOG = seen popping in). */

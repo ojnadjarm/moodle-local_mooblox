@@ -1,8 +1,9 @@
 import { layOut } from '../sea/course-dressing';
+import { isleShape } from '../sea/isle-shapes';
 import type { PackedPart, WorkerReply, WorkerRequest } from './build-worker';
 import { prepDistrict, preppedTransferables, runPrep, type ModelSource, type Prepped } from './district-prep';
 import type { BakedModel } from './model-library';
-import { unpackGeometry } from './geometry-pack';
+import { packGeometry, unpackGeometry } from './geometry-pack';
 import { seaMaps, waveTile } from './sea-maps';
 
 /** Build worker: lays courses out, draws the maps of their sea, places, merges and builds the collision BVH of a district's dressing off the main thread. */
@@ -46,6 +47,10 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   if (m.kind === 'sea') {
     const sea = seaMaps(m.islands);
     reply({ id: m.id, sea }, [sea.shore.px.buffer, sea.shade.px.buffer]);
+    return;
+  }
+  if (m.kind === 'isles') {
+    reply({ id: m.id, isles: m.shapes.map((s) => packGeometry(isleShape(s))) });
     return;
   }
   if (m.kind === 'part') {

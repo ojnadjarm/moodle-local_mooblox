@@ -142,7 +142,7 @@ async function quiz(page) {
   if (out) {
     await page.screenshot({ path: `${out}/quiz-review.png` });
   }
-  await page.locator('.mooblox-panel-close').click();
+  await page.locator('.mooblox-panel-close:visible').click();
   await page.waitForFunction((x) => window.mooblox.view.props.props.get(x).state.done === true, id, { timeout: 10000 }).catch(() => {});
   check('close refreshes store state and prop flag', JSON.stringify(await state()) === '{"store":1,"flag":true}', JSON.stringify(await state()));
   check('no page reload', await page.evaluate(() => window.moobloxNoReload === true));

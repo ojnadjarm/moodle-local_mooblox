@@ -22,6 +22,8 @@ const COURSES: [string, WorldData, number][] = [
   ['course 90', toWorld(e2e), 1],
   ['12 sections', shapeWorld(476, Array<number>(12).fill(10)), 2],
   ['24 sections', shapeWorld(476, Array<number>(24).fill(10)), 7],
+  ['24 full sections', shapeWorld(90, Array<number>(24).fill(14)), 11],
+  ['24 lopsided sections', shapeWorld(77, Array.from({ length: 24 }, (_, i) => ((i * 7) % 23) + 1)), 11],
 ];
 
 describe.each(COURSES)('the sights and islets at sea of %s', (_, world, every) => {
@@ -30,13 +32,22 @@ describe.each(COURSES)('the sights and islets at sea of %s', (_, world, every) =
   const plan = new PortPlan(layout);
   const { ports } = plan;
   const lanes = laneEnds(layout).map(([from, to]) => ({ points: seaRoute(ports[from]!.mouth, ports[to]!.mouth, circles, ports), sectionId: to, cmid: null }));
-  const sights = placeSights(lanes);
+  const sights = placeSights(lanes, { islands: circles, ports, taken: [] });
   const hull = sights.solids.map((c) => ({ ...c, radius: c.radius + HULL_OFF }));
   const islets = courseDressing(world, layout, circles, plan, courseThemes(world, layout), true).islets!;
   const rocks = [...sights.rounds, ...islets];
   const all = [...hull, ...islets.map((c) => ({ ...c, radius: c.radius + 1 }))];
   const solids = [...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })), ...ports.flatMap((h) => h.solids), ...hull];
   const trips = ports.flatMap((_, a) => ports.flatMap((_, b) => (a === b ? [] : [[a, b] as const]))).filter((_, i) => i % every === 0);
+
+  it('stand on no island and in no harbour or its way in', () => {
+    const wrong = sights.rounds.flatMap((c, i) => {
+      const on = circles.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < o.radius + c.radius);
+      const within = ports.some((h) => inBasin(h, c.x, c.z) || [0, 7, 14].some((d) => Math.hypot(h.mouth.x + Math.sin(h.yaw) * d - c.x, h.mouth.z + Math.cos(h.yaw) * d - c.z) < c.radius + 6));
+      return on || within ? [`${i} ${sights.list[i]!.name}`] : [];
+    });
+    expect(wrong).toEqual([]);
+  });
 
   it('are passed clean by the boat that sails itself, from port to port', () => {
     const wrong: string[] = [];

@@ -27,6 +27,9 @@ function wayOut(from: Pose, ports: readonly Harbour[]): { via: Waypoint[]; from:
   return { via: [{ x: from.x, z: from.z }, ...((lobby ? l.u < CLEAR.deep : off || l.u < PORT.tip) ? [axis] : []), { x: h.mouth.x, z: h.mouth.z, r: 5 }], from: h.mouth };
 }
 
+/** The towers of every harbour wall: what a boat that cuts a corner steers along, as along a rock. */
+const towers = (ports: readonly Harbour[]): Circle[] => ports.filter((h) => h.kind === 'walled').flatMap((h) => [-1, 1].map((side) => ({ ...portPoint(h, WALL.u, side * WALL.v), radius: WALL.r + 2 })));
+
 /** A Go there trip: the sea route from where the boat is to port `to` (or to open water `stop` m short of `end`), the waypoint being steered for, and how fast time runs on it. */
 export interface Voyage {
   readonly to: Harbour | null;
@@ -43,7 +46,7 @@ export function planVoyage(boat: Pose, to: Harbour, islands: readonly Circle[], 
   const points: Waypoint[] = [...via, ...seaRoute(from, to.mouth, islands, ports, undefined, rocks)];
   let length = 0;
   for (let k = 1; k < points.length; k++) length += Math.hypot(points[k]!.x - points[k - 1]!.x, points[k]!.z - points[k - 1]!.z);
-  return { to, route: points.slice(1), rocks, leg: 0, warp: Math.min(VOYAGE.maxWarp, Math.max(1, length / (Sail.boost * VOYAGE.seconds))) };
+  return { to, route: points.slice(1), rocks: [...rocks, ...towers(ports)], leg: 0, warp: Math.min(VOYAGE.maxWarp, Math.max(1, length / (Sail.boost * VOYAGE.seconds))) };
 }
 
 /** The trip from the boat's pose out to open water `stop` m short of (x, z) (a hub course placeholder), round the islands and `rocks` in the way. */
@@ -53,7 +56,7 @@ export function planVoyageTo(boat: Pose, end: { x: number; z: number }, stop: nu
   const points: Waypoint[] = [...via, ...seaRoute(from, { x: end.x, z: end.z, yaw: back }, islands, ports, undefined, rocks)];
   let length = 0;
   for (let k = 1; k < points.length; k++) length += Math.hypot(points[k]!.x - points[k - 1]!.x, points[k]!.z - points[k - 1]!.z);
-  return { to: null, end: { x: end.x, z: end.z, stop }, route: points.slice(1), rocks, leg: 0, warp: Math.min(VOYAGE.maxWarp, Math.max(1, length / (Sail.boost * VOYAGE.seconds))) };
+  return { to: null, end: { x: end.x, z: end.z, stop }, route: points.slice(1), rocks: [...rocks, ...towers(ports)], leg: 0, warp: Math.min(VOYAGE.maxWarp, Math.max(1, length / (Sail.boost * VOYAGE.seconds))) };
 }
 
 /** The way the water shows from the boat to `to`'s berth, or to a spot on the open sea: the autopilot's route, but from the boat itself and on past the mouth. */

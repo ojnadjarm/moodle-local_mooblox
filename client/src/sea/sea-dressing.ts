@@ -6,12 +6,14 @@ import { portPoint, WALL, type Harbour } from './ports';
 
 /** Sea islets the designer scatters this far past their island's rim are dropped (they would switch on with their island in view). */
 export const ISLET_REACH = 12;
+/** An islet's radius (m). */
+const ISLET = 3;
 /** Metres inside the rim, toward its port, where an island's landing (walk-grid seed) lies. */
 export const LANDING_IN = 3;
 
 /** The course dressing at sea: each island's district joined with its port's art, props cleared off the harbour water. */
 export function seaDressing(designed: Dressing, arts: readonly PortArt[], circles: readonly Circle[], ports: readonly Harbour[]): Dressing {
-  const inHarbour = (x: number, z: number): boolean => inAnyHarbour(ports, x, z);
+  const inHarbour = (x: number, z: number): boolean => inAnyHarbour(ports, x, z) || ports.some((h) => onWayIn(h, x, z, ISLET));
   const islets: Circle[] = [];
   const districts: District[] = designed.districts.map((d, i) => {
     const art = arts[i]!.district;
@@ -39,4 +41,13 @@ export function inAnyHarbour(ports: readonly Harbour[], x: number, z: number): b
     const l = toPort(h, x, z);
     return l.u > 1.5 && l.u < h.reach + 7 && Math.abs(l.v) < (h.kind === 'walled' ? WALL.wide : h.kind === 'lobby' && l.v < 0 ? 26 : 16);
   });
+}
+
+/** Open water (m) before a harbour's mouth and to each side of its way in. */
+const WAY_IN = { ahead: 20, half: 8 } as const;
+
+/** Whether something of radius `r` at (x, z) stands in port `h`'s way in or the water before its mouth. */
+export function onWayIn(h: Harbour, x: number, z: number, r: number): boolean {
+  const { u, v } = toPort(h, x, z);
+  return u > 0 && u < h.reach + WAY_IN.ahead + r && Math.abs(v) < WAY_IN.half + r;
 }

@@ -5,6 +5,8 @@ import type { ModelLibrary } from '../world/model-library';
 import { singleModel } from '../world/scenery';
 import { archParts, mergeParts, sandbarParts } from './creatures';
 import { alongLane, type Lane } from './pickups';
+import { HARBOUR_DISC, portPoint, type Harbour } from './ports';
+import { onWayIn } from './sea-dressing';
 import type { SeaContext, SeaEnv, SeaSystem } from './sea-life';
 
 /** Things to spot between islands, in lane order. */
@@ -19,6 +21,17 @@ const OFF_LANE = 42;
 /** Hull clearance past a sight's own circles (m). */
 export const HULL_OFF = 1.6;
 
+/** What sights keep clear of: the islands, their harbours, and what else lies at sea (those there before, finds, rocks). */
+export interface SeaRoom {
+  readonly islands: readonly Circle[];
+  readonly ports: readonly Harbour[];
+  readonly taken: readonly Circle[];
+}
+/** The water (m) one that has to move keeps from islands and harbours, and from the rest, so that a boat passes between. */
+const MOVED = { shore: 40, rest: 20 } as const;
+/** How far (m) each ring looked at for a free spot lies past the last, the spots on one, and the rings. */
+const RINGS = { step: 6, spots: 16, most: 40 } as const;
+
 /** One placed sight. */
 export interface Sight {
   readonly name: string;
@@ -28,8 +41,28 @@ export interface Sight {
   seen: boolean;
 }
 
-/** One sight per lane, off to alternating sides at its middle, the hull's clearance circles round them and one circle round each whole sight, which a boat under way goes round (`first`: the first lane's number). */
-export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[]; solids: Circle[]; rounds: Circle[] } {
+/** Whether `c` keeps `shore` m off every island and harbour. */
+function offShore(c: Circle, { islands, ports }: SeaRoom, shore: number): boolean {
+  const near = (o: Circle): boolean => Math.hypot(o.x - c.x, o.z - c.z) < o.radius + c.radius + shore;
+  return !islands.some(near) && !ports.some((h) => near({ ...portPoint(h, HARBOUR_DISC.u, HARBOUR_DISC.v), radius: HARBOUR_DISC.r }) || onWayIn(h, c.x, c.z, c.radius + shore));
+}
+
+/** Where a sight `c` stands: there, or when that is on an island, in a harbour or on another sight, the free spot nearest to it. */
+function freeSpot(c: Circle, others: readonly Circle[], room: SeaRoom): Circle {
+  const off = (q: Circle, all: readonly Circle[], keep: number): boolean => all.every((o) => Math.hypot(o.x - q.x, o.z - q.z) >= o.radius + q.radius + keep);
+  if (offShore(c, room, 0) && off(c, others, 0)) return c;
+  for (let k = 1; k <= RINGS.most; k++) {
+    for (let j = 0; j < RINGS.spots; j++) {
+      const a = (j / RINGS.spots) * 2 * Math.PI;
+      const q = { x: c.x + Math.sin(a) * k * RINGS.step, z: c.z + Math.cos(a) * k * RINGS.step, radius: c.radius };
+      if (offShore(q, room, MOVED.shore) && off(q, [...others, ...room.taken], MOVED.rest)) return q;
+    }
+  }
+  return c;
+}
+
+/** One sight per lane, off to alternating sides at its middle or nearby where there is `room`, the hull's clearance circles round them and one circle round each whole sight, which a boat under way goes round (`first`: the first lane's number). */
+export function placeSights(lanes: readonly Lane[], room: SeaRoom, first = 0): { list: Sight[]; solids: Circle[]; rounds: Circle[] } {
   const list: Sight[] = [];
   const solids: Circle[] = [];
   const rounds: Circle[] = [];
@@ -37,13 +70,14 @@ export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[];
     const i = first + n;
     const kind = KINDS[i % KINDS.length]!;
     const mid = alongLane(l, 0.5, (i % 2 ? 1 : -1) * OFF_LANE);
-    const { x, z } = mid;
+    const radius = Math.max(...kind.solid.map((p) => Math.hypot(p.x, p.z) + p.r));
+    const { x, z } = freeSpot({ x: mid.x, z: mid.z, radius }, rounds, room);
     const yaw = mid.yaw + (kind.name === 'Rock Arch' ? 0 : i);
     list.push({ name: kind.name, x, z, yaw, seen: false });
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     for (const p of kind.solid) solids.push({ x: x + p.x * c + p.z * s, z: z - p.x * s + p.z * c, radius: p.r });
-    rounds.push({ x, z, radius: Math.max(...kind.solid.map((p) => Math.hypot(p.x, p.z) + p.r)) });
+    rounds.push({ x, z, radius });
   });
   return { list, solids, rounds };
 }
@@ -62,9 +96,10 @@ export class Sights implements SeaSystem {
     private readonly env: SeaEnv,
     lanes: readonly Lane[],
     models: ModelLibrary,
+    room: SeaRoom,
     first = 0,
   ) {
-    const placed = placeSights(lanes, first);
+    const placed = placeSights(lanes, room, first);
     this.list.push(...placed.list);
     this.solids.push(...placed.solids);
     this.rounds.push(...placed.rounds);

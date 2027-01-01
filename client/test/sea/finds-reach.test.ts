@@ -25,7 +25,7 @@ function seaOf(world: WorldData) {
     ...circles.map((c) => ({ x: c.x, z: c.z, radius: c.radius + Sail.shore })),
     ...ports.flatMap((h) => h.solids),
     ...ports.map((h) => ({ ...h.light, radius: 2.6 + 1.6 })),
-    ...placeSights(lanes).solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
+    ...placeSights(lanes, { islands: circles, ports, taken: [] }).solids.map((c) => ({ ...c, radius: c.radius + 1.6 })),
   ];
   return { finds: layFinds(lanes, world.courseId), solids };
 }

@@ -592,8 +592,10 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const isTaken = (id: number): boolean => save.has('taken', id);
   const pickupSets = [new Pickups(env, lanes, world.courseId, isTaken)];
   const schools = new FishSchools(env);
-  const sightSets = [new Sights(env, lanes, models)];
   const islets = dressing.islets ?? [];
+  /** What lies at sea where no sight may come to stand. */
+  const afloat = (): Circle[] => [...islets, ...pickupSets.flatMap((p) => p.finds.map(({ x, z }) => ({ x, z, radius: 3 }))), ...treasures.map(({ x, z }) => ({ x, z, radius: 3 }))];
+  const sightSets = [new Sights(env, lanes, models, { islands: circles, ports, taken: afloat() })];
   /** What a boat under way goes round out at sea. */
   const atSea = (): Circle[] => [...sightSets.flatMap((s) => s.rounds), ...islets];
   const treasureRings = new TreasureRings(env, treasures, (t) => save.has('hauled', t.sectionId));
@@ -1524,9 +1526,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
       systems.push(more, new HarbourLife(env, newPorts, circles.map((_, i) => boardOf(i)), (t) => kit.textured(t), landShows), new SeaGarden(env, seaIslands.slice(-added.length), reefClear));
       const newLanes = added.map((i) => laneTo(Math.max(0, l.hubs.indexOf(l.zones[i - hubs]!.anchor)), i));
       const finds = new Pickups(env, newLanes, world.courseId, isTaken, lanes.length);
-      const sights = new Sights(env, newLanes, models, lanes.length);
-      lanes.push(...newLanes);
       pickupSets.push(finds);
+      const sights = new Sights(env, newLanes, models, { islands: circles, ports, taken: [...afloat(), ...sightSets.flatMap((s) => s.rounds)] }, lanes.length);
+      lanes.push(...newLanes);
       sightSets.push(sights);
       systems.push(finds, sights);
       void teleporter.more(avatars, newPorts, kit.bare, (k) => {

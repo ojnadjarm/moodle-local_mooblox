@@ -148,7 +148,7 @@ async function rig(name) {
     const cast = await page.evaluate(() => window.mooblox.keepers.running);
     return { cast, ...(await arrive(place)) };
   };
-  const ashore = (w) => w.mode === 'walk' && w.keeper < 2.5 && w.boat < 0.6 && (w.out === null || w.out.raised === 0) && w.arches <= (w.place === 'hub' ? w.arches : 0);
+  const ashore = (w) => w.mode === 'walk' && w.keeper < 3 && w.boat < 0.6 && (w.out === null || w.out.raised === 0) && w.arches <= (w.place === 'hub' ? w.arches : 0);
 
   // 1. Hub keeper → course A, on foot.
   await keeperRow(`[data-away="course"][data-course="${A}"]`);

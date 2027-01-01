@@ -23,6 +23,7 @@ const load = (p) => server.ssrLoadModule(p);
 const { bakeKit } = await load('/tools/kit-bake.ts');
 const { auditMesh, auditPlacement, modelMesh, placementVariants, triangleFamilies } = await load('/tools/kit-audit.ts');
 const { prepDistrict, runPrep } = await load('/src/world/district-prep.ts');
+const { sealedPlacement } = await load('/src/world/model-seal.ts');
 const { Surface } = await load('/src/world/surfaces.ts');
 const { seaWorld } = await load('/test/helpers/sea-world.ts');
 const { CAMPUS } = await load('/src/world/look.ts');
@@ -122,7 +123,7 @@ const tile = (id, mesh, verts, fam) => {
 };
 const tiles = [];
 for (const [id, k] of kit) {
-  const fam = families.get(id);
+  let fam = families.get(id);
   const p = (placed.get(id) ?? []).find((q) => !q.rich);
   let mesh = modelMesh(k.model);
   let verts = k.model.geometry.getAttribute('position').array;
@@ -130,6 +131,8 @@ for (const [id, k] of kit) {
     const m = runPrep(prepDistrict({ terrain: [], placements: [{ ...p, x: 0, z: 0, yaw: 0 }], blockers: [], minor: true, rich: false, solids: false, detail: true }, lib)).meshes.find((x) => x);
     mesh = m;
     verts = m.position;
+    // The turned twins a placement adds behind its open sheets, as `auditPlacement` counts them.
+    fam = [...fam, ...(sealedPlacement(p, lib.get(id)).userData.twins ?? []).map((t) => fam[t])];
   }
   const t = tile(id, mesh, verts, fam);
   for (const s of t.svgs) tiles.push(await sharp(Buffer.from(s)).png().toBuffer());

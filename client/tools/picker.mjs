@@ -51,6 +51,7 @@ try {
   await page.locator('[data-group="glasses"]').click();
   await pick(page, 'glasses', 'round');
   await page.locator('[data-tab="clothes"]').click();
+  await page.locator('[data-group="top"]').click();
   await pick(page, 'top', 'hoodie');
   check('every top has its own picture', await pictures());
   check('pressed state follows the pick', await page.evaluate(() => document.querySelector('[data-field="top"][data-option="hoodie"]').getAttribute('aria-pressed') === 'true'));

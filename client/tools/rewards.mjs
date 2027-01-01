@@ -499,7 +499,7 @@ const modes = {
     await saved2.close();
     const off = await open(1366, 768, 'off');
     await off.evaluate(() => void window.mooblox.picker.open());
-    check((await off.locator('.mooblox-creator-tab[data-tab="wardrobe"]').count()) === 0, 'rewards off: no Wardrobe tab');
+    check((await off.locator('.mooblox-creator-tab[data-tab="wardrobe"]').count()) === 1, 'rewards off: the Wardrobe tab is there, its things are free');
     await off.close();
   },
   async pet() {
@@ -558,9 +558,9 @@ const modes = {
     check((await pets(low)) === 0 && !!badge, `low: no pet in the world, HUD badge instead (${badge && Math.round(badge.w)} px)`);
     await low.screenshot({ path: join(out, 'pet-low-400.png') });
     await low.close();
-    const off = await open(1366, 768, 'pet=pet-dog&off');
-    await off.waitForTimeout(1500);
-    check((await pets(off)) === 0 && !(await box(off, '.mooblox-hud-pet')), 'rewards off: no pet, no badge');
+    const off = await open(1366, 768, 'pet=pet-dog&quality=medium&off');
+    await off.waitForFunction(() => !!window.mooblox.rewards.pet.pet, null, { timeout: 20000 }).catch(() => null);
+    check((await pets(off)) === 1, 'rewards off: the pet walks along, it is free');
     await off.close();
   },
   async levelup() {

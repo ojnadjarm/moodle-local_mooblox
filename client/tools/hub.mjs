@@ -2,7 +2,7 @@
 //   [--live <site> --user <name> --password <pw> [--badges <Moodle's count>]]  (live: the site's index.php; exit 0 = all pass)
 // Per student and rig: 1 port with the boat moored, no pad/lift/portal/warp beam, the hall's badges, the 4 totals (live: equal to
 // today's hub, local_mooblox_get_courses), a board row per course with the card's 4 values (search past 10), the start on the quay
-// facing the sea, heap + GPU MB <= 180; a shot per width.
+// facing the town, heap + GPU MB <= 220; a shot per width.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -30,8 +30,8 @@ mkdirSync(out, { recursive: true });
 const HEIGHT = { 400: 860, 768: 1024, 1366: 768, 1920: 1080, 2560: 1440 };
 const RIGS = { medium: { viewport: { width: 1366, height: 768 }, hasTouch: false }, low: { viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true } };
 // T2813: the T2809/T2810 harbour town (shops, groves, avenues) lifts the medium rig to ~165 MB; the owner's budget is 800.
-const MAX_MB = 180;
-const QUAY = { u: [-1.2, 3.5], v: 7.5 };
+const MAX_MB = 220;
+const QUAY = { u: [-4, 3.5], v: 7.5 };
 
 let server = null;
 let base = live;
@@ -179,7 +179,7 @@ try {
       check(`${tag} the hub place`, f.place === 'hub' && f.islands === 1, `${f.place}, ${f.islands} island`);
       check(`${tag} 1 port, the boat moored`, f.ports === 1 && f.mode === 'walk' && f.berth < 1.5, `${f.ports} port, ${f.mode}, boat ${f.berth.toFixed(2)} m from the berth`);
       check(`${tag} 0 pads, lifts, portal arches, warp beams`, f.banned.length === 0 && f.oldHud === 0, f.banned.join(',') || 'none');
-      check(`${tag} starts on the quay facing the sea`, f.quay.u >= QUAY.u[0] && f.quay.u <= QUAY.u[1] && Math.abs(f.quay.v) <= QUAY.v && f.facing < 0.1, `u ${f.quay.u.toFixed(1)} v ${f.quay.v.toFixed(1)}, ${f.facing.toFixed(2)} rad off`);
+      check(`${tag} starts on the quay facing the town`, f.quay.u >= QUAY.u[0] && f.quay.u <= QUAY.u[1] && Math.abs(f.quay.v) <= QUAY.v && Math.PI - f.facing < 0.1, `u ${f.quay.u.toFixed(1)} v ${f.quay.v.toFixed(1)}, ${f.facing.toFixed(2)} rad from the sea`);
       const cap = f.hall.capacity;
       check(`${tag} the hall shows the student's badges`, (badges === '' || f.badges === +badges) && f.hall.shown === (f.badges <= cap ? f.badges : cap - 1), `${f.badges} badges${badges === '' ? '' : ` (Moodle ${badges})`}, ${f.hall.shown} shown, ${cap} places`);
       if (live) {

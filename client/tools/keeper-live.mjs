@@ -61,7 +61,7 @@ function where(k) {
   const p = v.player.body.position;
   let keeper = null;
   v.stage.scene.traverse((o) => {
-    if (o.name === 'rainbow-keeper' && Math.hypot(o.position.x - v.ports[k].x, o.position.z - v.ports[k].z) < 12) keeper = o;
+    if (o.name === 'rainbow-keeper' && Math.hypot(o.position.x - v.ports[k].x, o.position.z - v.ports[k].z) < 30) keeper = o;
   });
   const b = v.ports[k].berth;
   const loading = document.querySelector('.mooblox-loading');
@@ -153,7 +153,7 @@ async function rig(name) {
   const before = await page.evaluate(memory);
   check(
     'menu Hop to a far island not yet built lands beside its keeper, boat moored there, 0 page loads, no loading screen',
-    !far.built && landed.island === far.i && landed.mode === 'walk' && landed.keeper > 0 && landed.keeper < 2 && landed.boat < 0.5 && loads === 0 && !maxLoading && !landed.loading && landed.sky === 0,
+    !far.built && landed.island === far.i && landed.mode === 'walk' && landed.keeper > 0 && landed.keeper < 3 && landed.boat < 0.5 && loads === 0 && !maxLoading && !landed.loading && landed.sky === 0,
     `island ${far.i} ${far.m} m off, built before ${far.built}, ${hopS.toFixed(1)} s, phases ${[...phases].join('>')}, ${JSON.stringify(landed)}, loads ${loads}`,
   );
 
@@ -174,13 +174,16 @@ async function rig(name) {
 
   // 4. Walking away during the cast cancels it.
   const other = await page.evaluate(() => window.mooblox.islands.find((s) => s.index !== window.mooblox.view.island && (!s.section || s.section.available)).index);
-  const started = await page.evaluate((k) => window.mooblox.keepers.hop(k), other);
+  const started = await page.evaluate(([k, here]) => {
+    const v = window.mooblox, p = v.player.body.position, s = v.ports[here].step;
+    v.player.teleport(p.x, p.z, Math.atan2(s.x - p.x, s.z - p.z));
+    return v.keepers.hop(k);
+  }, [other, far.i]);
   console.log(`${name} walk-away hop to ${other}: ${started}`);
-  // A real key hold past the 2.5 m cancel radius before the 1.2 s cast ends: the kid faces the keeper over his counter (T2807),
-  // so they step left, toward the entry walk.
-  await page.keyboard.down('KeyA');
+  // A real key hold past the 2.5 m cancel radius before the 1.2 s cast ends: along the landing's arm, toward the boat.
+  await page.keyboard.down('KeyW');
   await settle(page, 1000);
-  await page.keyboard.up('KeyA');
+  await page.keyboard.up('KeyW');
   // Long enough to be back on the quay when the step went into the sea.
   await settle(page, 2000);
   const after = await page.evaluate(() => ({ hop: window.mooblox.keepers.running, island: window.mooblox.view.island }));

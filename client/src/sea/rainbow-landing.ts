@@ -130,7 +130,7 @@ export function rainbowLanding(b: Landing, p: LookPalette, yaw: number): { solid
   const along = Math.atan2(-b.out.u, b.out.v);
   for (const e of [-1, 1]) for (let i = 0; i < 3; i++) {
     const q = spot(b, RING.r0 + (long * (i + 0.5)) / 3, e * (BOW.deep + 0.14), 0);
-    solid.push(rock(block(long / 3 - 0.04, 0.42, 0.34, i % 2 ? STONE[1]! : CREAM, 0, FLOOR + 0.2, 0, 1.15).rotateY(along).translate(q.x, 0, q.z)));
+    solid.push(rock(block(long / 3 - 0.04, 0.42, i % 2 ? 0.325 : 0.34, i % 2 ? STONE[1]! : CREAM, 0, FLOOR + 0.2, 0, 1.15).rotateY(along).translate(q.x, 0, q.z)));
   }
   for (const [s, high, wide] of [[REACH + 0.2, 1.75, 0.5], [REACH + 0.55, 0.95, 0.5]] as const) {
     const q = spot(b, s, 0, 0);

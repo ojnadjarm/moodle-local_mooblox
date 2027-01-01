@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.148 (big courses: clear harbours, lighter islands)';
-$plugin->version = 2027010147;
+$plugin->release = '0.3.149 (the stones under the rainbow no longer flicker)';
+$plugin->version = 2027010148;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

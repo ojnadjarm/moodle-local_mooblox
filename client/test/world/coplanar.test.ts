@@ -305,6 +305,12 @@ describe('coplanar dock', () => {
     [...pierParts(CAMPUS.palette, () => 0.9).solid, ...landing.solid, ...landing.trim].forEach((g, part) => faces(g, part, all));
     expect(fights(all).filter((f) => f.floors && f.y < PORT.stageY + 0.1)).toEqual([]);
   });
+
+  it.each(['walled', 'lobby'] as const)('%s: the stones beside the foot of the bow share no side', (kind) => {
+    const all: Face[] = [];
+    rainbowLanding(landingOf({ kind }), CAMPUS.palette, 0).solid.forEach((g, part) => faces(g, part, all));
+    expect(fights(all).filter((f) => f.y > PORT.stageY + 0.1 && f.y < PORT.stageY + 0.6)).toEqual([]);
+  });
 });
 
 describe('coplanar props', () => {

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.151 (a rock arch wide enough to sail through, the guide in the amber light)';
-$plugin->version = 2027010150;
+$plugin->release = '0.3.152 (no more black blocks at high quality)';
+$plugin->version = 2027010151;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

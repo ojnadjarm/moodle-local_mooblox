@@ -38,7 +38,7 @@ export function sand(): MeshLambertMaterial {
         if (pool > 0.0) {
           vec3 eye = (vHazeWorld - cameraPosition) / away;
           vec3 held = pow(skyColour(normalize(vec3(eye.x, abs(eye.y) + 0.02, eye.z))), vec3(2.2));
-          outgoingLight = mix(outgoingLight, mix(vec3(0.10, 0.36, 0.42), held, 0.62 + 0.38 * pow(1.0 - abs(eye.y), 3.0)), pool * 0.92);
+          outgoingLight = mix(outgoingLight, mix(vec3(0.10, 0.36, 0.42), held, 0.62 + 0.38 * pow(max(0.0, 1.0 - abs(eye.y)), 3.0)), pool * 0.92);
         }
         #include <opaque_fragment>`);
   };

@@ -63,7 +63,7 @@ function lightMaterial(): ShaderMaterial {
       varying vec3 vRest, vTint, vN, vV;
       varying float vAlong, vEye;
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6);
+        float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vV)))), 1.6);
         float ray = 0.78 + 0.22 * sin(vRest.z * 9.0 + sin(vRest.y * 5.0 + uT * 0.6) * 1.5 - uT * 1.6);
         vec3 c = mix(vec3(0.62, 0.20, 0.86), vec3(0.10, 0.86, 0.50), smoothstep(0.05, 0.5, vAlong));
         c = mix(c, vec3(0.32, 0.96, 0.66), smoothstep(0.55, 0.95, vAlong));

@@ -110,7 +110,7 @@ async function video(page) {
       await page.screenshot({ path: `${out}/video-${modname}.png` });
     }
     await page.keyboard.press('Escape');
-    await page.locator('.mooblox-panel-backdrop').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => [...document.querySelectorAll('.mooblox-panel-backdrop')].every((b) => b.hidden));
   }
 }
 
@@ -118,7 +118,7 @@ async function quiz(page) {
   const id = cmid('quiz');
   const state = () => page.evaluate((x) => ({
     store: window.mooblox.store.world.sections.flatMap((s) => s.activities).find((a) => a.id === x).completion.state,
-    flag: window.mooblox.props.get(x).state.done,
+    flag: window.mooblox.view.props.props.get(x).state.done,
   }), id);
   await page.evaluate(() => (window.moobloxNoReload = true));
   check(`quiz cm ${id} starts not done`, JSON.stringify(await state()) === '{"store":0,"flag":false}', JSON.stringify(await state()));
@@ -142,8 +142,8 @@ async function quiz(page) {
   if (out) {
     await page.screenshot({ path: `${out}/quiz-review.png` });
   }
-  await page.locator('.mooblox-panel-close').click();
-  await page.waitForFunction((x) => window.mooblox.props.get(x).state.done === true, id, { timeout: 10000 }).catch(() => {});
+  await page.locator('.mooblox-panel-close:visible').click();
+  await page.waitForFunction((x) => window.mooblox.view.props.props.get(x).state.done === true, id, { timeout: 10000 }).catch(() => {});
   check('close refreshes store state and prop flag', JSON.stringify(await state()) === '{"store":1,"flag":true}', JSON.stringify(await state()));
   check('no page reload', await page.evaluate(() => window.moobloxNoReload === true));
   if (out) {
@@ -160,8 +160,10 @@ async function avatar(page) {
   await pick('hairc', 'blonde');
   await page.locator('[data-tab="face"]').click();
   await pick('eyec', 'hazel');
+  await page.locator('[data-group="glasses"]').click();
   await pick('glasses', 'stars');
   await page.locator('[data-tab="clothes"]').click();
+  await page.locator('[data-group="bottom"]').click();
   await pick('bottom', 'skirt');
   const built = await page.evaluate(() => JSON.stringify(window.mooblox.picker.current));
   await page.locator('.mooblox-creator-save').click();
@@ -201,6 +203,15 @@ async function rewards(page) {
   const get = () => ajax(page, 'local_mooblox_get_rewards', { courseid });
   const gem = (r, key) => r.collectibles.find((c) => c.key === key);
 
+  const teacher = await page.context().browser().newPage({ viewport: { width: 1366, height: 768 } });
+  await login(teacher, 'rewards_teacher');
+  const toggle = async (on) => {
+    await teacher.goto(`${site}/local/mooblox/rewards.php?id=${courseid}`);
+    await teacher.getByLabel('Rewards in this course').setChecked(on);
+    await Promise.all([teacher.waitForNavigation(), teacher.getByRole('button', { name: 'Save changes' }).click()]);
+  };
+  // Rewards are off until a teacher turns them on.
+  await toggle(true);
   const start = await get();
   check('starts at 45 XP, level 0, the video gem hidden', start.enabled && start.xp === 45 && start.level === 0 && !gem(start, `gem:${video}`).unlocked,
     `xp ${start.xp} level ${start.level}`);
@@ -227,13 +238,6 @@ async function rewards(page) {
   check('a manual tick earns 3 XP, unticking takes it back', ticked.xp === 53 && unticked.xp === 50, `${ticked.xp} -> ${unticked.xp}`);
   check('unticking keeps the peak level and the items', unticked.peaklevel === 1 && unticked.unlocks.length === ticked.unlocks.length);
 
-  const teacher = await page.context().browser().newPage({ viewport: { width: 1366, height: 768 } });
-  await login(teacher, 'rewards_teacher');
-  const toggle = async (on) => {
-    await teacher.goto(`${site}/local/mooblox/rewards.php?id=${courseid}`);
-    await teacher.getByLabel('Rewards in this course').setChecked(on);
-    await Promise.all([teacher.waitForNavigation(), teacher.getByRole('button', { name: 'Save changes' }).click()]);
-  };
   await toggle(false);
   if (out) {
     await teacher.screenshot({ path: `${out}/rewards-settings-1366.png`, fullPage: true });

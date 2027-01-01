@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.152 (no more black blocks at high quality)';
-$plugin->version = 2027010151;
+$plugin->release = '0.3.153 (corals that grow from a seed, a reef of its own for every island)';
+$plugin->version = 2027010152;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

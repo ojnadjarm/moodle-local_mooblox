@@ -41,13 +41,14 @@ export function routeAround(a: { x: number; z: number }, b: { x: number; z: numb
   return [a, ...turns.map(({ x, z }) => ({ x, z })), b];
 }
 
-/** An island a way goes round, or a harbour's wall: that one is passed closer. */
+/** An island a way goes round, or a harbour's wall or a rock: those are passed closer. */
 export interface Shore extends Circle {
   readonly wall?: true;
+  readonly rock?: true;
 }
 /** The water kept off a wall (m), and the share of an island's when there is little. */
 const WALL_KEEP = { most: 9, share: 0.36 } as const;
-const off = (c: Shore, keep: number): number => c.radius + (c.wall ? Math.min(WALL_KEEP.most, keep * WALL_KEEP.share) : keep);
+const off = (c: Shore, keep: number): number => c.radius + (c.rock ? ROCK_KEEP : c.wall ? Math.min(WALL_KEEP.most, keep * WALL_KEEP.share) : keep);
 
 /** Nearer a rim than this (m) a bent line counts as blocked; the water a way round then keeps, less where there is no more; the points tried round an island. */
 const BLOCKED = 26;
@@ -65,6 +66,40 @@ export function openWay(a: { x: number; z: number }, b: { x: number; z: number }
   return bent;
 }
 
+/** The water kept off a rock (m), and how much longer (m) a way round one may be to keep more off the islands. */
+export const ROCK_KEEP = 9;
+const LONGER = 20;
+/** Shores farther than this (m) from a leg do not matter to the way round a rock on it. */
+const AROUND = 90;
+
+/** Whether the run from p to q keeps `keep` m off every rock, or off one p is nearer to already comes no nearer. */
+export const clearRun = (p: Spot, q: Spot, rocks: readonly Circle[], keep: number): boolean => !hits(p, q, rocks, rocks.map((c) => Math.min(c.radius + keep, Math.hypot(p.x - c.x, p.z - c.z) - 0.1))).length;
+
+/** The way `points`, clear of `islands`, bent round the `rocks` it would run into; the rest of it stays as it is. */
+export function roundRocks(points: readonly Spot[], islands: readonly Shore[], rocks: readonly Circle[]): { x: number; z: number }[] {
+  const stones = rocks.map((c): Shore => ({ x: c.x, z: c.z, radius: c.radius, rock: true }));
+  const turns = points.filter((p, i) => i === 0 || i === points.length - 1 || rocks.every((c) => Math.hypot(p.x - c.x, p.z - c.z) >= c.radius + ROCK_KEEP));
+  return turns.flatMap((q, i) => {
+    const p = turns[i - 1];
+    if (!p) return [q];
+    const cut = points.indexOf(q) - points.indexOf(p) > 1;
+    return cut || blockers(p, q, p, q, stones, 0).length ? (shortWay(p, q, [...islands, ...stones])?.slice(1) ?? [q]) : [q];
+  });
+}
+
+/** Of the ways from a to b with more or less water off the islands the widest that is hardly longer than the shortest; looked for among the shores nearby first. */
+function shortWay(a: Spot, b: Spot, shores: readonly Shore[], around = AROUND): { x: number; z: number }[] | null {
+  const near = hits(a, b, shores, shores.map((c) => c.radius + around));
+  const ways = (near.every((c) => c.rock) ? KEEP.slice(-1) : KEEP).flatMap((keep) => {
+    const way = shortestWay(a, b, near, keep);
+    return way ? [{ way, length: way.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - way[i - 1]!.x, p.z - way[i - 1]!.z) : 0), 0) }] : [];
+  });
+  const least = Math.min(...ways.map((w) => w.length));
+  const way = ways.find((w) => w.length <= least + LONGER)?.way;
+  const clear = way?.every((p, i) => i === 0 || !blockers(way[i - 1]!, p, a, b, shores, KEEP[2]).length);
+  return way && !clear && around < Infinity ? shortWay(a, b, shores, Infinity) : (way ?? null);
+}
+
 type Spot = { readonly x: number; readonly z: number };
 
 /** The islands the leg p-q passes within `keep` m of; one that a trip starts or ends near may be passed as near as that. */
@@ -76,23 +111,24 @@ function blockers(p: Spot, q: Spot, a: Spot, b: Spot, islands: readonly Shore[],
 const reaches = (a: Spot, b: Spot, islands: readonly Shore[], keep: number): number[] =>
   islands.map((c) => Math.min(off(c, keep), Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z)) - 0.5));
 
-function hits(p: Spot, q: Spot, islands: readonly Shore[], reach: readonly number[]): Shore[] {
-  const [dx, dz] = [q.x - p.x, q.z - p.z];
-  const len2 = dx * dx + dz * dz || 1;
-  const out: Shore[] = [];
-  for (let i = 0; i < islands.length; i++) {
-    const [c, r] = [islands[i]!, reach[i]!];
-    const t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / len2));
-    const [x, z] = [p.x + dx * t - c.x, p.z + dz * t - c.z];
-    if (r > 0 && x * x + z * z < r * r) out.push(c);
-  }
-  return out;
+const hits = (p: Spot, q: Spot, islands: readonly Shore[], reach: readonly number[]): Shore[] => islands.filter((c, i) => crosses(p, q, c, reach[i]!));
+
+/** Whether the leg p-q passes within `r` m of `c`'s middle. */
+function crosses(p: Spot, q: Spot, c: Circle, r: number): boolean {
+  if (r <= 0) return false;
+  const dx = q.x - p.x;
+  const dz = q.z - p.z;
+  const t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / (dx * dx + dz * dz || 1)));
+  const x = p.x + dx * t - c.x;
+  const z = p.z + dz * t - c.z;
+  return x * x + z * z < r * r;
 }
 
 /** The shortest way from a to b by points round the islands met on the way, `keep` m off every rim; null when there is none. */
 function shortestWay(a: Spot, b: Spot, islands: readonly Shore[], keep: number): { x: number; z: number }[] | null {
   const reach = reaches(a, b, islands, keep);
   const met = new Map<Shore, Node[]>();
+  const known = islands.map(() => false);
   const [start, end]: [Node, Node] = [node(a), node(b)];
   const round = (c: Shore): Node[] => {
     const r = (off(c, keep) + 1) / Math.cos(Math.PI / RING);
@@ -115,11 +151,17 @@ function shortestWay(a: Spot, b: Spot, islands: readonly Shore[], keep: number):
         // A leg looked at in an earlier round is as clear, or as blocked by islands already met, as it was.
         let clear = n.legs.get(m);
         if (clear === undefined) {
-          const hit = hits(n, m, islands, reach);
-          clear = !hit.length;
+          clear = true;
+          for (let i = 0; i < islands.length; i++) {
+            // Blocked already: only an island not met yet still matters.
+            if ((!clear && known[i]) || !crosses(n, m, islands[i]!, reach[i]!)) continue;
+            clear = false;
+            if (known[i]) continue;
+            known[i] = true;
+            met.set(islands[i]!, round(islands[i]!));
+          }
           n.legs.set(m, clear);
           m.legs.set(n, clear);
-          for (const c of hit) if (!met.has(c)) met.set(c, round(c));
         }
         if (clear) [m.d, m.from] = [d, n];
       }

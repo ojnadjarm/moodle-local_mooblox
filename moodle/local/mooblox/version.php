@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.142 (the still sea keeps clear of rocks)';
-$plugin->version = 2027010141;
+$plugin->release = '0.3.143 (the boat sails round the rocks)';
+$plugin->version = 2027010142;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

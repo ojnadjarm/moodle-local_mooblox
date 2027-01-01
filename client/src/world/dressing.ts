@@ -174,6 +174,8 @@ export interface TerrainPart {
   readonly lod?: 'near' | 'far' | undefined;
   /** On a wide island: the building it belongs to, one mesh wherever it stands. */
   readonly place?: string | undefined;
+  /** The islet of the open sea this is, by its place. */
+  readonly islet?: Circle;
 }
 
 /** The way a run of cliff faces over the ground, and how far its faces turn from that (rad). */
@@ -268,6 +270,8 @@ export interface Dressing {
   readonly landings?: readonly { readonly x: number; readonly z: number }[];
   /** Each island's stream: its water as discs along the line, and the bridge over it, foot to foot. */
   readonly streams?: readonly { readonly water: readonly Obstacle[]; readonly bridge: Segment }[];
+  /** The rocky islets scattered over the open sea. */
+  readonly islets?: readonly Circle[];
   /** At sea: the course main island's name gateway and small shops (`home-plan.ts`), or none. */
   readonly home?: HomeFixtures;
   /** How many random numbers were drawn before each zone, so that `Redesign` lays a zone out as the whole design would. */
@@ -1659,7 +1663,7 @@ class Designer {
       this.reserve(x, z, 4);
       const home = islands.reduce((best, c, i) => (Math.hypot(x - c.x, z - c.z) < Math.hypot(x - islands[best]!.x, z - islands[best]!.z) ? i : best), 0);
       this.district = districts[home]!;
-      this.district.terrain.push({ geometry: islet(this.p, this.random).translate(x, WATER_Y, z), solid: false, detail: false });
+      this.district.terrain.push({ geometry: islet(this.p, this.random).translate(x, WATER_Y, z), solid: false, detail: false, islet: { x, z, radius: 3 } });
       this.model('pirate/grass-plant', x + 0.4, WATER_Y + 1.2, z - 0.3, this.random() * 6, 0.8, { sway: true, detail: true, minor: true });
       if (placed.length === 1) this.life.push({ kind: 'flag', id: 'pirate/flag-pennant', x, y: WATER_Y + 1.4, z, yaw: 0, height: 2.2 });
     }

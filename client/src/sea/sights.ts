@@ -16,6 +16,8 @@ const KINDS = [
 /** How near the boat must pass to log a sight in the journal (m), and how far off the lane a sight sits. */
 const SPOT = 38;
 const OFF_LANE = 42;
+/** Hull clearance past a sight's own circles (m). */
+export const HULL_OFF = 1.6;
 
 /** One placed sight. */
 export interface Sight {
@@ -26,10 +28,11 @@ export interface Sight {
   seen: boolean;
 }
 
-/** One sight per lane, off to alternating sides at its middle, and the hull's clearance circles round them (`first`: the first lane's number). */
-export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[]; solids: Circle[] } {
+/** One sight per lane, off to alternating sides at its middle, the hull's clearance circles round them and one circle round each whole sight, which a boat under way goes round (`first`: the first lane's number). */
+export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[]; solids: Circle[]; rounds: Circle[] } {
   const list: Sight[] = [];
   const solids: Circle[] = [];
+  const rounds: Circle[] = [];
   lanes.forEach((l, n) => {
     const i = first + n;
     const kind = KINDS[i % KINDS.length]!;
@@ -40,8 +43,9 @@ export function placeSights(lanes: readonly Lane[], first = 0): { list: Sight[];
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     for (const p of kind.solid) solids.push({ x: x + p.x * c + p.z * s, z: z - p.x * s + p.z * c, radius: p.r });
+    rounds.push({ x, z, radius: Math.max(...kind.solid.map((p) => Math.hypot(p.x, p.z) + p.r)) });
   });
-  return { list, solids };
+  return { list, solids, rounds };
 }
 
 /** Landmarks out at sea, one per lane off to the side: a palm sandbar with a crab, an old wreck, a rock arch to sail through. */
@@ -49,6 +53,8 @@ export class Sights implements SeaSystem {
   readonly list: Sight[] = [];
   /** Hull clearance circles for the boat. */
   readonly solids: Circle[] = [];
+  /** One circle round each whole sight. */
+  readonly rounds: Circle[] = [];
   /** One mesh per sight: only those in view of the boat or the kid are drawn. */
   private readonly meshes: Mesh[];
 
@@ -61,6 +67,7 @@ export class Sights implements SeaSystem {
     const placed = placeSights(lanes, first);
     this.list.push(...placed.list);
     this.solids.push(...placed.solids);
+    this.rounds.push(...placed.rounds);
     this.meshes = placed.list.map(({ name, x, z, yaw }) => {
       const m = new Mesh(mergeParts(name === 'Palm Sandbar' ? sandbarParts() : name === 'Rock Arch' ? archParts() : [wreck(models)]), env.kit.scenery);
       m.position.set(x, WATER_Y, z);

@@ -144,6 +144,8 @@ async function boot(): Promise<void> {
       live.rewards.store.set({ ...r, trophies: [...r.trophies, { badgeId: 99, name: 'Island champion', imageUrl: devTrophies(5)[4]!.image, timeIssued: Math.floor(Date.now() / 1000) }] });
     }, 2500);
   }
+  const moment = params.get('moment');
+  if (moment) (await import('../rough/moments')).play(live as never, moment, params);
   Object.assign(live, { gateway, probe: { ready: true } });
 }
 

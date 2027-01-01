@@ -18,9 +18,9 @@ const LANDING = { reach: 7, light: [0.8, 0.56, 0.3] } as const;
 /** Lamps that can shine at once; the low tier takes the first `low`. */
 const SLOTS = 24;
 const LOW_SLOTS = 10;
-const AT = new Float32Array(SLOTS * 4);
-const LIT = new Float32Array(SLOTS * 4);
-const COUNT = { value: 0 };
+export const AT = new Float32Array(SLOTS * 4);
+export const LIT = new Float32Array(SLOTS * 4);
+export const COUNT = { value: 0 };
 
 const lamp = new Color(PropColour.lamp);
 /** What shines by itself after dark: the lamp's colour and a boat's lantern */

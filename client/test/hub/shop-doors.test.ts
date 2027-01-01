@@ -25,22 +25,21 @@ it.each(Object.entries(SHOPS))("keeps the kid in the picture at the %s's door, w
   const door = shopDoor(shop);
   const cam = new PerspectiveCamera(55, 1366 / 768, 0.1, 900);
   const hidden: string[] = [];
-  for (let du = -2.4; du <= 2.4; du += 0.4) for (let dv = -2.4; dv <= 2.4; dv += 0.4) {
+  for (let du = -2.4; du <= 2.4; du += 0.2) for (let dv = -2.4; dv <= 2.4; dv += 0.2) {
     const at = { u: door.u + du, v: door.v + dv };
     if (Math.hypot(du, dv) > 2.4 || shopDiscs(shop).some((d) => Math.hypot(at.u - d.u, at.v - d.v) < d.r + 0.4)) continue;
     const kid = portPoint(port, at.u, at.v);
     const front = portPoint(port, shop.u, shop.v);
-    for (let turn = -0.6; turn <= 0.6; turn += 0.1) {
+    for (let turn = -0.6; turn <= 0.6; turn += 0.05) {
       const camera = new FollowCamera(cam, canvas, world);
       camera.yaw = Math.atan2(kid.x - front.x, kid.z - front.z) + turn;
       camera.follow(new Vector3(kid.x, 0, kid.z), 0, true);
-      const shows = [-0.35, 0, 0.35].some((side) => {
-        const from = new Vector3(kid.x + Math.cos(camera.yaw) * side, 1.3, kid.z - Math.sin(camera.yaw) * side);
+      const shown = [0.9, 1.9].flatMap((y) => [-0.35, 0, 0.35].map((side) => new Vector3(kid.x + Math.cos(camera.yaw) * side, y, kid.z - Math.sin(camera.yaw) * side))).filter((from) => {
         const dir = cam.position.clone().sub(from);
         const far = dir.length();
         return !world.cast(from, dir.divideScalar(far), far);
       });
-      if (!shows) hidden.push(`${at.u.toFixed(1)}/${at.v.toFixed(1)} turned ${turn.toFixed(1)}`);
+      if (shown.length < 3) hidden.push(`${at.u.toFixed(1)}/${at.v.toFixed(1)} turned ${turn.toFixed(2)}`);
     }
   }
   expect(hidden).toEqual([]);

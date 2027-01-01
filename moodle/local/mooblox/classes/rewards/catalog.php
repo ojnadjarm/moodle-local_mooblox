@@ -45,8 +45,14 @@ final class catalog {
     /** @var bool Where rewards are off: true gives everyone the showpieces there, false shows them only to those who earned them. */
     public const FREE_WITHOUT_REWARDS = true;
 
-    /** @var string[] Boat parts, in the order they are earned (`boat_parts`). */
+    /** @var string[] Boat parts, in the order they are earned (`showpieces`). */
     public const BOATS = ['boat-fox', 'boat-tallship', 'boat-puffs', 'boat-narwhal', 'boat-trail', 'boat-skyboat'];
+
+    /** @var string[] Clothes, in the order they are earned (`showpieces`). */
+    public const KIDS = [
+        'kid-starry', 'kid-goggles', 'kid-stormcoat', 'kid-whiskers', 'kid-cape', 'kid-starskirt', 'kid-fox',
+        'kid-flyer', 'kid-dragon', 'kid-trekpack', 'kid-shark', 'kid-drawcape', 'kid-wings',
+    ];
 
     /**
      * All cosmetic ids in catalog order.
@@ -54,7 +60,7 @@ final class catalog {
      * @return string[]
      */
     public static function ids(): array {
-        return array_merge(self::HATS, self::OUTFITS, self::PETS, self::TROPHIES, self::BOATS);
+        return array_merge(self::HATS, self::OUTFITS, self::PETS, self::TROPHIES, self::BOATS, self::KIDS);
     }
 
     /**

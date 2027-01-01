@@ -88,23 +88,11 @@ function farActivity(prefer) {
   return a ? { id: a.id, name: a.name, island: islandOf(a.sectionId), sectionId: a.sectionId, section: sec.name } : null;
 }
 
-/** In-page: whether Skip shows, whether the big button does, and where the pin leads. */
+/** In-page: whether Skip shows, whether the big button does, and where the mark or the guide leads. */
 function flagName() {
   const seen = (q) => [...document.querySelectorAll(q)].some((e) => e.offsetParent !== null);
   const pin = window.mooblox.pointing.lead;
   return { skip: seen('.mooblox-sea-hud .skip-trip'), button: seen('.mooblox-prompt-go'), pin: pin?.lead.sail?.name ?? pin?.name ?? '' };
-}
-
-/** In-page: the pin against every HUD box it must not sit under; '' when clear. */
-function tagClash() {
-  for (const tag of document.querySelectorAll('.mooblox-lead-pin:not([hidden])')) {
-    const t = tag.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.mooblox-corner-button, .mooblox-prompt:not([hidden]) .mooblox-prompt-go, .mooblox-sea-hud .helm button')) {
-      const r = el.getBoundingClientRect();
-      if (r.width && t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) return `${tag.ariaLabel} under ${el.className}`;
-    }
-  }
-  return '';
 }
 
 /** In-page: the Full sail control, '' when hidden, else 'on' or 'off'. */
@@ -205,13 +193,6 @@ async function rig(name) {
   const pressed1 = await page.evaluate(fullSail);
   check('Full sail shows at sea, not ashore, and turns on', (leaving.mode !== 'walk' || leaving.sail === '') && offered === 'off' && pressed1 === 'on', `${leaving.mode} "${leaving.sail}", voyage "${offered}", after ${RIGS[name].hasTouch ? 'a tap' : 'F'} "${pressed1}"`);
   await shot(page, '2-voyage');
-  const clashes = [];
-  for (let k = 0; k < 12; k++) {
-    const c = await page.evaluate(tagClash);
-    if (c) clashes.push(c);
-    await settle(page, 250);
-  }
-  check('island names clear the HUD while sailing', clashes.length === 0, clashes.slice(0, 2).join(' / '));
   await page.waitForFunction((k) => window.mooblox.mode === 'walk' && window.mooblox.view.island === k, far?.island, { timeout: 60000 }).catch(() => undefined);
   const landedS = (Date.now() - t0) / 1000;
   await page.waitForFunction((id) => window.mooblox.interaction.nearId === id, far?.id, { timeout: 45000 }).catch(() => undefined);
@@ -269,7 +250,7 @@ async function rig(name) {
   else await page.keyboard.up('KeyW');
   check('a steer cancels the voyage, full sail stays on at the helm', helm.mode === 'sail' && !helm.autopilot && helm.sail === 'on', JSON.stringify(helm));
   // The Book's Go there marked the activity: the mark stays as a plain mark; cleared so the next checks see the guide's Next alone.
-  check('the cancelled trip leaves its pin', helm.flag.pin === far3?.section, `pin "${helm.flag.pin}", trip to ${far3?.section}`);
+  check('the cancelled trip leaves its mark', helm.flag.pin === far3?.section, `pin "${helm.flag.pin}", trip to ${far3?.section}`);
   await page.evaluate(() => window.mooblox.marks.marks.clear());
 
   // 3. Complete the next activity (opening it; a manual one ticked), close, and the two still agree.

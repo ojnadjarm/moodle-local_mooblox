@@ -1,5 +1,5 @@
 /** Cosmetic art keys, mirroring the ids of moodle/local/mooblox/classes/rewards/catalog.php. */
-export type Slot = 'hat' | 'outfit' | 'pet' | 'trophy' | 'boat';
+export type Slot = 'hat' | 'outfit' | 'pet' | 'trophy' | 'boat' | 'kid';
 
 export interface CosmeticArt {
   readonly slot: Slot;
@@ -15,6 +15,8 @@ const outfit = (name: string): CosmeticArt => ({ slot: 'outfit', art: `palette:$
 const pet = (node: string): CosmeticArt => ({ slot: 'pet', art: `cosmetics/pets.glb#${node}`, licence: 'cosmetics/pets.glb' });
 
 const boat = (part: string): CosmeticArt => ({ slot: 'boat', art: `designed:boat-${part}`, licence: 'built:boats' });
+
+const kid = (part: string): CosmeticArt => ({ slot: 'kid', art: `designed:kid-${part}`, licence: 'built:kids' });
 
 export const COSMETICS: Readonly<Record<string, CosmeticArt>> = {
   'hat-cap': hat('hat-cap'),
@@ -53,4 +55,17 @@ export const COSMETICS: Readonly<Record<string, CosmeticArt>> = {
   'boat-narwhal': boat('narwhal'),
   'boat-trail': boat('trail'),
   'boat-skyboat': boat('skyboat'),
+  'kid-starry': kid('starry'),
+  'kid-goggles': kid('goggles'),
+  'kid-stormcoat': kid('stormcoat'),
+  'kid-whiskers': kid('whiskers'),
+  'kid-cape': kid('cape'),
+  'kid-starskirt': kid('starskirt'),
+  'kid-fox': kid('fox'),
+  'kid-flyer': kid('flyer'),
+  'kid-dragon': kid('dragon'),
+  'kid-trekpack': kid('trekpack'),
+  'kid-shark': kid('shark'),
+  'kid-drawcape': kid('drawcape'),
+  'kid-wings': kid('wings'),
 };

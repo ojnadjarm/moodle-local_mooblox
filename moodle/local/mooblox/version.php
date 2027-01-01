@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.119 (the hub gets its big shops: the Tailor in a giant sewing machine and the Boatyard under a half-built ship, each with a master at work)';
-$plugin->version = 2027010115;
+$plugin->release = '0.3.120 (the hub gets its big shops: the Tailor in a giant sewing machine and the Boatyard under a half-built ship, each with a master at work)';
+$plugin->version = 2027010117;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

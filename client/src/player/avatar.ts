@@ -1,5 +1,6 @@
 import { AnimationMixer, LoopOnce, type AnimationAction, type AnimationClip, type Material, type Mesh, type MeshLambertMaterial, type Object3D, type SkinnedMesh } from 'three';
 import { focus, sense } from './attention';
+import { BackMotion } from './back-motion';
 import { characterMaterial } from './character/material';
 import { CLIP_FOR, type AvatarState } from './clips';
 import { easeFade, seeThrough } from './fade';
@@ -22,6 +23,7 @@ export class Avatar {
   private current: AvatarState | null = null;
   private readonly torso: Layered | null;
   private readonly head: Layered | null;
+  private readonly back: BackMotion;
   private readonly m: Float64Array;
   /** Idle acts the clips include (null = missing), the act state, and the act playing. */
   private readonly acts: (AnimationAction | null)[];
@@ -69,6 +71,7 @@ export class Avatar {
     };
     this.torso = bone('torso');
     this.head = bone('head');
+    this.back = new BackMotion(root, this.m[M.phase]!);
     this.mesh = (root.children.find((o) => (o as Mesh).isMesh) as Mesh | undefined) ?? null;
     this.solid = this.mesh && !Array.isArray(this.mesh.material) && this.mesh.material.userData['fade'] ? this.mesh.material : null;
     root.userData['avatar'] = this;
@@ -144,6 +147,7 @@ export class Avatar {
     this.mixer.update(dt);
     this.torso?.apply(m, M.torsoPitch, M.torsoStretch);
     this.head?.apply(m, M.headPitch, -1);
+    this.back.update(state, m[M.speed]!, m[M.vy]!, dt);
     this.seeThrough(dt);
   }
 

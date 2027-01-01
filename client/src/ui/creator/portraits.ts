@@ -1,7 +1,7 @@
 import { type Light, type Object3D, PerspectiveCamera, type Scene, type SkinnedMesh, Vector4, type WebGLRenderer } from 'three';
 import type { Avatar } from '../../player/avatar';
 import { composeParts, type Wearable } from '../../player/character/compose';
-import type { CharacterLook } from '../../player/character/look';
+import { isDrawnOn, type CharacterLook } from '../../player/character/look';
 import { buildGeometry } from '../../player/character/mesh';
 
 /** Where a portrait looks: `size` metres of the model around height `y`, turned by `yaw`; `above` raises the camera (share of its distance). */
@@ -27,7 +27,9 @@ export const VIEWS = {
   shoes: { y: 0.2, size: 1.2, yaw: 0.6, above: 0.45 },
   socks: { y: 0.55, size: 1.3, yaw: 0.35 },
   back: { y: 1.4, size: 1.95, yaw: 2.5 },
+  wings: { y: 1.75, size: 3.9, yaw: 2.7 },
   body: { y: 1.4, size: 3.1, yaw: 0.35 },
+  suit: { y: 1.72, size: 3.75, yaw: 0.35 },
   pet: { y: 0.47, size: 1.35, yaw: 0.5 },
 } as const satisfies Record<string, View>;
 
@@ -73,7 +75,7 @@ export class Portraits {
 
   /** Asks for `portrait` on `canvas`; the picture there stays until the new one is painted. */
   want(canvas: HTMLCanvasElement, portrait: Portrait): void {
-    const key = keyOf(portrait) + ('look' in portrait && portrait.look.print === 'drawing' ? this.drawing : '');
+    const key = keyOf(portrait) + ('look' in portrait && [portrait.look.print, portrait.look.back].some(isDrawnOn) ? this.drawing : '');
     if (this.keys.get(canvas) === key) return;
     this.keys.set(canvas, key);
     this.queue.set(canvas, portrait);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CLOTH, colourOf, FIELDS, OPTIONS } from '../../src/player/character/catalog';
-import { DEFAULT_LOOK, LEGACY_BODIES, migrateLegacy, parseLook, randomLook, withField, type CharacterLook } from '../../src/player/character/look';
+import { CLOTH, colourOf, EARNED, FIELDS, OPTIONS } from '../../src/player/character/catalog';
+import { DEFAULT_LOOK, LEGACY_BODIES, migrateLegacy, parseLook, putOn, randomLook, withField, type CharacterLook } from '../../src/player/character/look';
 import { decodeLook, encodeLook } from '../../src/player/look';
 
 /** Every field holds an id of its list. */
@@ -78,5 +78,22 @@ describe('character look schema', () => {
     for (let i = 0; i < 2000; i++) expect(isValidLook(randomLook(random))).toBe(true);
     expect(isValidLook(randomLook(() => 0.999999))).toBe(true);
     expect(isValidLook(randomLook(() => 0))).toBe(true);
+  });
+
+  it('a random look has nothing on that is still to be earned', () => {
+    let seed = 3;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const looks = Array.from({ length: 1000 }, () => randomLook(random, undefined, ['dragon']));
+    for (const f of FIELDS) expect([...new Set(looks.map((l) => l[f]))].filter((id) => EARNED[f]?.includes(id)), f).toEqual(f === 'suit' ? ['dragon'] : []);
+  });
+
+  it('a suit comes in its colour with the hood up, and goes when what it covers is picked', () => {
+    const plain: CharacterLook = { ...DEFAULT_LOOK, head: 'bandana', back: 'wings' };
+    const fox = putOn(plain, 'suit', 'fox');
+    expect(fox).toEqual({ ...plain, suit: 'fox', suitc: 'orange', head: 'none' });
+    expect(putOn(withField(fox, 'suitc', 'pink'), 'suit', 'fox').suitc).toBe('pink');
+    for (const [field, id] of [['top', 'hoodie'], ['shoesc', 'red'], ['hair', 'afro']] as const) expect(putOn(fox, field, id), field).toEqual({ ...fox, suit: 'none', [field]: id });
+    for (const [field, id] of [['head', 'goggles'], ['paint', 'bars'], ['back', 'cape']] as const) expect(putOn(fox, field, id), field).toEqual({ ...fox, [field]: id });
+    expect(putOn(putOn(fox, 'head', 'goggles'), 'hair', 'afro').suit).toBe('fox');
   });
 });

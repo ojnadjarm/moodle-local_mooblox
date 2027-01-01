@@ -1,14 +1,15 @@
-import type { Look } from '../domain/rewards';
+import type { EarnedPart, Look } from '../domain/rewards';
 import { uncover } from '../player/attachments';
 import type { AvatarFactory, AvatarLook } from '../player/avatar-kit';
-import { colourOf, labelOf, OPTIONS, type Field } from '../player/character/catalog';
-import { DEFAULT_LOOK, randomLook, withField, type CharacterLook } from '../player/character/look';
+import { colourOf, EARNED, labelOf, OPTIONS, type Field } from '../player/character/catalog';
+import { DEFAULT_LOOK, isDrawnOn, putOn, randomLook, type CharacterLook } from '../player/character/look';
 import { toCharacter } from '../player/look';
 import { LookHistory } from './creator/history';
 import { Portraits } from './creator/portraits';
 import { CreatorPreview } from './creator/preview';
 import { TABS, type FieldGroup } from './creator/tabs';
 import { TileSheet, type TileGroup } from './creator/tiles';
+import { fill } from './hud-model';
 import { injectStyle, UI_FONT } from './style';
 
 const CSS = `
@@ -72,6 +73,8 @@ export interface AvatarPickerStrings {
   readonly creator_undo: string;
   readonly creator_save: string;
   readonly creator_cancel: string;
+  readonly yard_locked: string;
+  readonly yard_locked_one: string;
   readonly [field: `creator_field_${string}`]: string;
 }
 
@@ -87,6 +90,8 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_undo: 'Undo',
   creator_save: 'Save',
   creator_cancel: 'Cancel',
+  yard_locked: 'Level up {n} more times',
+  yard_locked_one: 'Level up one more time',
   creator_field_hair: 'Hairstyle',
   creator_field_hairc: 'Hair colour',
   creator_field_tips: 'Second colour',
@@ -106,6 +111,8 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_field_blade: 'Running blade',
   creator_field_bladec: 'Running blade colour',
   creator_field_skin: 'Skin tone',
+  creator_field_suit: 'Animal suit',
+  creator_field_suitc: 'Suit colour',
   creator_field_top: 'Top',
   creator_field_topc: 'Top colour',
   creator_field_print: 'Print and trim',
@@ -120,7 +127,7 @@ export const DEFAULT_AVATAR_PICKER_STRINGS: AvatarPickerStrings = {
   creator_field_head: 'On your head',
   creator_field_headc: 'Colour of what is on your head',
   creator_field_back: 'On your back',
-  creator_field_backc: 'Bag colour',
+  creator_field_backc: 'Colour of what is on your back',
 };
 
 /** A tab another module adds to the creator (the wardrobe): it edits a draft the preview shows, kept on Save. */
@@ -173,6 +180,7 @@ export class AvatarPicker {
   private readonly extra: CreatorTab[] = [];
   private readonly tabsElement: HTMLElement;
   private keptLook: CharacterLook;
+  private earned: readonly EarnedPart[] = [];
 
   constructor(
     host: HTMLElement,
@@ -201,7 +209,7 @@ export class AvatarPicker {
     const tools = this.element.querySelector('.mooblox-creator-tools')!;
     this.undoButton = this.button_('mooblox-creator-btn mooblox-creator-undo', strings.creator_undo, () => this.undo());
     tools.append(
-      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.dress(randomLook(Math.random, this.current), 'top')),
+      this.button_('mooblox-creator-btn mooblox-creator-random', strings.creator_random, () => this.surprise()),
       this.undoButton,
     );
     const stage = this.element.querySelector<HTMLElement>('.mooblox-creator-stage')!;
@@ -223,6 +231,13 @@ export class AvatarPicker {
   addTab(tab: CreatorTab): void {
     this.extra.push(tab);
     this.tabButton(tab.id, tab.label);
+  }
+
+  /** The things to earn that are shown, the child's or with how far away they are. */
+  setEarned(parts: readonly EarnedPart[]): void {
+    if (JSON.stringify(parts) === JSON.stringify(this.earned)) return;
+    this.earned = parts;
+    this.selectTab(this.tab);
   }
 
   /** The look being edited (the saved one while closed). */
@@ -281,6 +296,11 @@ export class AvatarPicker {
     this.show(look);
   }
 
+  private surprise(): void {
+    const owned = this.earned.filter((e) => e.owned).map((e) => e.part);
+    this.dress(randomLook(Math.random, this.current, owned), 'top');
+  }
+
   private undo(): void {
     const { look, worn } = this.history.undo();
     if (worn) this.extra[0]!.wear(worn);
@@ -305,7 +325,7 @@ export class AvatarPicker {
     for (const [t, b] of this.tabButtons) b.setAttribute('aria-selected', String(t === id));
     const extra = this.extra.find((t) => t.id === id);
     this.rendered = extra ? null : id;
-    const groups = extra ? extra.groups() : TABS.find((t) => t.id === id)!.groups.map((g) => this.fieldGroup(g));
+    const groups = extra ? extra.groups() : TABS.find((t) => t.id === id)!.groups.map((g) => this.fieldGroup(g)).filter((g) => g.tiles.length > 1);
     this.showGroup(groups, this.groupOf.get(id) ?? groups[0]!.id);
   }
 
@@ -341,23 +361,34 @@ export class AvatarPicker {
     if (view) this.preview.turnTo(view.yaw);
   }
 
+  /** The options of a field that are free, worn or to be earned here; the rest stays away. */
+  private shown(field: Field): readonly string[] {
+    return OPTIONS[field].filter((id) => !EARNED[field]?.includes(id) || this.current[field] === id || this.earned.some((e) => e.part === id));
+  }
+
+  private locked(field: Field, id: string): string {
+    const e = EARNED[field]?.includes(id) && this.current[field] !== id ? this.earned.find((p) => p.part === id) : undefined;
+    if (!e || e.owned) return '';
+    return e.left === 1 ? this.strings.yard_locked_one : fill(this.strings.yard_locked, { n: e.left });
+  }
+
   /** The tiles of one field, each a picture of this kid with that option, and its colours. */
   private fieldGroup({ field, view, colour }: FieldGroup): TileGroup {
     const choice = (f: Field, id: string) => ({
       name: labelOf(id),
       data: { field: f, option: id },
       on: () => this.current[f] === id,
-      pick: () => this.dress(withField(this.current, f, id), f),
+      pick: () => this.dress(putOn(this.current, f, id), f),
     });
     const label = (f: Field) => this.strings[`creator_field_${f}`] ?? f;
     return {
       id: field,
       label: label(field),
-      tiles: OPTIONS[field].map((id) => ({ ...choice(field, id), drawn: id === 'drawing', portrait: (kid) => {
-        const look = withField(kid, field, id);
+      tiles: this.shown(field).map((id) => ({ ...choice(field, id), locked: this.locked(field, id), drawn: isDrawnOn(id), portrait: (kid) => {
+        const look = putOn(kid, field, id);
         return { view: typeof view === 'function' ? view(look) : view, look };
       } })),
-      ...(field === 'print' && { action: { label: this.strings.creator_draw, shown: (look: CharacterLook) => look.print === 'drawing', run: () => this.actions.draw(() => this.redrawn()) } }),
+      ...((field === 'print' || field === 'back') && { action: { label: this.strings.creator_draw, shown: (look: CharacterLook) => isDrawnOn(look[field]), run: () => this.actions.draw(() => this.redrawn()) } }),
       ...(colour && { colours: { label: label(colour), swatches: OPTIONS[colour].map((id) => ({ ...choice(colour, id), colour: colourOf(colour, id)! })) } }),
     };
   }

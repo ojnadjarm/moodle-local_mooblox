@@ -31,8 +31,9 @@ new work is told in its commit message).
 - **Same course, same world.** Layout is seeded by course id. When the course changes, the sea updates in place: no reload, no flash, music
   keeps playing, islands stay where they are (`sea/sea-keep.ts`; `get_world` sends `slots` so that an unlock never resizes an island).
 - **One mark, one next step.** Everything that marks goes through `marks/marks.ts`; everything that suggests reads `domain/next-step.ts`.
-  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way, with the amber pin (`lead` on a pointing
-  target); without either nothing on the screen suggests. A locked target is refused with its reason.
+  Only the student's own mark and a guide (Path flow, or the course's own setting) point the way (`lead` on a pointing target): the own
+  mark with one amber light (`sea/mark-light.ts`), stones and waves, the guide with the amber pin; without either nothing on the screen
+  suggests. A locked target is refused with its reason.
 - **A calm screen: the bag, the settings gear, the world.** The big button shows only at a thing to use right there (an `eKey()` action with
   a prompt), never for something far away; at the helm Full sail and Skip are small white buttons (`sea/sea-hud.ts`). Anything new for the
   screen goes in the bag (`ui/bag.ts`, Enter) or, a choice of the player's, in the settings (`ui/settings.ts`, Escape; the keys of both in

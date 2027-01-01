@@ -1,4 +1,4 @@
-import { CLOTH, FIELDS, LOOK_VERSION, OPTIONS, type Field } from './catalog';
+import { CLOTH, EARNED, FIELDS, LOOK_VERSION, OPTIONS, type Field } from './catalog';
 
 /** A built character: one allow-listed id per field; `kept` holds the fields and ids of a newer version, saved again as they came. */
 export type CharacterLook = { readonly v: number; readonly kept?: Readonly<Record<string, string>> } & { readonly [F in Field]: string };
@@ -31,6 +31,8 @@ export const DEFAULT_LOOK: CharacterLook = {
   hearingc: 'blue',
   blade: 'none',
   bladec: 'blue',
+  suit: 'none',
+  suitc: 'green',
   top: 'tee',
   topc: 'red',
   print: 'none',
@@ -125,14 +127,14 @@ export function encodeCharacter(look: CharacterLook): string {
 }
 
 /** How often a random kid has something on, for the fields that can go without. */
-const WORN: Partial<Record<Field, number>> = { glasses: 0.33, tips: 0.35, eyecb: 0.12, paint: 0.2, hearing: 0.08, blade: 0.08, print: 0.5, socks: 0.3, shoescb: 0.12, head: 0.15, back: 0.3 };
+const WORN: Partial<Record<Field, number>> = { glasses: 0.33, tips: 0.35, eyecb: 0.12, paint: 0.2, hearing: 0.08, blade: 0.08, suit: 0.15, print: 0.5, socks: 0.3, shoescb: 0.12, head: 0.15, back: 0.3 };
 
-/** A random valid look. Fields only a newer version knows stay as in `from`. */
-export function randomLook(random: () => number = Math.random, from?: CharacterLook): CharacterLook {
+/** A random valid look, with no earned thing but those in `owned`. Fields only a newer version knows stay as in `from`. */
+export function randomLook(random: () => number = Math.random, from?: CharacterLook, owned: readonly string[] = []): CharacterLook {
   const pick = (list: readonly string[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))]!;
   const out: Record<string, unknown> = { v: LOOK_VERSION };
   for (const f of FIELDS) {
-    out[f] = pick(OPTIONS[f]);
+    out[f] = pick(OPTIONS[f].filter((id) => !EARNED[f]?.includes(id) || owned.includes(id)));
   }
   for (const [f, share] of Object.entries(WORN)) {
     if (random() >= share) out[f] = DEFAULT_LOOK[f as Field];
@@ -144,6 +146,22 @@ export function randomLook(random: () => number = Math.random, from?: CharacterL
 export function withField(look: CharacterLook, field: Field, id: string): CharacterLook {
   return { ...dropKept(look, field), [field]: id };
 }
+
+/** The colour each animal comes in. */
+const COAT: Readonly<Record<string, string>> = { fox: 'orange', dragon: 'green', shark: 'denim' };
+const UNDER_SUIT: readonly Field[] = ['top', 'topc', 'print', 'printc', 'bottom', 'bottomc', 'socks', 'socksc', 'shoes', 'shoesc', 'shoescb'];
+const UNDER_HOOD: readonly Field[] = ['hair', 'tips', 'tipsc'];
+
+/** Same look with `id` put on: a suit comes with its hood up, and goes when what it covers is picked. */
+export function putOn(look: CharacterLook, field: Field, id: string): CharacterLook {
+  const next = withField(look, field, id);
+  if (field === 'suit' && id !== 'none' && id !== look.suit) return withField(withField(next, 'suitc', COAT[id]!), 'head', 'none');
+  const covered = UNDER_SUIT.includes(field) || (look.head === 'none' && UNDER_HOOD.includes(field));
+  return covered && look.suit !== 'none' ? withField(next, 'suit', 'none') : next;
+}
+
+/** Whether the child's own drawing is on it. */
+export const isDrawnOn = (id: string): boolean => ['drawing', 'drawcape', 'trekpack'].includes(id);
 
 /** The look without the unknown id kept for `field`: the child chose another. */
 function dropKept(look: CharacterLook, field: Field): CharacterLook {

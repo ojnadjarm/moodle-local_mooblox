@@ -16,7 +16,7 @@
 
 namespace local_mooblox;
 
-use local_mooblox\rewards\boat_parts;
+use local_mooblox\rewards\showpieces;
 
 /**
  * The sea's preferences: the kid's boat and flag, and the sea progress kept per course.
@@ -74,7 +74,7 @@ class sea {
         $clean = self::parts($value);
         $saved = null;
         foreach ($clean as $letter => $part) {
-            if (!boat_parts::allowed($USER->id, $letter, substr($part, 1))) {
+            if (!showpieces::allowed($USER->id, $letter, substr($part, 1))) {
                 $saved ??= self::parts((string) get_user_preferences(self::BOAT, ''));
                 $clean[$letter] = $saved[$letter] ?? '';
             }

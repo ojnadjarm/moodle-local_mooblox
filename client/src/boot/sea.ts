@@ -102,7 +102,7 @@ import { HopRainbow } from '../sea/hop-rainbow';
 import { reducedMotion } from '../hub/portal';
 import { rows as keeperRows, type AwayRow, type IslandEntry } from '../travel/teleport-model';
 import { NextBeam, NextMarker } from '../travel/next-marker';
-import { OwnFlag, ownFlagSpot } from '../sea/own-flag';
+import { MarkLight, markSpot, type LightAt } from '../sea/mark-light';
 import { Way, type WayGoal } from '../sea/way';
 import { Teleporter } from '../travel/teleporter';
 import type { AwayLoad } from '../travel/away';
@@ -183,8 +183,9 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   installHaze();
   const kit = new MaterialKit(settings.materials);
   for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.jointed, kit.plants]) withWake(m);
-  // The way to the student's own mark, which the ground and the sea themselves show.
-  const way = new Way();
+  // The light over the student's own mark, and the way to it, which the ground and the sea themselves show.
+  const markLight = new MarkLight();
+  const way = new Way(markLight);
   for (const m of [kit.plastic, kit.studs, kit.scenery, kit.sceneryInstanced, kit.plants]) way.onGround(m);
   const look = CAMPUS;
   const stage = new Stage(root, { antialias: settings.antialias, shadowMapSize: settings.shadowMapSize, post: settings.post }, look);
@@ -541,9 +542,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   const nextMarker = new NextMarker();
   const beam = new NextBeam();
   stage.add(beam.group);
-  // The student's own mark in the world: their flag on the island or activity.
-  const ownFlag = new OwnFlag(boat.flagTexture);
-  stage.add(ownFlag.group);
+  stage.add(markLight.mesh);
   const markNext = (id: number): boolean => nextMarker.set(id, world.guide);
   const keeperIslands = (): IslandEntry[] =>
     circles.flatMap((_, i) => (ghosts.has(i) || sunk.has(i) ? [] : [i])).map((i) => {
@@ -741,6 +740,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     const root = player.avatar.root;
     root.quaternion.copy(boat.seat.getWorldQuaternion(seatTurn));
     root.position.set(0, -SEAT, 0).applyQuaternion(seatTurn).add(seatWorld());
+    player.avatar.setMotion(state.speed, 0);
   };
   const sit = (): void => {
     riding = true;
@@ -1532,17 +1532,16 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
   };
   /** Where the way leads to the student's own mark this frame (null: no mark, or nowhere to point). */
   let ownGoal: { x: number; z: number } | null = null;
-  let ownSpot: ReturnType<typeof ownFlagSpot> = null;
-  let ownY = { key: '', y: 0 };
+  let ownSpot: ReturnType<typeof markSpot> = null;
+  let lightAt: LightAt | null = null;
   /** Seconds between two looks at whether the way has to be planned again. */
   const wayEvery = 0.4;
   let waySince: number = wayEvery;
   /** What the way that lies there was planned on; '' has it planned again. */
   let wayLaid = '';
-  const groundOr = (x: number, z: number, or: number): number => groundAt(collider, x, z) ?? or;
   const wayGround = (x: number, z: number, near: number): number | null => groundAt(collider, x, z, near + 1.6);
-  /** Rings of stones (m): round the own flag's pole, inside its own ring. */
-  const GOAL_RING = 0.86;
+  /** The ring of stones before the marked activity (m): its radius, and how far out its middle is. */
+  const GOAL_RING = { r: 0.86, out: STAND_OFF + 0.9 } as const;
   /** The port whose berth the way leads to: the own mark's, else the one a dock is on offer at or under way. */
   const berthOf = (): Harbour | null => {
     if (mode === 'dock') return port;
@@ -1556,14 +1555,15 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     if (!ownGoal) return null;
     if (mode === 'sail') return { ...ownGoal, ring: 0 };
     if (mode !== 'walk') return null;
-    if (ownSpot?.pad) return { x: ownSpot.x, z: ownSpot.z, ring: GOAL_RING };
+    const plot = ownSpot?.plot;
+    if (plot) return { x: plot.x + Math.sin(plot.facing) * GOAL_RING.out, z: plot.z + Math.cos(plot.facing) * GOAL_RING.out, ring: GOAL_RING.r };
     return moored && (!ownSpot || ownSpot.island !== sea.current) ? { ...portPoint(moored, PORT.step, 0), ring: 0 } : null;
   };
   /** The way to `goal`: on foot along the walk grid, afloat round the islands as the autopilot sails. */
   const wayTo = (goal: WayGoal): { x: number; z: number }[] => {
     if (mode !== 'walk') return seaWay(state, berthOf() ?? goal, circles, ports);
     const p = player.body.position;
-    const plot = ownSpot?.pad && aimed?.kind === 'activity' ? plotOf(aimed.activity) : null;
+    const plot = ownSpot?.plot;
     const legs = plot ? plotRoute(walkGridOf(view), p, plot, quayLead(ports[sea.current]!, p))?.slice(0, -2) : departureRoute(walkGridOf(view), moored!, p)?.slice(0, -1);
     return [p, ...(legs ?? []), goal].map(({ x, z }) => ({ x, z }));
   };
@@ -1572,16 +1572,21 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     return dressing.kerbs.filter((k) => Math.hypot(k.x - c.x, k.z - c.z) < c.radius + 5);
   };
   let aimed: Destination | null = null;
-  /** The own flag stands where the mark is in this sea; the way is planned again once its goal changed or the kid left it. */
+  /** The light over `plot`'s whole activity, or over the landing of port `h`. */
+  const lightOver = (plot: Plot | null, h: Harbour): LightAt => {
+    const prop = plot && props.get(plot.activityId);
+    if (!prop) return { ...portPoint(h, 8, 0), y: PORT.stageY, r: 7, h: 60 };
+    const box = new Box3().setFromObject(prop.root, true);
+    const mid = box.getCenter(new Vector3());
+    return { x: mid.x, y: prop.root.position.y, z: mid.z, r: Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.6, h: 26 };
+  };
+  /** The light stands where the mark is in this sea; the way is planned again once its goal changed or the kid left it. */
   const stepOwn = (dt: number): void => {
     aimed = aim?.mark()?.dest ?? null;
-    ownSpot = ownFlagSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports);
-    if (ownSpot) {
-      const key = `${ownSpot.x.toFixed(2)},${ownSpot.z.toFixed(2)}`;
-      if (ownY.key !== key) ownY = { key, y: groundOr(ownSpot.x, ownSpot.z, WATER_Y + 1) };
-      ownFlag.place({ x: ownSpot.x, y: ownY.y, z: ownSpot.z });
-    } else ownFlag.place(null);
-    ownFlag.update(dt, stage.camera.position.x, stage.camera.position.z);
+    const was = ownSpot;
+    ownSpot = markSpot(aimed, world.courseId, { walking: mode === 'walk', current: sea.current }, islandOfSection, plotOf, ports.length);
+    if (ownSpot?.island !== was?.island || ownSpot?.plot !== was?.plot) lightAt = ownSpot && lightOver(ownSpot.plot, ports[ownSpot.island]!);
+    markLight.update(dt, lightAt);
     const p = mode === 'walk' ? player.body.position : state;
     waySince += dt;
     if (waySince >= wayEvery) {
@@ -1921,7 +1926,7 @@ export async function startSea(root: HTMLElement, deps: SeaDeps): Promise<SeaRig
     },
     tint: (index) => weather.hold(index),
     get own() {
-      return { flag: ownFlag.group.visible ? { x: ownFlag.group.position.x, z: ownFlag.group.position.z, pad: ownSpot?.pad ?? false } : null, way };
+      return { light: markLight.spot && { ...markLight.spot, on: markLight.on.value, activity: ownSpot?.plot?.activityId ?? null }, way };
     },
     openYard: (o) => yard.toggle(o),
     draw: (done) => {

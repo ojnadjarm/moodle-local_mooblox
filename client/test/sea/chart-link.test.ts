@@ -34,7 +34,7 @@ function fakeMarks(): Marks & { offered: MarkTarget[] } {
 
 describe('chart tap marks (L7)', () => {
   const courses = [row(1), row(2, 'locked', 'After “Course 1” is finished'), row(3, 'done')];
-  const hub: HubData = { courses, paths: [], badges: [], boats: [], mark: '' };
+  const hub: HubData = { courses, paths: [], badges: [], boats: [], kids: [], mark: '' };
   const slots = horizon(courses, mouth);
 
   afterEach(() => vi.unstubAllGlobals());

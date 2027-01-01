@@ -25,9 +25,9 @@ export type Framing = (camera: PerspectiveCamera, w: number, h: number) => void;
 const frameKid: Framing = (camera, w, h) => {
   const tall = h / w;
   const back = h / Math.max(h / 2, h - TOOLS_PX);
-  camera.position.set(0, 1.75, (tall > 1.1 ? 7.4 * Math.min(tall, 1.6) : 7.6) * back);
+  camera.position.set(0, 1.9, (tall > 1.1 ? 8.2 * Math.min(tall, 1.6) : 8.5) * back);
   camera.setViewOffset(w, h, 0, TOOLS_PX / 3, w, h);
-  camera.lookAt(0, 1.45, 0);
+  camera.lookAt(0, 1.62, 0);
 };
 
 /** Turntable preview of one model (a kid, a boat) in its own small renderer; drag to turn, idles otherwise. */

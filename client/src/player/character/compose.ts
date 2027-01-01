@@ -7,6 +7,7 @@ import type { CharacterLook } from './look';
 import { lowerBody, upperBody } from './outfit';
 import { accent, shade, type Part } from './parts';
 import { printParts, thickOf } from './print';
+import { suitParts } from './suits';
 import { TOPS } from './tops';
 
 /** Attachment slots; each holds at most one wearable. */
@@ -20,6 +21,13 @@ export interface Wearable {
   /** Hair a hat replaces: `crown` drops the hair above the head top. */
   readonly hides?: readonly 'crown'[];
 }
+
+/** How far a suit's hood stands off the ears, and its belly off the body (m). */
+const HOOD = 0.1;
+const SUIT = 0.035;
+
+/** A suit's hood goes down for anything else on the head. */
+export const hoodUp = (look: CharacterLook, hat: boolean): boolean => look.suit !== 'none' && look.head === 'none' && !hat;
 
 /** Every part of a character: body, outfit, face, hair, glasses, what is on the head and back, then wearables (one per slot, the last wins). */
 export function composeParts(look: CharacterLook, wearables: readonly Wearable[] = []): Part[] {
@@ -35,7 +43,19 @@ export function composeParts(look: CharacterLook, wearables: readonly Wearable[]
   // A trim in the colour of its own cloth would not show.
   const second = look.printc === look.topc ? accent(cloth) : CLOTH[look.printc]!;
   const shoeColour = CLOTH[look.shoesc]!;
-  return [
+  const suited = look.suit !== 'none';
+  const hooded = hoodUp(look, bySlot.has('hat'));
+  const clothes = suited ? suitParts(look.suit, CLOTH[look.suitc]!, {
+    skin,
+    hair: hairColour,
+    bald: look.hair === 'bald',
+    wrapped: wrap !== undefined,
+    blade: look.blade,
+    bladeColour: CLOTH[look.bladec]!,
+    hooded,
+    back: look.back !== 'none' || bySlot.has('back'),
+    tail: look.back !== 'cape' && look.back !== 'drawcape',
+  }) : [
     ...upperBody(look.top, cloth, second, skin, look.print !== 'none'),
     ...printParts(look.print, look.top, cloth, second, look.back !== 'none' || bySlot.has('back')),
     ...lowerBody({
@@ -48,9 +68,12 @@ export function composeParts(look: CharacterLook, wearables: readonly Wearable[]
       otherShoe: CLOTH[look.shoescb] ?? shoeColour,
       blade: look.blade,
       bladeColour: CLOTH[look.bladec]!,
-      under: look.top === 'tunic',
+      under: TOPS[look.top]?.skirted === true,
       loose: look.top in TOPS,
     }, skin),
+  ];
+  return [
+    ...clothes,
     ...faceParts({
       skin,
       eyes: look.eyes,
@@ -63,11 +86,11 @@ export function composeParts(look: CharacterLook, wearables: readonly Wearable[]
       paint: look.paint,
       paintColour: CLOTH[look.paintc]!,
     }),
-    ...hairParts(look.hair, hairColour, HAIR_COLOUR[look.tipsc]!, look.tips, hidden.has('crown')),
-    ...hearingParts(look.hearing, CLOTH[look.hearingc]!, wrap),
+    ...(hooded ? [] : hairParts(look.hair, hairColour, HAIR_COLOUR[look.tipsc]!, look.tips, hidden.has('crown'))),
+    ...hearingParts(look.hearing, CLOTH[look.hearingc]!, hooded ? HOOD : wrap),
     ...(bySlot.has('face') ? [] : glassesParts(look.glasses, CLOTH[look.glassesc]!)),
     ...(bySlot.has('hat') ? [] : headParts(look.head, CLOTH[look.headc]!, look.hair)),
-    ...(bySlot.has('back') ? [] : backParts(look.back, CLOTH[look.backc]!, thickOf(look.top))),
+    ...(bySlot.has('back') ? [] : backParts(look.back, CLOTH[look.backc]!, suited ? SUIT : thickOf(look.top))),
     ...worn.flatMap((w) => w.parts(look)),
   ];
 }

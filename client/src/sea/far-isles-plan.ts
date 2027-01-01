@@ -27,6 +27,8 @@ export interface Sector {
 
 /** Half the width (m) of each kind. */
 export const HALF: Readonly<Record<FarKind, number>> = { reader: 44, volcano: 60, tree: 42, floating: 52, turtle: 72, citadel: 38, crystals: 36, stacks: 44, range: 172, balloon: 7 };
+/** The height (m) none of them passes. */
+export const TALL = 104;
 
 /** Sights in front, one every 22.5 degrees, no kind twice within a view; ridges behind them, balloons between. */
 const SIGHTS: readonly FarKind[] = ['crystals', 'stacks', 'volcano', 'floating', 'turtle', 'tree', 'citadel', 'reader'];

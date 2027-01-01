@@ -16,6 +16,8 @@
 
 namespace local_mooblox;
 
+use local_mooblox\rewards\showpieces;
+
 /**
  * The character look stored in the avatar preference: allow-listed ids from character.json, shared with the client.
  *
@@ -24,6 +26,9 @@ namespace local_mooblox;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class character {
+    /** @var string User preference holding the look. */
+    const PREFERENCE = 'local_mooblox_avatar';
+
     /** @var string T1302 value: a preset body letter and an optional shirt colour. */
     const LEGACY = '/^[a-r](_(red|orange|yellow|green|teal|blue|purple|pink))?$/';
 
@@ -47,12 +52,14 @@ class character {
 
     /**
      * Cleans a preference value: the known fields of a look as compact JSON, a T1302 value as is, anything else as ''.
+     * What the user has not earned gives way to what was saved.
      *
      * @param mixed $value the submitted value
      * @param string $name the preference name
      * @return string
      */
     public static function clean($value, string $name = ''): string {
+        global $USER;
         if (!is_string($value) || strlen($value) > self::MAX) {
             return '';
         }
@@ -67,6 +74,9 @@ class character {
         $clean = [];
         foreach ($catalogue['fields'] as $field => $list) {
             $id = $look[$field] ?? null;
+            if (is_string($id) && !showpieces::allowed($USER->id, $field, $id)) {
+                $id = json_decode((string) get_user_preferences(self::PREFERENCE, ''), true)[$field] ?? null;
+            }
             if (in_array($id, $catalogue['lists'][$list], true)) {
                 $clean[$field] = $id;
             }

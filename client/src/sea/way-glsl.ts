@@ -42,6 +42,8 @@ vec3 inPool(vec3 col, vec3 w) {
   in_ = smoothstep(0.0, 0.75, in_) * uPoolOn;
   float low = 1.0 - smoothstep(0.1, 0.5, w.y - uPool.y);
   col += col * vec3(0.34, 0.20, 0.0) * in_;
+  // What stands in it has deeper colours than the air behind, so a gold thing stands out from the amber.
+  col = max(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 1.0 + 0.45 * (1.0 - low) * in_), 0.0);
   return mix(col, wOut(W_AMBER) * (0.55 + 0.6 * dot(col, vec3(0.3, 0.59, 0.11))), low * in_ * 0.72);
 }
 vec3 wayPaint(vec3 col, vec3 w) {

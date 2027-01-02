@@ -1,3 +1,4 @@
+import { BackSide } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import e2e from '../fixtures/get_world_e2e90.json';
 import { toWorld } from '../../src/domain/mapper';
@@ -138,6 +139,8 @@ describe('the light stands on the activity once ashore on its island, else on it
     expect(spot(ISLAND, true, 1)).toEqual({ island: 1, plot: null });
     for (const d of [OTHER, HUB, null]) expect(spot(d, true, 0)).toBeNull();
   });
+
+  it('has no air in front of what it marks', () => expect(new MarkLight().mesh.material.side).toBe(BackSide));
 
   it('goes out before it comes up elsewhere, and leaves nothing behind', () => {
     const light = new MarkLight();

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mooblox';
-$plugin->release = '0.3.156 (the hub dragon stays on her tower at every distance)';
-$plugin->version = 2027010155;
+$plugin->release = '0.3.157 (the activity in the amber light reads clearly)';
+$plugin->version = 2027010200;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

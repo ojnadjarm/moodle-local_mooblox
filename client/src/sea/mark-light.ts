@@ -1,4 +1,4 @@
-import { CylinderGeometry, DoubleSide, Mesh, ShaderMaterial, Vector4 } from 'three';
+import { BackSide, CylinderGeometry, Mesh, ShaderMaterial, Vector4 } from 'three';
 import type { Destination } from '../domain/destination';
 import type { Plot } from '../world/layout';
 
@@ -49,7 +49,7 @@ export class MarkLight {
       uniforms: { uOn: this.on, uTime: this.time },
       transparent: true,
       depthWrite: false,
-      side: DoubleSide,
+      side: BackSide,
       vertexShader: /* glsl */ `
         varying vec3 vAt;
         varying vec3 vOut;
@@ -78,7 +78,8 @@ export class MarkLight {
           float low = up * up * up;
           float turn = atan(vOut.x, vOut.z);
           float rays = 0.86 + 0.14 * sin(turn * 9.0 + uTime * 0.11) * sin(turn * 5.0 - uTime * 0.17);
-          float a = pow(thick, 2.6) * smoothstep(0.0, 0.7, thick) * mix(up * mix(0.66, 1.0, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * (gl_FrontFacing ? 0.2 : 1.0) * mix(0.1, 1.0, vIn) * uOn;
+          float a = pow(thick, 2.6) * smoothstep(0.0, 0.7, thick) * mix(up * mix(0.66, 1.0, vFar), 0.95, low * low) * mix(1.0, smoothstep(0.0, 0.15, vOut.y), vFar) * rays * mix(0.1, 1.0, vIn) * uOn;
+          a *= 1.2 - 0.2 * a;
           gl_FragColor = vec4(mix(vec3(1.0, 0.87, 0.60), vec3(1.0, mix(0.71, 0.64, vFar), mix(0.20, 0.10, vFar)), max(low, vFar * 0.85)), a);
         }`,
     });
